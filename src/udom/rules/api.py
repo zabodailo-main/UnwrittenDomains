@@ -13,6 +13,21 @@ from typing import Any, TypeVar
 
 API_VERSION = 1
 
+__all__ = [
+    "API_VERSION",
+    "HOOK_NAMES",
+    "VALUE_HOOKS",
+    "Rng",
+    "Snapshot",
+    "Ctx",
+    "ops",
+    "clamp",
+    "chebyshev",
+    "manhattan",
+    "dice",
+    "safe_floor",
+]
+
 T = TypeVar("T")
 _MASK64 = (1 << 64) - 1
 
@@ -176,6 +191,44 @@ class Ctx:
     stat_or_skill: str | None = None
     difficulty: int = 10
     extra: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize context (excluding ``rng``, which is rebuilt from per-call seed)."""
+        return {
+            "turn": int(self.turn),
+            "actor": self.actor.to_dict() if self.actor is not None else None,
+            "target": self.target.to_dict() if self.target is not None else None,
+            "targets": [t.to_dict() for t in self.targets],
+            "weapon": dict(self.weapon) if self.weapon is not None else None,
+            "item": dict(self.item) if self.item is not None else None,
+            "ability_id": self.ability_id,
+            "terrain_id": self.terrain_id,
+            "stat_or_skill": self.stat_or_skill,
+            "difficulty": int(self.difficulty),
+            "extra": dict(self.extra),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], rng: Rng) -> Ctx:
+        """Rebuild a ``Ctx`` from ``to_dict()`` output and a seeded ``Rng``."""
+        raw_actor = data.get("actor")
+        raw_target = data.get("target")
+        raw_weapon = data.get("weapon")
+        raw_item = data.get("item")
+        return cls(
+            rng=rng,
+            turn=int(data.get("turn", 0)),
+            actor=Snapshot.from_dict(raw_actor) if raw_actor is not None else None,
+            target=Snapshot.from_dict(raw_target) if raw_target is not None else None,
+            targets=tuple(Snapshot.from_dict(t) for t in data.get("targets", ())),
+            weapon=dict(raw_weapon) if raw_weapon is not None else None,
+            item=dict(raw_item) if raw_item is not None else None,
+            ability_id=data.get("ability_id"),
+            terrain_id=data.get("terrain_id"),
+            stat_or_skill=data.get("stat_or_skill"),
+            difficulty=int(data.get("difficulty", 10)),
+            extra=dict(data.get("extra", {})),
+        )
 
 
 class _Ops:

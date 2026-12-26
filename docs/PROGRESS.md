@@ -8,7 +8,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|---|
 | M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
 | M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
-| M2 Rules Kernel and sandbox | ⬜ | | |
+| M2 Rules Kernel and sandbox | 🟨 | | Started 2026-12-26 |
 | M3 Balance simulator | ⬜ | | |
 | M4 Genesis | ⬜ | | |
 | M5 AI maps and content | ⬜ | | |
@@ -18,7 +18,20 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M9 Legacy | ⬜ | | |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M1
+## Current milestone: M2
+
+| Task | Status | Notes |
+|---|---|---|
+| M2.1 freeze Rules API v1 | ✅ | `__all__`, `Ctx.to_dict`/`from_dict`, zero `udom.*` imports (`tests/rules/test_api_v1.py`) |
+| M2.2 AST gate | ⬜ | |
+| M2.3 sandbox worker | ⬜ | |
+| M2.4 bwrap launcher | ⬜ | |
+| M2.5 RulesClient | ⬜ | |
+| M2.6 sandboxed contract suite | ⬜ | |
+| M2.7 manifests + tamper checks | ⬜ | |
+| M2.8 fail-closed policy | ⬜ | |
+
+## Completed milestone: M1
 
 | Task | Status | Notes |
 |---|---|---|
