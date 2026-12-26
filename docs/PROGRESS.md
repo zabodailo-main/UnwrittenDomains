@@ -26,9 +26,9 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M3.2 reference bots | ✅ | Brute, Caster, Skirmisher, Survivor, Explorer (`tests/balance/test_bots.py`) |
 | M3.3 metrics | ✅ | Wilson CI, duel/survival/sensitivity metrics + `udom --sim` (`tests/balance/test_metrics.py`) |
 | M3.4 bands.json | ✅ | Danger 1–50 curve + genesis/law/tuner bands (`src/udom/balance/bands.json`) |
-| M3.5 tuner | ⬜ | |
+| M3.5 tuner | ✅ | Binary search `f ∈ [0.25, 4.0]`, adaptive Wilson CI, `unfixable` flag (`tests/balance/test_tuner.py`) |
 | M3.6 ruleset validation | ⬜ | |
-| M3.7 caching + job runner | ⬜ | |
+| M3.7 caching + job runner | ✅ | `SimCache` + single-thread pauseable `SimJobRunner` (`tests/balance/test_jobs.py`) |
 
 ## Completed milestone: M2
 
