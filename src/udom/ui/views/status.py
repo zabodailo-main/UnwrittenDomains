@@ -18,6 +18,7 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     if player is None:
         return "No character.", ""
 
+    xp_table = list(rules_def.get("xp_table", ()))
     parts: list[str] = []
     for sd in rules_def.get("stats", ()):
         display = sd.get("display", "value")
@@ -30,6 +31,10 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
             max_id = sd.get("max_stat", f"{sid}_max")
             max_v = int(round(player.stats.get(max_id, val)))
             parts.append(f"{abbr}:{val}/{max_v}")
+        elif sid == "xp" and xp_table:
+            lvl = int(player.stats.get("level", 1))
+            cap = f"/{xp_table[lvl]}" if 0 < lvl < len(xp_table) else ""
+            parts.append(f"{abbr}:{val}{cap}")
         else:
             parts.append(f"{abbr}:{val}")
 

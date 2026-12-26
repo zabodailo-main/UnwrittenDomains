@@ -66,3 +66,17 @@ def test_scripted_movement_and_town_entry() -> None:
     eng.run()
     assert state.turn == 10
     assert state.current_level_id == "ow:0,0"
+
+
+def test_status_shows_xp_against_next_level_threshold() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=9)
+    rdef = rules.define()
+    player = state.player()
+    lvl = int(player.stats["level"])
+    player.stats["xp"] = 7.0
+    stat_line, _ = format_status_lines(state, rdef)
+    assert f"XP:7/{rdef['xp_table'][lvl]}" in stat_line
+    player.stats["level"] = float(len(rdef["xp_table"]))
+    stat_line, _ = format_status_lines(state, rdef)
+    assert "XP:7 " in stat_line + " "
