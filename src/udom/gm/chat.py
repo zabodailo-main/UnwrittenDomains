@@ -173,6 +173,8 @@ def estimate_context_tokens(ctx: dict[str, Any]) -> int:
 
 
 def _fmt_k(n: int) -> str:
+    if n >= 10_000:
+        return f"{round(n / 1000.0)}k"
     if n >= 1000:
         return f"{n / 1000.0:.1f}k"
     return str(n)
@@ -654,11 +656,7 @@ def send_chat_message(
     used_ai = False
     thinking_tokens = 0
     reasoning_text = ""
-    can_call = (
-        provider is not None
-        and not state.offline_mode
-        and (budget is None or budget.can_spend("gm"))
-    )
+    can_call = provider is not None and not state.offline_mode
     if can_call and provider is not None:
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
         hist_lines = [

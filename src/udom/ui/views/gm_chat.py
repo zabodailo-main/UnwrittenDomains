@@ -155,16 +155,14 @@ def _render_status_rows(
     # Compute 5h quota metrics for active model group.
     bucket_id, group_name = model_quota_group(model)
     bucket = (usage_buckets or {}).get(bucket_id)
-    m_label = model_display_name(model, models_catalog)
+    _ = models_catalog  # Model name is inspected/changed via /model.
 
-    if cw >= 78:
-        # Single agy-style line:
-        # Model | ctx █░░░░░░░ 9% 910k | Gemini 5h █████░░░ 57% 1h43m
-        px = _draw_segment(screen, cx, cy + 1, m_label, "cyan", bold=True, max_x=max_x)
-        px = _draw_segment(screen, px, cy + 1, " | ", "grey", dim=True, max_x=max_x)
+    if cw >= 52:
+        # Clean 1-line agy-style meters:
+        # ctx ██░░░░░░ 27% 729k | Gemini 5h █░░░░░░░ 9% 49m
         px = _draw_block_meter(
             screen,
-            px,
+            cx,
             cy + 1,
             "ctx ",
             ctx_frac,
@@ -195,12 +193,10 @@ def _render_status_rows(
             _draw_segment(screen, px, cy + 1, lbl, "grey", dim=True, max_x=max_x)
         return 2
 
-    # Narrow split-pane: clean 2-row status stack.
-    px = _draw_segment(screen, cx, cy + 1, m_label[:22], "cyan", bold=True, max_x=max_x)
-    px = _draw_segment(screen, px, cy + 1, " | ", "grey", dim=True, max_x=max_x)
+    # Ultra-narrow pane: stack the two meters cleanly.
     _draw_block_meter(
         screen,
-        px,
+        cx,
         cy + 1,
         "ctx ",
         ctx_frac,
@@ -209,15 +205,14 @@ def _render_status_rows(
         bar_w=8,
         max_x=max_x,
     )
-    qx = cx
     if bucket is not None:
         q_frac = float(bucket.get("remaining_fraction", 0.0))
         q_pct = max(0, min(100, int(round(q_frac * 100))))
         reset = format_reset_countdown(str(bucket.get("reset_time", "")))
         suffix = f" {q_pct}% {reset}".rstrip()
-        qx = _draw_block_meter(
+        _draw_block_meter(
             screen,
-            qx,
+            cx,
             cy + 2,
             f"{group_name} 5h ",
             q_frac,
@@ -228,16 +223,7 @@ def _render_status_rows(
         )
     else:
         lbl = f"{group_name} 5h offline" if state.offline_mode else f"{group_name} 5h ..."
-        qx = _draw_segment(screen, qx, cy + 2, lbl, "grey", dim=True, max_x=max_x)
-    if budget is not None and qx + 12 < max_x:
-        _draw_segment(
-            screen,
-            qx,
-            cy + 2,
-            f" | GM:{budget.remaining_summary('gm')}",
-            "grey",
-            max_x=max_x,
-        )
+        _draw_segment(screen, cx, cy + 2, lbl, "grey", dim=True, max_x=max_x)
     return 3
 
 

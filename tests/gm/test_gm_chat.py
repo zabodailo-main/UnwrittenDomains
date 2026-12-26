@@ -105,7 +105,7 @@ def test_gamer_mode_blocks_god_commands_and_ai_god_ops() -> None:
 
     bar = format_session_status_bar(state, budget, model="gemini-helium-low", context_tokens=2000)
     assert "GAMER" in bar
-    assert "15.0k/1000.0k" in bar
+    assert "15k/1000k" in bar
     assert "GM:9/10" in bar
     assert "Lore:1" in bar
 
@@ -231,12 +231,18 @@ def test_colored_block_bars_model_picker_and_reasoning_view(
         show_reasoning=True,
     )
     out = scr.render_text()
-    assert "Orchestrator (Neon)" in out
+    assert "Orchestrator (Neon)" not in out  # model name hidden; checked via /model
+    assert "GM:" not in scr.row_text(1)  # no GM call counter on status bar
     assert "ctx " in out and "9%" in out
     assert "Gemini 5h " in out and "15%" in out
     assert "█" in out and "░" in out
     assert "[Think 220t]" in out
     assert "Checked visible dungeon tiles" in out
+
+    # Unlimited GM budget (cap=0) never blocks GM chat.
+    unlim = BudgetManager(caps={"gm": 0}, offline=False)
+    assert unlim.can_spend("gm") is True
+    assert unlim.divine_attention_ratio() == 1.0
 
     # Reasoning hidden when show_reasoning=False.
     scr_no_think = BufferScreen(160, 35)

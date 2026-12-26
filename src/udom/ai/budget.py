@@ -29,10 +29,18 @@ class BudgetManager:
     def remaining(self, role: str) -> int:
         if self.offline:
             return 0
-        return max(0, int(self.caps.get(role, 0)) - int(self.used.get(role, 0)))
+        cap = int(self.caps.get(role, 0))
+        if cap <= 0:
+            return 0
+        return max(0, cap - int(self.used.get(role, 0)))
 
     def can_spend(self, role: str, count: int = 1) -> bool:
-        return not self.offline and self.remaining(role) >= count
+        if self.offline:
+            return False
+        cap = int(self.caps.get(role, 0))
+        if cap <= 0:
+            return True  # Unlimited role budget.
+        return self.remaining(role) >= count
 
     def record(self, role: str, usage: dict[str, Any] | None = None, count: int = 1) -> None:
         self.used[role] = int(self.used.get(role, 0)) + count
@@ -57,17 +65,21 @@ class BudgetManager:
         return sum(max(0, int(v)) for v in self.tokens.values())
 
     def remaining_summary(self, role: str) -> str:
-        """Compact ``rem/cap`` string for ``role``."""
-        return f"{self.remaining(role)}/{int(self.caps.get(role, 0))}"
+        """Compact ``rem/cap`` string for ``role`` (or ``used`` count if unlimited)."""
+        cap = int(self.caps.get(role, 0))
+        if cap <= 0:
+            return f"{int(self.used.get(role, 0))} (unlimited)"
+        return f"{self.remaining(role)}/{cap}"
 
     def divine_attention_ratio(self) -> float:
         """Return overall fraction of remaining call budget in ``[0.0, 1.0]``."""
         if self.offline:
             return 0.0
-        total_cap = sum(max(0, v) for v in self.caps.values())
-        if total_cap <= 0:
-            return 0.0
-        total_rem = sum(self.remaining(role) for role in self.caps)
+        capped_roles = [r for r, c in self.caps.items() if int(c) > 0]
+        if not capped_roles:
+            return 1.0
+        total_cap = sum(int(self.caps[r]) for r in capped_roles)
+        total_rem = sum(self.remaining(r) for r in capped_roles)
         return max(0.0, min(1.0, total_rem / total_cap))
 
     def divine_attention_bar(self, width: int = 6) -> str:

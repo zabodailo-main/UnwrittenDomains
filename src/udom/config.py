@@ -51,7 +51,7 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "gm": {
         "model": "gemini-helium-low",
         "fallback_model": "gemini-4-hydrogen-low",
-        "cap": 600,
+        "cap": 0,  # Unlimited per-run GM chat/adjudication calls.
     },
     "flavor": {
         "model": "gemini-4-hydrogen-low",
