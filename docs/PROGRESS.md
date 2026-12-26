@@ -7,7 +7,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Milestone | Status | Tag | Notes |
 |---|---|---|---|
 | M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
-| M1 Offline roguelike | ⬜ | | |
+| M1 Offline roguelike | 🟨 | | Started 2026-12-26 |
 | M2 Rules Kernel and sandbox | ⬜ | | |
 | M3 Balance simulator | ⬜ | | |
 | M4 Genesis | ⬜ | | |
@@ -18,7 +18,23 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M9 Legacy | ⬜ | | |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M0
+## Current milestone: M1
+
+| Task | Status | Notes |
+|---|---|---|
+| M1.1 engine core | ✅ | `config`, `Rng`/`RngManager`, `EntityStore`, `scheduler`, `GameState` + Hypothesis tests |
+| M1.2 map model + FOV | ⬜ | |
+| M1.3 ops applier | ⬜ | |
+| M1.4 actions | ⬜ | |
+| M1.5 stock ruleset + contract | ⬜ | |
+| M1.6 fallback generators + validators | ⬜ | |
+| M1.7 overworld chunks | ⬜ | |
+| M1.8 monster AI | ⬜ | |
+| M1.9 UI + keymap | ⬜ | |
+| M1.10 save/load + permadeath | ⬜ | |
+| M1.11 chronicle v0 | ⬜ | |
+
+## Completed milestone: M0
 
 | Task | Status | Notes |
 |---|---|---|
