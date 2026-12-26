@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import textwrap
 import threading
 from typing import TYPE_CHECKING, Any
@@ -161,6 +162,44 @@ def build_sensory_commentary(
     return f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
 
 
+_FENCE_RE = re.compile(r"^```[a-zA-Z0-9_-]*\s*(.*?)\s*```$", re.DOTALL)
+_TEXT_KEYS = ("commentary", "gm_commentary", "reply", "text", "narration", "message")
+
+
+def sanitize_ai_prose(raw: str, *, collapse_whitespace: bool = True) -> str:
+    """Strip stray markdown code fences and unwrap accidentally nested JSON prose."""
+    text = str(raw).strip()
+    for _ in range(3):
+        m = _FENCE_RE.match(text)
+        if m is not None:
+            text = m.group(1).strip()
+            continue
+        if text.startswith("{") and text.endswith("}"):
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                break
+            if isinstance(parsed, dict):
+                extracted: str | None = None
+                for key in _TEXT_KEYS:
+                    val = parsed.get(key)
+                    if isinstance(val, str) and val.strip():
+                        extracted = val.strip()
+                        break
+                if extracted is None:
+                    for val in parsed.values():
+                        if isinstance(val, str) and val.strip():
+                            extracted = val.strip()
+                            break
+                if extracted is not None:
+                    text = extracted
+                    continue
+        break
+    if collapse_whitespace:
+        text = " ".join(text.split())
+    return text
+
+
 def render_commentary_strip(
     screen: Screen,
     state: GameState,
@@ -172,7 +211,7 @@ def render_commentary_strip(
 ) -> None:
     """Render the compact GM sensory & feelings strip inside ``rows`` lines."""
     max_w = max(12, width if width is not None else screen.width)
-    text = (getattr(state, "gm_commentary", "") or "").strip()
+    text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
     if not text:
         text = "Quiet settles around you as the world waits for your next step."
     prefix = "GM: "
@@ -250,7 +289,7 @@ class GMNarrator:
                     budget.record("flavor", resp.usage)
                     state.budget = budget.to_dict()
                 if resp.error is None and isinstance(resp.data, dict):
-                    line = str(resp.data.get("commentary", "")).strip()
+                    line = sanitize_ai_prose(str(resp.data.get("commentary", "")))
                     if line:
                         state.gm_commentary = line[:200]
             except Exception:

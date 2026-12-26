@@ -12,6 +12,7 @@ from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.ops import apply_ops
 from udom.gm.adjudicator import _call_provider
 from udom.gm.context import pack_gm_context
+from udom.gm.narrator import sanitize_ai_prose
 from udom.rules.client import RulesInterface, snapshot_entity
 
 if TYPE_CHECKING:
@@ -681,7 +682,12 @@ def send_chat_message(
     if payload is None:
         payload = _offline_reply(state, effective_msg, rules)
 
-    reply = str(payload.get("reply", "")).strip()
+    raw_reply = str(payload.get("reply", "")).strip()
+    reply = (
+        sanitize_ai_prose(raw_reply, collapse_whitespace=False)
+        if raw_reply.startswith(("```", "{"))
+        else raw_reply
+    )
     lore_added = 0
     for item in payload.get("new_lore", ()) or ():
         if isinstance(item, dict) and _record_lore(

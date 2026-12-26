@@ -6,4 +6,4 @@ World: {{world_name}} ({{tone}})
 Trigger: {{trigger}}
 Context: {{context}}
 
-Return JSON matching `gm_commentary`.
+Return JSON `{"commentary": "<plain prose>"}` where `"commentary"` contains ONLY plain narrative text (no markdown code fences, no backticks, no nested JSON).

@@ -7,7 +7,12 @@ import time
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import GameEngine, new_game, update_fov
-from udom.gm.narrator import PERIODIC_INTERVAL_TURNS, GMNarrator
+from udom.gm.narrator import (
+    PERIODIC_INTERVAL_TURNS,
+    GMNarrator,
+    render_commentary_strip,
+    sanitize_ai_prose,
+)
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 from udom.ui.views.gm_chat import compute_chat_layout, render_gm_chat
@@ -131,3 +136,26 @@ def test_game_engine_renders_commentary_strip() -> None:
     assert "GM:" in text
     assert "@" in text
     assert "HP:" in text
+
+
+def test_sanitize_ai_prose_unwraps_fenced_json_commentary() -> None:
+    corrupted = (
+        '```json { "gm_commentary": '
+        '"Frost-rimmed iron chimes softly in your hand, smelling of damp rust and wintergreen. '
+        'A prickle of wary wonder warns that the Rusted Delve is listening." } ```'
+    )
+    cleaned = sanitize_ai_prose(corrupted)
+    assert cleaned.startswith("Frost-rimmed iron chimes softly")
+    assert "```" not in cleaned
+    assert "gm_commentary" not in cleaned
+    assert "{" not in cleaned
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=61, offline_mode=True)
+    state.gm_commentary = corrupted
+    scr = BufferScreen(100, 25)
+    render_commentary_strip(scr, state, top=20, rows=2)
+    rendered = scr.render_text()
+    assert "Frost-rimmed iron chimes softly" in rendered
+    assert "```" not in rendered
+    assert "gm_commentary" not in rendered
