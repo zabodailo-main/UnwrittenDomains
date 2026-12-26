@@ -81,7 +81,7 @@ def run_genesis_wizard(screen: Screen, default_seed: int = 1) -> GenesisConfig:
         for idx, (name, desc) in enumerate(SEED_THEMES):
             ch = chr(ord("a") + idx)
             screen.put(4, 4 + idx, f"{ch}) {name:<22} — {desc}", "white")
-        screen.put(4, 4 + len(SEED_THEMES) + 1, "f) Custom free-text theme", "cyan")
+        screen.put(4, 4 + len(SEED_THEMES) + 1, "t) Type your own theme", "cyan")
         screen.put(4, 4 + len(SEED_THEMES) + 2, "r) Surprise me", "magenta")
         screen.put(2, screen.height - 2, "Select letter (ENTER for 'a'):", "cyan")
         screen.refresh()
@@ -93,7 +93,7 @@ def run_genesis_wizard(screen: Screen, default_seed: int = 1) -> GenesisConfig:
             theme = rng.choice(SEED_THEMES)[0]
             surprise = True
             break
-        if key == "f":
+        if key == "t":
             custom = _prompt_line(screen, "Custom World Theme", "Describe your world in a line:")
             if custom:
                 ok, _ = check_content_ceiling(custom)

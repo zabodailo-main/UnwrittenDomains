@@ -69,9 +69,9 @@ arc: {phase: awakening|rising|convergence|climax|epilogue, convergence_score 0..
 
 ## 5. Gods, altars and prayer
 
-- **Pantheon** (generated at genesis): 5–9 gods, each with a domain, an alignment, likes and dislikes (mapped to chronicle tags and op types), a temperament, and **law affinities**, meaning the laws the god champions.
+- **Pantheon** (generated at genesis): 5–9 gods, each with a domain, an alignment, likes and dislikes (deeds the engine records, plus world-specific phrases the GM judges), a temperament, and **law affinities**, meaning the laws the god champions.
 - **Altars:** the Director places them (target: about 1 per 3–5 locations, more often for gods relevant to the story). They are aligned to a god. Converting, desecrating and sacrificing are ADOM-style actions resolved by the rules.
-- **Piety:** engine-tracked counters per god. The rules define the deltas through the `piety` op and the likes and dislikes. There is a prayer timeout (from `define()["piety"]`).
+- **Piety:** engine-tracked counters per god. Each turn the engine compares the player's new chronicle events with the gods' likes (+3) and dislikes (-4). A god reacts at most once per 20 turns. `DEEDS` in `gods/piety.py` lists the deeds it can notice. The GM judges all other likes when the player attempts a free-text action, using the `piety` op. There is a prayer timeout (from `define()["piety"]`).
 
 **Prayer flow:**
 1. **Pray at an altar:** if piety and timeout allow, the god's reaction is generated.

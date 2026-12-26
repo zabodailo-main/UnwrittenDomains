@@ -32,6 +32,7 @@ from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.views.genesis import run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
+from udom.ui.views.story import show_story
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -319,12 +320,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         if warning:
             state.add_message(warning, "important")
         if state.backstory:
-            screen.clear()
-            screen.put(2, 1, f"=== {state.world_name} ===", "yellow", bold=True)
-            screen.put(2, 3, state.backstory[: screen.width - 4], "white")
-            screen.put(2, screen.height - 2, "Press any key to begin.", "cyan")
-            screen.refresh()
-            screen.get_key()
+            show_story(screen, state.world_name, state.backstory)
 
         keymap = Keymap(DECK_KEYMAP) if args.deck else Keymap.load()
         set_theme = getattr(screen, "set_theme", None)

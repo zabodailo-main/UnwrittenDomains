@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.skills import player_skill_rows
+from udom.gods.piety import deed_label, is_engine_deed
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.story.state import StoryState
@@ -148,6 +149,17 @@ def pack_gm_context(
         "active_threads": compact_threads,
         "recent_chronicle": recent_chronicle,
         "piety": {k: int(v) for k, v in sorted(state.piety.items())},
+        "gods": [
+            {
+                "id": g.get("id"),
+                "name": g.get("name"),
+                "likes": [deed_label(t) for t in g.get("likes", ()) if not is_engine_deed(t)],
+                "dislikes": [
+                    deed_label(t) for t in g.get("dislikes", ()) if not is_engine_deed(t)
+                ],
+            }
+            for g in state.pantheon
+        ],
         "known_terrain_ids": sorted(terrain_defs.keys()),
         "money_name": stat_name(rdef, "gold"),
         "energy_name": stat_name(rdef, "pp"),

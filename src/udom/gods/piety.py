@@ -2,12 +2,60 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
+from udom.gods.pantheon import get_god
 from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
+
+
+# Deeds the engine records as chronicle types or tags, so it can judge them itself. Any other like
+# or dislike is judged by the GM when the player attempts a free-text action.
+DEEDS: dict[str, str] = {
+    "kill": "killing",
+    "beast": "slaying beasts",
+    "person": "slaying people",
+    "machine": "destroying machines",
+    "undead": "destroying the undead",
+    "near_death": "surviving near death",
+    "discovery": "finding new places",
+    "talk": "talking with people",
+    "gm_action": "improvised actions",
+    "pray": "answered prayers",
+    "law_change": "changing the world's laws",
+    "level_up": "growing stronger",
+}
+# Other names for the same deeds, used by stock monsters, stock gods and existing saves.
+_ALIASES = {
+    "discover": "discovery",
+    "combat": "kill",
+    "survival": "near_death",
+    "humanoid": "person",
+    "construct": "machine",
+}
+REACTION_COOLDOWN_TURNS = 20
+
+
+def _deed(tag: Any) -> str:
+    tag = str(tag).lower()
+    return _ALIASES.get(tag, tag)
+
+
+def _deeds(tags: Iterable[Any]) -> set[str]:
+    return {_deed(t) for t in tags}
+
+
+def is_engine_deed(tag: Any) -> bool:
+    """Whether the engine notices this deed by itself, so the GM must not judge it too."""
+    return _deed(tag) in DEEDS
+
+
+def deed_label(tag: Any) -> str:
+    """Return the player-facing text of a like or dislike."""
+    return DEEDS.get(_deed(tag)) or str(tag).replace("_", " ")
 
 
 class PietyTracker:
@@ -19,6 +67,8 @@ class PietyTracker:
         self.max_piety = int(cfg.get("max", 100))
         self.default_cooldown = int(cfg.get("prayer_cooldown_turns", 50))
         self.last_prayer_turn: dict[str, int] = {}
+        self._last_reaction: dict[str, int] = {}
+        self._seen_events = 0
 
     def clamp(self, value: int) -> int:
         return max(self.min_piety, min(self.max_piety, int(value)))
@@ -57,18 +107,45 @@ class PietyTracker:
         else:
             self.last_prayer_turn[god_id] = int(current_turn)
 
+    def skip_past_events(self, state: GameState) -> None:
+        """Ignore everything already in the chronicle, such as events of a loaded save."""
+        self._seen_events = len(state.chronicle)
+
+    def observe_new_events(self, state: GameState) -> None:
+        """Let the gods judge the player's deeds since the last call, and tell the player."""
+        events = state.chronicle[self._seen_events :]
+        self._seen_events = len(state.chronicle)
+        player = f"e:{state.player_id}"
+        for ev in events:
+            kind = str(ev.get("type", ""))
+            # GM-written events name no actor, and a law only changes through the player's prayer.
+            if kind != "law_change" and list(ev.get("actors", ()))[:1] != [player]:
+                continue
+            tags = {t for t in (kind, *ev.get("tags", ())) if is_engine_deed(t)}
+            changes = self.observe_chronicle_tags(state, tags, cooldown=REACTION_COOLDOWN_TURNS)
+            for god_id, delta in changes.items():
+                name = (get_god(state.pantheon, god_id) or {}).get("name", god_id)
+                verb = "approves" if delta > 0 else "disapproves"
+                state.add_message(f"{name} {verb} ({delta:+d} favor).")
+
     def observe_chronicle_tags(
-        self, state: GameState, tags: list[str] | set[str]
+        self, state: GameState, tags: list[str] | set[str], *, cooldown: int = 0
     ) -> dict[str, int]:
-        """Adjust piety for every god whose ``likes`` or ``dislikes`` match ``tags``."""
-        tag_set = {str(t).lower() for t in tags}
+        """Adjust piety for every god whose ``likes`` or ``dislikes`` match ``tags``.
+
+        A god that reacted less than ``cooldown`` turns ago stays silent.
+        """
+        tag_set = _deeds(tags)
         changes: dict[str, int] = {}
         for god in state.pantheon:
             gid = str(god.get("id", ""))
             if not gid:
                 continue
-            likes = {str(t).lower() for t in god.get("likes", ())}
-            dislikes = {str(t).lower() for t in god.get("dislikes", ())}
+            last = self._last_reaction.get(gid)
+            if last is not None and state.turn - last < cooldown:
+                continue
+            likes = _deeds(god.get("likes", ()))
+            dislikes = _deeds(god.get("dislikes", ()))
             delta = 0
             if tag_set & likes:
                 delta += 3
@@ -76,6 +153,7 @@ class PietyTracker:
                 delta -= 4
             if delta:
                 self.adjust(state, gid, delta)
+                self._last_reaction[gid] = state.turn
                 changes[gid] = delta
         return changes
 

@@ -11,6 +11,7 @@ from udom.engine.fov import has_line_of_sight
 from udom.engine.level import Level
 from udom.engine.ops import apply_ops
 from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL
+from udom.gods.piety import is_engine_deed
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.story.chronicle import append_event
@@ -141,13 +142,14 @@ def handle_post_effects(
                 apply_ops(state, kill_ops, rdef)
                 danger = int(victim.stats.get("danger", 1))
                 weight = min(0.95, 0.2 + 0.08 * danger)
+                known_first = sorted(victim.tags, key=lambda t: (not is_engine_deed(t), t))
                 _record_chronicle(
                     state,
                     "kill",
                     f"{killer.name} slew {victim.name}.",
                     actors=[f"e:{killer.id}", f"tpl:{victim.template_id}"],
                     weight=weight,
-                    tags=["combat", *sorted(victim.tags)[:2]],
+                    tags=["combat", *known_first[:2]],
                 )
                 # Check level-up.
                 if "player" in killer.tags and xp_table:

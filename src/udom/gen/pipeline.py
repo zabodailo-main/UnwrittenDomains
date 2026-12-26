@@ -21,6 +21,7 @@ from udom.gen.validators.ruleset import (
     validate_generated_ruleset,
     validate_pantheon,
 )
+from udom.gods.piety import DEEDS
 from udom.rules.client import InProcessRules
 from udom.rules.content import (
     CONTENT_PARTS,
@@ -42,8 +43,8 @@ DEFAULT_PANTHEON: list[dict[str, Any]] = [
         "domain": "light",
         "alignment": "lawful_good",
         "temperament": "stern",
-        "likes": ["mercy", "heal"],
-        "dislikes": ["betray", "theft"],
+        "likes": ["undead", "mercy", "heal"],
+        "dislikes": ["person", "betray", "theft"],
         "law_affinities": ["blessed_vigor", "ember_ash"],
         "altar_glyph": "_",
         "altar_color": "yellow",
@@ -55,7 +56,7 @@ DEFAULT_PANTHEON: list[dict[str, Any]] = [
         "alignment": "chaotic_neutral",
         "temperament": "hungry",
         "likes": ["kill", "near_death"],
-        "dislikes": ["spare"],
+        "dislikes": ["talk", "spare"],
         "law_affinities": ["blood_tithe", "iron_momentum"],
         "altar_glyph": "_",
         "altar_color": "red",
@@ -67,7 +68,7 @@ DEFAULT_PANTHEON: list[dict[str, Any]] = [
         "alignment": "neutral",
         "temperament": "curious",
         "likes": ["discover", "law_change"],
-        "dislikes": ["destroy"],
+        "dislikes": ["machine", "destroy"],
         "law_affinities": ["arcane_echo"],
         "altar_glyph": "_",
         "altar_color": "cyan",
@@ -79,7 +80,7 @@ DEFAULT_PANTHEON: list[dict[str, Any]] = [
         "alignment": "neutral_evil",
         "temperament": "relentless",
         "likes": ["combat", "beast"],
-        "dislikes": ["mercy"],
+        "dislikes": ["talk", "mercy"],
         "law_affinities": ["pack_fury"],
         "altar_glyph": "_",
         "altar_color": "magenta",
@@ -97,6 +98,16 @@ DEFAULT_PANTHEON: list[dict[str, Any]] = [
         "altar_color": "white",
     },
 ]
+
+
+def _with_deeds(god: dict[str, Any]) -> dict[str, Any]:
+    """Put the deeds the engine can judge first in a generated god's likes and dislikes."""
+    out = {k: v for k, v in god.items() if k not in ("liked_deeds", "disliked_deeds")}
+    liked = [d for d in god.get("liked_deeds", ()) if d in DEEDS]
+    disliked = [d for d in god.get("disliked_deeds", ()) if d in DEEDS and d not in liked]
+    out["likes"] = list(dict.fromkeys([*liked, *god.get("likes", ())]))
+    out["dislikes"] = list(dict.fromkeys([*disliked, *god.get("dislikes", ())]))
+    return out
 
 
 @dataclass
@@ -499,6 +510,7 @@ async def run_genesis(
             "pantheon",
             world_concept_json=wc_json,
             law_ids=", ".join(law_ids),
+            deeds="\n".join(f"  - `{code}`: {text}" for code, text in DEEDS.items()),
         )
         req = AIRequest(
             role="genesis",
@@ -513,7 +525,7 @@ async def run_genesis(
         if resp.error is None and isinstance(resp.data, dict):
             ok_pan, pan_errs = validate_pantheon(resp.data)
             if ok_pan:
-                pantheon = list(resp.data["gods"])
+                pantheon = [_with_deeds(god) for god in resp.data["gods"]]
             else:
                 errors.extend(pan_errs)
         elif resp.error:

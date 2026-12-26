@@ -46,7 +46,7 @@ def test_prompts_render_placeholders() -> None:
     assert "law_schema" in rep and "invalid hook" in rep
     assert "{{" not in rep
 
-    pan = render_prompt("pantheon", world_concept_json="{}", law_ids="law_a, law_b")
+    pan = render_prompt("pantheon", world_concept_json="{}", law_ids="law_a, law_b", deeds="kill")
     assert "law_a" in pan and "{{" not in pan
 
     bs = render_prompt(

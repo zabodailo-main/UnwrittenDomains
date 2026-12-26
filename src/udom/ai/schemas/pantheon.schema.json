@@ -11,6 +11,14 @@
           "domain": {"type": "string"},
           "alignment": {"type": "string"},
           "temperament": {"type": "string"},
+          "liked_deeds": {
+            "type": "array", "minItems": 1,
+            "items": {"type": "string", "enum": ["kill", "beast", "human", "machine", "undead", "near_death", "discovery", "talk", "gm_action", "pray", "law_change", "level_up"]}
+          },
+          "disliked_deeds": {
+            "type": "array", "minItems": 1,
+            "items": {"type": "string", "enum": ["kill", "beast", "human", "machine", "undead", "near_death", "discovery", "talk", "gm_action", "pray", "law_change", "level_up"]}
+          },
           "likes": {"type": "array", "items": {"type": "string"}},
           "dislikes": {"type": "array", "items": {"type": "string"}},
           "law_affinities": {"type": "array", "items": {"type": "string"}},
@@ -19,7 +27,7 @@
         },
         "required": [
           "id", "name", "domain", "alignment", "temperament",
-          "likes", "dislikes", "law_affinities", "altar_glyph", "altar_color"
+          "liked_deeds", "disliked_deeds", "likes", "dislikes", "law_affinities", "altar_glyph", "altar_color"
         ],
         "additionalProperties": false
       }

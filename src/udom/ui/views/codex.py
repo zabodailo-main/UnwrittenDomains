@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import textwrap
+
 from udom.gods.codex import Codex
+from udom.gods.piety import deed_label
 from udom.ui.screen import Screen
 
 TABS: tuple[str, ...] = ("Laws", "Gods", "Races", "Classes")
 
 
-def _tab_lines(codex: Codex, tab_idx: int) -> list[str]:
+def _tab_lines(codex: Codex, tab_idx: int, width: int = 78) -> list[str]:
     lines: list[str] = []
     if tab_idx == 0:
         if not codex.laws:
@@ -42,10 +45,11 @@ def _tab_lines(codex: Codex, tab_idx: int) -> list[str]:
                 f"{god.get('temperament', '?')})"
             )
             lines.append(f"    Affinities: {aff}")
-            lines.append(
-                f"    Likes: {', '.join(god.get('likes', ()))}  |  "
-                f"Dislikes: {', '.join(god.get('dislikes', ()))}"
-            )
+            for label, key in (("Likes", "likes"), ("Dislikes", "dislikes")):
+                text = ", ".join(map(deed_label, god.get(key, ()))) or "none"
+                lines += textwrap.wrap(
+                    f"{label}: {text}", width, initial_indent=" " * 4, subsequent_indent=" " * 6
+                )
             lines.append("")
     elif tab_idx == 2:
         for race in codex.races:
@@ -76,7 +80,7 @@ def render_codex(screen: Screen, codex: Codex, tab_idx: int = 0, offset: int = 0
         for i, name in enumerate(TABS)
     )
     screen.put(0, 0, f"=== Codex ===  {header}"[: screen.width], "yellow", bold=True)
-    lines = _tab_lines(codex, tab_idx)
+    lines = _tab_lines(codex, tab_idx, max(20, screen.width - 2))
     max_rows = max(1, screen.height - 3)
     for row_i, text in enumerate(lines[offset : offset + max_rows]):
         color = "cyan" if text.startswith(("*", "_")) else "white"

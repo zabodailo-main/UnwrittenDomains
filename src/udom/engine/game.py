@@ -387,6 +387,7 @@ class GameEngine:
         self.saved = False
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
+        self.piety_tracker.skip_past_events(state)
         self.narrator = GMNarrator()
         self.agy_status = AgyStatusCache()
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
@@ -926,6 +927,7 @@ class GameEngine:
             self._run_world_until_player()
             if not self.state.alive:
                 break
+            self.piety_tracker.observe_new_events(self.state)
             self.render()
             try:
                 key = self.screen.get_key()

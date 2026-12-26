@@ -56,7 +56,7 @@ See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings a
 
 ### World themes
 
-Any theme works, not only fantasy: choose "Custom free-text theme" and type, for example, `1920s gangster city`. The AI then names and describes the peoples, classes, skills, items, creatures, places and gods to match. The mechanics stay the same in every world. If a part can't be written, the game keeps its stock names and says so in the log.
+Any theme works, not only fantasy: press `t` ("Type your own theme") and enter, for example, `1920s gangster city`. The AI then names and describes the peoples, classes, skills, items, creatures, places and gods to match. The mechanics stay the same in every world. If a part can't be written, the game keeps its stock names and says so in the log.
 
 ### Illustrations
 

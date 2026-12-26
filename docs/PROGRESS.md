@@ -73,7 +73,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Task | Status | Notes |
 |---|---|---|
 | M8.1 pantheon & altars | ✅ | Deterministic `altar_god_for_pos`, conversion, desecration (`src/udom/gods/pantheon.py`) |
-| M8.2 piety tracker | ✅ | Bounds/cooldown from `define()["piety"]`, likes/dislikes tags, `sacrifice_item` |
+| M8.2 piety tracker | ✅ | Bounds/cooldown from `define()["piety"]`, likes/dislikes applied each turn (D-31), `sacrifice_item` |
 | M8.3 LawPatch guardrails | ✅ | Single law, max 12 laws, no `core.py`, `great` protection, god affinity |
 | M8.4 prayer pipeline | ✅ | `law_patch.{schema.json,md}`, staging `v{N+1}`, AST+contract+manifest, offline boons |
 | M8.5 `P` altar binding | ✅ | Bound `"pray": ["P"]` in `keymap.py` and `GameEngine._run_pray` |

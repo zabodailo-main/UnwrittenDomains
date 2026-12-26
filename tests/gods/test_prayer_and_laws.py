@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from udom.engine.actions import handle_post_effects
+from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, new_game
 from udom.gen.validators.patch import MAX_ACTIVE_LAWS, validate_law_patch
+from udom.gm.context import pack_gm_context
 from udom.gods.pantheon import altar_god_for_pos, convert_altar, desecrate_altar
-from udom.gods.piety import PietyTracker
+from udom.gods.piety import REACTION_COOLDOWN_TURNS, PietyTracker
 from udom.gods.prayer import REFUSAL_MESSAGE, pray_at_altar
 from udom.rules.client import STOCK_DIR, InProcessRules, RulesClient
 from udom.rules.manifest import verify_manifest
@@ -237,3 +240,58 @@ def test_keymap_pray_binding() -> None:
     engine = GameEngine(state, rules, _FakeScreen([]), keymap=km)
     assert engine.handle_player_key("P") == 0
     assert any("altar" in m.text.lower() for m in state.messages)
+
+
+def _slay(state, rules, killer_id: int, tag: str) -> None:
+    victim = Entity(
+        id=state.entities.alloc_id(),
+        name="Foe",
+        kind="actor",
+        glyph="f",
+        color="red",
+        stats={"hp": 0, "danger": 1},
+        tags={tag, "a", "b"},
+    )
+    state.entities.add(victim)
+    handle_post_effects(state, rules, killer_id, [victim.id])
+
+
+def test_gods_judge_the_players_deeds_once_per_cooldown() -> None:
+    rules = InProcessRules()
+    gods = [
+        {"id": "hunt", "name": "Hunt", "likes": ["beast"], "dislikes": []},
+        {"id": "law", "name": "Law", "likes": ["paperwork"], "dislikes": ["person"]},
+    ]
+    state = new_game(rules, seed=5, pantheon=gods)
+    player = state.player_id
+    _slay(state, rules, player, "beast")
+    tracker = GameEngine(state, rules, _FakeScreen([])).piety_tracker
+    tracker.observe_new_events(state)
+    assert not any(state.piety.values()), "events from before loading must not count"
+
+    other = Entity(
+        id=state.entities.alloc_id(), name="Wolf", kind="actor", glyph="w", color="red"
+    )
+    state.entities.add(other)
+    _slay(state, rules, other.id, "beast")
+    tracker.observe_new_events(state)
+    assert not any(state.piety.values()), "a monster's kill is not the player's deed"
+
+    _slay(state, rules, player, "beast")
+    _slay(state, rules, player, "beast")
+    _slay(state, rules, player, "humanoid")
+    tracker.observe_new_events(state)
+    assert (state.piety["hunt"], state.piety["law"]) == (3, -4)
+    assert any("Hunt approves (+3 favor)" in str(m) for m in state.messages)
+
+    state.turn += REACTION_COOLDOWN_TURNS
+    _slay(state, rules, player, "beast")
+    tracker.observe_new_events(state)
+    assert state.piety["hunt"] == 6
+
+
+def test_gm_is_only_asked_to_judge_what_the_engine_cannot() -> None:
+    rules = InProcessRules()
+    god = {"id": "g", "name": "G", "likes": ["kill", "rad_sipping"], "dislikes": ["discover"]}
+    ctx = pack_gm_context(new_game(rules, seed=5, pantheon=[god]), rules)
+    assert ctx["gods"] == [{"id": "g", "name": "G", "likes": ["rad sipping"], "dislikes": []}]
