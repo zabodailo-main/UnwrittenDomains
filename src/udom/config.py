@@ -105,6 +105,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "mists_timeout_s": DEFAULT_MISTS_TIMEOUT_S,
         "theme": "default",
         "glyph_mode": "ascii",
+        "show_reasoning": False,
     }
     if target.is_file():
         try:
@@ -118,6 +119,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["theme"] = str(raw["theme"])
             if raw.get("glyph_mode") in ("ascii", "unicode"):
                 out["glyph_mode"] = str(raw["glyph_mode"])
+            if "show_reasoning" in raw:
+                out["show_reasoning"] = bool(raw["show_reasoning"])
             user_roles = raw.get("roles")
             if isinstance(user_roles, dict):
                 for rname, rcfg in user_roles.items():

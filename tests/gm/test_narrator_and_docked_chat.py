@@ -42,7 +42,8 @@ def test_docked_chat_shows_map_and_chat_at_80x25_and_130x35() -> None:
     assert "@" in txt_wide
     assert "Game Master" in txt_wide
     assert "HP:" in txt_wide  # left pane keeps status HUD visible on wide screens
-    assert "GM:" in txt_wide
+    assert "GM Session" in txt_wide
+    assert "[/] chat" in txt_wide
 
 
 def test_narrator_triggers_for_enemy_npc_level_and_periodic() -> None:

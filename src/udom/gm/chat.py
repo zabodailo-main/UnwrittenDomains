@@ -6,6 +6,7 @@ import json
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from udom.ai.agy_info import model_context_window, model_display_name, model_quota_group
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
@@ -183,14 +184,15 @@ def format_session_status_bar(
     *,
     model: str = "offline",
     context_tokens: int = 0,
-    context_window: int = CONTEXT_WINDOW_TOKENS,
+    context_window: int | None = None,
 ) -> str:
     """Compact ``agy``-style status bar with mode, model, context %, tokens, and lore count."""
     mode = "GOD" if state.god_mode else "GAMER"
+    win = context_window if context_window is not None else model_context_window(model)
     usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
     in_tok = int(usage.get("input_tokens", 0) or 0)
     ctx_used = in_tok if in_tok > 0 else max(0, int(context_tokens))
-    pct = min(100, int(round((ctx_used / max(1, context_window)) * 100)))
+    pct = min(100, int(round((ctx_used / max(1, win)) * 100)))
     out_tok = int(usage.get("output_tokens", 0) or 0)
     cache_tok = int(usage.get("cache_read_tokens", 0) or 0)
     gm_rem = budget.remaining_summary("gm") if budget is not None else "offline"
@@ -199,7 +201,7 @@ def format_session_status_bar(
         tok_part += f" C:{_fmt_k(cache_tok)}"
     short_model = model if len(model) <= 18 else model[:15] + "..."
     return (
-        f" {mode} | {short_model} | Ctx:{_fmt_k(ctx_used)}/{_fmt_k(context_window)} ({pct}%) "
+        f" {mode} | {short_model} | Ctx:{_fmt_k(ctx_used)}/{_fmt_k(win)} ({pct}%) "
         f"| {tok_part} | GM:{gm_rem} | Lore:{len(state.gm_lore)}"
     )
 
@@ -235,13 +237,23 @@ def _append_chat(
     text: str,
     *,
     kind: str = "chat",
+    reasoning: str = "",
+    thinking_tokens: int = 0,
 ) -> None:
     cleaned = text.strip()
     if not cleaned:
         return
-    state.gm_chat_history.append(
-        {"turn": state.turn, "role": role, "kind": kind, "text": cleaned[:1200]}
-    )
+    entry: dict[str, Any] = {
+        "turn": state.turn,
+        "role": role,
+        "kind": kind,
+        "text": cleaned[:1200],
+    }
+    if reasoning:
+        entry["reasoning"] = reasoning.strip()[:600]
+    if thinking_tokens > 0:
+        entry["thinking_tokens"] = int(thinking_tokens)
+    state.gm_chat_history.append(entry)
     if len(state.gm_chat_history) > MAX_CHAT_HISTORY:
         state.gm_chat_history = state.gm_chat_history[-MAX_CHAT_HISTORY:]
 
@@ -370,10 +382,12 @@ def handle_chat_command(
     if cmd == "/help":
         reply = (
             "GM Session Commands:\n"
-            "  /comment        - Ask GM to comment on what is currently on screen\n"
-            "  /context        - Inspect context window, tokens, and remaining budget\n"
-            "  /lore           - Show all persistent lore discovered in this world\n"
-            "  /god [on|off]   - Toggle God Mode (omniscient map + map editing)\n"
+            "  /comment              - Ask GM to comment on what is on screen\n"
+            "  /context              - Show context window, tokens, and 5h quota\n"
+            "  /model [id]           - Open model picker or switch model directly\n"
+            "  /reasoning [on|off]   - Toggle model reasoning view (alias: /think)\n"
+            "  /lore                 - Show all persistent lore discovered in this world\n"
+            "  /god [on|off]         - Toggle God Mode (omniscient map + map editing)\n"
             "God Mode only:\n"
             "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
             "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"
@@ -384,15 +398,19 @@ def handle_chat_command(
     if cmd == "/context":
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
         est = estimate_context_tokens(ctx)
+        win = model_context_window(model)
         usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
         conv = state.gm_conversation_id or "(none — starts on next live message)"
         rem = budget.remaining_summary("gm") if budget is not None else "offline"
         tot = budget.total_tokens_all() if budget is not None else 0
+        _, grp_name = model_quota_group(model)
         reply = (
-            f"Mode: {'GOD' if state.god_mode else 'GAMER'} | Model: {model}\n"
+            f"Mode: {'GOD' if state.god_mode else 'GAMER'} | "
+            f"Model: {model_display_name(model)} ({grp_name})\n"
             f"Session ID: {conv}\n"
-            f"Context est: {_fmt_k(est)} / {_fmt_k(CONTEXT_WINDOW_TOKENS)} tokens "
-            f"| Last usage: in={usage.get('input_tokens', 0)} out={usage.get('output_tokens', 0)} "
+            f"Context: {_fmt_k(max(est, int(usage.get('input_tokens', 0) or 0)))} / "
+            f"{_fmt_k(win)} tokens | Last usage: in={usage.get('input_tokens', 0)} "
+            f"out={usage.get('output_tokens', 0)} think={usage.get('thinking_tokens', 0)} "
             f"cache={usage.get('cache_read_tokens', 0)}\n"
             f"GM calls remaining: {rem} | Cumulative run tokens: {tot}\n"
             f"Lore facts: {len(state.gm_lore)} | Chat messages: {len(state.gm_chat_history)}"
@@ -613,6 +631,7 @@ def send_chat_message(
     provider: AIProvider | None = None,
     budget: BudgetManager | None = None,
     model: str = "gemini-helium-low",
+    show_reasoning: bool = False,
 ) -> dict[str, Any]:
     """Process one user turn in the Game Master session chat."""
     cleaned = user_text.strip()
@@ -633,6 +652,8 @@ def send_chat_message(
 
     payload: dict[str, Any] | None = None
     used_ai = False
+    thinking_tokens = 0
+    reasoning_text = ""
     can_call = (
         provider is not None
         and not state.offline_mode
@@ -644,12 +665,18 @@ def send_chat_message(
             f"{m.get('role', 'user').upper()}: {m.get('text', '')}"
             for m in state.gm_chat_history[-10:]
         ]
+        reasoning_hint = (
+            "Also populate `reasoning` with a concise 1-3 sentence summary of your reasoning."
+            if show_reasoning
+            else "Omit `reasoning`."
+        )
         prompt = render_prompt(
             "gm_chat",
             mode="GOD" if state.god_mode else "GAMER",
             context=json.dumps(ctx, sort_keys=True),
             history="\n".join(hist_lines) or "(start of conversation)",
             user_message=effective_msg,
+            reasoning_instruction=reasoning_hint,
         )
         req = AIRequest(
             role="gm",
@@ -671,6 +698,7 @@ def send_chat_message(
                     for k, v in resp.usage.items()
                     if isinstance(v, (int, float))
                 }
+                thinking_tokens = int(resp.usage.get("thinking_tokens", 0) or 0)
             if getattr(resp, "conversation_id", None):
                 state.gm_conversation_id = str(resp.conversation_id)
             if resp.error is None and isinstance(resp.data, dict) and resp.data.get("reply"):
@@ -688,6 +716,8 @@ def send_chat_message(
         if raw_reply.startswith(("```", "{"))
         else raw_reply
     )
+    if payload.get("reasoning"):
+        reasoning_text = sanitize_ai_prose(str(payload["reasoning"]))
     lore_added = 0
     for item in payload.get("new_lore", ()) or ():
         if isinstance(item, dict) and _record_lore(
@@ -705,7 +735,14 @@ def send_chat_message(
             notes.append("Blocked god_ops in Gamer Mode.")
 
     if reply:
-        _append_chat(state, "gm", reply, kind="chat")
+        _append_chat(
+            state,
+            "gm",
+            reply,
+            kind="chat",
+            reasoning=reasoning_text,
+            thinking_tokens=thinking_tokens,
+        )
     if lore_added:
         _append_chat(
             state,

@@ -19,7 +19,7 @@ from udom.gm.chat import (
 from udom.rules.client import InProcessRules
 from udom.ui.keymap import DECK_KEYMAP, DEFAULT_KEYMAP, Keymap
 from udom.ui.screen import BufferScreen
-from udom.ui.views.gm_chat import render_gm_chat
+from udom.ui.views.gm_chat import render_gm_chat, run_gm_chat, run_model_picker
 from udom.ui.views.map import render_map
 from udom.ui.views.status import format_status_lines
 
@@ -105,7 +105,7 @@ def test_gamer_mode_blocks_god_commands_and_ai_god_ops() -> None:
 
     bar = format_session_status_bar(state, budget, model="gemini-helium-low", context_tokens=2000)
     assert "GAMER" in bar
-    assert "15.0k/128.0k" in bar
+    assert "15.0k/1000.0k" in bar
     assert "GM:9/10" in bar
     assert "Lore:1" in bar
 
@@ -192,4 +192,90 @@ def test_gm_chat_ui_and_keymap_binding() -> None:
     text = scr.render_text()
     assert "Game Master" in text
     assert "[GAMER]" in text
-    assert "Ctx:" in text
+    assert "ctx " in text and "█" in text or "░" in text
+
+
+def test_colored_block_bars_model_picker_and_reasoning_view(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    rules = InProcessRules()
+    state = new_game(rules, seed=25, offline_mode=False)
+    state.gm_last_usage = {"input_tokens": 90_000, "thinking_tokens": 220}
+    state.gm_chat_history.append(
+        {
+            "turn": 1,
+            "role": "gm",
+            "kind": "chat",
+            "text": "The corridor smells of pine and rust.",
+            "reasoning": "Checked visible dungeon tiles and recent messages.",
+            "thinking_tokens": 220,
+        }
+    )
+    usage = {
+        "gemini-5h": {
+            "remaining_fraction": 0.15,
+            "reset_time": "2099-01-01T01:00:00Z",
+            "window": "5h",
+        }
+    }
+
+    # Wide layout renders colored ctx (green at 9%) and 5h quota (red at 15%).
+    scr = BufferScreen(160, 35)
+    render_gm_chat(
+        scr,
+        state,
+        rules,
+        model="gemini-pro-orchestrator-neon",
+        usage_buckets=usage,
+        show_reasoning=True,
+    )
+    out = scr.render_text()
+    assert "Orchestrator (Neon)" in out
+    assert "ctx " in out and "9%" in out
+    assert "Gemini 5h " in out and "15%" in out
+    assert "█" in out and "░" in out
+    assert "[Think 220t]" in out
+    assert "Checked visible dungeon tiles" in out
+
+    # Reasoning hidden when show_reasoning=False.
+    scr_no_think = BufferScreen(160, 35)
+    render_gm_chat(
+        scr_no_think,
+        state,
+        rules,
+        model="gemini-pro-orchestrator-neon",
+        usage_buckets=usage,
+        show_reasoning=False,
+    )
+    assert "[Think 220t]" not in scr_no_think.render_text()
+
+    # Interactive model picker chooses next item and returns model ID.
+    picked = run_model_picker(
+        BufferScreen(100, 25, keys=["DOWN", "ENTER"]),
+        [
+            ("gemini-4-neon-high", "Gemini Neon (High)"),
+            ("claude-sonnet-5-5-medium", "Claude Sonnet 5.5 (Medium)"),
+        ],
+        "gemini-4-neon-high",
+    )
+    assert picked == "claude-sonnet-5-5-medium"
+
+    # '/think' and '/model <id>' update settings via run_gm_chat.
+    settings: dict = {"roles": {"gm": {"model": "gemini-helium-low"}}, "show_reasoning": False}
+    keys = [
+        *list("/think on"),
+        "ENTER",
+        *list("/model claude-sonnet-5-5-medium"),
+        "ENTER",
+        "ESC",
+    ]
+    run_gm_chat(
+        BufferScreen(120, 30, keys=keys),
+        state,
+        rules,
+        model="gemini-helium-low",
+        settings=settings,
+    )
+    assert settings["show_reasoning"] is True
+    assert settings["roles"]["gm"]["model"] == "claude-sonnet-5-5-medium"

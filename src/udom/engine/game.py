@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from udom.ai.agy_info import AgyStatusCache
 from udom.config import (
     DEFAULT_FOV_RADIUS,
     OVERWORLD_CHUNK_HEIGHT,
@@ -367,6 +368,7 @@ class GameEngine:
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.narrator = GMNarrator()
+        self.agy_status = AgyStatusCache()
 
     def _flavor_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -628,6 +630,8 @@ class GameEngine:
             on_cancel=self.on_ai_cancel,
             glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
             theme=str(self.settings.get("theme", "default")),
+            settings=self.settings,
+            status_cache=self.agy_status,
         )
 
     def _run_gm_action(self) -> int:

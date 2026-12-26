@@ -19,7 +19,8 @@ Active mode: **{{mode}}**
   - `{"op": "piety", "god_id": "<id>", "delta": N}`
 
 Whenever you answer a world-lore question with newly invented details, record them concisely in `new_lore` (`topic`, `fact`) so they become persistent canon for this world.
-Keep `reply` concise, engaging, and grounded in the actual context below.
+Keep `reply` concise, engaging, grounded in the actual context below, and written in clean plain terminal text (no markdown `**bold**` or backticks).
+{{reasoning_instruction}}
 
 World & screen context:
 {{context}}
