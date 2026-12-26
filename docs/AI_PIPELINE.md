@@ -34,6 +34,7 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 | `summarize` | chronicle to story state | `gemini-4-hydrogen-low` | — | 300 calls |
 | `gm` | free-text adjudication, dialogue | `gemini-helium-low` | `gemini-4-hydrogen-low` | 600 calls |
 | `flavor` | descriptions, names, rumors | `gemini-4-hydrogen-low` | — | 600 calls |
+| `loading_art` | Animated scene for the world-creation screen | `gemini-4-neon-low` | `gemini-helium-low` | 3 calls |
 | `illustration` | GM chat pictures, up to 100 per call | `gemini-4-hydrogen-low` | `gemini-4-neon-low` | 40 calls |
 
 - Neon and Carbon availability depends on the user's plan, according to the bundled Antigravity guide. If a model call fails with an availability error, the backend switches to that role's fallback model for the rest of the session.

@@ -14,6 +14,7 @@ from typing import Any
 from udom.engine.rng import Rng
 from udom.ui.screen import Screen
 from udom.ui.views.genesis import GenesisConfig
+from udom.ui.views.loading_scene import RESERVED_ROWS, LoadingScene, draw_scene
 
 _SPINNER = "|/-\\"
 
@@ -278,6 +279,7 @@ class GenesisProgress:
     pantheon: list[dict[str, Any]] = field(default_factory=list)
     used_fallback: bool = False
     skip_requested: bool = False
+    scene: LoadingScene | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def update(
@@ -290,6 +292,7 @@ class GenesisProgress:
         world_concept: dict[str, Any] | None = None,
         pantheon: list[dict[str, Any]] | None = None,
         used_fallback: bool | None = None,
+        scene: LoadingScene | None = None,
     ) -> None:
         with self._lock:
             if stage is not None:
@@ -306,6 +309,8 @@ class GenesisProgress:
                 self.pantheon = [dict(g) for g in pantheon]
             if used_fallback is not None:
                 self.used_fallback = used_fallback
+            if scene is not None:
+                self.scene = scene
 
     def request_skip(self) -> None:
         with self._lock:
@@ -327,6 +332,7 @@ class GenesisProgress:
                 "pantheon": [dict(g) for g in self.pantheon],
                 "used_fallback": self.used_fallback,
                 "skip_requested": self.skip_requested,
+                "scene": self.scene,
             }
 
 
@@ -505,16 +511,22 @@ def render_genesis_screen(
     if screen.width > len(meta) + 4:
         screen.put(screen.width - len(meta) - 1, 0, meta, "cyan")
 
-    # Centered ASCII scene (rows 2..10).
-    for i, line in enumerate(art[:9]):
-        row_y = 2 + i
-        if row_y >= screen.height - 6:
-            break
-        start_x = max(0, (screen.width - len(line)) // 2)
-        screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
+    scene = snap["scene"]
+    if scene is not None:
+        # Timed by the clock, so key presses don't speed up the animation.
+        used = draw_scene(screen, scene, int(elapsed_s * 4), 2, screen.height - RESERVED_ROWS)
+        story_top = 3 + used
+    else:
+        # Bundled scene (rows 2..10) until the AI has drawn one for this theme.
+        for i, line in enumerate(art[:9]):
+            row_y = 2 + i
+            if row_y >= screen.height - 6:
+                break
+            start_x = max(0, (screen.width - len(line)) // 2)
+            screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
+        story_top = min(12, max(2, screen.height - 9))
 
     # Story heading & wrapped text (capped at 84 columns for comfortable reading).
-    story_top = min(12, max(2, screen.height - 9))
     wrap_w = min(max(20, screen.width - 6), 84)
     text_x = max(2, (screen.width - wrap_w) // 2)
     head_line = f"--- {heading} ({(page_idx % total_pages) + 1}/{total_pages}) ---"

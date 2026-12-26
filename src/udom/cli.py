@@ -32,6 +32,7 @@ from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.views.genesis import run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
+from udom.ui.views.loading_scene import scene_size
 from udom.ui.views.story import show_story
 
 
@@ -162,6 +163,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                             stage_num=1,
                             detail=str(payload.get("detail", "Dreaming...")),
                         )
+                    elif event == "scene_done":
+                        progress.update(scene=payload.get("scene"))
                     elif event == "concept_done":
                         progress.update(
                             world_concept=payload.get("world_concept"),
@@ -223,6 +226,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         on_progress=_on_genesis_progress,
                         should_skip=prog.is_skip_requested,
                         themed=True,
+                        scene_size=scene_size(screen),
                     ),
                     progress=progress,
                     on_skip=backend.cancel,
@@ -253,6 +257,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         world_concept=gen.world_concept,
                         pantheon=gen.pantheon,
                         used_fallback=gen.used_fallback,
+                        scene=progress.scene,
                     )
                     backstory_data = run_with_genesis_screen(
                         screen,

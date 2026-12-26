@@ -35,6 +35,7 @@ from udom.rules.content import (
 from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
 from udom.ui.views.genesis import GenesisConfig, check_content_ceiling
+from udom.ui.views.loading_scene import parse_scene
 
 DEFAULT_PANTHEON: list[dict[str, Any]] = [
     {
@@ -253,6 +254,35 @@ def _install_content(
     write_manifest(rules_dir, build_manifest(rules_dir, version=1, created_by=created_by))
 
 
+async def _generate_scene(
+    provider: AIProvider,
+    budget: BudgetManager,
+    theme: str,
+    size: tuple[int, int],
+    emit: Callable[..., None],
+) -> None:
+    """Draw the loading screen's scene. A failure only means the bundled art stays on screen."""
+    if not budget.can_spend("loading_art"):
+        return
+    width, height = size
+    req = AIRequest(
+        role="loading_art",
+        kind="loading_scene",
+        schema_id="loading_scene",
+        prompt=render_prompt(
+            "loading_scene", theme=theme, width=width, height=height, sky=height // 4
+        ),
+        context={"theme": theme},
+        max_latency_s=60.0,
+    )
+    resp = await provider.generate(req)
+    budget.record("loading_art", resp.usage)
+    if resp.error is None and check_content_ceiling(json.dumps(resp.data))[0]:
+        scene = parse_scene(resp.data, width, height)
+        if scene is not None:
+            emit("scene_done", scene=scene)
+
+
 async def run_genesis(
     provider: AIProvider,
     budget: BudgetManager,
@@ -266,11 +296,13 @@ async def run_genesis(
     on_progress: Callable[[str, dict[str, Any]], None] | None = None,
     should_skip: Callable[[], bool] | None = None,
     themed: bool = False,
+    scene_size: tuple[int, int] | None = None,
 ) -> GenesisResult:
     """Run World Concept -> Ruleset Code (+ repairs) or Layered Laws -> Pantheon.
 
     With ``themed``, a content pack that renames the stock races, items, monsters, and places
-    is generated in parallel with the laws and pantheon.
+    is generated in parallel with the laws and pantheon. With ``scene_size``, art for the loading
+    screen is drawn alongside and reported as a ``scene_done`` event.
     """
     validator = validate_fn or validate_generated_ruleset
     errors: list[str] = []
@@ -282,6 +314,12 @@ async def run_genesis(
 
     def _skipped() -> bool:
         return bool(should_skip is not None and should_skip())
+
+    scene_task: asyncio.Task[None] | None = None
+    if scene_size is not None and not _skipped():
+        scene_task = asyncio.create_task(
+            _generate_scene(provider, budget, config.theme, scene_size, _emit)
+        )
 
     # 1. World concept.
     world_concept = default_world_concept(config)
@@ -553,6 +591,8 @@ async def run_genesis(
             )
         _emit("content_done", stock_parts=stock_parts)
 
+    if scene_task is not None and not scene_task.done():
+        scene_task.cancel()
     return GenesisResult(
         world_concept=world_concept,
         rules_dir=out_dir,

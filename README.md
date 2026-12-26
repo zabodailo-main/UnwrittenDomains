@@ -65,6 +65,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - One drawing call returns a sheet of up to 100 pictures. A new world draws its first sheet in the background while you create your character: its monsters, items, gods, peoples and common places. They are saved per run, so asking for one of them shows it at once and uses no quota.
 - `/draw` alone draws the current scene. `/draw new <subject>` draws a new version.
 - `/view` shows the latest picture full screen. On small terminals, pictures open full screen by themselves.
+- The animated scene on the world-creation screen is drawn for your theme and appears after about 20 seconds. For richer art that takes about 50 seconds, set the `loading_art` model to `gemini-4-neon-medium` in `settings.json`.
 - Each run allows 40 drawing calls (`illustration` role in `settings.json`). Illustrations need live AI.
 - Colors look best on a 256-color terminal.
 

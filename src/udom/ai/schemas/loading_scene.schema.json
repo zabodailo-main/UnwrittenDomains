@@ -1,0 +1,156 @@
+{
+  "type": "object",
+  "properties": {
+    "scene": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "color": {
+      "type": "string",
+      "enum": [
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "magenta",
+        "cyan",
+        "white"
+      ]
+    },
+    "drifters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "art": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "row": {
+            "type": "integer"
+          },
+          "dir": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "speed": {
+            "type": "string",
+            "enum": [
+              "slow",
+              "fast"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "yellow",
+              "blue",
+              "magenta",
+              "cyan",
+              "white"
+            ]
+          }
+        },
+        "required": [
+          "art",
+          "row",
+          "dir",
+          "speed",
+          "color"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "shimmer": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "char": {
+            "type": "string"
+          },
+          "cycle": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "yellow",
+              "blue",
+              "magenta",
+              "cyan",
+              "white"
+            ]
+          }
+        },
+        "required": [
+          "char",
+          "cycle",
+          "color"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "particles": {
+      "type": "object",
+      "properties": {
+        "glyphs": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string",
+          "enum": [
+            "down",
+            "up",
+            "none"
+          ]
+        },
+        "amount": {
+          "type": "string",
+          "enum": [
+            "few",
+            "many"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "red",
+            "green",
+            "yellow",
+            "blue",
+            "magenta",
+            "cyan",
+            "white"
+          ]
+        }
+      },
+      "required": [
+        "glyphs",
+        "dir",
+        "amount",
+        "color"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "scene",
+    "color",
+    "drifters",
+    "shimmer",
+    "particles"
+  ],
+  "additionalProperties": false
+}

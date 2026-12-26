@@ -17,6 +17,7 @@ ROLES: tuple[str, ...] = (
     "gm",
     "flavor",
     "illustration",
+    "loading_art",
 )
 
 

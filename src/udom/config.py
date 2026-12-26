@@ -58,6 +58,11 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
         "fallback_model": None,
         "cap": 600,
     },
+    "loading_art": {
+        "model": "gemini-4-neon-low",
+        "fallback_model": "gemini-helium-low",
+        "cap": 3,
+    },
     "illustration": {
         "model": "gemini-4-hydrogen-low",
         "fallback_model": "gemini-4-neon-low",
