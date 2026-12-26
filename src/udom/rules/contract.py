@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from udom.engine.ops import validate_op_shape
 from udom.rules.api import HOOK_NAMES, Ctx, Rng, Snapshot
-from udom.rules.client import RulesInterface
+from udom.rules.client import RulesClient, RulesInterface
+from udom.rules.gate import check_ruleset_dir
 
 REQUIRED_DEFINE_KEYS = (
     "stats",
@@ -208,27 +210,30 @@ def run_contract_suite(rules: RulesInterface, fuzz_iters: int = 100) -> Contract
 
     # 5. Combat sanity vs danger-1 monster.
     life = rdef["life_stat"]
-    first_hero = rules.create_character(rdef["races"][0]["id"], rdef["classes"][0]["id"], Rng(42))
-    hero_snap = Snapshot(
-        id=1, kind="actor", name="Hero", tags=("player",), stats=first_hero["stats"]
-    )
-    d1_monsters = [m for m in rdef["monster_templates"] if m.get("danger", 1) == 1]
-    if d1_monsters:
-        mon = d1_monsters[0]
-        mon_snap = Snapshot(
-            id=2, kind="actor", name=mon["name"], tags=("hostile",), stats=mon["stats"]
+    if rdef["races"] and rdef["classes"]:
+        first_hero = rules.create_character(
+            rdef["races"][0]["id"], rdef["classes"][0]["id"], Rng(42)
         )
-        max_hit = 0.0
-        for seed in range(20):
-            out = rules.melee(Ctx(rng=Rng(seed), actor=mon_snap, target=hero_snap))
-            for op in out:
-                if op.get("op") == "damage" and op.get("target") == hero_snap.id:
-                    max_hit = max(max_hit, float(op.get("amount", 0)))
-        if max_hit >= float(hero_snap.stat(life, 1.0)):
-            failures.append(
-                f"danger-1 monster {mon['id']!r} one-shot fresh hero "
-                f"({max_hit} >= {hero_snap.stat(life)})"
+        hero_snap = Snapshot(
+            id=1, kind="actor", name="Hero", tags=("player",), stats=first_hero["stats"]
+        )
+        d1_monsters = [m for m in rdef["monster_templates"] if m.get("danger", 1) == 1]
+        if d1_monsters:
+            mon = d1_monsters[0]
+            mon_snap = Snapshot(
+                id=2, kind="actor", name=mon["name"], tags=("hostile",), stats=mon["stats"]
             )
+            max_hit = 0.0
+            for seed in range(20):
+                out = rules.melee(Ctx(rng=Rng(seed), actor=mon_snap, target=hero_snap))
+                for op in out:
+                    if op.get("op") == "damage" and op.get("target") == hero_snap.id:
+                        max_hit = max(max_hit, float(op.get("amount", 0)))
+            if max_hit >= float(hero_snap.stat(life, 1.0)):
+                failures.append(
+                    f"danger-1 monster {mon['id']!r} one-shot fresh hero "
+                    f"({max_hit} >= {hero_snap.stat(life)})"
+                )
 
     # 6. Fuzzing core functions.
     fuzz_rng = Rng(2026)
@@ -278,3 +283,17 @@ def run_contract_suite(rules: RulesInterface, fuzz_iters: int = 100) -> Contract
             break
 
     return ContractReport(failures)
+
+
+def run_contract_on_dir(
+    rules_dir: Path,
+    *,
+    fuzz_iters: int = 100,
+) -> ContractReport:
+    """Validate ``rules_dir`` through the AST gate and contract suite inside ``bwrap``."""
+    target = Path(rules_dir)
+    gate = check_ruleset_dir(target)
+    if not gate.ok:
+        return ContractReport([f"AST gate: {v.format()}" for v in gate.violations])
+    with RulesClient(target, skip_gate=True) as client:
+        return run_contract_suite(client, fuzz_iters=fuzz_iters)
