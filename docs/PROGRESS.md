@@ -6,7 +6,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 
 | Milestone | Status | Tag | Notes |
 |---|---|---|---|
-| M0 Skeleton and spikes | 🟨 | | Planning docs committed 2026-12-26 |
+| M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
 | M1 Offline roguelike | ⬜ | | |
 | M2 Rules Kernel and sandbox | ⬜ | | |
 | M3 Balance simulator | ⬜ | | |
@@ -28,7 +28,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M0.4 AIProvider + ReplayBackend | ✅ | 6 unit tests green offline (`tests/ai/test_replay_backend.py`) |
 | M0.5 spike: agy print mode | ✅ | 25/25 schema-valid; p50 3.9–7.2 s; `--settings` deny blocks tools; report in `docs/spikes/agy.md` |
 | M0.6 spike: bwrap | ✅ | Unprivileged on SteamOS works; startup 62.6 ms; IPC p50 0.045 ms / p99 0.177 ms; report in `docs/spikes/sandbox.md` |
-| M0.7 docs + PROGRESS | 🟨 | Planning docs in place |
+| M0.7 docs + PROGRESS | ✅ | `docs/demos/M0.md`, `PROGRESS.md` measurements updated, tagged `m0-done` |
 
 ## Measurements
 
