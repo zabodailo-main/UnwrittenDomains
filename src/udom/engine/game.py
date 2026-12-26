@@ -32,12 +32,14 @@ from udom.engine.level import (
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
+from udom.gods.codex import Codex
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.story.chronicle import append_event
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
 from udom.ui.views.chronicle import render_chronicle
+from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
 from udom.ui.views.inventory import render_inventory
 from udom.ui.views.log import render_message_bar
@@ -94,6 +96,12 @@ class GameState:
     near_death_warned: bool = False
     budget: dict[str, Any] = field(default_factory=dict)
     offline_mode: bool = True
+    world_concept: dict[str, Any] = field(default_factory=dict)
+    pantheon: list[dict[str, Any]] = field(default_factory=list)
+    story_threads: list[dict[str, Any]] = field(default_factory=list)
+    backstory: str = ""
+    codex_history: list[dict[str, Any]] = field(default_factory=list)
+    rules_dir: str | None = None
 
     def add_message(self, text: str, importance: str = "normal") -> None:
         """Append a message to the log and unread queue."""
@@ -122,6 +130,12 @@ def new_game(
     class_id: str = "fighter",
     player_name: str = "Wanderer",
     run_id: str | None = None,
+    world_concept: dict[str, Any] | None = None,
+    pantheon: list[dict[str, Any]] | None = None,
+    backstory_data: dict[str, Any] | None = None,
+    offline_mode: bool = True,
+    budget: dict[str, Any] | None = None,
+    rules_dir: str | None = None,
 ) -> GameState:
     """Create a fresh run starting on overworld chunk ``(0, 0)``."""
     rdef = rules.define()
@@ -129,6 +143,22 @@ def new_game(
     rng_mgr = RngManager(seed)
     store = EntityStore()
     ch = rules.create_character(race_id, class_id, ApiRng(derive_seed(seed, "char")))
+    wc = dict(world_concept or {})
+    wname = str(wc.get("name") or "The Old Law")
+    bs = dict(backstory_data or {})
+    threads: list[dict[str, Any]] = []
+    for idx, ts in enumerate(bs.get("thread_seeds", ())):
+        threads.append(
+            {
+                "id": str(ts.get("id", f"seed_{idx + 1}")),
+                "title": str(ts.get("title", "Unwritten Thread")),
+                "status": "seeded",
+                "tension": 0.25,
+                "involved": [],
+                "hooks": [str(ts.get("hook", ""))],
+                "last_touched_turn": 0,
+            }
+        )
     state = GameState(
         run_id=rid,
         seed=seed,
@@ -137,7 +167,14 @@ def new_game(
         rng=rng_mgr,
         player_race=race_id,
         player_class=class_id,
-        world_name="The Old Law",
+        world_name=wname,
+        world_concept=wc,
+        pantheon=list(pantheon or ()),
+        story_threads=threads,
+        backstory=str(bs.get("backstory", "")),
+        offline_mode=offline_mode,
+        budget=dict(budget or {}),
+        rules_dir=rules_dir,
     )
     chunk = ensure_overworld_chunk(state, 0, 0, rdef)
     state.current_level_id = chunk.id
@@ -221,6 +258,7 @@ def render_help(screen: Screen) -> None:
         "  <                      : ascend stairs / leave location",
         "  ; / x                  : look mode",
         "  C                      : view Chronicle",
+        "  K                      : view Codex (laws, gods, races, classes)",
         "  S                      : save and quit",
         "  Q                      : quit without saving",
         "  ?                      : this help screen",
@@ -356,6 +394,28 @@ class GameEngine:
                 if level.in_bounds(nx, ny):
                     cx, cy = nx, ny
 
+    def _run_codex(self) -> None:
+        codex = Codex.from_game(
+            self.rules.define(),
+            self.rules.laws_metadata(),
+            self.state.pantheon,
+            self.state.codex_history,
+        )
+        tab = 0
+        offset = 0
+        while True:
+            render_codex(self.screen, codex, tab_idx=tab, offset=offset)
+            key = self.screen.get_key()
+            if key in ("ESC", "q", "K"):
+                return
+            if key in ("1", "2", "3", "4"):
+                tab = int(key) - 1
+                offset = 0
+            elif key in ("j", "DOWN"):
+                offset += 1
+            elif key in ("k", "UP") and offset > 0:
+                offset -= 1
+
     def _run_chronicle(self) -> None:
         offset = 0
         while True:
@@ -472,6 +532,9 @@ class GameEngine:
             return 0
         if action == "chronicle":
             self._run_chronicle()
+            return 0
+        if action == "codex":
+            self._run_codex()
             return 0
         if action == "help":
             render_help(self.screen)

@@ -52,6 +52,12 @@ def serialize_state(state: GameState) -> dict[str, Any]:
         "near_death_warned": state.near_death_warned,
         "budget": dict(state.budget),
         "offline_mode": state.offline_mode,
+        "world_concept": dict(state.world_concept),
+        "pantheon": list(state.pantheon),
+        "story_threads": list(state.story_threads),
+        "backstory": state.backstory,
+        "codex_history": list(state.codex_history),
+        "rules_dir": state.rules_dir,
     }
 
 
@@ -85,6 +91,12 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         near_death_warned=bool(data.get("near_death_warned", False)),
         budget=dict(data.get("budget", {})),
         offline_mode=bool(data.get("offline_mode", True)),
+        world_concept=dict(data.get("world_concept", {})),
+        pantheon=list(data.get("pantheon", ())),
+        story_threads=list(data.get("story_threads", ())),
+        backstory=str(data.get("backstory", "")),
+        codex_history=list(data.get("codex_history", ())),
+        rules_dir=data.get("rules_dir"),
     )
 
 

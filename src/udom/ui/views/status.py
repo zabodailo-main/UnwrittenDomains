@@ -56,5 +56,5 @@ def render_status(screen: Screen, state: GameState, rules_def: dict[str, Any]) -
     y0 = max(0, screen.height - 3)
     screen.put(0, y0, stat_line[: screen.width], "white", bold=True)
     screen.put(0, y0 + 1, meta_line[: screen.width], "cyan")
-    hint = "[hjkl/arrows] move  [i] inv  [z] ability  [;/x] look  [C] chronicle  [?] help  [S] save"
+    hint = "[hjkl] move  [i] inv  [z] ability  [;] look  [K] codex  [C] chron  [?] help  [S] save"
     screen.put(0, y0 + 2, hint[: screen.width], "grey", dim=True)

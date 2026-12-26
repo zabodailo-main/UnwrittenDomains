@@ -28,6 +28,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "ascend": ["<"],
     "look": [";", "x"],
     "chronicle": ["C"],
+    "codex": ["K"],
     "help": ["?"],
     "save_quit": ["S"],
     "quit": ["Q"],
