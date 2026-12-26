@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import textwrap
 import threading
 import time
@@ -337,6 +338,46 @@ def select_ascii_art(theme: str) -> tuple[str, list[list[str]]]:
     return _ART_SCENES["default"]
 
 
+def _split_into_slides(
+    heading: str,
+    text: str,
+    max_chars: int = 240,
+) -> list[tuple[str, str]]:
+    """Split prose on sentence boundaries into readable slides of <= ``max_chars``."""
+    cleaned = " ".join(text.strip().split())
+    if not cleaned:
+        return []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if s.strip()]
+    chunks: list[str] = []
+    cur = ""
+    for sent in sentences:
+        if not cur:
+            cur = sent
+        elif len(cur) + 1 + len(sent) <= max_chars:
+            cur = f"{cur} {sent}"
+        else:
+            chunks.append(cur)
+            cur = sent
+    if cur:
+        chunks.append(cur)
+    if len(chunks) <= 1:
+        return [(heading, chunks[0])]
+    total = len(chunks)
+    return [(f"{heading} ({i + 1}/{total})", chunk) for i, chunk in enumerate(chunks)]
+
+
+def compute_read_time_s(
+    text: str,
+    *,
+    base_s: float = 5.0,
+    wpm: float = 140.0,
+) -> float:
+    """Return a comfortable auto-advance reading duration clamped to ``[10.0, 28.0]`` s."""
+    words = len(text.split())
+    wps = max(0.5, wpm / 60.0)
+    return max(10.0, min(28.0, base_s + (words / wps)))
+
+
 def build_genesis_story(
     config: GenesisConfig,
     progress: GenesisProgress | None = None,
@@ -386,13 +427,16 @@ def build_genesis_story(
 
     if isinstance(wc, dict) and wc.get("premise"):
         wname = str(wc.get("name") or config.theme)
-        premise = str(wc.get("premise", ""))
-        cosmo = str(wc.get("cosmology", ""))
-        pages.append((f"World Revealed: {wname}", f"{premise} {cosmo}".strip()))
+        premise = str(wc.get("premise", "")).strip()
+        cosmo = str(wc.get("cosmology", "")).strip()
+        if premise:
+            pages.extend(_split_into_slides(f"World Revealed: {wname}", premise, max_chars=240))
+        if cosmo:
+            pages.extend(_split_into_slides("How This World Works", cosmo, max_chars=240))
         conflicts = wc.get("seed_conflicts")
         if isinstance(conflicts, list) and conflicts:
             summary = " ".join(f"({i + 1}) {c}" for i, c in enumerate(conflicts[:3]))
-            pages.append(("Whispered Conflicts", summary))
+            pages.extend(_split_into_slides("Whispered Conflicts", summary, max_chars=240))
 
     pages.append(
         (
@@ -439,6 +483,8 @@ def render_genesis_screen(
     elapsed_s: float,
     frame_idx: int = 0,
     page_idx: int = 0,
+    *,
+    manual_mode: bool = False,
 ) -> int:
     """Draw the animated ASCII illustration, evolving story prose, and stage status."""
     snap = progress.snapshot()
@@ -466,14 +512,15 @@ def render_genesis_screen(
         start_x = max(0, (screen.width - len(line)) // 2)
         screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
 
-    # Story heading & wrapped text.
+    # Story heading & wrapped text (capped at 84 columns for comfortable reading).
     story_top = min(12, max(2, screen.height - 9))
+    wrap_w = min(max(20, screen.width - 6), 84)
+    text_x = max(2, (screen.width - wrap_w) // 2)
     head_line = f"--- {heading} ({(page_idx % total_pages) + 1}/{total_pages}) ---"
-    screen.put(2, story_top, head_line[: screen.width - 4], "yellow", bold=True)
-    wrap_w = max(20, screen.width - 6)
+    screen.put(text_x, story_top, head_line[: screen.width - text_x - 1], "yellow", bold=True)
     max_lines = max(1, (screen.height - 3) - (story_top + 1))
     for idx, line in enumerate(textwrap.wrap(body, width=wrap_w)[:max_lines]):
-        screen.put(3, story_top + 1 + idx, line, "white")
+        screen.put(text_x, story_top + 1 + idx, line, "white")
 
     # Status bar + footer.
     spin = _SPINNER[frame_idx % len(_SPINNER)]
@@ -487,7 +534,8 @@ def render_genesis_screen(
         f"({mins:02d}:{secs:02d})  {snap['detail']}"
     )
     screen.put(0, screen.height - 2, status[: screen.width], "green" if wc else "yellow")
-    footer = "[SPACE/n] next verse  [p] prev  [s] skip to The Old Law"
+    mode_tag = " (manual)" if manual_mode else ""
+    footer = f"[<-/->] turn page  [SPACE] next  [s] skip to The Old Law{mode_tag}"
     screen.put(0, screen.height - 1, footer[: screen.width], "cyan")
     screen.refresh()
     return total_pages
@@ -501,7 +549,7 @@ def run_with_genesis_screen[T](
     progress: GenesisProgress | None = None,
     on_skip: Callable[[], None] | None = None,
     tick_s: float = 0.25,
-    auto_advance_s: float = 6.0,
+    auto_advance_s: float | None = None,
 ) -> T:
     """Run ``coro_factory(progress)`` in a background thread while animating the screen."""
     prog = progress or GenesisProgress()
@@ -526,6 +574,7 @@ def run_with_genesis_screen[T](
     last_advance = t0
     frame_idx = 0
     page_idx = 0
+    manual_mode = False
     saw_concept = bool(prog.snapshot().get("world_concept"))
 
     try:
@@ -535,9 +584,11 @@ def run_with_genesis_screen[T](
             snap = prog.snapshot()
             if not saw_concept and snap.get("world_concept"):
                 saw_concept = True
-                page_idx = 0  # Jump immediately to the freshly revealed AI world page.
-                last_advance = now
+                if not manual_mode:
+                    page_idx = 0  # Jump to newly revealed AI world page unless reader took over.
+                    last_advance = now
 
+            pages = build_genesis_story(config, prog)
             total_pages = render_genesis_screen(
                 screen,
                 config,
@@ -545,6 +596,7 @@ def run_with_genesis_screen[T](
                 elapsed,
                 frame_idx=frame_idx,
                 page_idx=page_idx,
+                manual_mode=manual_mode,
             )
             frame_idx += 1
 
@@ -556,15 +608,24 @@ def run_with_genesis_screen[T](
 
             if key in (" ", "n", "RIGHT"):
                 page_idx = (page_idx + 1) % total_pages
+                manual_mode = True
                 last_advance = now
             elif key in ("p", "LEFT"):
                 page_idx = (page_idx - 1) % total_pages
+                manual_mode = True
                 last_advance = now
             elif key in ("s", "ESC"):
                 _trigger_skip()
-            elif auto_advance_s > 0 and (now - last_advance) >= auto_advance_s:
-                page_idx = (page_idx + 1) % total_pages
-                last_advance = now
+            elif not manual_mode:
+                current_body = pages[page_idx % total_pages][1] if pages else ""
+                dwell = (
+                    auto_advance_s
+                    if auto_advance_s is not None and auto_advance_s > 0
+                    else compute_read_time_s(current_body)
+                )
+                if (now - last_advance) >= dwell:
+                    page_idx = (page_idx + 1) % total_pages
+                    last_advance = now
     except KeyboardInterrupt:
         _trigger_skip()
         thread.join(timeout=1.0)

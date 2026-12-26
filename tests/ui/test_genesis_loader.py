@@ -15,6 +15,7 @@ from udom.ui.views.genesis import SEED_THEMES, GenesisConfig
 from udom.ui.views.genesis_loader import (
     GenesisProgress,
     build_genesis_story,
+    compute_read_time_s,
     render_genesis_screen,
     run_with_genesis_screen,
     select_ascii_art,
@@ -63,8 +64,9 @@ def test_build_genesis_story_reflects_config_and_live_progress() -> None:
         pantheon=[{"id": "solen", "name": "Solen", "domain": "tide"}],
     )
     live_pages = build_genesis_story(cfg, prog)
-    assert len(live_pages) == 7
+    assert len(live_pages) == 8
     assert "World Revealed: Salt & Spire" in live_pages[0][0]
+    assert "How This World Works" in live_pages[1][0]
     assert "Solen (tide)" in live_pages[-1][1]
 
 
@@ -78,7 +80,56 @@ def test_render_genesis_screen_fits_80x25() -> None:
     assert "Clockwork Theocracy" in text
     assert "[heroic · short]" in text
     assert "01:05" in text
+    assert "<-/->" in scr.row_text(24)
     assert "skip to The Old Law" in scr.row_text(24)
+
+
+def test_long_world_concept_splits_into_short_readable_slides() -> None:
+    premise = (
+        "Once every century, the dead of the Frostbell Ossuary toll their glacier-chime to "
+        "auction off memories for another hundred years of crisp preservation. "
+        "This winter, the klutzy Master Bellringer dropped the glowing Sun-Clapper into the "
+        "deepest catacombs, waking the necropolis in lopsided melting patches while clerks "
+        "scramble to audit overdue eternity permits. "
+        "You tumbled through a frost-cracked skylight to claim the Sun-Clapper before the "
+        "thawed aristocracy mounts you in a snowglobe."
+    )
+    cosmology = (
+        "Death never sticks here: when a mortal expires, their soul freezes into a chiming "
+        "rime-crystal lodged in the ribcage. "
+        "Warmth softens both frost and sanity, turning dignified revenants giddy before "
+        "melting them into whispering puddles. "
+        "Magic is woven by striking tuned icicles and invoking notarized epitaphs, always "
+        "demanding a thermal bargain."
+    )
+    prog = GenesisProgress(
+        stage="ruleset",
+        world_concept={
+            "name": "The Frostbell Ossuary",
+            "premise": premise,
+            "cosmology": cosmology,
+            "seed_conflicts": ["Clerks vs Thaw", "Curators vs Bells", "Warmth vs Preservation"],
+        },
+    )
+    cfg = GenesisConfig(theme="Frozen Necropolis", tone="whimsical", run_length="standard", seed=1)
+    pages = build_genesis_story(cfg, prog)
+    headings = [h for h, _ in pages]
+    assert any(h.startswith("World Revealed: The Frostbell Ossuary") for h in headings)
+    assert any(h.startswith("How This World Works") for h in headings)
+    # Every world-concept slide stays short and digestible.
+    for h, body in pages:
+        if h.startswith(("World Revealed", "How This World Works")):
+            assert len(body) <= 320
+    assert compute_read_time_s("Short.") == 10.0
+    assert compute_read_time_s("word " * 200) == 28.0
+    assert 10.0 < compute_read_time_s(" ".join(["word"] * 25)) < 28.0
+
+    # Wide terminal caps story prose width at 84 columns.
+    wide = BufferScreen(160, 25)
+    render_genesis_screen(wide, cfg, prog, elapsed_s=5.0, page_idx=0, manual_mode=True)
+    assert "(manual)" in wide.row_text(24)
+    for y in range(13, 21):
+        assert len(wide.row_text(y).strip()) <= 84
 
 
 def test_run_with_genesis_screen_animates_pages_and_skip() -> None:

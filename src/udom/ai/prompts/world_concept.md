@@ -7,8 +7,8 @@ World seed: {{seed}}
 
 Return JSON matching the `world_concept` schema with:
 - `name`: evocative world name (2-4 words)
-- `premise`: 2-3 sentence hook describing why this world matters right now
+- `premise`: 2 concise sentences (<= 45 words) describing why this world matters right now
 - `tone`: echoed tone descriptor
-- `cosmology`: how magic, gods, and death function here
-- `seed_conflicts`: exactly 3 concrete tensions
+- `cosmology`: 2 concise sentences (<= 45 words) explaining how magic, gods, and death work here
+- `seed_conflicts`: exactly 3 short concrete tensions (<= 14 words each)
 - `aesthetic`: color palette names (from curses colors: red, green, yellow, blue, magenta, cyan, white, grey) and a concise visual motif.
