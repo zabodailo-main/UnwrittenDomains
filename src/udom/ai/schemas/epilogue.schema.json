@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {"type": "string"},
+    "epilogue": {"type": "string"},
+    "legend_summary": {"type": "string"}
+  },
+  "required": ["title", "epilogue", "legend_summary"],
+  "additionalProperties": false
+}
