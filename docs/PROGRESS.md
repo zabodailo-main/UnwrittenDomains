@@ -7,7 +7,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Milestone | Status | Tag | Notes |
 |---|---|---|---|
 | M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
-| M1 Offline roguelike | 🟨 | | Started 2026-12-26 |
+| M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
 | M2 Rules Kernel and sandbox | ⬜ | | |
 | M3 Balance simulator | ⬜ | | |
 | M4 Genesis | ⬜ | | |
