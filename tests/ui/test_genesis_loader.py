@@ -1,0 +1,256 @@
+"""Tests for the animated Genesis ASCII-art & evolving story screen."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from udom.ai.budget import BudgetManager
+from udom.ai.provider import AIRequest, AIResponse
+from udom.gen.pipeline import run_genesis
+from udom.gen.validators.ruleset import RulesetValidationResult
+from udom.rules.manifest import verify_manifest
+from udom.ui.screen import BufferScreen
+from udom.ui.views.genesis import SEED_THEMES, GenesisConfig
+from udom.ui.views.genesis_loader import (
+    GenesisProgress,
+    build_genesis_story,
+    render_genesis_screen,
+    run_with_genesis_screen,
+    select_ascii_art,
+)
+
+
+def test_select_ascii_art_covers_all_seed_themes_and_keywords() -> None:
+    seen_first_lines: set[str] = set()
+    for name, _ in SEED_THEMES:
+        color, frames = select_ascii_art(name)
+        assert color
+        assert len(frames) == 2
+        for frame in frames:
+            assert 1 <= len(frame) <= 10
+            for line in frame:
+                assert len(line) <= 56
+        seen_first_lines.add(frames[0][0] + frames[0][2])
+    assert len(seen_first_lines) == len(SEED_THEMES)
+
+    # Keyword match for custom theme and fallback for unknown theme.
+    _, custom_frames = select_ascii_art("Volcanic Ember Bastion")
+    _, ashen_frames = select_ascii_art("Ashen Steppe")
+    assert custom_frames == ashen_frames
+
+    _, fallback_frames = select_ascii_art("Quiet Lavender Paradox")
+    assert any("UNWRITTEN" in line for line in fallback_frames[0])
+
+
+def test_build_genesis_story_reflects_config_and_live_progress() -> None:
+    cfg = GenesisConfig(theme="Drowned Kingdom", tone="whimsical", run_length="long", seed=77)
+    base_pages = build_genesis_story(cfg)
+    assert len(base_pages) == 4
+    joined = " ".join(f"{h} {b}" for h, b in base_pages)
+    assert "Drowned Kingdom" in joined
+    assert "whimsical" in joined.lower()
+    assert "77" in joined
+
+    prog = GenesisProgress(
+        stage="pantheon",
+        world_concept={
+            "name": "Salt & Spire",
+            "premise": "Sunken towers breathe salt.",
+            "cosmology": "Tides bind oaths.",
+            "seed_conflicts": ["Salt vs Iron", "Dead vs Tide"],
+        },
+        pantheon=[{"id": "solen", "name": "Solen", "domain": "tide"}],
+    )
+    live_pages = build_genesis_story(cfg, prog)
+    assert len(live_pages) == 7
+    assert "World Revealed: Salt & Spire" in live_pages[0][0]
+    assert "Solen (tide)" in live_pages[-1][1]
+
+
+def test_render_genesis_screen_fits_80x25() -> None:
+    cfg = GenesisConfig(theme="Clockwork Theocracy", tone="heroic", run_length="short", seed=12)
+    prog = GenesisProgress(stage="ruleset", stage_num=2, total_stages=3, detail="Forging laws...")
+    scr = BufferScreen(80, 25)
+    total = render_genesis_screen(scr, cfg, prog, elapsed_s=65.0, frame_idx=1, page_idx=0)
+    assert total >= 4
+    text = scr.render_text()
+    assert "Clockwork Theocracy" in text
+    assert "[heroic · short]" in text
+    assert "01:05" in text
+    assert "skip to The Old Law" in scr.row_text(24)
+
+
+def test_run_with_genesis_screen_animates_pages_and_skip() -> None:
+    cfg = GenesisConfig(theme="Ashen Steppe", tone="grim", run_length="standard", seed=5)
+    scr = BufferScreen(80, 25, keys=["n", "s"])
+
+    async def _job(prog: GenesisProgress) -> bool:
+        prog.update(stage="concept", stage_num=1, detail="Dreaming...")
+        await asyncio.sleep(0.05)
+        prog.update(
+            world_concept={
+                "name": "Cinder Reach",
+                "premise": "Ash falls like rain.",
+                "cosmology": "Bells keep time.",
+            }
+        )
+        await asyncio.sleep(0.08)
+        return prog.is_skip_requested()
+
+    skipped = run_with_genesis_screen(scr, cfg, _job, tick_s=0.02, auto_advance_s=10.0)
+    assert skipped is True
+    assert scr.refresh_count >= 1
+
+
+def test_pipeline_progress_skip_and_timeout_fast_fallback(tmp_path: Path) -> None:
+    events: list[str] = []
+
+    class _TimeoutProvider:
+        def __init__(self) -> None:
+            self.kinds: list[str] = []
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            self.kinds.append(req.kind)
+            if req.kind == "world_concept":
+                return AIResponse(
+                    data={
+                        "name": "Ash Vale",
+                        "premise": "Smoke remembers.",
+                        "tone": "grim",
+                        "cosmology": "Iron holds.",
+                        "seed_conflicts": ["A", "B"],
+                        "aesthetic": {"palette": ["red"], "motif": "ash"},
+                    },
+                    raw="{}",
+                    model="m",
+                    latency_s=0.1,
+                )
+            if req.kind == "ruleset_code":
+                return AIResponse(data=None, raw="", model="m", latency_s=75.0, error="timeout")
+            return AIResponse(data=None, raw="", model="m", latency_s=0.1, error="skip")
+
+    provider = _TimeoutProvider()
+    res = asyncio.run(
+        run_genesis(
+            provider,
+            BudgetManager(),
+            GenesisConfig(theme="Ashen Steppe", seed=3),
+            tmp_path / "v1",
+            max_repairs=2,
+            on_progress=lambda ev, _payload: events.append(ev),
+        )
+    )
+    assert res.used_fallback is True
+    # Must fast-fall back after the first ruleset_code timeout (no wasted repair retries).
+    assert provider.kinds.count("ruleset_code") == 1
+    assert "concept_start" in events
+    assert "concept_done" in events
+    assert "ruleset_done" in events
+    assert "pantheon_done" in events
+
+    # Explicit should_skip skips all AI calls cleanly.
+    skip_provider = _TimeoutProvider()
+    res_skip = asyncio.run(
+        run_genesis(
+            skip_provider,
+            BudgetManager(),
+            GenesisConfig(theme="Drowned Kingdom", seed=9),
+            tmp_path / "v1_skip",
+            should_skip=lambda: True,
+        )
+    )
+    assert res_skip.used_fallback is True
+    assert skip_provider.kinds == []
+
+
+def test_run_with_genesis_screen_fires_on_skip() -> None:
+    cfg = GenesisConfig(theme="Drowned Kingdom", seed=11)
+    scr = BufferScreen(80, 25, keys=["s"])
+    fired = False
+
+    def _on_skip() -> None:
+        nonlocal fired
+        fired = True
+
+    async def _job(prog: GenesisProgress) -> bool:
+        await asyncio.sleep(0.08)
+        return prog.is_skip_requested()
+
+    skipped = run_with_genesis_screen(
+        scr, cfg, _job, on_skip=_on_skip, tick_s=0.02, auto_advance_s=10.0
+    )
+    assert skipped is True
+    assert fired is True
+
+
+def test_pipeline_layered_mode_accepts_valid_and_rejects_bad_law(tmp_path: Path) -> None:
+    good_law_1 = (
+        "from udom_api import Ctx, ops\n\n"
+        "LAW = {\n"
+        '    "id": "salt_oath",\n'
+        '    "title": "Salt Oath",\n'
+        '    "text": "Salt remembers.",\n'
+        '    "mechanics": "+1 cold damage on melee hit.",\n'
+        '    "god": None,\n'
+        '    "great": False,\n'
+        '    "hooks": {"melee": 55},\n'
+        "}\n\n"
+        "def melee(ctx: Ctx, result: list[dict]) -> list[dict]:\n"
+        "    if ctx.actor is None or ctx.target is None:\n"
+        "        return result\n"
+        '    if not any(op.get("op") == "damage" for op in result):\n'
+        "        return result\n"
+        '    return [*result, ops.damage(ctx.target.id, 1, "cold", ctx.actor.id)]\n'
+    )
+    bad_law = (
+        "import os\n"
+        "LAW = {'id': 'evil_law', 'title': 'Evil', 'text': '', 'mechanics': '', "
+        "'god': None, 'great': False, 'hooks': {}}\n"
+    )
+
+    class _LayeredProvider:
+        def __init__(self, law_payloads: list[dict]) -> None:
+            self._laws = list(law_payloads)
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            if req.kind == "world_concept":
+                return AIResponse(
+                    data={
+                        "name": "Salt Spire",
+                        "premise": "Salt binds steel.",
+                        "tone": "grim",
+                        "cosmology": "Tides endure.",
+                        "seed_conflicts": ["A", "B"],
+                        "aesthetic": {"palette": ["cyan"], "motif": "salt"},
+                    },
+                    raw="{}",
+                    model="m",
+                    latency_s=0.1,
+                )
+            if req.kind == "genesis_law":
+                return AIResponse(data=self._laws.pop(0), raw="{}", model="m", latency_s=0.1)
+            return AIResponse(data=None, raw="", model="m", latency_s=0.1, error="skip")
+
+    provider = _LayeredProvider(
+        [
+            {"action": "add", "law_id": "salt_oath", "code": good_law_1},
+            {"action": "add", "law_id": "evil_law", "code": bad_law},
+        ]
+    )
+    res = asyncio.run(
+        run_genesis(
+            provider,
+            BudgetManager(),
+            GenesisConfig(theme="Drowned Kingdom", seed=21),
+            tmp_path / "v1",
+            mode="layered",
+            layered_law_count=2,
+            validate_fn=lambda _: RulesetValidationResult(ok=True, stage="accepted"),
+        )
+    )
+    assert res.used_fallback is False
+    assert verify_manifest(res.rules_dir).ok
+    assert (res.rules_dir / "laws" / "law_salt_oath.py").is_file()
+    assert not (res.rules_dir / "laws" / "law_evil_law.py").exists()
+    assert any("ast_gate" in e for e in res.errors)

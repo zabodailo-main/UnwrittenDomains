@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -157,3 +160,33 @@ def test_cached_ai_provider_hits_disk(tmp_path: Path) -> None:
     assert r1.data == {"v": 1}
     assert r2.data == {"v": 1}
     assert calls == 1
+
+
+def test_cli_backend_cancel_kills_running_subprocess(tmp_path: Path) -> None:
+    sp = tmp_path / "s.json"
+    sp.write_text('{"type":"object"}', encoding="utf-8")
+    # Small shim script that ignores CLI flags and sleeps for 30 s.
+    sleeper = tmp_path / "fake_agy.py"
+    sleeper.write_text(
+        f"#!{sys.executable}\nimport time\ntime.sleep(30)\n",
+        encoding="utf-8",
+    )
+    sleeper.chmod(0o755)
+
+    backend = CliBackend(
+        agy_bin=str(sleeper),
+        schema_resolver=lambda _: sp,
+        max_retries=2,
+        backoff_s=0.1,
+    )
+
+    timer = threading.Timer(0.15, backend.cancel)
+    timer.start()
+    t0 = time.monotonic()
+    try:
+        resp = asyncio.run(backend.generate(_req(max_latency_s=30.0)))
+    finally:
+        timer.cancel()
+    elapsed = time.monotonic() - t0
+    assert resp.error == "cancelled"
+    assert elapsed < 2.0

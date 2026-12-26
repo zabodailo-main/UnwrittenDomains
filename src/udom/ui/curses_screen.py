@@ -138,19 +138,36 @@ class CursesScreen:
             self.put(0, 0, msg, "yellow", bold=True)
         self._stdscr.refresh()
 
+    def _decode_key(self, ch: int) -> str | None:
+        if ch == -1:
+            return None
+        if ch == curses.KEY_RESIZE:
+            self.refresh()
+            return None
+        if ch in _SPECIAL_KEYS:
+            return _SPECIAL_KEYS[ch]
+        if ch == 27:
+            return "ESC"
+        if ch in (10, 13):
+            return "ENTER"
+        if ch in (8, 127):
+            return "BACKSPACE"
+        if 0 <= ch <= 0x10FFFF:
+            return chr(ch)
+        return None
+
     def get_key(self) -> str:
         while True:
             ch = self._stdscr.getch()
-            if ch == curses.KEY_RESIZE:
-                self.refresh()
-                continue
-            if ch in _SPECIAL_KEYS:
-                return _SPECIAL_KEYS[ch]
-            if ch == 27:
-                return "ESC"
-            if ch in (10, 13):
-                return "ENTER"
-            if ch in (8, 127):
-                return "BACKSPACE"
-            if 0 <= ch <= 0x10FFFF:
-                return chr(ch)
+            decoded = self._decode_key(ch)
+            if decoded is not None:
+                return decoded
+
+    def poll_key(self, timeout_ms: int = 0) -> str | None:
+        """Non-blocking/timed key read returning ``None`` on timeout or resize."""
+        self._stdscr.timeout(max(0, int(timeout_ms)))
+        try:
+            ch = self._stdscr.getch()
+            return self._decode_key(ch)
+        finally:
+            self._stdscr.timeout(-1)

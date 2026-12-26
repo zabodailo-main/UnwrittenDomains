@@ -1,0 +1,576 @@
+"""Animated ASCII-art and evolving story screen shown during Genesis AI generation."""
+
+from __future__ import annotations
+
+import asyncio
+import textwrap
+import threading
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from udom.engine.rng import Rng
+from udom.ui.screen import Screen
+from udom.ui.views.genesis import GenesisConfig
+
+_SPINNER = "|/-\\"
+
+_STAGE_LABELS: dict[str, tuple[int, str]] = {
+    "concept": (1, "Dreaming the World"),
+    "ruleset": (2, "Forging World Laws"),
+    "pantheon": (3, "Naming the Pantheon"),
+    "backstory": (4, "Weaving Your Origins"),
+    "done": (4, "World Awakens"),
+}
+
+_ART_SCENES: dict[str, tuple[str, list[list[str]]]] = {
+    "drowned": (
+        "cyan",
+        [
+            [
+                "             /\\       .  o  .         /\\              ",
+                "    o       /  \\    ~~~~~~~~~~~      /  \\      o      ",
+                "   ~~~     / [] \\  ~~~   |   ~~~    / [] \\    ~~~     ",
+                "  ~~~~~   /______\\  o   /|\\   o    /______\\  ~~~~~    ",
+                " ~~~~~~~~   ||||   ~~~ / | \\ ~~~     ||||   ~~~~~~~~  ",
+                "  .  o  .   ||||   ~~~   |   ~~~     ||||   .  o  .   ",
+                "  ~~~   ~~~~||||~~~~~~~ /|\\ ~~~~~~~~||||~~~~   ~~~    ",
+                " ~~~~~~~~~~~||||~~~~~~~~~~~~~~~~~~~~||||~~~~~~~~~~~~  ",
+            ],
+            [
+                "        o    /\\     .  ~  o  .        /\\     .        ",
+                "   ~~~      /  \\   ~~~~~~~~~~~~      /  \\    ~~~      ",
+                "  ~~~~~    / [] \\   ~~~  |  ~~~     / [] \\  ~~~~~     ",
+                " ~~~~~~~  /______\\  ~~~ /|\\ ~~~    /______\\~~~~~~~    ",
+                "  .  o  .   ||||   o   / | \\   o     ||||   .  o  .   ",
+                " ~~~~~~~~   ||||   ~~~   |   ~~~     ||||   ~~~~~~~~  ",
+                "   ~~~  ~~~~||||~~~~~~~ /|\\ ~~~~~~~~||||~~~~   ~~~    ",
+                " ~~~~~~~~~~~||||~~~~~~~~~~~~~~~~~~~~||||~~~~~~~~~~~~  ",
+            ],
+        ],
+    ),
+    "clockwork": (
+        "yellow",
+        [
+            [
+                "        .--.          _..---.._          .--.         ",
+                "      .' ++ '.     .-'  \\ | /  '-.     .' ++ '.       ",
+                "     /  +() + \\   /    --(*)--    \\   /  +() + \\      ",
+                "     |   ||   |   |  |  / | \\  |  |   |   ||   |      ",
+                "     \\  +  + /    \\   '--===--'   /    \\  +  + /      ",
+                "      '. ++ .'     '-.._  |  _..-'      '. ++ .'      ",
+                "        '--'           _|===|_            '--'        ",
+                "                 _____/_______\\_____                  ",
+            ],
+            [
+                "        .--.          _..---.._          .--.         ",
+                "      .' xx '.     .-'   \\|/   '-.     .' xx '.       ",
+                "     /  x() x \\   /    --(+)--    \\   /  x() x \\      ",
+                "     |   ==   |   |  |   /|\\   |  |   |   ==   |      ",
+                "     \\  x  x /    \\   '--===--'   /    \\  x  x /      ",
+                "      '. xx .'     '-.._  |  _..-'      '. xx .'      ",
+                "        '--'           _|===|_            '--'        ",
+                "                 _____/_______\\_____                  ",
+            ],
+        ],
+    ),
+    "ashen": (
+        "red",
+        [
+            [
+                "       .      *          ___          .      *        ",
+                "    *     .             /   \\      *     .       .    ",
+                "        .       _      |  X  |           _    *       ",
+                "   ~~~ .      _/ \\     | / \\ |   .     _/ \\       ~~~ ",
+                " ~~~~~~      /    \\____|_____|____    /    \\   ~~~~~~ ",
+                "     .      /  /\\  \\   \\     /   /\\  /      \\    .    ",
+                "  ~~~~~~~~~/__/  \\__\\___\\___/___/__\\/________\\~~~~~~  ",
+                "  - - . - . - . - . - . - . - . - . - . - . - . - -   ",
+            ],
+            [
+                "    .      *      .      ___      .      *      .     ",
+                "       .       *        /   \\        .       *        ",
+                "  *             _      |  |  |           _       .    ",
+                "    ~~~       _/ \\     | / \\ |   *     _/ \\    ~~~    ",
+                "  ~~~~~~     /    \\____|_____|____    /    \\ ~~~~~~   ",
+                "       .    /  /\\  \\   \\     /   /\\  /      \\    *    ",
+                "  ~~~~~~~~~/__/  \\__\\___\\___/___/__\\/________\\~~~~~~  ",
+                "  . - . - . - . - . - . - . - . - . - . - . - . - .   ",
+            ],
+        ],
+    ),
+    "fungal": (
+        "magenta",
+        [
+            [
+                "        *        .----.          *       .            ",
+                "     .         .'  o   '.              .---.     *    ",
+                "        .---. /  o   o   \\    .      .'  o  '.        ",
+                "      .' o   '|___________|  *       |_______|    .   ",
+                "      |_______|    | |                  | |           ",
+                "   *     | |       | |     .--.         | |    *      ",
+                "         | |    ___| |____/  o \\________| |___        ",
+                "  ..::.._| |_..::..| |..::\\____/..::..__| |__..::..   ",
+            ],
+            [
+                "     .           .----.     *           .        *    ",
+                "        *      .'  O   '.              .---.          ",
+                "   .    .---. /  o   O   \\      *    .'  O  '.    .   ",
+                "      .' O   '|___________|  .       |_______|        ",
+                "      |_______|    | |                  | |     *     ",
+                "         | |       | |     .--.         | |           ",
+                "   *     | |    ___| |____/  O \\________| |___   .    ",
+                "  ::..::_| |_::..::| |::..\\____/::..::__| |__::..::   ",
+            ],
+        ],
+    ),
+    "frozen": (
+        "cyan",
+        [
+            [
+                "     *       .      +     /\\     +      .       *     ",
+                "        .        *       /  \\       *        .        ",
+                "   .       ___          /____\\          ___       .   ",
+                "          /   \\   ___   | ++ |   ___   /   \\          ",
+                "    *    | RIP | /   \\  | || |  /   \\ |  +  |    *    ",
+                "         |_____||  +  | | || | | RIP ||_____|         ",
+                "  ~~~~~~/       \\_____/========\\_____/       \\~~~~~~  ",
+                "  *  * /_____________________________________\\ *  *   ",
+            ],
+            [
+                "        *       .   +     /\\     +   .       *        ",
+                "   *        .        *   /  \\   *        .        *   ",
+                "       .   ___          /____\\          ___   .       ",
+                "          /   \\   ___   | ++ |   ___   /   \\          ",
+                "    .    | RIP | /   \\  | || |  /   \\ |  +  |    .    ",
+                "         |_____||  +  | | || | | RIP ||_____|         ",
+                "  ~~~~~~/       \\_____/========\\_____/       \\~~~~~~  ",
+                "   *  */_____________________________________\\*  *    ",
+            ],
+        ],
+    ),
+    "sky": (
+        "cyan",
+        [
+            [
+                "       .--.                      .--.      /          ",
+                "    .-(    ).     ___         .-(    ).   /  ~~~      ",
+                "   (___.__)__)   /   \\       (___.__)__)    ~~~~~     ",
+                "                /_____\\   ===   ______                ",
+                "   ______  ===  \\  v  /        \\  vv  /   ===   ___   ",
+                "  \\  vv  /       '---'          '----'         /   \\  ",
+                "   '----'     ~~~         *         ~~~        \\___/  ",
+                "         ~  ~   ~  ~  ~  ~  ~  ~  ~  ~  ~             ",
+            ],
+            [
+                "         .--.                      .--.        /      ",
+                "      .-(    ).     ___         .-(    ).     / ~~~   ",
+                "     (___.__)__)   /   \\       (___.__)__)     ~~~~~  ",
+                "                  /_____\\   ===   ______              ",
+                "   ______  ===    \\  v  /        \\  vv  /   ===  ___  ",
+                "  \\  vv  /         '---'          '----'        /   \\ ",
+                "   '----'     ~  ~         /         ~  ~       \\___/ ",
+                "           ~  ~   ~  ~  ~  ~  ~  ~  ~  ~  ~           ",
+            ],
+        ],
+    ),
+    "dying_sun": (
+        "yellow",
+        [
+            [
+                "                 \\     |     /                        ",
+                "              .    ' .---. '    .                     ",
+                "           --    .-'  ###  '-.    --                  ",
+                "                /   #######   \\                       ",
+                "        _______|_______________|_______               ",
+                "     .-'   ~  ~                 ~  ~   '-.            ",
+                "   .'  /\\          ___    /\\          /\\  '.          ",
+                "  /___/__\\________/___\\__/__\\________/__\\___\\         ",
+            ],
+            [
+                "                   \\   |   /                          ",
+                "               ' .   .---.   . '                      ",
+                "            -    .-'  ###  '-.    -                   ",
+                "                /   ##   ##   \\                       ",
+                "        _______|_______________|_______               ",
+                "     .-'    ~  ~               ~  ~    '-.            ",
+                "   .'  /\\          ___    /\\          /\\  '.          ",
+                "  /___/__\\________/___\\__/__\\________/__\\___\\         ",
+            ],
+        ],
+    ),
+    "feral": (
+        "green",
+        [
+            [
+                "     /\\   /\\            _____            /\\   /\\      ",
+                "    /  \\ /  \\         .' (o) '.         /  \\ /  \\     ",
+                "   /_  _\\_  _\\       /  / | \\  \\       /_  _\\_  _\\    ",
+                "     ||   ||        |  |  =  |  |        ||   ||      ",
+                "     ||   ||   (\\_/) \\  \\ | /  / (\\_/)   ||   ||      ",
+                "   __||___||___(o.o)__'._____.'__(o.o)___||___||__    ",
+                "   ==||===||===(> <)====|===|====(> <)===||===||==    ",
+                "  '\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'   ",
+            ],
+            [
+                "     /\\   /\\            _____            /\\   /\\      ",
+                "    /  \\ /  \\         .' (*) '.         /  \\ /  \\     ",
+                "   /_  _\\_  _\\       /  / | \\  \\       /_  _\\_  _\\    ",
+                "     ||   ||        |  |  =  |  |        ||   ||      ",
+                "     ||   ||   (\\_/) \\  \\ | /  / (\\_/)   ||   ||      ",
+                "   __||___||___(O.O)__'._____.'__(O.O)___||___||__    ",
+                "   ==||===||===(> <)====|===|====(> <)===||===||==    ",
+                "  \"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"'\"   ",
+            ],
+        ],
+    ),
+    "default": (
+        "white",
+        [
+            [
+                "        .       ~     ___     ~       .               ",
+                "     ~     .         /   \\         .     ~            ",
+                "           ~    .   |  *  |   .    ~                  ",
+                "      .             | / \\ |             .             ",
+                "        ~    _______|_____|_______    ~               ",
+                "            /_____________________\\                   ",
+                "     ~  ~  |   ===  UNWRITTEN  === |  ~  ~            ",
+                "   .  ~  ~ |_______________________| ~  ~  .          ",
+            ],
+            [
+                "     ~       .     ~  ___  ~     .       ~            ",
+                "        .     ~      /   \\      ~     .               ",
+                "      .     ~   .   |  +  |   .   ~     .             ",
+                "        ~           | / \\ |           ~               ",
+                "     .       _______|_____|_______       .            ",
+                "            /_____________________\\                   ",
+                "   ~  ~    |   ===  UNWRITTEN  === |    ~  ~          ",
+                "     . ~ ~ |_______________________| ~ ~ .            ",
+            ],
+        ],
+    ),
+}
+
+_THEME_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("drown", "water", "sea", "ocean", "tide", "salt", "spire", "flood"), "drowned"),
+    (("clock", "gear", "brass", "iron", "machine", "theocracy", "debt", "steam"), "clockwork"),
+    (("ash", "cinder", "fire", "ember", "volcan", "steppe", "flame", "burn"), "ashen"),
+    (("fung", "spore", "mushroom", "mycel", "underdark", "cave", "glow"), "fungal"),
+    (("ice", "frost", "snow", "frozen", "necrop", "tomb", "dead", "bone", "grave"), "frozen"),
+    (("sky", "cloud", "island", "archipel", "storm", "wind", "air", "float"), "sky"),
+    (("sun", "sand", "desert", "amber", "dusk", "twilight", "dune", "dying"), "dying_sun"),
+    (("feral", "forest", "beast", "wild", "god", "blood", "hunt", "jungle"), "feral"),
+)
+
+
+@dataclass
+class GenesisProgress:
+    """Thread-safe progress snapshot shared between Genesis tasks and the UI loop."""
+
+    stage: str = "concept"
+    stage_num: int = 1
+    total_stages: int = 3
+    detail: str = "Listening to the first silence..."
+    world_concept: dict[str, Any] | None = None
+    pantheon: list[dict[str, Any]] = field(default_factory=list)
+    used_fallback: bool = False
+    skip_requested: bool = False
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+
+    def update(
+        self,
+        *,
+        stage: str | None = None,
+        stage_num: int | None = None,
+        total_stages: int | None = None,
+        detail: str | None = None,
+        world_concept: dict[str, Any] | None = None,
+        pantheon: list[dict[str, Any]] | None = None,
+        used_fallback: bool | None = None,
+    ) -> None:
+        with self._lock:
+            if stage is not None:
+                self.stage = stage
+            if stage_num is not None:
+                self.stage_num = stage_num
+            if total_stages is not None:
+                self.total_stages = total_stages
+            if detail is not None:
+                self.detail = detail
+            if world_concept is not None:
+                self.world_concept = dict(world_concept)
+            if pantheon is not None:
+                self.pantheon = [dict(g) for g in pantheon]
+            if used_fallback is not None:
+                self.used_fallback = used_fallback
+
+    def request_skip(self) -> None:
+        with self._lock:
+            self.skip_requested = True
+            self.detail = "Skipping to The Old Law..."
+
+    def is_skip_requested(self) -> bool:
+        with self._lock:
+            return self.skip_requested
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "stage": self.stage,
+                "stage_num": self.stage_num,
+                "total_stages": self.total_stages,
+                "detail": self.detail,
+                "world_concept": dict(self.world_concept) if self.world_concept else None,
+                "pantheon": [dict(g) for g in self.pantheon],
+                "used_fallback": self.used_fallback,
+                "skip_requested": self.skip_requested,
+            }
+
+
+def select_ascii_art(theme: str) -> tuple[str, list[list[str]]]:
+    """Return ``(color, frames)`` for ``theme`` using exact/keyword matching."""
+    low = theme.strip().lower()
+    for keywords, key in _THEME_KEYWORDS:
+        if any(kw in low for kw in keywords):
+            return _ART_SCENES[key]
+    return _ART_SCENES["default"]
+
+
+def build_genesis_story(
+    config: GenesisConfig,
+    progress: GenesisProgress | None = None,
+) -> list[tuple[str, str]]:
+    """Build evolving ``(heading, paragraph)`` story pages from selections and live AI output."""
+    rng = Rng(config.seed)
+    openers = (
+        "Before the first map is inked,",
+        "In the quiet breath before names take root,",
+        "Where parchment still waits for footprints,",
+    )
+    opener = rng.choice(openers)
+
+    tone_lines = {
+        "whimsical": (
+            "Odd bargains, bright hazards, and clever ruins wait around every bend. "
+            "Even the sternest altar may appreciate a daring jest."
+        ),
+        "heroic": (
+            "Oaths still carry weight across this frontier. Great deeds will echo "
+            "longer than shadows, and the brave rarely walk forgotten."
+        ),
+        "grim": (
+            "Mercy is scarce and iron remembers every debt. What survives here "
+            "does so by vigilance, grit, and hard bargains with the unseen."
+        ),
+    }
+    length_lines = {
+        "short": (
+            "A focused chronicle lies ahead: brisk delves, sharp choices, "
+            "and a swift reckoning beneath the unwritten sky."
+        ),
+        "standard": (
+            "A full ballad stretches across the mist: towns to shelter in, "
+            "deep vaults to unseal, and shifting laws to test your will."
+        ),
+        "long": (
+            "An epic expanse unfolds beyond the first crossroads: distant reaches, "
+            "layered rivalries, and gods who keep very long ledgers."
+        ),
+    }
+
+    pages: list[tuple[str, str]] = []
+    snap = progress.snapshot() if progress is not None else {}
+    wc = snap.get("world_concept")
+    pantheon = snap.get("pantheon") or []
+
+    if isinstance(wc, dict) and wc.get("premise"):
+        wname = str(wc.get("name") or config.theme)
+        premise = str(wc.get("premise", ""))
+        cosmo = str(wc.get("cosmology", ""))
+        pages.append((f"World Revealed: {wname}", f"{premise} {cosmo}".strip()))
+        conflicts = wc.get("seed_conflicts")
+        if isinstance(conflicts, list) and conflicts:
+            summary = " ".join(f"({i + 1}) {c}" for i, c in enumerate(conflicts[:3]))
+            pages.append(("Whispered Conflicts", summary))
+
+    pages.append(
+        (
+            "Prologue",
+            f"{opener} a realm takes shape from '{config.theme}'. "
+            "No lore existed until you asked for it; only what you live will endure.",
+        )
+    )
+    pages.append(
+        (
+            f"Omen of a {config.tone.title()} Age",
+            tone_lines.get(config.tone, tone_lines["grim"]),
+        )
+    )
+    pages.append(
+        (
+            f"A {config.run_length.title()} Chronicle",
+            length_lines.get(config.run_length, length_lines["standard"])
+            + f" (World seed {config.seed}.)",
+        )
+    )
+    pages.append(
+        (
+            "The Unwritten Pact",
+            "The laws of reality are being forged now inside an isolated sandbox. "
+            "Once set, only a prayer at an altar may ever ask the heavens to bend them.",
+        )
+    )
+
+    if pantheon:
+        gods_txt = ", ".join(
+            f"{g.get('name', g.get('id', '?'))} ({g.get('domain', 'unknown')})"
+            for g in pantheon[:5]
+        )
+        pages.append(("The Rising Pantheon", f"First voices stir above the stone: {gods_txt}."))
+
+    return pages
+
+
+def render_genesis_screen(
+    screen: Screen,
+    config: GenesisConfig,
+    progress: GenesisProgress,
+    elapsed_s: float,
+    frame_idx: int = 0,
+    page_idx: int = 0,
+) -> int:
+    """Draw the animated ASCII illustration, evolving story prose, and stage status."""
+    snap = progress.snapshot()
+    wc = snap.get("world_concept")
+    title_name = str(wc["name"]) if isinstance(wc, dict) and wc.get("name") else config.theme
+    color, frames = select_ascii_art(title_name if wc else config.theme)
+    art = frames[frame_idx % len(frames)]
+    pages = build_genesis_story(config, progress)
+    total_pages = max(1, len(pages))
+    heading, body = pages[page_idx % total_pages]
+
+    screen.clear()
+    header = f"=== Genesis: {title_name} ==="
+    meta = f"[{config.tone} · {config.run_length}]"
+    max_header = max(10, screen.width - len(meta) - 4)
+    screen.put(2, 0, header[:max_header], "yellow", bold=True)
+    if screen.width > len(meta) + 4:
+        screen.put(screen.width - len(meta) - 1, 0, meta, "cyan")
+
+    # Centered ASCII scene (rows 2..10).
+    for i, line in enumerate(art[:9]):
+        row_y = 2 + i
+        if row_y >= screen.height - 6:
+            break
+        start_x = max(0, (screen.width - len(line)) // 2)
+        screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
+
+    # Story heading & wrapped text.
+    story_top = min(12, max(2, screen.height - 9))
+    head_line = f"--- {heading} ({(page_idx % total_pages) + 1}/{total_pages}) ---"
+    screen.put(2, story_top, head_line[: screen.width - 4], "yellow", bold=True)
+    wrap_w = max(20, screen.width - 6)
+    max_lines = max(1, (screen.height - 3) - (story_top + 1))
+    for idx, line in enumerate(textwrap.wrap(body, width=wrap_w)[:max_lines]):
+        screen.put(3, story_top + 1 + idx, line, "white")
+
+    # Status bar + footer.
+    spin = _SPINNER[frame_idx % len(_SPINNER)]
+    stage_num, default_label = _STAGE_LABELS.get(str(snap["stage"]), (1, "Shaping World"))
+    stage_num = int(snap.get("stage_num") or stage_num)
+    total_stages = int(snap.get("total_stages") or 3)
+    mins = int(elapsed_s) // 60
+    secs = int(elapsed_s) % 60
+    status = (
+        f" {spin} [{stage_num}/{total_stages}] {default_label}  "
+        f"({mins:02d}:{secs:02d})  {snap['detail']}"
+    )
+    screen.put(0, screen.height - 2, status[: screen.width], "green" if wc else "yellow")
+    footer = "[SPACE/n] next verse  [p] prev  [s] skip to The Old Law"
+    screen.put(0, screen.height - 1, footer[: screen.width], "cyan")
+    screen.refresh()
+    return total_pages
+
+
+def run_with_genesis_screen[T](
+    screen: Screen,
+    config: GenesisConfig,
+    coro_factory: Callable[[GenesisProgress], Awaitable[T]],
+    *,
+    progress: GenesisProgress | None = None,
+    on_skip: Callable[[], None] | None = None,
+    tick_s: float = 0.25,
+    auto_advance_s: float = 6.0,
+) -> T:
+    """Run ``coro_factory(progress)`` in a background thread while animating the screen."""
+    prog = progress or GenesisProgress()
+    box: dict[str, Any] = {"result": None, "error": None}
+
+    def _trigger_skip() -> None:
+        prog.request_skip()
+        if on_skip is not None:
+            on_skip()
+
+    def _worker() -> None:
+        try:
+            box["result"] = asyncio.run(coro_factory(prog))
+        except BaseException as exc:  # Propagate back to main thread after exit.
+            box["error"] = exc
+
+    thread = threading.Thread(target=_worker, name="udom-genesis", daemon=True)
+    thread.start()
+
+    poll_fn = getattr(screen, "poll_key", None)
+    t0 = time.monotonic()
+    last_advance = t0
+    frame_idx = 0
+    page_idx = 0
+    saw_concept = bool(prog.snapshot().get("world_concept"))
+
+    try:
+        while thread.is_alive():
+            now = time.monotonic()
+            elapsed = now - t0
+            snap = prog.snapshot()
+            if not saw_concept and snap.get("world_concept"):
+                saw_concept = True
+                page_idx = 0  # Jump immediately to the freshly revealed AI world page.
+                last_advance = now
+
+            total_pages = render_genesis_screen(
+                screen,
+                config,
+                prog,
+                elapsed,
+                frame_idx=frame_idx,
+                page_idx=page_idx,
+            )
+            frame_idx += 1
+
+            key: str | None = None
+            if callable(poll_fn):
+                key = poll_fn(int(max(10, tick_s * 1000)))
+            else:
+                time.sleep(tick_s)
+
+            if key in (" ", "n", "RIGHT"):
+                page_idx = (page_idx + 1) % total_pages
+                last_advance = now
+            elif key in ("p", "LEFT"):
+                page_idx = (page_idx - 1) % total_pages
+                last_advance = now
+            elif key in ("s", "ESC"):
+                _trigger_skip()
+            elif auto_advance_s > 0 and (now - last_advance) >= auto_advance_s:
+                page_idx = (page_idx + 1) % total_pages
+                last_advance = now
+    except KeyboardInterrupt:
+        _trigger_skip()
+        thread.join(timeout=1.0)
+        raise
+
+    thread.join()
+    if box["error"] is not None:
+        raise box["error"]
+    return box["result"]

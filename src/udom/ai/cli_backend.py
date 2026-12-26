@@ -6,8 +6,10 @@ import asyncio
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -230,7 +232,8 @@ class CliBackend:
         max_retries: int = 2,
         backoff_s: float = 0.75,
         runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
-        sleep_fn: Callable[[float], None] = time.sleep,
+        sleep_fn: Callable[[float], None] | None = None,
+        cancel_event: threading.Event | None = None,
     ) -> None:
         self.agy_bin = agy_bin
         self.role_config: dict[str, dict[str, Any]] = {
@@ -239,9 +242,112 @@ class CliBackend:
         self._schema_resolver = schema_resolver
         self.max_retries = max(0, max_retries)
         self.backoff_s = max(0.0, backoff_s)
-        self._runner = runner or subprocess.run
+        self._runner = runner
         self._sleep = sleep_fn
+        self._cancel_event = cancel_event or threading.Event()
+        self._proc_lock = threading.Lock()
+        self._active_procs: set[subprocess.Popen[str]] = set()
         self._fallback_active: dict[str, str] = {}
+
+    def cancel(self) -> None:
+        """Signal cancellation and terminate any active ``agy`` subprocess groups."""
+        self._cancel_event.set()
+        with self._proc_lock:
+            procs = list(self._active_procs)
+        for proc in procs:
+            self._terminate_proc(proc)
+
+    def reset_cancel(self) -> None:
+        """Clear the cancellation flag so future calls may run."""
+        self._cancel_event.clear()
+
+    @staticmethod
+    def _terminate_proc(proc: subprocess.Popen[str], *, force: bool = False) -> None:
+        if proc.poll() is not None:
+            return
+        sig = signal.SIGKILL if force else signal.SIGTERM
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError, OSError):
+            try:
+                proc.kill() if force else proc.terminate()
+            except OSError:
+                pass
+
+    def _run_cancellable_popen(
+        self,
+        cmd: list[str],
+        cwd: str,
+        timeout_s: float,
+    ) -> tuple[subprocess.CompletedProcess[str] | None, str | None]:
+        """Run ``cmd`` via ``Popen`` with daemon readers, polling for cancel/timeout."""
+        if self._cancel_event.is_set():
+            return None, "cancelled"
+        proc = subprocess.Popen(
+            cmd,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        with self._proc_lock:
+            self._active_procs.add(proc)
+
+        out_buf: list[str] = []
+        err_buf: list[str] = []
+
+        def _drain(stream: Any, target: list[str]) -> None:
+            if stream is None:
+                return
+            try:
+                target.append(stream.read())
+            except OSError:
+                pass
+
+        t_out = threading.Thread(target=_drain, args=(proc.stdout, out_buf), daemon=True)
+        t_err = threading.Thread(target=_drain, args=(proc.stderr, err_buf), daemon=True)
+        t_out.start()
+        t_err.start()
+
+        deadline = time.monotonic() + timeout_s
+        aborted_reason: str | None = None
+        try:
+            while proc.poll() is None:
+                if self._cancel_event.is_set():
+                    aborted_reason = "cancelled"
+                    break
+                if time.monotonic() >= deadline:
+                    aborted_reason = "subprocess_timeout"
+                    break
+                time.sleep(0.05)
+
+            if aborted_reason is not None:
+                self._terminate_proc(proc, force=False)
+                try:
+                    proc.wait(timeout=0.4)
+                except subprocess.TimeoutExpired:
+                    self._terminate_proc(proc, force=True)
+                    try:
+                        proc.wait(timeout=0.4)
+                    except subprocess.TimeoutExpired:
+                        pass
+                t_out.join(timeout=0.5)
+                t_err.join(timeout=0.5)
+                return None, aborted_reason
+
+            t_out.join(timeout=1.0)
+            t_err.join(timeout=1.0)
+            return (
+                subprocess.CompletedProcess(
+                    cmd, proc.returncode or 0, stdout="".join(out_buf), stderr="".join(err_buf)
+                ),
+                None,
+            )
+        finally:
+            with self._proc_lock:
+                self._active_procs.discard(proc)
 
     def resolve_model(self, req: AIRequest) -> str:
         """Choose the active model ID for ``req``, honoring session fallback switches."""
@@ -284,19 +390,44 @@ class CliBackend:
                     agy_bin=self.agy_bin,
                 )
                 t0 = time.monotonic()
+                timeout_s = max(5.0, req.max_latency_s + 10.0)
                 try:
-                    proc = self._runner(
-                        cmd,
-                        cwd=str(cwd_path),
-                        stdin=subprocess.DEVNULL,
-                        capture_output=True,
-                        text=True,
-                        timeout=max(5.0, req.max_latency_s + 10.0),
-                    )
+                    if self._runner is not None:
+                        proc = self._runner(
+                            cmd,
+                            cwd=str(cwd_path),
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
+                            timeout=timeout_s,
+                        )
+                        err_reason = None
+                    else:
+                        proc, err_reason = self._run_cancellable_popen(
+                            cmd, str(cwd_path), timeout_s
+                        )
                     elapsed = round(time.monotonic() - t0, 3)
-                    resp, retryable = _parse_agy_output(
-                        proc.returncode, proc.stdout, proc.stderr, model, elapsed
-                    )
+                    if err_reason == "cancelled":
+                        return AIResponse(
+                            data=None,
+                            raw="",
+                            model=model,
+                            latency_s=elapsed,
+                            error="cancelled",
+                        )
+                    if err_reason is not None or proc is None:
+                        resp = AIResponse(
+                            data=None,
+                            raw="",
+                            model=model,
+                            latency_s=elapsed,
+                            error=err_reason or "subprocess_timeout",
+                        )
+                        retryable = True
+                    else:
+                        resp, retryable = _parse_agy_output(
+                            proc.returncode, proc.stdout, proc.stderr, model, elapsed
+                        )
                 except subprocess.TimeoutExpired:
                     elapsed = round(time.monotonic() - t0, 3)
                     resp = AIResponse(
@@ -334,7 +465,17 @@ class CliBackend:
             if not retryable or attempt >= self.max_retries:
                 return resp
             if self.backoff_s > 0:
-                self._sleep(self.backoff_s * (2**attempt))
+                delay = self.backoff_s * (2**attempt)
+                if self._sleep is not None:
+                    self._sleep(delay)
+                elif self._cancel_event.wait(delay):
+                    return AIResponse(
+                        data=None,
+                        raw="",
+                        model=model,
+                        latency_s=resp.latency_s,
+                        error="cancelled",
+                    )
 
         assert last_resp is not None
         return last_resp

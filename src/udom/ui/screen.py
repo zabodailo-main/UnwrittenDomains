@@ -98,6 +98,13 @@ class BufferScreen:
             raise EOFError("BufferScreen key queue exhausted")
         return self._keys.popleft()
 
+    def poll_key(self, timeout_ms: int = 0) -> str | None:
+        """Return next queued key if available, else ``None``."""
+        _ = timeout_ms
+        if not self._keys:
+            return None
+        return self._keys.popleft()
+
     def row_text(self, y: int) -> str:
         """Return text content of row ``y``."""
         return "".join(cell.ch for cell in self._cells[y])

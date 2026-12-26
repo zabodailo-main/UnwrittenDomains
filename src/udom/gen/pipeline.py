@@ -16,9 +16,12 @@ from udom.gen.validators.ruleset import (
     RulesetValidationResult,
     fallback_reskinned_stock,
     materialize_ruleset,
+    sanitize_law_id,
     validate_generated_ruleset,
     validate_pantheon,
 )
+from udom.rules.gate import check_ruleset_dir
+from udom.rules.manifest import build_manifest, write_manifest
 from udom.ui.views.genesis import GenesisConfig, check_content_ceiling
 
 DEFAULT_PANTHEON: list[dict[str, Any]] = [
@@ -118,17 +121,29 @@ async def run_genesis(
     config: GenesisConfig,
     out_rules_dir: Path,
     *,
+    mode: str = "monolithic",
+    layered_law_count: int = 2,
     max_repairs: int = 2,
     validate_fn: Callable[[Path], RulesetValidationResult] | None = None,
+    on_progress: Callable[[str, dict[str, Any]], None] | None = None,
+    should_skip: Callable[[], bool] | None = None,
 ) -> GenesisResult:
-    """Run World Concept -> Ruleset Code (+ repairs) -> Pantheon with smooth fallbacks."""
+    """Run World Concept -> Ruleset Code (+ repairs) or Layered Laws -> Pantheon."""
     validator = validate_fn or validate_generated_ruleset
     errors: list[str] = []
     out_dir = Path(out_rules_dir)
 
+    def _emit(event: str, **payload: Any) -> None:
+        if on_progress is not None:
+            on_progress(event, payload)
+
+    def _skipped() -> bool:
+        return bool(should_skip is not None and should_skip())
+
     # 1. World concept.
     world_concept = default_world_concept(config)
-    if budget.can_spend("genesis"):
+    _emit("concept_start", detail="Envisioning theme and cosmology...")
+    if not _skipped() and budget.can_spend("genesis"):
         prompt = render_prompt(
             "world_concept",
             theme=config.theme,
@@ -142,7 +157,7 @@ async def run_genesis(
             schema_id="world_concept",
             prompt=prompt,
             context={"theme": config.theme, "tone": config.tone, "seed": config.seed},
-            max_latency_s=45.0,
+            max_latency_s=35.0,
         )
         resp = await provider.generate(req)
         budget.record("genesis", resp.usage)
@@ -154,82 +169,173 @@ async def run_genesis(
                 errors.append("world_concept failed D-20 content ceiling filter")
         elif resp.error:
             errors.append(f"world_concept: {resp.error}")
+    _emit("concept_done", world_concept=world_concept)
 
     wc_json = json.dumps(world_concept, indent=2)
 
-    # 2. Ruleset code + up to max_repairs repair loops.
+    # 2. Ruleset code (layered split-law mode OR monolithic mode).
     accepted = False
     repair_attempts = 0
+    stock_law_ids = [
+        "iron_momentum",
+        "blood_tithe",
+        "ember_ash",
+        "arcane_echo",
+        "pack_fury",
+        "blessed_vigor",
+    ]
     law_ids: list[str] = []
     staging = out_dir.parent / f".{out_dir.name}.staging"
 
-    if budget.can_spend("genesis"):
-        rc_prompt = render_prompt("ruleset_code", world_concept_json=wc_json)
-        design_notes = ""
-        for attempt in range(max_repairs + 1):
-            if attempt > 0:
-                if not budget.can_spend("genesis"):
-                    errors.append("genesis budget exhausted before repair")
-                    break
-                repair_attempts += 1
+    if mode == "layered":
+        _emit("ruleset_start", detail="Seeding base laws and forging custom edicts...")
+        fallback_reskinned_stock(staging, version=1, created_by="stock_fallback")
+        seen_ids = set(stock_law_ids)
+        custom_added = 0
+        for idx in range(max(0, layered_law_count)):
+            if _skipped():
+                errors.append("skipped_by_user")
+                break
+            if not budget.can_spend("genesis"):
+                errors.append("genesis budget exhausted during layered laws")
+                break
+            _emit(
+                "ruleset_repair",
+                attempt=idx + 1,
+                detail=f"Forging World Law {idx + 1}/{layered_law_count}...",
+            )
+            law_prompt = render_prompt(
+                "genesis_law",
+                world_concept_json=wc_json,
+                law_slot=f"{idx + 1} of {layered_law_count}",
+                existing_laws=", ".join(sorted(seen_ids)),
+            )
             req = AIRequest(
                 role="genesis",
-                kind="ruleset_code",
-                schema_id="ruleset_code",
-                prompt=rc_prompt,
-                context={"world_name": world_concept.get("name", ""), "attempt": attempt},
-                max_latency_s=150.0,
+                kind="genesis_law",
+                schema_id="law_patch",
+                prompt=law_prompt,
+                context={"world_name": world_concept.get("name", ""), "slot": idx + 1},
+                max_latency_s=40.0,
             )
             resp = await provider.generate(req)
             budget.record("genesis", resp.usage)
             if resp.error is not None or not isinstance(resp.data, dict):
-                err_msg = resp.error or "missing ruleset_code data"
-                errors.append(f"attempt {attempt}: {err_msg}")
-                rc_prompt = render_prompt(
-                    "ruleset_repair",
-                    stage="schema",
-                    errors=err_msg,
-                    design_notes=design_notes,
+                errors.append(f"law {idx + 1}: {resp.error or 'missing data'}")
+                if resp.error in ("timeout", "subprocess_timeout", "cancelled"):
+                    break
+                continue
+            code = str(resp.data.get("code", ""))
+            raw_id = str(resp.data.get("law_id", f"genesis_law_{idx + 1}"))
+            lid = sanitize_law_id(raw_id)
+            if not code.strip() or lid in seen_ids:
+                errors.append(f"law {idx + 1}: empty code or duplicate id {lid!r}")
+                continue
+            law_file = staging / "laws" / f"law_{lid}.py"
+            law_file.write_text(code, encoding="utf-8")
+            gate = check_ruleset_dir(staging)
+            if not gate.ok:
+                law_file.unlink(missing_ok=True)
+                errors.append(
+                    f"law {idx + 1} ({lid}) ast_gate: {gate.violations[0].format()}"
                 )
                 continue
+            seen_ids.add(lid)
+            custom_added += 1
 
-            core_py = str(resp.data.get("core_py", ""))
-            laws = list(resp.data.get("laws", ()))
-            design_notes = str(resp.data.get("design_notes", ""))
-            materialize_ruleset(staging, core_py, laws, version=1, created_by="genesis")
-            vres = validator(staging)
+        if custom_added > 0:
+            manifest = build_manifest(staging, version=1, parent=None, created_by="genesis")
+            write_manifest(staging, manifest)
+            layer_validator = validate_fn or (
+                lambda p: validate_generated_ruleset(p, fuzz_iters=20, run_balance=False)
+            )
+            vres = layer_validator(staging)
             if vres.ok:
                 if out_dir.exists():
                     shutil.rmtree(out_dir)
                 staging.rename(out_dir)
-                law_ids = [str(law.get("id", "")) for law in laws if law.get("id")]
+                law_ids = sorted(seen_ids)
                 accepted = True
-                break
-            errors.append(f"attempt {attempt} ({vres.stage}): {'; '.join(vres.errors[:3])}")
-            rc_prompt = render_prompt(
-                "ruleset_repair",
-                stage=vres.stage,
-                errors="\n".join(f"- {e}" for e in vres.errors),
-                design_notes=design_notes,
-            )
-        if staging.exists():
+            else:
+                errors.append(f"layered ({vres.stage}): {'; '.join(vres.errors[:3])}")
+                if staging.exists():
+                    shutil.rmtree(staging, ignore_errors=True)
+        elif staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
+    else:
+        _emit("ruleset_start", detail="Drafting starting laws for the sandbox...")
+        if not _skipped() and budget.can_spend("genesis"):
+            rc_prompt = render_prompt("ruleset_code", world_concept_json=wc_json)
+            design_notes = ""
+            for attempt in range(max_repairs + 1):
+                if _skipped():
+                    errors.append("skipped_by_user")
+                    break
+                if attempt > 0:
+                    if not budget.can_spend("genesis"):
+                        errors.append("genesis budget exhausted before repair")
+                        break
+                    repair_attempts += 1
+                    _emit(
+                        "ruleset_repair",
+                        attempt=attempt,
+                        detail=f"Refining laws (pass {attempt})...",
+                    )
+                req = AIRequest(
+                    role="genesis",
+                    kind="ruleset_code",
+                    schema_id="ruleset_code",
+                    prompt=rc_prompt,
+                    context={"world_name": world_concept.get("name", ""), "attempt": attempt},
+                    max_latency_s=75.0,
+                )
+                resp = await provider.generate(req)
+                budget.record("genesis", resp.usage)
+                if resp.error is not None or not isinstance(resp.data, dict):
+                    err_msg = resp.error or "missing ruleset_code data"
+                    errors.append(f"attempt {attempt}: {err_msg}")
+                    if resp.error in ("timeout", "subprocess_timeout", "cancelled"):
+                        break
+                    rc_prompt = render_prompt(
+                        "ruleset_repair",
+                        stage="schema",
+                        errors=err_msg,
+                        design_notes=design_notes,
+                    )
+                    continue
+
+                core_py = str(resp.data.get("core_py", ""))
+                laws = list(resp.data.get("laws", ()))
+                design_notes = str(resp.data.get("design_notes", ""))
+                materialize_ruleset(staging, core_py, laws, version=1, created_by="genesis")
+                vres = validator(staging)
+                if vres.ok:
+                    if out_dir.exists():
+                        shutil.rmtree(out_dir)
+                    staging.rename(out_dir)
+                    law_ids = [str(law.get("id", "")) for law in laws if law.get("id")]
+                    accepted = True
+                    break
+                errors.append(f"attempt {attempt} ({vres.stage}): {'; '.join(vres.errors[:3])}")
+                rc_prompt = render_prompt(
+                    "ruleset_repair",
+                    stage=vres.stage,
+                    errors="\n".join(f"- {e}" for e in vres.errors),
+                    design_notes=design_notes,
+                )
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
 
     used_fallback = not accepted
     if used_fallback:
         fallback_reskinned_stock(out_dir, version=1, created_by="stock_fallback")
-        law_ids = [
-            "iron_momentum",
-            "blood_tithe",
-            "ember_ash",
-            "arcane_echo",
-            "pack_fury",
-            "blessed_vigor",
-        ]
+        law_ids = list(stock_law_ids)
+    _emit("ruleset_done", used_fallback=used_fallback, laws=law_ids)
 
     # 3. Pantheon.
     pantheon = list(DEFAULT_PANTHEON)
-    if budget.can_spend("genesis"):
+    _emit("pantheon_start", detail="Carving names upon the first altars...")
+    if not _skipped() and budget.can_spend("genesis"):
         pan_prompt = render_prompt(
             "pantheon",
             world_concept_json=wc_json,
@@ -241,7 +347,7 @@ async def run_genesis(
             schema_id="pantheon",
             prompt=pan_prompt,
             context={"world_name": world_concept.get("name", ""), "laws": law_ids},
-            max_latency_s=45.0,
+            max_latency_s=35.0,
         )
         resp = await provider.generate(req)
         budget.record("genesis", resp.usage)
@@ -253,6 +359,7 @@ async def run_genesis(
                 errors.extend(pan_errs)
         elif resp.error:
             errors.append(f"pantheon: {resp.error}")
+    _emit("pantheon_done", pantheon=pantheon)
 
     return GenesisResult(
         world_concept=world_concept,

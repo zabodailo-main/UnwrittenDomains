@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import curses
 import os
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from udom import __version__
 from udom.ai.budget import BudgetManager
@@ -22,6 +22,7 @@ from udom.sandbox.bwrap import is_bwrap_available
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.views.genesis import run_genesis_wizard
+from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -101,16 +102,78 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                 settings = load_settings()
                 caps = {r: int(c["cap"]) for r, c in settings["roles"].items()}
                 budget = BudgetManager(caps=caps, offline=False)
+                backend = CliBackend(role_config=settings["roles"], max_retries=1)
                 provider = CachedAIProvider(
-                    CliBackend(role_config=settings["roles"]),
+                    backend,
                     saves_dir() / run_id / "ai_cache",
                 )
                 gcfg = run_genesis_wizard(screen, default_seed=seed)
-                screen.clear()
-                screen.put(2, 2, "Forging World Laws... (may take 30-90 s)", "yellow", bold=True)
-                screen.refresh()
                 rules_v1 = saves_dir() / run_id / "rules" / "v1"
-                gen = asyncio.run(run_genesis(provider, budget, gcfg, rules_v1))
+                progress = GenesisProgress(stage="concept", stage_num=1, total_stages=3)
+
+                def _on_genesis_progress(event: str, payload: dict[str, Any]) -> None:
+                    if event == "concept_start":
+                        progress.update(
+                            stage="concept",
+                            stage_num=1,
+                            detail=str(payload.get("detail", "Dreaming...")),
+                        )
+                    elif event == "concept_done":
+                        progress.update(
+                            world_concept=payload.get("world_concept"),
+                            detail="World concept revealed.",
+                        )
+                    elif event == "ruleset_start":
+                        progress.update(
+                            stage="ruleset",
+                            stage_num=2,
+                            detail=str(payload.get("detail", "Forging starting laws...")),
+                        )
+                    elif event == "ruleset_repair":
+                        progress.update(
+                            stage="ruleset",
+                            stage_num=2,
+                            detail=str(payload.get("detail", "Refining laws...")),
+                        )
+                    elif event == "ruleset_done":
+                        used_fb = bool(payload.get("used_fallback", False))
+                        progress.update(
+                            used_fallback=used_fb,
+                            detail=(
+                                "Falling back to The Old Law."
+                                if used_fb
+                                else "World laws sealed."
+                            ),
+                        )
+                    elif event == "pantheon_start":
+                        progress.update(
+                            stage="pantheon",
+                            stage_num=3,
+                            detail=str(payload.get("detail", "Naming the gods...")),
+                        )
+                    elif event == "pantheon_done":
+                        progress.update(
+                            stage="done",
+                            stage_num=3,
+                            pantheon=list(payload.get("pantheon", ())),
+                            detail="The pantheon stirs.",
+                        )
+
+                gen = run_with_genesis_screen(
+                    screen,
+                    gcfg,
+                    lambda prog: run_genesis(
+                        provider,
+                        budget,
+                        gcfg,
+                        rules_v1,
+                        mode="layered",
+                        on_progress=_on_genesis_progress,
+                        should_skip=prog.is_skip_requested,
+                    ),
+                    progress=progress,
+                    on_skip=backend.cancel,
+                )
                 rules, warning = load_rules(
                     gen.rules_dir, is_stock=gen.used_fallback, require_manifest=True
                 )
@@ -118,11 +181,33 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                 rdef = rules.define()
                 r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
                 c_entry = next((c for c in rdef["classes"] if c["id"] == class_id), {})
-                backstory_data = asyncio.run(
-                    generate_backstory(
-                        provider, budget, gen.world_concept, r_entry, c_entry, name
+                if progress.is_skip_requested():
+                    import asyncio
+
+                    backstory_data = asyncio.run(
+                        generate_backstory(
+                            None, None, gen.world_concept, r_entry, c_entry, name
+                        )
                     )
-                )
+                else:
+                    bs_progress = GenesisProgress(
+                        stage="backstory",
+                        stage_num=4,
+                        total_stages=4,
+                        detail=f"Inscribing the tale of {name}...",
+                        world_concept=gen.world_concept,
+                        pantheon=gen.pantheon,
+                        used_fallback=gen.used_fallback,
+                    )
+                    backstory_data = run_with_genesis_screen(
+                        screen,
+                        gcfg,
+                        lambda _prog: generate_backstory(
+                            provider, budget, gen.world_concept, r_entry, c_entry, name
+                        ),
+                        progress=bs_progress,
+                        on_skip=backend.cancel,
+                    )
                 state = new_game(
                     rules,
                     seed=seed,
