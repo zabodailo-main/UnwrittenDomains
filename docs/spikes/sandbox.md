@@ -1,8 +1,10 @@
 # Spike M0.6 — `bwrap` sandbox on SteamOS
 
+> **Superseded in part by D-27** ([DECISIONS.md](../DECISIONS.md)): World Laws are now declarative JSON, and the `bwrap` sandbox and AST gate were removed. Mentions of them below are historical.
+
 Date: 2026-12-26 · Host: SteamOS (`VERSION_CODENAME=holo`), Python 3.14.6, bubblewrap 0.12.0, unprivileged user (`uid=1000`).
 
-Script: [tools/spike_sandbox.py](../../tools/spike_sandbox.py) (`python3 tools/dev.py spike-sandbox`).
+Script: `tools/spike_sandbox.py` (since removed).
 
 ## Summary
 

@@ -4,8 +4,8 @@ Unwritten Domains runs cleanly on Steam Deck in **Desktop Mode** or **Gaming Mod
 
 ## Quick Launch
 ```sh
-udom --deck --offline   # offline stock ruleset with Steam Deck keymap preset
-udom --deck             # live AI Genesis + Steam Deck keymap preset (requires agy + bwrap)
+.venv/bin/udom --deck --offline   # offline stock ruleset with Steam Deck keymap preset
+.venv/bin/udom --deck             # live AI Genesis + Steam Deck keymap preset (requires agy)
 ```
 
 ## Recommended Steam Input Template
@@ -24,6 +24,10 @@ Create a **Keyboard & Mouse** layout for your non-Steam shortcut:
 | **L5** / **R5** | `L` / `M` | Hall of Legends / Message Log history |
 | **Menu (Start)** | `=` | Settings & AI Budget dashboard |
 | **View (Select)** | `?` | Help overlay |
+
+## Known Limits
+- Picking an item, ability, race or class needs a letter key, so open the virtual keyboard (`STEAM + X`) or bind spare buttons to `a`–`d`.
+- `--deck` uses its own preset and ignores a custom `keymap.json`.
 
 ## Tips for Small Screens
 - Set terminal font size so the window reports at least **80 columns × 25 rows** (Konsole ~12–13 pt on the Deck's 1280×800 display fits comfortably).

@@ -18,6 +18,17 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M9 Legacy | ✅ | `m9-done` | `legends.jsonl`, `archive_dead_run` export, ghost/grave/rumor bones, Hall of Legends `L` + `--legends` (self-reviewed per D-25) |
 | M10 Polish and Steam Deck | ✅ | `m10-done` | `STEAM_DECK.md`, `DECK_KEYMAP`/`--deck`, radial menu `m`, themes/glyphs/`M`, settings+budget `=`, README (self-reviewed per D-25) |
 
+## Post-M10 compatibility review (macOS / Steam Deck)
+
+| Task | Status | Notes |
+|---|---|---|
+| Packaging | ✅ | JSON and Markdown data files are now included in regular installs |
+| Terminal input | ✅ | 50 ms ESC delay, Unicode text input, unmapped function keys ignored |
+| Startup errors | ✅ | Clear messages for damaged saves, unknown `TERM` and Ctrl-C; bad settings or keymap fall back to defaults |
+| `--continue` | ✅ | Loads the most recently saved run instead of the one with the most turns |
+| Docs | ✅ | Updated for D-27 (JSON laws, no `bwrap`) |
+| Re-test on SteamOS | ⬜ | These changes were only run on macOS. Checklist: [TESTING.md](TESTING.md) |
+
 ## Current milestone: M10 (Complete)
 
 | Task | Status | Notes |

@@ -76,8 +76,8 @@ arc: {phase: awakening|rising|convergence|climax|epilogue, convergence_score 0..
 **Prayer flow:**
 1. **Pray at an altar:** if piety and timeout allow, the god's reaction is generated.
 2. **Choice:** the god offers 2–3 boons (pre-generated during idle time, so prayer feels instant) or the player makes a free-text petition.
-3. **`law_patch` request:** add, remove or replace **exactly one** law module, together with a cost proposal (piety, alignment shift, rival wrath, a required quest, a curse) and the god's reaction.
-4. **Pipeline:** AST gate → sandbox → contract tests → law-patch balance band (BALANCE.md §4).
+3. **`law_patch` request:** add, remove or replace **exactly one** JSON law, together with a cost proposal (piety, alignment shift, rival wrath, a required quest, a curse) and the god's reaction.
+4. **Pipeline:** guardrails → law schema → contract tests. The law-patch balance band (BALANCE.md §4) is not run in game yet.
 5. **Accepted:** a new `rules/v{N+1}`, re-validation and re-tuning of existing world entities, a Codex entry (who, when, which god, old vs. new text), chronicle and story updates, and rival gods react.
 6. **Rejected:** the god **refuses** in the fiction ("The heavens will not bend so far"). There is no cost, and the timeout is halved.
 

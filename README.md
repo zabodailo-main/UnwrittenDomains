@@ -2,11 +2,11 @@
 
 > *No map. No lore. Only what you live.*
 
-A terminal roguelike in the spirit of ADOM. There is no pre-made world. At startup an AI writes the world concept, its **declarative World Laws**, the pantheon, and your origins. As you play, it writes the land, its people and the plot from what your character has actually lived. Laws change only when you pray at altars, and every law is validated against a closed declarative JSON schema and balanced by simulation — with **zero OS sandbox dependency** across Linux, SteamOS, and macOS.
+A terminal roguelike in the spirit of ADOM. There is no pre-made world. At startup an AI writes the world concept, its **declarative World Laws**, the pantheon, and your origins. As you play, it writes the land, its people and the plot from what your character has actually lived. Laws change only when you pray at altars, and every law is validated against a closed declarative JSON schema and a contract test suite — with **zero OS sandbox dependency** across Linux, SteamOS, and macOS.
 
 ## Install & Run
 
-Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). Runtime dependencies are stdlib only.
+Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). Runtime dependencies are stdlib only. macOS ships Python 3.9, so install a newer one first (`brew install python@3.12`) and run setup with `python3.12`.
 
 ```sh
 python3 tools/dev.py setup   # create .venv and install editable package + dev tools
@@ -26,7 +26,7 @@ python3 tools/dev.py setup   # create .venv and install editable package + dev t
 | `--god-mode` | Start with God Mode enabled (omniscient map & GM chat editing) |
 | `--seed N` | Specify a deterministic world seed for a new run |
 | `--new` | Start a new run even if a save exists |
-| `--continue` | Continue the most recent saved run |
+| `--continue` | Continue the most recently saved run |
 | `--sim` | Run the headless balance simulator and print summary metrics |
 | `--legends` | Print the Hall of Legends (`legends.jsonl`) and exit |
 | `--version` | Print package version and exit |
@@ -58,10 +58,16 @@ See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings a
 - **Offline mode (`--offline`)** runs completely deterministically with zero network calls using The Old Law stock ruleset, curated offline prayer boons, keyword-based GM skill checks, and fallback map/dialogue generators.
 - **Live AI mode** uses `agy -p` with explicit deny permissions (`--settings`). World Laws and altar prayer patches are **declarative JSON** evaluated safely in-process over the trusted bundled `core.py` (with schema checks, SHA-256 manifests, and zero AI-generated Python execution), so full online gameplay works identically on Linux, SteamOS, and macOS.
 
+## Files
+- Saves and legends: `$XDG_DATA_HOME/udom` (default `~/.local/share/udom`), also on macOS
+- Settings and optional `keymap.json`: `$XDG_CONFIG_HOME/udom` (default `~/.config/udom`)
+
 ## Verification
 ```sh
 python3 tools/dev.py lint
 python3 tools/dev.py test
 ```
+
+After pulling, follow [docs/TESTING.md](docs/TESTING.md), which includes the manual Steam Deck checks.
 
 See [docs/PROGRESS.md](docs/PROGRESS.md) and `docs/demos/M0.md`–`M10.md` for milestone summaries and measurements.

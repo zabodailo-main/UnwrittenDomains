@@ -8,14 +8,14 @@ flowchart TD
     GAME --> STATE["engine.state: entities, levels, overworld"]
     GAME --> OPS["engine.ops: apply effect ops"]
     GAME --> RC["rules.client: RulesClient"]
-    RC <-->|NDJSON| W["sandbox.worker in bwrap"]
-    W --> RS["rules/vN: core.py + laws/*.py"]
+    RC --> CORE["rules.stock.core (trusted)"]
+    RC --> LAWS["rules.laws: rules/vN/laws/*.json"]
     GAME --> CHR["story.chronicle"]
     CHR --> SUM["story.summarizer"] --> SST["story.state"]
     SST --> DIR["story.director"] --> Q["gen.queue (background)"]
     Q --> AI["ai.provider: cli / sdk / replay"]
     AI --> PIPE["gen.pipeline: validate, repair, tune"]
-    PIPE --> BAL["balance.sim (sandboxed batch)"]
+    PIPE --> BAL["balance.headless (batch)"]
     PIPE -->|accepted| STATE
     PIPE -->|rejected| FB["gen.fallback"] --> STATE
     GAME --> GM["gm.adjudicator"] --> AI
@@ -43,7 +43,7 @@ UnwrittenDomains/
 ├── pyproject.toml            # package "udom", entry point udom = udom.cli:main
 ├── Makefile
 ├── docs/                     # this plan; spikes/; demos/
-├── tools/                    # spike_agy.py, spike_sandbox.py, replay.py, simreport.py
+├── tools/                    # dev.py, spike_agy.py, trial_genesis.py
 ├── tests/                    # mirrors src/udom; fixtures/ (maps, rulesets, ai_responses)
 └── src/udom/
     ├── __init__.py           # __version__
@@ -67,16 +67,12 @@ UnwrittenDomains/
     │   ├── keymap.py         # data-driven keymap (JSON), ADOM-like defaults
     │   └── views/            # map, status, log, inventory, look, codex, chronicle, genesis, mists, death, legends
     ├── rules/
-    │   ├── api.py            # THE ONLY importable module for rulesets (ops constructors, Rng, helpers)
-    │   ├── gate.py           # AST gate
+    │   ├── api.py            # ops constructors, Rng and helpers used by core.py and laws
+    │   ├── laws.py           # JSON World Law validator and interpreter
     │   ├── manifest.py       # versioned ruleset manifests and hashes
-    │   ├── client.py         # RulesClient (sandboxed) + InProcessRules (stock only)
+    │   ├── client.py         # InProcessRules: trusted core + JSON laws (RulesClient is an alias)
     │   ├── contract.py       # contract test suite
-    │   └── stock/            # "The Old Law": core.py, laws/*.py
-    ├── sandbox/
-    │   ├── protocol.py       # NDJSON request/response types
-    │   ├── worker.py         # entry point inside bwrap
-    │   └── bwrap.py          # command builder, rlimits, lifecycle, timeouts
+    │   └── stock/            # "The Old Law": core.py, laws/*.json
     ├── ai/
     │   ├── provider.py       # AIProvider protocol, Request/Response, roles
     │   ├── cli_backend.py    # agy print mode
@@ -109,7 +105,7 @@ UnwrittenDomains/
     │   ├── prayer.py
     │   └── codex.py
     ├── balance/
-    │   ├── headless.py       # UI-less engine runner (runs inside sandbox)
+    │   ├── headless.py       # UI-less engine runner
     │   ├── bots/             # brute.py, caster.py, skirmisher.py, survivor.py, explorer.py
     │   ├── metrics.py
     │   ├── bands.json
@@ -153,7 +149,7 @@ Overworld
 | `state.json` | entities, levels, overworld, scheduler, RNG states |
 | `chronicle.jsonl` | append-only events |
 | `story_state.json` | threads, factions, NPC memory, pinned facts, arc |
-| `rules/v{N}/` | `manifest.json`, `core.py`, `laws/*.py`, `define.cache.json`, sim reports |
+| `rules/v{N}/` | `manifest.json`, `laws/law_*.json`. Versions created by prayer are stored in `~/.local/share/udom/runs/<run_id>/rules/` |
 | `ai_cache/` | `<request_hash>.json` with request, response, model, latency, accepted flag |
 | `queue.json` | pending generation requests |
 

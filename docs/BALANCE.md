@@ -5,7 +5,7 @@ The ruleset itself is generated, so no fixed power formula can exist. **Power is
 ## 1. Headless simulation
 
 - `udom.balance.headless` runs the engine without a UI, using the scheduler, ops and monster AI.
-- A simulation batch runs **entirely inside one sandboxed worker**, with the engine and rules in the same process. This avoids per-call IPC, and the untrusted rules are still contained.
+- A simulation batch runs **in one process**, with the engine, the trusted core and the JSON laws together.
 - The input is a job spec: rules version, scenario, bot, seeds and sample size. The output is a metrics JSON.
 
 ## 2. Bots

@@ -8,8 +8,8 @@ Format: `D-<nr> — <title>` · status (accepted / default-pending-confirmation 
 - **D-02 — Stack.** Python with stdlib `curses`, and stdlib-only runtime dependencies where possible. Development uses pytest, hypothesis and ruff in `.venv`. SteamOS has no system pip, so `python3 -m venv` is used (checked: it works and includes pip 26.1.2).
 - **D-03 — AI generates everything.** That includes raw map layouts. The engine validates, repairs and renders.
 - **D-04 — Turn resolution.** The engine resolves standard turns and combat. agy acts as GM for unusual actions only, through structured outcomes. The engine rolls all dice.
-- **D-05 — Ruleset generated at genesis**, core stats included, as **Python code**. This carries a known security risk, mitigated by D-06.
-- **D-06 — Sandboxing is mandatory.** bwrap (0.12.0 installed at `/usr/bin/bwrap`) is the security boundary. The AST gate is defense in depth. Fail closed.
+- **D-05 — (superseded by D-27) Ruleset generated at genesis**, core stats included, as **Python code**. This carries a known security risk, mitigated by D-06.
+- **D-06 — (superseded by D-27) Sandboxing is mandatory.** bwrap (0.12.0 installed at `/usr/bin/bwrap`) is the security boundary. The AST gate is defense in depth. Fail closed.
 - **D-07 — Core and laws are separate.** `core.py` is fixed after genesis. Laws are hook modules, so "one law per prayer" can be enforced structurally.
 - **D-08 — Prayer patches** are bounded: one law per prayer, with costs, through the full pipeline.
 - **D-09 — Balance** comes from Monte Carlo simulation, a power budget and a numeric tuner. No rubber-banding.

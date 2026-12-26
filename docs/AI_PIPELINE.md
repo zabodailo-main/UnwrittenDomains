@@ -43,7 +43,7 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 | Kind | Output (abridged) |
 |---|---|
 | `world_concept` | name, premise, tone, cosmology, 3 seed conflicts, aesthetic (glyph and color hints) |
-| `ruleset_code` | `{"core_py": str, "laws": [{"id", "py"}], "design_notes": str}` |
+| `ruleset_code` | `{"laws": [<JSON law>], "design_notes": str}` (law format: RULES_API.md §5) |
 | `pantheon` | gods: id, name, domain, alignment, temperament, likes, dislikes, law affinities, altar glyph and color |
 | `character_backstory` | backstory, starting situation, 2–3 initial thread seeds, starting location concept |
 | `overworld_chunk` | width, height, rows[], legend{glyph: terrain_id}, locations[{pos, kind, name, brief}], edge notes, description |
@@ -83,7 +83,7 @@ flowchart LR
 
 | Kind | Domain validators |
 |---|---|
-| Code (ruleset, law patch) | AST gate → sandbox load → contract tests → balance sims (BALANCE.md §4) |
+| Laws (ruleset, law patch) | law schema → contract tests. Balance sims are available but skipped in game (RULES_API.md §6) |
 | Maps | legend, size, connectivity, reachability, placements, chunk-edge continuity. The repair pass carves corridors and moves entities. Re-request if more than 15% of tiles change |
 | Entities | schema against `define()`, references resolve, power band per danger level |
 | Story updates | must not contradict pinned facts (checked against the canonical world store by id). Pinned facts are append-only |

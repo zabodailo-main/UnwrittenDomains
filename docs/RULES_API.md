@@ -1,37 +1,28 @@
-# Rules API v1 and sandbox
+# Rules API v1 and declarative World Laws
 
-Generated rulesets are **untrusted Python code**. They implement this contract and run **only** inside the bwrap sandbox. The one exception is the trusted stock ruleset, which may also run in-process.
+Generated rulesets are **declarative JSON data**. The game never executes AI-generated Python. Laws are interpreted in-process by `udom/rules/laws.py` on top of the trusted, bundled `udom/rules/stock/core.py`. This replaced the earlier Python-plus-`bwrap` design (see D-27 in `DECISIONS.md`), so it needs no OS sandbox and works the same on Linux, SteamOS and macOS.
 
 ## 1. Ruleset layout
 
 ```text
 rules/v{N}/
-├── manifest.json      # {api_version, version, parent, created_by: genesis|prayer|stock, files: {path: sha256}, laws: [...]}
-├── core.py            # fixed at genesis; never patched by prayer
+├── manifest.json        # {api_version, version, parent, created_by, files: {path: sha256}, laws: [...]}
 └── laws/
-    ├── law_<id>.py    # one law per file; prayers add/remove/replace exactly one of these
+    ├── law_<id>.json    # one law per file; a prayer adds, removes or replaces exactly one
     └── ...
 ```
 
-**Why core and laws are separate.** Core defines the world's *physics*: stats, races, classes, base combat, XP. Laws are **hook plug-ins** that modify those base results. "One law per prayer" then becomes a structural rule that can be enforced: a patch touches exactly one file in `laws/`.
+**Why core and laws are separate.** The bundled core defines the *physics*: stats, races, classes, base combat, XP. Laws modify those base results through hooks.
 
-## 2. Allowed imports and language subset
+## 2. Trust and validation
 
-- The only allowed import is `from udom_api import ...`. Inside the sandbox this module is a copy of `udom/rules/api.py`.
-- **Disallowed** (AST gate):
-  - `import` of anything else
-  - attribute names starting with `_`
-  - `exec`, `eval`, `compile`, `open`, `getattr`, `setattr`, `delattr`, `globals`, `locals`, `vars`, `__import__`, `type` with 3 args, `breakpoint`, `input`, `print`
-  - `global`, `nonlocal`, `lambda` with defaults over a size limit, `async`, `await`, `yield`, `try` around bare `BaseException`
-  - class definitions with metaclasses, decorators other than those exported by `udom_api`
-  - string literals > 2 KB
-  - files > 2,000 lines, functions > 150 lines
-- **Allowed:** functions, plain classes (no dunder methods other than `__init__`), comprehensions, `math`-like helpers exported by `udom_api`, dicts, lists, tuples, sets, f-strings.
-- Module-level code may contain only definitions and constant assignments.
-
-The AST gate is **defense in depth**. The security boundary is the sandbox (§6).
+- Every law file must pass `validate_law_dict`. Unknown hooks, conditions and effect types are rejected, and numbers are range-checked.
+- `verify_manifest` checks the SHA-256 of each listed file and rejects unlisted law files.
+- Any `.py` file in a generated rules directory is rejected.
 
 ## 3. `core.py` contract
+
+This is the interface of the trusted bundled core. Generated rulesets don't include a `core.py`.
 
 ```python
 from udom_api import Rng, ops, Ctx, Snapshot
@@ -106,52 +97,47 @@ def price(ctx: Ctx) -> int: ...                    # shops
 - The engine validates every op: entities exist, values are numeric, within limits, and so on.
 - An invalid op is **dropped and logged**. Repeated invalid ops count against the ruleset in the sim and contract tests.
 
-## 5. Law modules (`laws/law_<id>.py`)
+## 5. Law files (`laws/law_<id>.json`)
 
-```python
-from udom_api import ops, Ctx
-
-LAW = {
-    "id": "blood_moon",
-    "title": "The Law of the Blood Moon",
-    "text": "When the moon bleeds, the dead do not rest.",   # in-world Codex text
-    "mechanics": "Every 1000 turns for 100 turns, slain humanoids rise as zombies.",  # plain summary
-    "god": "vael",            # patron god (optional)
-    "great": False,           # great laws cannot be removed by prayer
-    "hooks": {"on_kill": 50, "on_turn": 50},   # hook name → priority (lower runs first)
+```json
+{
+  "id": "blood_tithe",
+  "title": "The Law of the Blood Tithe",
+  "text": "Every slain heart returns a drop of warmth to its conqueror.",
+  "mechanics": "Slaying a creature heals the player for 2 HP.",
+  "god": null,
+  "great": false,
+  "rules": [
+    {
+      "hook": "on_kill",
+      "priority": 50,
+      "when": {"actor_has_tag": "player"},
+      "effect": {"type": "heal", "who": "actor", "stat": "hp", "amount": 2}
+    }
+  ]
 }
-
-def on_kill(ctx: Ctx, result: list) -> list:
-    """Receives the op list produced so far; returns the modified/extended list."""
-    ...
 ```
 
-- Hook names are the core function names: `derive`, `speed`, `melee`, `ranged`, `ability`, `use_item`, `on_turn`, `on_kill`, `level_up`, `skill_check`, `terrain_enter`, `price`.
-- For value-returning hooks (`derive`, `speed`, `skill_check`, `price`), the law receives the value and returns a modified value.
-- Laws run in priority order, ties broken by law id.
+- A law has 1–6 `rules`. `great` laws can't be removed by prayer.
+- `when` is optional, and all of its conditions must match. The allowed keys are `VALID_WHEN_KEYS` in `laws.py`.
+- Rules run in `priority` order (0–100, default 50), with ties broken by law id and then rule order.
 
-## 6. Sandbox
+| Hooks | Allowed effect types |
+|---|---|
+| `melee`, `ranged`, `ability`, `use_item`, `on_turn`, `on_kill`, `level_up`, `terrain_enter` | `damage`, `heal`, `mod_stat`, `add_status`, `remove_status`, `grant_xp`, `message` |
+| `speed`, `price` | `add_value`, `mult_value` |
+| `skill_check` | `skill_bonus` |
+| `derive` | `derive_add` |
 
-**Process model.** There is one persistent worker per active rules version, plus separate short-lived batch workers for simulations.
+## 6. When laws are validated
 
-**Launch** (verified flags exist in bubblewrap 0.12.0 on this machine; the exact bind set is finalised in spike M0.6):
+| Path | Checks |
+|---|---|
+| Genesis (in game) | law schema, then contract suite |
+| Prayer | patch guardrails, law schema, then contract suite |
+| Loading a generated ruleset | manifest hashes, then law schema |
 
-```text
-bwrap --unshare-all --die-with-parent --new-session --clearenv \
-      --ro-bind /usr /usr  (+ symlinks / ro-binds for /lib, /lib64, /bin as the distro requires)
-      --ro-bind <python stdlib + udom_api + worker> /opt/udom \
-      --ro-bind <rules/vN> /rules \
-      --proc /proc --dev /dev --tmpfs /tmp \
-      --chdir /tmp \
-      python3 -I -S /opt/udom/worker.py
-```
-
-- **rlimits** are set in the child before exec: `RLIMIT_CPU`, `RLIMIT_AS` (e.g. 512 MB), `RLIMIT_NPROC` (small), `RLIMIT_FSIZE = 0`, `RLIMIT_NOFILE` (small).
-- **Per-call timeout:** the engine kills and restarts the worker if a call exceeds its limit (default 200 ms, 30 s for sim batches). A call that times out counts as a contract failure.
-- **Protocol:** NDJSON over stdin/stdout.
-  - `{"id", "fn", "args", "seed"}` → `{"id", "ok": true, "result"}` or `{"id", "ok": false, "error", "trace"}`.
-  - stderr is captured and size-capped.
-- **Fail closed:** no working bwrap means no generated rules (see M2.8).
+`validate_generated_ruleset` can also run balance simulations (BALANCE.md §4). In-game genesis and prayer currently skip that step to keep waiting times short.
 
 ## 7. Contract tests (summary)
 
@@ -161,4 +147,3 @@ bwrap --unshare-all --die-with-parent --new-session --clearenv \
 4. **Determinism:** the same seed gives the same output.
 5. **Sanity:** a fresh character of every race/class pair is alive. Death is reachable in combat against a danger-matching monster but doesn't happen in a single typical hit at full health (configurable). XP increases monotonically.
 6. Laws: hooks exist, priorities are valid, and the result stays well-formed after chaining.
-7. Laws and `core.py` both pass the AST gate.

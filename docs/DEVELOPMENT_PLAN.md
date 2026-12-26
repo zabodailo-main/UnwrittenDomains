@@ -1,5 +1,7 @@
 # Unwritten Domains — Development Plan
 
+> **Superseded in part by D-27** ([DECISIONS.md](DECISIONS.md)): World Laws are now declarative JSON, and the `bwrap` sandbox and AST gate were removed. Mentions of them below are historical.
+
 > *"No map. No lore. Only what you live."*
 
 A terminal roguelike in the spirit of **ADOM**, where **no world exists when the game starts**.
