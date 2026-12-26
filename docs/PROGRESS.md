@@ -23,7 +23,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Task | Status | Notes |
 |---|---|---|
 | M3.1 headless sandboxed sim | ✅ | Single-`bwrap` batch sim; **1,000 duels in 9.49 s** (budget `< 60 s`) |
-| M3.2 reference bots | ⬜ | |
+| M3.2 reference bots | ✅ | Brute, Caster, Skirmisher, Survivor, Explorer (`tests/balance/test_bots.py`) |
 | M3.3 metrics | ⬜ | |
 | M3.4 bands.json | ⬜ | |
 | M3.5 tuner | ⬜ | |
