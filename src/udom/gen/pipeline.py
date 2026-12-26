@@ -112,6 +112,20 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
             "A sealed vault whispers beneath the starting reach.",
         ],
         "aesthetic": {"palette": ["white", "cyan", "yellow", "red"], "motif": config.theme},
+        "world_skills": [
+            {
+                "id": "wayfinding",
+                "name": "Wayfinding",
+                "governing_stat": "wil",
+                "desc": "Read landmarks and unwritten paths across the frontier.",
+            },
+            {
+                "id": "ritual_lore",
+                "name": "Ritual Lore",
+                "governing_stat": "int",
+                "desc": "Interpret altar customs, oaths, and shifting world laws.",
+            },
+        ],
     }
 
 
@@ -400,6 +414,17 @@ async def generate_backstory(
             },
         ],
         "starting_location_concept": "Starting Reach",
+        "starting_skills": [
+            {
+                "id": f"{str(class_def.get('id', 'wanderer')).lower()}_craft",
+                "name": f"{class_def.get('name', 'Traveler')} Craft",
+                "governing_stat": "str"
+                if str(class_def.get("id", "")).lower() == "fighter"
+                else "wil",
+                "desc": f"Practical habits of a {class_def.get('name', 'traveler')}.",
+                "rank": 1,
+            }
+        ],
     }
     if provider is None or budget is None or not budget.can_spend("flavor"):
         return fallback

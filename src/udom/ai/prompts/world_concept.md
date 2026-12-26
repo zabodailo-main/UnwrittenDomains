@@ -12,3 +12,4 @@ Return JSON matching the `world_concept` schema with:
 - `cosmology`: 2 concise sentences (<= 45 words) explaining how magic, gods, and death work here
 - `seed_conflicts`: exactly 3 short concrete tensions (<= 14 words each)
 - `aesthetic`: color palette names (from curses colors: red, green, yellow, blue, magenta, cyan, white, grey) and a concise visual motif.
+- `world_skills`: 3-4 thematic skills unique to this world (`id` snake_case, `name`, `governing_stat` such as `str`/`dex`/`con`/`int`/`wil`/`cha`, concise `desc`).

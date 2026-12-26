@@ -10,6 +10,7 @@ from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
 from udom.engine.level import Level
 from udom.engine.ops import apply_ops
+from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.story.chronicle import append_event
@@ -169,25 +170,40 @@ def handle_post_effects(
                 state.near_death_warned = False
 
 
-def _check_level_up(
+def check_level_up(
     state: GameState,
     actor: Entity,
     rules: RulesInterface,
-    xp_table: list[int],
-) -> None:
+    xp_table: list[int] | None = None,
+) -> int:
+    """Advance ``actor`` through any reached XP thresholds, granting player stat/skill points."""
     rdef = rules.define()
+    table = list(xp_table if xp_table is not None else rdef.get("xp_table", ()))
+    gained = 0
     for _ in range(10):
         lvl = int(actor.stats.get("level", 1))
-        if lvl >= len(xp_table):
+        if lvl >= len(table):
             break
-        if float(actor.stats.get("xp", 0)) >= xp_table[lvl]:
+        if float(actor.stats.get("xp", 0)) >= table[lvl]:
             snap = snapshot_entity(actor, state.entities)
             ops_out = rules.level_up(
                 Ctx(rng=_call_rng(state, "combat"), turn=state.turn, actor=snap)
             )
             apply_ops(state, ops_out, rdef)
+            gained += 1
+            if "player" in actor.tags:
+                actor.state["pending_stat_pts"] = (
+                    int(actor.state.get("pending_stat_pts", 0) or 0) + STAT_POINTS_PER_LEVEL
+                )
+                actor.state["pending_skill_pts"] = (
+                    int(actor.state.get("pending_skill_pts", 0) or 0) + SKILL_POINTS_PER_LEVEL
+                )
         else:
             break
+    return gained
+
+
+_check_level_up = check_level_up
 
 
 def move_or_bump(

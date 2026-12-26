@@ -312,6 +312,10 @@ def apply_gm_ops(
         bounded_op = _clamp_numeric_op(raw_op, danger)
         res: OpApplyResult = apply_ops(state, [bounded_op], rdef)
         out.ops_applied += res.applied
+        if res.xp_granted:
+            from udom.engine.actions import check_level_up
+
+            check_level_up(state, state.player(), rules)
         for err in res.rejected:
             out.ops_rejected.append(f"{err.op}: {err.reason}")
 

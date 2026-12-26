@@ -38,6 +38,11 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     danger = f" D:{level.danger}" if level is not None and level.danger > 0 else ""
     statuses = ",".join(sorted(player.statuses.keys()))
     status_tag = f" [{statuses}]" if statuses else ""
+    lvl_tag = ""
+    if int(player.state.get("pending_stat_pts", 0) or 0) > 0 or int(
+        player.state.get("pending_skill_pts", 0) or 0
+    ) > 0:
+        lvl_tag = " [+LVL]"
     if state.offline_mode:
         div_tag = " [Old Law]"
     elif state.budget:
@@ -46,7 +51,9 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
         div_tag = f" {BudgetManager.from_dict(state.budget).divine_attention_bar()}"
     else:
         div_tag = ""
-    meta_line = f"{place}{danger}  T:{state.turn}  [{state.world_name}]{div_tag}{status_tag}"
+    meta_line = (
+        f"{place}{danger}  T:{state.turn}  [{state.world_name}]{div_tag}{lvl_tag}{status_tag}"
+    )
     return stat_line, meta_line
 
 
@@ -56,5 +63,5 @@ def render_status(screen: Screen, state: GameState, rules_def: dict[str, Any]) -
     y0 = max(0, screen.height - 3)
     screen.put(0, y0, stat_line[: screen.width], "white", bold=True)
     screen.put(0, y0 + 1, meta_line[: screen.width], "cyan")
-    hint = "[hjkl] move  [i] inv  [z] ability  [;] look  [K] codex  [C] chron  [?] help  [S] save"
+    hint = "[hjkl] move  [@] char  [i] inv  [z] abil  [K] codex  [C] chron  [?] help  [S] save"
     screen.put(0, y0 + 2, hint[: screen.width], "grey", dim=True)

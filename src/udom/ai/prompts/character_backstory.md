@@ -10,3 +10,4 @@ Stay within a 16+ dark-fantasy ceiling. Return JSON matching the `character_back
 - `starting_situation`: 1-2 sentences describing why they stand on this road today
 - `thread_seeds`: 2-3 initial story thread seeds (`id`, `title`, `hook`)
 - `starting_location_concept`: brief flavor phrase for the starting region.
+- `starting_skills`: 2 bespoke starting skills shaped by this hero's race, class, backstory, and world (`id` snake_case, `name`, `governing_stat`, concise `desc`, optional `rank` 1-2).

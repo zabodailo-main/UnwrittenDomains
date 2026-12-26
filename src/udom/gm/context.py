@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.skills import player_skill_rows
 from udom.rules.client import RulesInterface
 from udom.story.state import StoryState
 
@@ -127,6 +128,15 @@ def pack_gm_context(
             "pos": [px, py],
             "stats": {k: float(v) for k, v in player.stats.items()},
             "statuses": sorted(player.statuses.keys()),
+            "skills": [
+                {
+                    "id": sk["id"],
+                    "name": sk["name"],
+                    "rank": sk["rank"],
+                    "governing_stat": sk["governing_stat"],
+                }
+                for sk in player_skill_rows(player, rdef, state.world_concept)
+            ],
         },
         "visible_tiles": visible_tiles,
         "adjacent_entities": adjacent_entities,

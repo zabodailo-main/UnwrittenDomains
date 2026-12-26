@@ -1,0 +1,195 @@
+"""Tests for dynamic ruleset/character skillsets, level-up picker, and character sheet."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from udom.engine.actions import check_level_up
+from udom.engine.entities import EntityStore
+from udom.engine.game import GameEngine, new_game
+from udom.engine.save import load_game, save_game
+from udom.engine.skills import (
+    collect_available_skills,
+    init_character_skills,
+    pending_points,
+    spend_skill_point,
+    spend_stat_point,
+    trainable_stats,
+)
+from udom.gm.adjudicator import apply_gm_ops
+from udom.rules.api import Ctx
+from udom.rules.api import Rng as ApiRng
+from udom.rules.client import InProcessRules, snapshot_entity
+from udom.ui.keymap import DECK_KEYMAP, DEFAULT_KEYMAP, Keymap
+from udom.ui.screen import BufferScreen
+from udom.ui.views.levelup import render_character_sheet, run_character_sheet, run_levelup_picker
+from udom.ui.views.status import format_status_lines
+
+
+def test_dynamic_stats_and_skills_on_synthetic_custom_ruleset() -> None:
+    custom_rules = {
+        "stats": [
+            {"id": "hp", "name": "Pulse", "display": "current_max", "max_stat": "hp_max"},
+            {"id": "hp_max", "name": "Max Pulse", "display": "hidden"},
+            {"id": "grit", "name": "Grit", "abbr": "GRT", "display": "value", "max": 30},
+            {"id": "wit", "name": "Wit", "abbr": "WIT", "display": "value", "max": 30},
+            {"id": "level", "name": "Level", "display": "value"},
+            {"id": "xp", "name": "XP", "display": "value"},
+            {"id": "gold", "name": "Gold", "display": "value"},
+        ],
+        "skills": [
+            {"id": "glass_singing", "name": "Glass Singing", "governing_stat": "wit"},
+        ],
+    }
+    tstats = [s["id"] for s in trainable_stats(custom_rules)]
+    assert tstats == ["grit", "wit"]
+
+    world_concept = {
+        "world_skills": [
+            {
+                "id": "sand_reading",
+                "name": "Sand Reading",
+                "governing_stat": "grit",
+                "desc": "Read dunes and buried traps.",
+            }
+        ]
+    }
+    backstory = {
+        "starting_skills": [
+            {
+                "id": "dune_oath",
+                "name": "Dune Oath",
+                "governing_stat": "unknown_stat",  # falls back to first trainable stat ('grit')
+                "desc": "Keep promises in the storm.",
+                "rank": 2,
+            }
+        ]
+    }
+
+    store = EntityStore()
+    hero = store.create("actor", "Zara", "@", "white", stats={"grit": 14, "wit": 10})
+    init_character_skills(hero, custom_rules, world_concept, backstory)
+    avail_ids = {s["id"] for s in collect_available_skills(custom_rules, world_concept, hero.state)}
+    assert avail_ids == {"glass_singing", "sand_reading", "dune_oath"}
+    # Best world skill matched highest stat ('grit') -> sand_reading rank 1.
+    assert hero.state["skills"]["sand_reading"] == 1
+    assert hero.state["skills"]["dune_oath"] == 2
+    assert hero.state["skill_defs"]["dune_oath"]["governing_stat"] == "grit"
+
+
+def test_race_class_distinct_skills_and_skill_check_rank_bonus() -> None:
+    rules = InProcessRules()
+    s_fighter = new_game(rules, seed=10, race_id="orc", class_id="fighter")
+    s_wizard = new_game(rules, seed=10, race_id="elf", class_id="wizard")
+    assert s_fighter.player().state["skills"]["athletics"] == 3  # 2 class + 1 orc
+    assert s_wizard.player().state["skills"]["lore"] == 2
+    assert s_wizard.player().state["skills"]["perception"] == 2  # 1 class + 1 elf
+    assert s_fighter.player().state["skills"] != s_wizard.player().state["skills"]
+
+    # Custom world skill registered in skill_defs adds its rank to rules.skill_check.
+    hero = s_fighter.player()
+    hero.state["skill_defs"]["frost_chant"] = {
+        "id": "frost_chant",
+        "name": "Frost Chant",
+        "governing_stat": "wil",
+        "desc": "Steady the rime.",
+    }
+    hero.state["skills"]["frost_chant"] = 0
+    r0 = rules.skill_check(
+        Ctx(
+            rng=ApiRng(12345),
+            actor=snapshot_entity(hero, s_fighter.entities),
+            stat_or_skill="frost_chant",
+            difficulty=10,
+        )
+    )
+    hero.state["skills"]["frost_chant"] = 4
+    r4 = rules.skill_check(
+        Ctx(
+            rng=ApiRng(12345),
+            actor=snapshot_entity(hero, s_fighter.entities),
+            stat_or_skill="frost_chant",
+            difficulty=10,
+        )
+    )
+    assert r0["rank"] == 0 and r4["rank"] == 4
+    assert r4["margin"] == r0["margin"] + 4
+
+
+def test_level_up_points_gm_xp_and_spend_roundtrip(tmp_path: Path) -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(
+        rules,
+        seed=21,
+        world_concept={
+            "name": "Frostbell",
+            "world_skills": [
+                {
+                    "id": "chimework",
+                    "name": "Chimework",
+                    "governing_stat": "wil",
+                    "desc": "Strike tuned icicles.",
+                }
+            ],
+        },
+    )
+    player = state.player()
+    assert pending_points(player) == (0, 0)
+
+    # Non-combat GM grant_xp immediately triggers level-up & awards points.
+    apply_gm_ops(state, [{"op": "grant_xp", "target": player.id, "amount": 40}], rules)
+    assert int(player.stats["level"]) == 2
+    assert pending_points(player) == (1, 2)
+    _, meta = format_status_lines(state, rdef)
+    assert "[+LVL]" in meta
+
+    # Spending stat + skill points updates stats/skills cleanly.
+    start_str = player.stats["str"]
+    assert spend_stat_point(state, "str", rdef)[0]
+    assert player.stats["str"] == start_str + 1
+    assert spend_skill_point(state, "chimework", rdef)[0]
+    assert player.state["skills"]["chimework"] >= 1
+    assert pending_points(player) == (0, 1)
+
+    # Save/load preserves skill ranks, skill_defs, and pending points.
+    slot = save_game(state, saves_dir=tmp_path)
+    loaded = load_game(slot, graveyard_root=tmp_path / "gy")
+    lp = loaded.player()
+    assert lp.state["skills"]["chimework"] == player.state["skills"]["chimework"]
+    assert lp.state["skill_defs"]["chimework"]["name"] == "Chimework"
+    assert pending_points(lp) == (0, 1)
+
+    # Direct check_level_up for another level.
+    lp.stats["xp"] = 80.0
+    assert check_level_up(loaded, lp, rules) == 1
+    assert pending_points(lp) == (1, 3)
+
+
+def test_levelup_picker_and_character_sheet_ui() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=31)
+    player = state.player()
+    player.state["pending_stat_pts"] = 1
+    player.state["pending_skill_pts"] = 2
+
+    # Defer immediately with ESC keeps points intact.
+    run_levelup_picker(BufferScreen(80, 25, keys=["ESC"]), state, rules.define())
+    assert pending_points(player) == (1, 2)
+
+    # Spend 1 stat ('a') and 2 skill points ('a', 'a').
+    run_levelup_picker(BufferScreen(80, 25, keys=["a", "a", "a"]), state, rules.define())
+    assert pending_points(player) == (0, 0)
+
+    # Render & interact with '@' character sheet.
+    km = Keymap(DEFAULT_KEYMAP)
+    assert km.resolve("@") == "character"
+    assert Keymap(DECK_KEYMAP).resolve("@") == "character"
+
+    scr = BufferScreen(80, 25, keys=["ESC"])
+    render_character_sheet(scr, state, rules)
+    assert "Skills (" in scr.render_text()
+    run_character_sheet(scr, state, rules)
+
+    eng = GameEngine(state, rules, BufferScreen(80, 25, keys=["ESC"]), keymap=km)
+    assert eng.handle_player_key("@") == 0

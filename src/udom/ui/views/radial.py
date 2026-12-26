@@ -8,6 +8,7 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
         "Actions",
         (
+            ("Character", "@"),
             ("Look", ";"),
             ("Wait", "."),
             ("Ability", "z"),

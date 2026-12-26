@@ -37,6 +37,7 @@ from udom.engine.level import (
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
+from udom.engine.skills import init_character_skills, pending_points
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.dialogue import run_dialogue_turn
 from udom.gods.codex import Codex
@@ -53,6 +54,7 @@ from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
 from udom.ui.views.inventory import render_inventory
 from udom.ui.views.legends import render_legends
+from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
 from udom.ui.views.look import render_look
 from udom.ui.views.map import render_map
@@ -203,6 +205,7 @@ def new_game(
         state={**ch.get("state", {}), "abilities": list(ch.get("abilities", ()))},
         faction="player",
     )
+    init_character_skills(hero, rdef, wc, bs)
     state.player_id = hero.id
     items_by_id = {t["id"]: t for t in rdef.get("item_templates", ())}
     for tid in ch.get("inventory", ()):
@@ -270,6 +273,7 @@ def render_help(screen: Screen) -> None:
         "  >                      : descend stairs / enter town or dungeon",
         "  <                      : ascend stairs / leave location",
         "  ; / x                  : look mode",
+        "  @                      : character & skills sheet (spend level-up pts)",
         "  &                      : free-text GM action",
         "  T                      : talk to adjacent NPC",
         "  P                      : pray at an altar",
@@ -452,6 +456,9 @@ class GameEngine:
                 offset += 1
             elif key in ("k", "UP") and offset > 0:
                 offset -= 1
+
+    def _run_character_sheet(self) -> None:
+        run_character_sheet(self.screen, self.state, self.rules)
 
     def _run_legends(self) -> None:
         legends = load_legends()
@@ -700,6 +707,9 @@ class GameEngine:
         if action == "look":
             self._run_look()
             return 0
+        if action == "character":
+            self._run_character_sheet()
+            return 0
         if action == "gm_action":
             return self._run_gm_action()
         if action == "talk":
@@ -772,7 +782,15 @@ class GameEngine:
                 key = self.screen.get_key()
             except EOFError:
                 break
+            player = self.state.player()
+            lvl_before = int(player.stats.get("level", 1))
             cost = self.handle_player_key(key)
+            if self.state.alive:
+                player = self.state.player()
+                lvl_after = int(player.stats.get("level", 1))
+                sp, kp = pending_points(player)
+                if lvl_after > lvl_before and (sp > 0 or kp > 0):
+                    run_levelup_picker(self.screen, self.state, self.rules.define())
             if cost > 0 and self.state.alive:
                 player = self.state.player()
                 self.state.turn += 1

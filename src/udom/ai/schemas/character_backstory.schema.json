@@ -16,7 +16,23 @@
         "additionalProperties": false
       }
     },
-    "starting_location_concept": {"type": "string"}
+    "starting_location_concept": {"type": "string"},
+    "starting_skills": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "governing_stat": {"type": "string"},
+          "desc": {"type": "string"},
+          "rank": {"type": "integer"}
+        },
+        "required": ["id", "name", "governing_stat", "desc"],
+        "additionalProperties": false
+      }
+    }
   },
   "required": ["backstory", "starting_situation", "thread_seeds", "starting_location_concept"],
   "additionalProperties": false

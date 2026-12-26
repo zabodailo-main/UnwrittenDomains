@@ -17,6 +17,21 @@
       },
       "required": ["palette", "motif"],
       "additionalProperties": false
+    },
+    "world_skills": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "governing_stat": {"type": "string"},
+          "desc": {"type": "string"}
+        },
+        "required": ["id", "name", "governing_stat", "desc"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["name", "premise", "tone", "cosmology", "seed_conflicts", "aesthetic"],

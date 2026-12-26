@@ -201,10 +201,16 @@ def create_character(race_id: str, class_id: str, rng: Rng) -> dict:
     stats["hp"] = float(int(hp_max))
     stats["pp_max"] = float(int(pp_max))
     stats["pp"] = float(int(pp_max))
+    class_skills = {"fighter": {"athletics": 2, "endurance": 1}, "archer": {"stealth": 2, "perception": 1}, "wizard": {"lore": 2, "perception": 1}, "priest": {"persuasion": 2, "survival": 1}}
+    race_bonus = {"human": "persuasion", "dwarf": "endurance", "elf": "perception", "orc": "athletics"}
+    skills = dict(class_skills.get(cls["id"], {}))
+    rb = race_bonus.get(race["id"])
+    if rb:
+        skills[rb] = int(skills.get(rb, 0)) + 1
     return {
         "stats": stats,
         "inventory": list(cls.get("starting_kit", ())),
-        "state": {"race": race["id"], "class": cls["id"], "kills": 0, "combo": 0},
+        "state": {"race": race["id"], "class": cls["id"], "kills": 0, "combo": 0, "skills": skills},
         "abilities": list(cls.get("abilities", ())),
     }
 
@@ -520,18 +526,24 @@ def is_dead(e: Snapshot) -> bool:
 
 
 def skill_check(ctx: Ctx) -> dict:
-    """Resolve a d20 skill check against ``ctx.difficulty``."""
+    """Resolve a d20 skill check against ``ctx.difficulty`` including trained skill rank."""
     actor = ctx.actor
     if actor is None:
-        return {"success": False, "margin": -ctx.difficulty}
+        return {"success": False, "margin": -ctx.difficulty, "rank": 0}
     stat_key = ctx.stat_or_skill or "wil"
     data = define()
     sdef = _find_by_id(data["skills"], stat_key)
+    if sdef is None:
+        sdefs = actor.state.get("skill_defs", {})
+        if isinstance(sdefs, dict) and stat_key in sdefs:
+            sdef = sdefs[stat_key]
     gov = sdef["governing_stat"] if sdef is not None else stat_key
     mod = int((actor.stat(gov, 10.0) - 10.0) * 0.5)
-    roll = ctx.rng.roll(1, 20) + mod
+    actor_skills = actor.state.get("skills", {})
+    rank = int(clamp(actor_skills.get(stat_key, 0), 0, 10)) if isinstance(actor_skills, dict) else 0
+    roll = ctx.rng.roll(1, 20) + mod + rank
     margin = roll - int(ctx.difficulty)
-    return {"success": margin >= 0, "margin": margin}
+    return {"success": margin >= 0, "margin": margin, "rank": rank}
 
 
 def terrain_enter(ctx: Ctx) -> list[dict]:

@@ -27,6 +27,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "descend": [">"],
     "ascend": ["<"],
     "look": [";", "x"],
+    "character": ["@"],
     "gm_action": ["&"],
     "talk": ["T"],
     "pray": ["P"],
