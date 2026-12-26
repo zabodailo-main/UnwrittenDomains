@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {"type": "string"},
+    "premise": {"type": "string"},
+    "tone": {"type": "string"},
+    "cosmology": {"type": "string"},
+    "seed_conflicts": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "aesthetic": {
+      "type": "object",
+      "properties": {
+        "palette": {"type": "array", "items": {"type": "string"}},
+        "motif": {"type": "string"}
+      },
+      "required": ["palette", "motif"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["name", "premise", "tone", "cosmology", "seed_conflicts", "aesthetic"],
+  "additionalProperties": false
+}

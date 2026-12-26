@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "core_py": {"type": "string"},
+    "laws": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "py": {"type": "string"}
+        },
+        "required": ["id", "py"],
+        "additionalProperties": false
+      }
+    },
+    "design_notes": {"type": "string"}
+  },
+  "required": ["core_py", "laws", "design_notes"],
+  "additionalProperties": false
+}

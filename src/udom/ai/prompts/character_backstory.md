@@ -1,0 +1,12 @@
+You are opening the Chronicle of a new hero in **Unwritten Domains**.
+
+World concept:
+{{world_concept_json}}
+
+Hero: {{player_name}} — Race: {{race_name}} ({{race_desc}}) — Class: {{class_name}} ({{class_desc}})
+
+Stay within a 16+ dark-fantasy ceiling. Return JSON matching the `character_backstory` schema:
+- `backstory`: 2-3 evocative sentences tying the hero to the world premise
+- `starting_situation`: 1-2 sentences describing why they stand on this road today
+- `thread_seeds`: 2-3 initial story thread seeds (`id`, `title`, `hook`)
+- `starting_location_concept`: brief flavor phrase for the starting region.

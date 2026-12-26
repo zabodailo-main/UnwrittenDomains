@@ -25,7 +25,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M4.1 CliBackend + cache | ✅ | Locked-down `agy` flags, deny settings, retries, fallback model switch, `CachedAIProvider` |
 | M4.2 budget manager + meter | ✅ | `BudgetManager`, token tracking, persisted state, HUD meter (`tests/ai/test_budget.py`) |
 | M4.3 Genesis wizard UI | ✅ | 8 seed themes, free text, surprise me, tone & length (`tests/ui/test_genesis_wizard.py`) |
-| M4.4 Genesis schemas + prompts | ⬜ | |
+| M4.4 Genesis schemas + prompts | ✅ | 4 JSON schemas + 5 markdown prompt templates (`tests/ai/test_schemas_prompts.py`) |
 | M4.5 pipeline + repair + trial | ⬜ | |
 | M4.6 char creation + backstory | ⬜ | |
 | M4.7 Codex UI + CLI Genesis | ⬜ | |

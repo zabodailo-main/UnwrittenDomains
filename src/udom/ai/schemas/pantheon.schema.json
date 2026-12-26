@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "gods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "domain": {"type": "string"},
+          "alignment": {"type": "string"},
+          "temperament": {"type": "string"},
+          "likes": {"type": "array", "items": {"type": "string"}},
+          "dislikes": {"type": "array", "items": {"type": "string"}},
+          "law_affinities": {"type": "array", "items": {"type": "string"}},
+          "altar_glyph": {"type": "string"},
+          "altar_color": {"type": "string"}
+        },
+        "required": [
+          "id", "name", "domain", "alignment", "temperament",
+          "likes", "dislikes", "law_affinities", "altar_glyph", "altar_color"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["gods"],
+  "additionalProperties": false
+}

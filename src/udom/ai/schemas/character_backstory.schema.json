@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "backstory": {"type": "string"},
+    "starting_situation": {"type": "string"},
+    "thread_seeds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "hook": {"type": "string"}
+        },
+        "required": ["id", "title", "hook"],
+        "additionalProperties": false
+      }
+    },
+    "starting_location_concept": {"type": "string"}
+  },
+  "required": ["backstory", "starting_situation", "thread_seeds", "starting_location_concept"],
+  "additionalProperties": false
+}
