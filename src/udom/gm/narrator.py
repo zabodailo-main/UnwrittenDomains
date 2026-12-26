@@ -200,16 +200,16 @@ def sanitize_ai_prose(raw: str, *, collapse_whitespace: bool = True) -> str:
     return text
 
 
-_GM_BORDERS: dict[str, tuple[str, str, str]] = {
-    "frozen": ("cyan", "-*-.=~=", "-=~=.-*-"),
-    "drowned": ("cyan", "~o~.~=~", "~=~.~o~"),
-    "clockwork": ("yellow", "=+-(*)-+", "+-(*)-+="),
-    "ashen": ("red", "-*-^=^-", "-^=^-*-"),
-    "fungal": ("magenta", ".*o*.:.", ".:.*o*."),
-    "sky": ("cyan", "~-^~-~^", "^~-~^-~"),
-    "dying_sun": ("yellow", "-=\\|/=-", "-=/|\\=-"),
-    "feral": ("green", "-\\|/-.-", "-.-/|\\-"),
-    "default": ("cyan", "-=~<>~=-", "-=~<>~=-"),
+_GM_BORDER_COLORS: dict[str, str] = {
+    "frozen": "cyan",
+    "drowned": "cyan",
+    "clockwork": "yellow",
+    "ashen": "red",
+    "fungal": "magenta",
+    "sky": "cyan",
+    "dying_sun": "yellow",
+    "feral": "green",
+    "default": "cyan",
 }
 
 _BORDER_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
@@ -225,29 +225,33 @@ _BORDER_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
 
 
 def select_gm_border(theme_text: str) -> tuple[str, str, str]:
-    """Return ``(color, top_pattern, bottom_pattern)`` tailored to the active world theme."""
+    """Return ``(color, top_rule_char, bottom_rule_char)`` tailored subtly to the world theme."""
     low = theme_text.strip().lower()
     for keywords, key in _BORDER_KEYWORDS:
         if any(kw in low for kw in keywords):
-            return _GM_BORDERS[key]
-    return _GM_BORDERS["default"]
+            return _GM_BORDER_COLORS[key], "-", "-"
+    return _GM_BORDER_COLORS["default"], "-", "-"
 
 
-def _build_ornate_line(pattern: str, width: int, label: str = "") -> str:
-    """Tile ``pattern`` symmetrically to ``width`` around an optional centered medallion."""
-    w = max(4, int(width))
-    inner_w = w - 2
-    pat = pattern or "-="
-    if label:
-        medallion = f"[ {label} ]"
-        if len(medallion) + 2 <= inner_w:
-            left_w = (inner_w - len(medallion)) // 2
-            right_w = inner_w - len(medallion) - left_w
-            left_fill = (pat * ((left_w // len(pat)) + 1))[:left_w]
-            right_fill = (pat * ((right_w // len(pat)) + 1))[:right_w]
-            return f"+{left_fill}{medallion}{right_fill}+"
-    fill = (pat * ((inner_w // len(pat)) + 1))[:inner_w]
-    return f"+{fill}+"
+def _build_top_border(
+    width: int,
+    left_label: str,
+    right_label: str,
+    *,
+    tl: str,
+    tr: str,
+    horiz: str,
+) -> str:
+    """Build a crisp single-line top frame with left title and right action hint."""
+    inner_w = max(2, width - 2)
+    l_txt = f"{horiz} {left_label} "
+    r_txt = f" {right_label} {horiz}"
+    if len(l_txt) + len(r_txt) < inner_w:
+        fill = horiz * (inner_w - len(l_txt) - len(r_txt))
+        return f"{tl}{l_txt}{fill}{r_txt}{tr}"
+    if len(l_txt) < inner_w:
+        return f"{tl}{l_txt}{horiz * (inner_w - len(l_txt))}{tr}"
+    return f"{tl}{horiz * inner_w}{tr}"
 
 
 def render_commentary_strip(
@@ -259,13 +263,13 @@ def render_commentary_strip(
     width: int | None = None,
     rows: int = 2,
     framed: bool = True,
+    glyph_mode: str = "ascii",
 ) -> None:
-    """Render the GM sensory strip, optionally framed by world-themed ASCII borders."""
+    """Render the GM commentary box with a clean, lightweight, functional border."""
     max_w = max(16, width if width is not None else screen.width)
     text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
     if not text:
         text = "Quiet settles around you as the world waits for your next step."
-    prefix = "GM: "
 
     if framed and rows >= 4:
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -278,39 +282,47 @@ def render_commentary_strip(
                 str(wc.get("premise", "")),
             ]
         )
-        border_col, top_pat, bot_pat = select_gm_border(theme_hint)
-        top_line = _build_ornate_line(top_pat, max_w, "GAME MASTER")
-        bot_line = _build_ornate_line(bot_pat, max_w)
+        border_col = (
+            "magenta"
+            if getattr(state, "god_mode", False)
+            else select_gm_border(theme_hint)[0]
+        )
+        if glyph_mode == "unicode":
+            tl, tr, bl, br, horiz, vert = "┌", "┐", "└", "┘", "─", "│"
+        else:
+            tl, tr, bl, br, horiz, vert = ".", ".", "'", "'", "-", "|"
+
+        right_hint = "[GOD] [/] chat" if getattr(state, "god_mode", False) else "[/] chat"
+        top_line = _build_top_border(
+            max_w,
+            "Game Master",
+            right_hint,
+            tl=tl,
+            tr=tr,
+            horiz=horiz,
+        )
+        bot_line = f"{bl}{horiz * max(0, max_w - 2)}{br}"
         if 0 <= top < screen.height:
-            screen.put(left, top, top_line[:max_w], border_col, bold=True)
+            screen.put(left, top, top_line[:max_w], border_col, dim=True)
 
         inner_rows = rows - 2
-        inner_w = max(8, max_w - 4)  # "| " + content + " |"
-        lines = textwrap.wrap(text, width=max(6, inner_w - len(prefix)))
+        inner_w = max(8, max_w - 4)
+        lines = textwrap.wrap(text, width=inner_w)
         for i in range(inner_rows):
             ry = top + 1 + i
             if not (0 <= ry < screen.height):
                 break
-            screen.put(left, ry, "|", border_col, bold=True)
-            screen.put(left + max_w - 1, ry, "|", border_col, bold=True)
+            screen.put(left, ry, vert, border_col, dim=True)
+            screen.put(left + max_w - 1, ry, vert, border_col, dim=True)
             if i < len(lines):
-                if i == 0:
-                    screen.put(left + 2, ry, prefix, "yellow", bold=True)
-                    screen.put(
-                        left + 2 + len(prefix),
-                        ry,
-                        lines[i][: max(0, inner_w - len(prefix))],
-                        "yellow",
-                    )
-                else:
-                    pad = " " * len(prefix)
-                    screen.put(left + 2, ry, f"{pad}{lines[i]}"[:inner_w], "yellow")
+                screen.put(left + 2, ry, lines[i][:inner_w], "yellow")
 
         bot_y = top + rows - 1
         if 0 <= bot_y < screen.height:
-            screen.put(left, bot_y, bot_line[:max_w], border_col, bold=True)
+            screen.put(left, bot_y, bot_line[:max_w], border_col, dim=True)
         return
 
+    prefix = "GM: "
     lines = textwrap.wrap(text, width=max(10, max_w - len(prefix)))
     for i in range(max(1, rows)):
         if top + i >= screen.height or top + i < 0:

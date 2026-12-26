@@ -126,6 +126,7 @@ def render_gm_chat(
             width=mw,
             rows=strip_rows,
             framed=use_framed,
+            glyph_mode=glyph_mode,
         )
         render_status(screen, state, rdef, max_width=mw)
         # Vertical divider between map and GM chat.

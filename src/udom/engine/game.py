@@ -415,6 +415,7 @@ class GameEngine:
                     top=self.screen.height - 3 - strip_rows,
                     rows=strip_rows,
                     framed=use_framed,
+                    glyph_mode=glyph_mode,
                 )
             render_status(self.screen, self.state, rdef)
             self.screen.refresh()

@@ -134,7 +134,8 @@ def test_game_engine_renders_commentary_strip() -> None:
     eng = GameEngine(state, rules, scr)
     eng.render()
     text = scr.render_text()
-    assert "GM:" in text
+    assert "Game Master" in text
+    assert "[/] chat" in text
     assert "@" in text
     assert "HP:" in text
 
@@ -168,11 +169,10 @@ def test_sanitize_ai_prose_unwraps_fenced_json_commentary() -> None:
 
 
 def test_framed_gm_border_adapts_to_world_theme() -> None:
-    col_ice, top_ice, _ = select_gm_border("The Frostbell Ossuary")
-    col_ash, top_ash, _ = select_gm_border("Ashen Steppe")
+    col_ice, _, _ = select_gm_border("The Frostbell Ossuary")
+    col_ash, _, _ = select_gm_border("Ashen Steppe")
     assert col_ice == "cyan"
     assert col_ash == "red"
-    assert top_ice != top_ash
 
     rules = InProcessRules()
     state = new_game(
@@ -187,16 +187,23 @@ def test_framed_gm_border_adapts_to_world_theme() -> None:
     )
     for w, h in ((80, 25), (130, 35)):
         scr = BufferScreen(w, h)
-        render_commentary_strip(scr, state, top=h - 7, rows=4, framed=True)
+        render_commentary_strip(scr, state, top=h - 7, rows=4, framed=True, glyph_mode="ascii")
         top_row = scr.row_text(h - 7)
         mid1 = scr.row_text(h - 6)
         mid2 = scr.row_text(h - 5)
         bot_row = scr.row_text(h - 4)
-        assert top_row.startswith("+") and top_row.endswith("+")
-        assert "[ GAME MASTER ]" in top_row
+        assert top_row.startswith(".") and top_row.endswith(".")
+        assert "Game Master" in top_row and "[/] chat" in top_row
         assert mid1.startswith("|") and mid1.endswith("|")
         assert mid2.startswith("|") and mid2.endswith("|")
-        assert bot_row.startswith("+") and bot_row.endswith("+")
+        assert bot_row.startswith("'") and bot_row.endswith("'")
+        assert scr._cells[h - 7][0].dim is True
         assert scr._cells[h - 6][2].color == "yellow"
         if mid2.strip("| "):
-            assert scr._cells[h - 5][6].color == "yellow"
+            assert scr._cells[h - 5][2].color == "yellow"
+
+    # Unicode glyph mode draws clean box-drawing corners.
+    uni = BufferScreen(80, 25)
+    render_commentary_strip(uni, state, top=18, rows=4, framed=True, glyph_mode="unicode")
+    assert uni.row_text(18).startswith("┌") and uni.row_text(18).endswith("┐")
+    assert uni.row_text(21).startswith("└") and uni.row_text(21).endswith("┘")
