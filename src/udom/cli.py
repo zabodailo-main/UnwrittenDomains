@@ -20,6 +20,7 @@ from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
 from udom.rules.client import load_rules
 from udom.sandbox.bwrap import is_bwrap_available
 from udom.ui.curses_screen import CursesScreen
+from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.views.genesis import run_genesis_wizard
 
 
@@ -43,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--legends",
         action="store_true",
         help="Print the Hall of Legends and exit.",
+    )
+    parser.add_argument(
+        "--deck",
+        action="store_true",
+        help="Use the Steam Deck controller-friendly keymap preset.",
     )
     parser.add_argument(
         "--offline",
@@ -160,10 +166,15 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             screen.refresh()
             screen.get_key()
 
+        settings = load_settings()
+        keymap = Keymap(DECK_KEYMAP) if args.deck else Keymap.load()
+        screen.set_theme(str(settings.get("theme", "default")))
         engine = GameEngine(
             state,
             rules,
             screen,
+            keymap=keymap,
+            settings=settings,
             on_save=save_game,
             on_death=archive_dead_run,
         )

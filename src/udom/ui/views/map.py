@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.level import Level
 from udom.ui.screen import Screen
+from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -19,6 +20,8 @@ def render_map(
     top: int = 1,
     view_height: int | None = None,
     cursor: tuple[int, int] | None = None,
+    glyph_mode: str = "ascii",
+    theme: str = "default",
 ) -> tuple[int, int]:
     """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``."""
     height = view_height if view_height is not None else max(1, screen.height - 4)
@@ -48,11 +51,14 @@ def render_map(
                 continue
             tid = level.tile_at(wx, wy)
             td = tdefs.get(tid, {"glyph": "?", "color": "white"})
+            glyph = resolve_terrain_glyph(tid, str(td.get("glyph", "?")), glyph_mode)
+            col, fbold = map_color_for_theme(str(td.get("color", "white")), theme)
             screen.put(
                 sx,
                 top + sy,
-                str(td.get("glyph", "?")),
-                str(td.get("color", "white")),
+                glyph,
+                col,
+                bold=fbold,
                 dim=not vis,
             )
 

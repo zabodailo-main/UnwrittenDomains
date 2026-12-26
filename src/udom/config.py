@@ -103,6 +103,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "roles": {k: dict(v) for k, v in ROLE_DEFAULTS.items()},
         "mists_timeout_s": DEFAULT_MISTS_TIMEOUT_S,
+        "theme": "default",
+        "glyph_mode": "ascii",
     }
     if target.is_file():
         try:
@@ -112,9 +114,21 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         if isinstance(raw, dict):
             if "mists_timeout_s" in raw:
                 out["mists_timeout_s"] = float(raw["mists_timeout_s"])
+            if raw.get("theme") in ("default", "high_contrast", "monochrome"):
+                out["theme"] = str(raw["theme"])
+            if raw.get("glyph_mode") in ("ascii", "unicode"):
+                out["glyph_mode"] = str(raw["glyph_mode"])
             user_roles = raw.get("roles")
             if isinstance(user_roles, dict):
                 for rname, rcfg in user_roles.items():
                     if rname in out["roles"] and isinstance(rcfg, dict):
                         out["roles"][rname].update(rcfg)
     return out
+
+
+def save_settings(settings: dict[str, Any], path: Path | None = None) -> Path:
+    """Persist settings dictionary atomically as JSON to ``settings.json``."""
+    target = settings_path() if path is None else Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(settings, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return target

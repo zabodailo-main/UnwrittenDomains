@@ -53,3 +53,28 @@ def render_message_bar(
         screen.put(0, 0, combined, "white")
         state.unread_messages = []
     return has_more
+
+
+def render_message_history(
+    screen: Screen,
+    state: GameState,
+    offset: int = 0,
+) -> None:
+    """Render scrollable replay of ``state.messages`` (newest at top)."""
+    screen.clear()
+    screen.put(2, 0, "=== Message Log ===", "yellow", bold=True)
+    msgs = list(reversed(state.messages))
+    if not msgs:
+        screen.put(2, 2, "No messages recorded yet.", "grey")
+        screen.put(0, screen.height - 1, "[ESC/M] close", "cyan")
+        screen.refresh()
+        return
+
+    page_size = max(1, screen.height - 4)
+    start = max(0, min(offset, max(0, len(msgs) - 1)))
+    for row_i, msg in enumerate(msgs[start : start + page_size]):
+        line = f"[{msg.turn:>5}] {msg.text}"
+        color = "yellow" if msg.importance in ("high", "important") else "white"
+        screen.put(2, 2 + row_i, line[: screen.width - 4], color)
+    screen.put(0, screen.height - 1, "[j/k] scroll  [ESC/M] close", "cyan")
+    screen.refresh()

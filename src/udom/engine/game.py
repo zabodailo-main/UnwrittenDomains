@@ -5,7 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from udom.config import DEFAULT_FOV_RADIUS, OVERWORLD_CHUNK_HEIGHT, OVERWORLD_CHUNK_WIDTH
+from udom.config import (
+    DEFAULT_FOV_RADIUS,
+    OVERWORLD_CHUNK_HEIGHT,
+    OVERWORLD_CHUNK_WIDTH,
+    load_settings,
+)
 from udom.engine.actions import (
     ascend_or_leave,
     descend_or_enter,
@@ -48,9 +53,11 @@ from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
 from udom.ui.views.inventory import render_inventory
 from udom.ui.views.legends import render_legends
-from udom.ui.views.log import render_message_bar
+from udom.ui.views.log import render_message_bar, render_message_history
 from udom.ui.views.look import render_look
 from udom.ui.views.map import render_map
+from udom.ui.views.radial import run_radial_menu
+from udom.ui.views.settings import run_settings_view
 from udom.ui.views.status import render_status
 
 
@@ -269,6 +276,9 @@ def render_help(screen: Screen) -> None:
         "  C                      : view Chronicle",
         "  K                      : view Codex (laws, gods, races, classes)",
         "  L                      : view Hall of Legends",
+        "  M                      : view Message Log history",
+        "  m / Tab                : Quick Action Menu",
+        "  =                      : Settings & AI Budget dashboard",
         "  S                      : save and quit",
         "  Q                      : quit without saving",
         "  ?                      : this help screen",
@@ -320,6 +330,7 @@ class GameEngine:
         screen: Screen,
         keymap: Keymap | None = None,
         *,
+        settings: dict[str, Any] | None = None,
         on_save: Any = None,
         on_death: Any = None,
     ) -> None:
@@ -327,6 +338,9 @@ class GameEngine:
         self.rules = rules
         self.screen = screen
         self.keymap = keymap or Keymap.load()
+        self.settings: dict[str, Any] = (
+            settings if settings is not None else load_settings()
+        )
         self.on_save = on_save
         self.on_death = on_death
         self.running = True
@@ -338,10 +352,21 @@ class GameEngine:
         """Render one frame, handling ``--more--`` message paging."""
         rdef = self.rules.define()
         update_fov(self.state, rdef)
+        theme = str(self.settings.get("theme", "default"))
+        glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
+        set_theme = getattr(self.screen, "set_theme", None)
+        if callable(set_theme):
+            set_theme(theme)
         while True:
             self.screen.clear()
             has_more = render_message_bar(self.screen, self.state)
-            render_map(self.screen, self.state, rdef)
+            render_map(
+                self.screen,
+                self.state,
+                rdef,
+                glyph_mode=glyph_mode,
+                theme=theme,
+            )
             render_status(self.screen, self.state, rdef)
             self.screen.refresh()
             if not has_more:
@@ -440,6 +465,30 @@ class GameEngine:
                 offset += 1
             elif key in ("k", "UP") and offset > 0:
                 offset -= 1
+
+    def _run_message_log(self) -> None:
+        offset = 0
+        while True:
+            render_message_history(self.screen, self.state, offset=offset)
+            key = self.screen.get_key()
+            if key in ("ESC", "ENTER", "q", "M"):
+                return
+            if key in ("j", "DOWN") and offset + 1 < len(self.state.messages):
+                offset += 1
+            elif key in ("k", "UP") and offset > 0:
+                offset -= 1
+
+    def _run_settings(self) -> None:
+        from udom.ai.budget import BudgetManager
+
+        budget = BudgetManager.from_dict(self.state.budget) if self.state.budget else None
+        run_settings_view(self.screen, self.settings, budget=budget)
+
+    def _run_radial_menu(self) -> int:
+        chosen = run_radial_menu(self.screen)
+        if chosen is None:
+            return 0
+        return self.handle_player_key(chosen)
 
     def _run_chronicle(self) -> None:
         offset = 0
@@ -665,6 +714,14 @@ class GameEngine:
             return 0
         if action == "legends":
             self._run_legends()
+            return 0
+        if action == "msg_log":
+            self._run_message_log()
+            return 0
+        if action == "menu":
+            return self._run_radial_menu()
+        if action == "settings":
+            self._run_settings()
             return 0
         if action == "help":
             render_help(self.screen)

@@ -16,9 +16,19 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M7 GM adjudication | ✅ | `m7-done` | Context packer, closed GM ops w/ engine checks, NPC dialogue memory, `&`/`T` bindings (self-reviewed per D-25) |
 | M8 Gods and prayer | ✅ | `m8-done` | Pantheon, piety tracker, LawPatch guardrails, staged prayer pipeline + Codex/chronicle, `P` binding (self-reviewed per D-25) |
 | M9 Legacy | ✅ | `m9-done` | `legends.jsonl`, `archive_dead_run` export, ghost/grave/rumor bones, Hall of Legends `L` + `--legends` (self-reviewed per D-25) |
-| M10 Polish and Steam Deck | ⬜ | | |
+| M10 Polish and Steam Deck | ✅ | `m10-done` | `STEAM_DECK.md`, `DECK_KEYMAP`/`--deck`, radial menu `m`, themes/glyphs/`M`, settings+budget `=`, README (self-reviewed per D-25) |
 
-## Current milestone: M9
+## Current milestone: M10 (Complete)
+
+| Task | Status | Notes |
+|---|---|---|
+| M10.1 Steam Deck docs & preset | ✅ | `docs/STEAM_DECK.md`, `DECK_KEYMAP`, `--deck` CLI flag |
+| M10.2 radial quick menu | ✅ | `ui/views/radial.py` categorized menu bound to `m` / `Tab` |
+| M10.3 accessibility | ✅ | `ui/themes.py` (`default`/`high_contrast`/`monochrome`), ASCII/Unicode glyphs, `M` msg log |
+| M10.4 settings & budget dashboard | ✅ | `ui/views/settings.py` + `save_settings`, bound to `=` |
+| M10.5 README, packaging & final tests | ✅ | Updated `README.md`, `tests/ui/test_m10_polish.py`, full offline + live `bwrap` verification |
+
+## Completed milestone: M9
 
 | Task | Status | Notes |
 |---|---|---|

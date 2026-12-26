@@ -6,6 +6,7 @@ import curses
 from typing import Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
+from udom.ui.themes import map_color_for_theme
 
 _COLOR_MAP = {
     "black": curses.COLOR_BLACK,
@@ -38,9 +39,10 @@ _SPECIAL_KEYS = {
 class CursesScreen:
     """Wraps a ``curses`` window to satisfy the ``Screen`` protocol."""
 
-    def __init__(self, stdscr: Any) -> None:
+    def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
         self._pairs: dict[str, int] = {}
+        self.theme = theme
         try:
             curses.curs_set(0)
         except curses.error:
@@ -81,12 +83,16 @@ class CursesScreen:
     def clear(self) -> None:
         self._stdscr.erase()
 
+    def set_theme(self, theme: str) -> None:
+        self.theme = theme
+
     def _attr(self, color: str, bold: bool, dim: bool) -> int:
-        pair_id = self._pairs.get(color, 0)
+        mapped_color, force_bold = map_color_for_theme(color, self.theme)
+        pair_id = self._pairs.get(mapped_color, 0)
         attr = curses.color_pair(pair_id) if pair_id else 0
-        if color == "grey" and not dim:
+        if mapped_color == "grey" and not dim:
             attr |= curses.A_DIM
-        if bold:
+        if bold or force_bold:
             attr |= curses.A_BOLD
         if dim:
             attr |= curses.A_DIM

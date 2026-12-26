@@ -33,9 +33,24 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "chronicle": ["C"],
     "codex": ["K"],
     "legends": ["L"],
+    "msg_log": ["M"],
+    "menu": ["m", "\t"],
+    "settings": ["="],
     "help": ["?"],
     "save_quit": ["S"],
     "quit": ["Q"],
+}
+
+# Steam Deck preset mirroring docs/STEAM_DECK.md (arrows + radial menu + quick overlays).
+DECK_KEYMAP: dict[str, list[str]] = {
+    **{k: list(v) for k, v in DEFAULT_KEYMAP.items()},
+    "move_n": ["UP", "k", "8"],
+    "move_s": ["DOWN", "j", "2"],
+    "move_w": ["LEFT", "h", "4"],
+    "move_e": ["RIGHT", "l", "6"],
+    "menu": ["m", "\t"],
+    "gm_action": ["&"],
+    "settings": ["="],
 }
 
 MOVE_DELTAS: dict[str, tuple[int, int]] = {
