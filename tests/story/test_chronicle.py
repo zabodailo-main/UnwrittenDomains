@@ -9,7 +9,12 @@ from udom.engine.game import new_game
 from udom.engine.level import provide_location_level
 from udom.engine.save import save_game
 from udom.rules.client import InProcessRules
-from udom.story.chronicle import parse_jsonl, top_highlights
+from udom.story.chronicle import (
+    compute_event_weight,
+    parse_jsonl,
+    top_highlights,
+    weighted_sum_since,
+)
 from udom.ui.screen import BufferScreen
 from udom.ui.views.death import render_death
 
@@ -68,3 +73,6 @@ def test_chronicle_records_lifecycle_events_and_renders_on_death(tmp_path: Path)
     assert "Kael" in out
     assert state.cause_of_death in out
     assert "Dire Rat" in out
+    assert compute_event_weight("kill", danger=10) > compute_event_weight("kill", danger=1)
+    assert compute_event_weight("kill", danger=1, is_unique=True) >= 0.9
+    assert weighted_sum_since(state.chronicle, 0) > 1.0

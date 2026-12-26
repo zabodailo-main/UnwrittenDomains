@@ -10,6 +10,64 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from udom.engine.game import GameState
 
+EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        "kill",
+        "spare",
+        "talk",
+        "choice",
+        "discover",
+        "enter",
+        "near_death",
+        "pray",
+        "law_change",
+        "quest",
+        "betray",
+        "gift",
+        "theft",
+        "death",
+        "level_up",
+    }
+)
+
+_BASE_WEIGHTS: dict[str, float] = {
+    "death": 1.0,
+    "law_change": 0.95,
+    "pray": 0.85,
+    "betray": 0.85,
+    "near_death": 0.75,
+    "choice": 0.70,
+    "quest": 0.70,
+    "level_up": 0.60,
+    "spare": 0.60,
+    "discover": 0.55,
+    "enter": 0.45,
+    "talk": 0.40,
+    "gift": 0.40,
+    "theft": 0.50,
+    "kill": 0.25,
+}
+
+
+def compute_event_weight(
+    event_type: str,
+    *,
+    danger: int = 1,
+    is_unique: bool = False,
+) -> float:
+    """Compute heuristic narrative importance weight in ``[0.0, 1.0]``."""
+    base = _BASE_WEIGHTS.get(event_type, 0.30)
+    if event_type == "kill":
+        base = min(0.95, 0.20 + 0.06 * max(1, danger))
+    if is_unique:
+        base = max(base, 0.90)
+    return max(0.0, min(1.0, round(base, 3)))
+
+
+def weighted_sum_since(chronicle: Sequence[dict[str, Any]], start_idx: int) -> float:
+    """Return total narrative weight accumulated from ``start_idx`` onward."""
+    return round(sum(float(ev.get("weight", 0.3)) for ev in chronicle[max(0, start_idx) :]), 3)
+
 
 @dataclass(frozen=True)
 class ChronicleEvent:
