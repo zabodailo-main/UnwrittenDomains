@@ -24,7 +24,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|
 | M2.1 freeze Rules API v1 | ✅ | `__all__`, `Ctx.to_dict`/`from_dict`, zero `udom.*` imports (`tests/rules/test_api_v1.py`) |
 | M2.2 AST gate | ✅ | `rules/gate.py` + 58 escape-attempt snippets rejected; stock ruleset refactored & passes cleanly |
-| M2.3 sandbox worker | ⬜ | |
+| M2.3 sandbox worker | ✅ | Stdlib-only `sandbox/worker.py` + NDJSON `protocol.py` + batching (`tests/sandbox/test_worker.py`) |
 | M2.4 bwrap launcher | ⬜ | |
 | M2.5 RulesClient | ⬜ | |
 | M2.6 sandboxed contract suite | ⬜ | |
