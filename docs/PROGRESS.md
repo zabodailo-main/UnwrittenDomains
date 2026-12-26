@@ -29,7 +29,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M1.5 stock ruleset + contract | ✅ | "The Old Law" (6 stats, 4 races, 4 classes, 25 monsters, 40 items, 8 statuses, 6 laws) passes contract suite |
 | M1.6 fallback generators + validators | ✅ | BSP, caves, tunnels, town, seamless overworld chunks, names/text, `validate_level` (20 seeds each green) |
 | M1.7 overworld chunks | ✅ | Lazy chunk streaming, frontier updates, town & multi-level dungeon links (`tests/engine/test_overworld.py`) |
-| M1.8 monster AI | ⬜ | |
+| M1.8 monster AI | ✅ | `chase`, `flee_low_hp`, `ranged_kite`, `pack`, `wander`, `peaceful` (`tests/engine/test_monster_ai.py`) |
 | M1.9 UI + keymap | ⬜ | |
 | M1.10 save/load + permadeath | ⬜ | |
 | M1.11 chronicle v0 | ⬜ | |
