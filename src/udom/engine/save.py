@@ -17,6 +17,7 @@ from udom.engine.entities import EntityStore
 from udom.engine.game import GameMessage, GameState
 from udom.engine.level import Level, Overworld
 from udom.engine.rng import RngManager
+from udom.legacy.legends import export_legend
 from udom.rules.api import API_VERSION
 from udom.story.chronicle import to_jsonl as chronicle_to_jsonl
 
@@ -205,12 +206,19 @@ def archive_dead_run(
     *,
     saves_dir: Path | None = None,
     graveyard_dir: Path | None = None,
+    legends_file: Path | None = None,
 ) -> Path:
-    """Persist final dead state to ``graveyard/`` and delete any active save slot."""
+    """Persist final dead state to ``graveyard/``, export a legend, and delete active save."""
     s_base = default_saves_dir() if saves_dir is None else Path(saves_dir)
     g_base = default_graveyard_dir() if graveyard_dir is None else Path(graveyard_dir)
     state.alive = False
     dest = _write_run_dir(g_base / state.run_id, state)
+    target_legends = (
+        Path(legends_file)
+        if legends_file is not None
+        else (g_base.parent / "legends.jsonl" if graveyard_dir is not None else None)
+    )
+    export_legend(state, path=target_legends)
     active = s_base / state.run_id
     if active.is_dir():
         shutil.rmtree(active)

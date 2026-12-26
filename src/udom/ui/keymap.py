@@ -32,6 +32,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "pray": ["P"],
     "chronicle": ["C"],
     "codex": ["K"],
+    "legends": ["L"],
     "help": ["?"],
     "save_quit": ["S"],
     "quit": ["Q"],

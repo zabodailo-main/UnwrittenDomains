@@ -15,10 +15,18 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M6 Story engine | ✅ | `m6-done` | Chronicle v1, StoryState, summarizer, Director, quests, 5-phase arc (self-reviewed per D-25) |
 | M7 GM adjudication | ✅ | `m7-done` | Context packer, closed GM ops w/ engine checks, NPC dialogue memory, `&`/`T` bindings (self-reviewed per D-25) |
 | M8 Gods and prayer | ✅ | `m8-done` | Pantheon, piety tracker, LawPatch guardrails, staged prayer pipeline + Codex/chronicle, `P` binding (self-reviewed per D-25) |
-| M9 Legacy | ⬜ | | |
+| M9 Legacy | ✅ | `m9-done` | `legends.jsonl`, `archive_dead_run` export, ghost/grave/rumor bones, Hall of Legends `L` + `--legends` (self-reviewed per D-25) |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M8
+## Current milestone: M9
+
+| Task | Status | Notes |
+|---|---|---|
+| M9.1 legends JSONL store | ✅ | `LegendEntry`, `export_legend`, `load_legends`, wired into `archive_dead_run` |
+| M9.2 bones weaving | ✅ | Deterministic unique selection + ghost/grave/rumor placement on passable tiles |
+| M9.3 Hall of Legends UI & CLI | ✅ | Scrollable `render_legends` bound to `L` + `udom --legends` |
+
+## Completed milestone: M8
 
 | Task | Status | Notes |
 |---|---|---|

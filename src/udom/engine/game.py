@@ -37,6 +37,7 @@ from udom.gm.dialogue import run_dialogue_turn
 from udom.gods.codex import Codex
 from udom.gods.pantheon import altar_god_for_pos
 from udom.gods.piety import PietyTracker
+from udom.legacy.legends import load_legends
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.story.chronicle import append_event
@@ -46,6 +47,7 @@ from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
 from udom.ui.views.inventory import render_inventory
+from udom.ui.views.legends import render_legends
 from udom.ui.views.log import render_message_bar
 from udom.ui.views.look import render_look
 from udom.ui.views.map import render_map
@@ -266,6 +268,7 @@ def render_help(screen: Screen) -> None:
         "  P                      : pray at an altar",
         "  C                      : view Chronicle",
         "  K                      : view Codex (laws, gods, races, classes)",
+        "  L                      : view Hall of Legends",
         "  S                      : save and quit",
         "  Q                      : quit without saving",
         "  ?                      : this help screen",
@@ -421,6 +424,19 @@ class GameEngine:
                 tab = int(key) - 1
                 offset = 0
             elif key in ("j", "DOWN"):
+                offset += 1
+            elif key in ("k", "UP") and offset > 0:
+                offset -= 1
+
+    def _run_legends(self) -> None:
+        legends = load_legends()
+        offset = 0
+        while True:
+            render_legends(self.screen, legends, offset=offset)
+            key = self.screen.get_key()
+            if key in ("ESC", "ENTER", "q", "L"):
+                return
+            if key in ("j", "DOWN") and offset + 1 < len(legends):
                 offset += 1
             elif key in ("k", "UP") and offset > 0:
                 offset -= 1
@@ -646,6 +662,9 @@ class GameEngine:
             return 0
         if action == "codex":
             self._run_codex()
+            return 0
+        if action == "legends":
+            self._run_legends()
             return 0
         if action == "help":
             render_help(self.screen)

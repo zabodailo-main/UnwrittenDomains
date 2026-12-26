@@ -40,6 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run the headless balance simulator (implemented in M3).",
     )
     parser.add_argument(
+        "--legends",
+        action="store_true",
+        help="Print the Hall of Legends and exit.",
+    )
+    parser.add_argument(
         "--offline",
         action="store_true",
         help="Play offline using The Old Law stock ruleset.",
@@ -178,5 +183,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         from udom.balance.metrics import format_report_text, run_stock_sim_summary
 
         print(format_report_text(run_stock_sim_summary()))
+        return 0
+    if args.legends:
+        from udom.legacy.legends import load_legends
+        from udom.ui.views.legends import format_legends_text
+
+        print(format_legends_text(load_legends()))
         return 0
     return curses.wrapper(_curses_main, args)
