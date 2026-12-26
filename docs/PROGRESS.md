@@ -6,7 +6,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 
 | Milestone | Status | Tag | Notes |
 |---|---|---|---|
-| M0 Skeleton and spikes | ⬜ | | Planning docs committed 2026-12-26 |
+| M0 Skeleton and spikes | 🟨 | | Planning docs committed 2026-12-26 |
 | M1 Offline roguelike | ⬜ | | |
 | M2 Rules Kernel and sandbox | ⬜ | | |
 | M3 Balance simulator | ⬜ | | |
@@ -22,7 +22,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 
 | Task | Status | Notes |
 |---|---|---|
-| M0.1 pyproject + venv | ⬜ | |
+| M0.1 pyproject + venv | ✅ | `udom 0.0.1` editable in `.venv` (pytest 9.2.0, hypothesis 6.179.0, ruff 0.17.8) |
 | M0.2 Makefile | ⬜ | |
 | M0.3 package skeleton | ⬜ | |
 | M0.4 AIProvider + ReplayBackend | ⬜ | |
