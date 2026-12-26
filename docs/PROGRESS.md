@@ -26,7 +26,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M0.2 Makefile | ✅ | `Makefile` + stdlib `tools/dev.py` mirror (`make` absent on SteamOS; see D-24) |
 | M0.3 package skeleton | ✅ | 98 stub modules matching `ARCHITECTURE.md` §2; imports, pytest collect, ruff green |
 | M0.4 AIProvider + ReplayBackend | ✅ | 6 unit tests green offline (`tests/ai/test_replay_backend.py`) |
-| M0.5 spike: agy print mode | ⬜ | |
+| M0.5 spike: agy print mode | ✅ | 25/25 schema-valid; p50 3.9–7.2 s; `--settings` deny blocks tools; report in `docs/spikes/agy.md` |
 | M0.6 spike: bwrap | ✅ | Unprivileged on SteamOS works; startup 62.6 ms; IPC p50 0.045 ms / p99 0.177 ms; report in `docs/spikes/sandbox.md` |
 | M0.7 docs + PROGRESS | 🟨 | Planning docs in place |
 
@@ -36,3 +36,8 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|
 | 2026-12-26 | `bwrap` worker startup (SteamOS, Python 3.14.6) | 62.56 ms |
 | 2026-12-26 | `bwrap` NDJSON round-trip (200 calls) | p50 0.045 ms, p99 0.177 ms, max 0.387 ms |
+| 2026-12-26 | `agy -p` `gemini-4-hydrogen-low` (5 calls) | p50 4.055 s, p95 4.280 s, 5/5 schema ok |
+| 2026-12-26 | `agy -p` `gemini-helium-low` (5 calls) | p50 3.918 s, p95 4.236 s, 5/5 schema ok |
+| 2026-12-26 | `agy -p` `gemini-helium-medium` (5 calls) | p50 3.994 s, p95 4.224 s, 5/5 schema ok |
+| 2026-12-26 | `agy -p` `gemini-4-neon-medium` (5 calls) | p50 6.345 s, p95 6.470 s, 5/5 schema ok |
+| 2026-12-26 | `agy -p` `gemini-4-neon-high` (5 calls) | p50 7.171 s, p95 7.474 s, 5/5 schema ok |
