@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import curses
+import os
 from typing import Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
@@ -20,6 +21,9 @@ _COLOR_MAP = {
     "white": curses.COLOR_WHITE,
     "grey": curses.COLOR_WHITE,
 }
+
+# ncurses waits 1000 ms by default to tell a lone ESC from an escape sequence.
+_ESC_DELAY_MS = 50
 
 _SPECIAL_KEYS = {
     curses.KEY_UP: "UP",
@@ -47,6 +51,8 @@ class CursesScreen:
             curses.curs_set(0)
         except curses.error:
             pass
+        if "ESCDELAY" not in os.environ:
+            curses.set_escdelay(_ESC_DELAY_MS)
         stdscr.keypad(True)
         if curses.has_colors():
             curses.start_color()
@@ -138,28 +144,28 @@ class CursesScreen:
             self.put(0, 0, msg, "yellow", bold=True)
         self._stdscr.refresh()
 
-    def _decode_key(self, ch: int) -> str | None:
-        if ch == -1:
+    def _read_key(self) -> str | None:
+        """Read one key, returning ``None`` on timeout, resize, or an unmapped function key."""
+        try:
+            ch = self._stdscr.get_wch()
+        except curses.error:
             return None
-        if ch == curses.KEY_RESIZE:
-            self.refresh()
-            return None
-        if ch in _SPECIAL_KEYS:
-            return _SPECIAL_KEYS[ch]
-        if ch == 27:
+        if isinstance(ch, int):
+            if ch == curses.KEY_RESIZE:
+                self.refresh()
+                return None
+            return _SPECIAL_KEYS.get(ch)
+        if ch == "\x1b":
             return "ESC"
-        if ch in (10, 13):
+        if ch in ("\n", "\r"):
             return "ENTER"
-        if ch in (8, 127):
+        if ch in ("\b", "\x7f"):
             return "BACKSPACE"
-        if 0 <= ch <= 0x10FFFF:
-            return chr(ch)
-        return None
+        return ch
 
     def get_key(self) -> str:
         while True:
-            ch = self._stdscr.getch()
-            decoded = self._decode_key(ch)
+            decoded = self._read_key()
             if decoded is not None:
                 return decoded
 
@@ -167,7 +173,6 @@ class CursesScreen:
         """Non-blocking/timed key read returning ``None`` on timeout or resize."""
         self._stdscr.timeout(max(0, int(timeout_ms)))
         try:
-            ch = self._stdscr.getch()
-            return self._decode_key(ch)
+            return self._read_key()
         finally:
             self._stdscr.timeout(-1)

@@ -110,11 +110,14 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
     if target.is_file():
         try:
             raw = json.loads(target.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             return out
         if isinstance(raw, dict):
             if "mists_timeout_s" in raw:
-                out["mists_timeout_s"] = float(raw["mists_timeout_s"])
+                try:
+                    out["mists_timeout_s"] = float(raw["mists_timeout_s"])
+                except (TypeError, ValueError):
+                    pass
             if raw.get("theme") in ("default", "high_contrast", "monochrome"):
                 out["theme"] = str(raw["theme"])
             if raw.get("glyph_mode") in ("ascii", "unicode"):

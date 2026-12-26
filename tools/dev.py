@@ -14,6 +14,7 @@ VENV_PIP = VENV / "bin" / "pip"
 VENV_UDOM = VENV / "bin" / "udom"
 VENV_PYTEST = VENV / "bin" / "pytest"
 VENV_RUFF = VENV / "bin" / "ruff"
+MIN_PYTHON = (3, 12)
 
 
 def _run(cmd: list[str]) -> int:
@@ -24,6 +25,13 @@ def _run(cmd: list[str]) -> int:
 def run_target(target: str, extra: list[str]) -> int:
     """Execute one named development target."""
     if target == "setup":
+        if sys.version_info < MIN_PYTHON:
+            print(
+                f"Python 3.12+ is required, but this is {sys.version.split()[0]}. "
+                "On macOS: brew install python@3.12, then rerun with python3.12.",
+                file=sys.stderr,
+            )
+            return 1
         if not VENV.is_dir():
             rc = _run([sys.executable, "-m", "venv", str(VENV)])
             if rc != 0:

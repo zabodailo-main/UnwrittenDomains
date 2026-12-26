@@ -99,7 +99,10 @@ class Keymap:
         target = path or keymap_path()
         if not target.is_file():
             return cls()
-        data = json.loads(target.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return cls()
         if not isinstance(data, dict):
             return cls()
         merged = {k: list(v) for k, v in DEFAULT_KEYMAP.items()}

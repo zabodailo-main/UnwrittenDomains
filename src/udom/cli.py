@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import curses
 import os
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -94,7 +95,15 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         state = None
         if not args.new and (args.continue_run or (saves and args.seed is None)):
             if saves:
-                state = load_game(Path(saves[0]["path"]))
+                save_path = Path(saves[0]["path"])
+                try:
+                    state = load_game(save_path)
+                except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                    raise SystemExit(
+                        f"udom: cannot load the save in {save_path} "
+                        f"({type(exc).__name__}: {exc}).\n"
+                        "Move that folder away, or run `udom --new` to start a new run."
+                    ) from exc
                 rdir = Path(state.rules_dir) if state.rules_dir else None
                 if rdir is not None:
                     try:
@@ -295,6 +304,10 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         )
         engine.run()
         return 0
+    except KeyboardInterrupt:
+        if live_backend is not None:
+            live_backend.cancel()
+        raise
     finally:
         if rules is not None:
             close_fn = getattr(rules, "close", None)
@@ -316,4 +329,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         print(format_legends_text(load_legends()))
         return 0
-    return curses.wrapper(_curses_main, args)
+    try:
+        curses.setupterm()
+    except curses.error as exc:
+        term = os.environ.get("TERM", "")
+        print(
+            f"udom: cannot use terminal type {term!r} ({exc}). Try: TERM=xterm-256color udom",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        return curses.wrapper(_curses_main, args)
+    except KeyboardInterrupt:
+        print("udom: interrupted; progress since the last save was not kept.", file=sys.stderr)
+        return 130
