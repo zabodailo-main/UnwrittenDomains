@@ -27,7 +27,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M1.3 ops applier | ✅ | `rules/api.py`, `InProcessRules`, validated 19-op applier (`tests/engine/test_ops.py`) |
 | M1.4 actions | ✅ | move/bump, wait, pickup/drop, equip/unequip, use, throw, abilities, stairs, look (`tests/engine/test_actions.py`) |
 | M1.5 stock ruleset + contract | ✅ | "The Old Law" (6 stats, 4 races, 4 classes, 25 monsters, 40 items, 8 statuses, 6 laws) passes contract suite |
-| M1.6 fallback generators + validators | ⬜ | |
+| M1.6 fallback generators + validators | ✅ | BSP, caves, tunnels, town, seamless overworld chunks, names/text, `validate_level` (20 seeds each green) |
 | M1.7 overworld chunks | ⬜ | |
 | M1.8 monster AI | ⬜ | |
 | M1.9 UI + keymap | ⬜ | |
