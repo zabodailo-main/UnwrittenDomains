@@ -223,7 +223,7 @@ def test_unified_console_separates_log_from_gm_commentary() -> None:
     for w, h in ((80, 25), (130, 35)):
         scr = BufferScreen(w, h)
         top = h - 3 - console_height(h)
-        render_console(scr, state, top=top, log_rows=2, gm_rows=2)
+        render_console(scr, state, top=top)
         text = scr.render_text()
         assert "Log" in text and "Game Master" in text and "[/] chat" in text
         assert "> You pick up the Spirit Tonic." in text
@@ -232,8 +232,8 @@ def test_unified_console_separates_log_from_gm_commentary() -> None:
         gm_row = next(y for y in range(h) if "Frost-rimmed" in scr.row_text(y))
         divider = next(y for y in range(h) if "Game Master" in scr.row_text(y))
         assert log_row < divider < gm_row
-        assert scr._cells[log_row][2].color == LOG_COLOR
-        assert scr._cells[gm_row][2].color == "yellow"
+        assert scr._cells[log_row][1].color == LOG_COLOR
+        assert scr._cells[gm_row][1].color == "yellow"
         assert state.unread_messages == []
 
 
@@ -246,3 +246,42 @@ def test_engine_render_has_no_top_message_bar_and_keeps_map() -> None:
     assert "Unique log marker line." in scr.render_text()
     assert "Unique log marker line." not in scr.row_text(0)
     assert "@" in scr.render_text()
+
+
+def test_stale_commentary_expires_when_subject_dies_or_ages() -> None:
+    from udom.gm.narrator import COMMENT_TTL_TURNS
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=90, offline_mode=True)
+    lvl = state.current_level()
+    px, py = state.player().pos[1], state.player().pos[2]
+    narrator = GMNarrator()
+    update_fov(state, rules.define())
+    narrator.observe(state, rules)  # level_enter
+
+    wight = state.entities.create(
+        "actor", "Barrow Wight", "W", "white",
+        pos=(lvl.id, px + 1, py), tags={"undead"}, faction="hostile",
+    )
+    lvl.visible.add((px + 1, py))
+    assert "Barrow Wight" in (narrator.observe(state, rules) or "")
+    assert "Barrow Wight" in state.gm_commentary
+
+    # Still alive and visible -> commentary stays.
+    state.turn += 1
+    narrator.observe(state, rules)
+    assert "Barrow Wight" in state.gm_commentary
+
+    # Slain -> commentary retired immediately and not replaced by the level greeting.
+    state.entities.remove(wight.id)
+    state.turn += 1
+    assert narrator.observe(state, rules) is None
+    assert state.gm_commentary == ""
+
+    # Ambient comments age out after the TTL.
+    state.turn += PERIODIC_INTERVAL_TURNS
+    assert narrator.observe(state, rules) is not None
+    assert state.gm_commentary
+    state.turn += COMMENT_TTL_TURNS
+    narrator.observe(state, rules)
+    assert state.gm_commentary == ""

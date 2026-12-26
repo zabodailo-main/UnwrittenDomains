@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 PERIODIC_INTERVAL_TURNS = 10
 LOW_HP_COOLDOWN_TURNS = 6
 AI_COOLDOWN_TURNS = 6
+COMMENT_TTL_TURNS = 6
 
 _ENEMY_SENSES: dict[str, tuple[str, str, str]] = {
     "undead": (
@@ -350,8 +351,32 @@ class GMNarrator:
         self.last_comment_turn: int = -999
         self.last_ai_turn: int = -999
         self.last_low_hp_turn: int = -999
+        self.subject_ids: list[int] = []
+        self._seq = 0
         self._lock = threading.Lock()
         self._ai_busy = False
+
+    def _clear(self, state: GameState) -> None:
+        """Drop stale commentary and invalidate any in-flight AI upgrade."""
+        self._seq += 1
+        self.subject_ids = []
+        state.gm_commentary = ""
+
+    def _subject_gone(self, state: GameState) -> bool:
+        """True if every actor the commentary was about is dead or out of sight."""
+        if not self.subject_ids:
+            return False
+        lvl = state.current_level()
+        for eid in self.subject_ids:
+            actor = state.entities.get(eid)
+            if (
+                actor is not None
+                and actor.pos is not None
+                and actor.pos[0] == lvl.id
+                and (actor.pos[1], actor.pos[2]) in lvl.visible
+            ):
+                return False
+        return True
 
     def _spawn_ai_upgrade(
         self,
@@ -366,6 +391,7 @@ class GMNarrator:
                 return
             self._ai_busy = True
         self.last_ai_turn = state.turn
+        seq = self._seq
 
         lvl = state.current_level()
         tone = str(state.world_concept.get("tone", "grim"))
@@ -400,7 +426,7 @@ class GMNarrator:
                     state.budget = budget.to_dict()
                 if resp.error is None and isinstance(resp.data, dict):
                     line = sanitize_ai_prose(str(resp.data.get("commentary", "")))
-                    if line:
+                    if line and seq == self._seq:
                         state.gm_commentary = line[:200]
             except Exception:
                 pass
@@ -455,7 +481,7 @@ class GMNarrator:
             trigger_kind = "npc_spotted"
             actors = new_npcs
             trigger_desc = f"NPC spotted: {new_npcs[0].name}"
-        elif lvl.id != self.last_level_id or not state.gm_commentary:
+        elif lvl.id != self.last_level_id:
             trigger_kind = "level_enter"
             trigger_desc = f"Entered {lvl.name} ({lvl.kind})"
         elif hp <= hp_max * 0.3 and (state.turn - self.last_low_hp_turn) >= LOW_HP_COOLDOWN_TURNS:
@@ -468,9 +494,17 @@ class GMNarrator:
 
         self.last_level_id = lvl.id
         if trigger_kind is None:
+            # Retire outdated commentary: subject slain/out of sight, or simply too old.
+            if state.gm_commentary and (
+                self._subject_gone(state)
+                or (state.turn - self.last_comment_turn) >= COMMENT_TTL_TURNS
+            ):
+                self._clear(state)
             return None
 
         self.last_comment_turn = state.turn
+        self._seq += 1
+        self.subject_ids = [a.id for a in actors]
         text = build_sensory_commentary(
             state,
             trigger_kind,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 from typing import TYPE_CHECKING
 
 from udom.ui.screen import Screen
@@ -73,9 +74,23 @@ def render_message_history(
 
     page_size = max(1, screen.height - 4)
     start = max(0, min(offset, max(0, len(msgs) - 1)))
-    for row_i, msg in enumerate(msgs[start : start + page_size]):
-        line = f"[{msg.turn:>5}] {msg.text}"
+    row = 0
+    width = max(20, screen.width - 4)
+    for msg in msgs[start:]:
         color = "yellow" if msg.importance in ("high", "important") else "white"
-        screen.put(2, 2 + row_i, line[: screen.width - 4], color)
+        head = f"[{msg.turn:>5}] "
+        wrapped = textwrap.wrap(
+            msg.text,
+            width=width,
+            initial_indent=head,
+            subsequent_indent=" " * len(head),
+        ) or [head]
+        for line in wrapped:
+            if row >= page_size:
+                break
+            screen.put(2, 2 + row, line, color)
+            row += 1
+        if row >= page_size:
+            break
     screen.put(0, screen.height - 1, "[j/k] scroll  [ESC/M] close", "cyan")
     screen.refresh()
