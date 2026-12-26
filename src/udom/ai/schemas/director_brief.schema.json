@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "theme": {"type": "string"},
+    "purpose": {"type": "string"},
+    "mood": {"type": "string"},
+    "danger": {"type": "integer"},
+    "has_altar": {"type": "boolean"},
+    "is_town": {"type": "boolean"},
+    "threads_advanced": {"type": "array", "items": {"type": "string"}},
+    "reused_entities": {"type": "array", "items": {"type": "string"}},
+    "hook": {"type": "string"}
+  },
+  "required": [
+    "theme", "purpose", "mood", "danger", "has_altar", "is_town",
+    "threads_advanced", "reused_entities", "hook"
+  ],
+  "additionalProperties": false
+}
