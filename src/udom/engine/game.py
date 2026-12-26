@@ -491,9 +491,13 @@ class GameEngine:
             actors = self.state.entities.actors_on(self.state.current_level_id)
             if not actors:
                 return
-            speeds = {
-                a.id: self.rules.speed(snapshot_entity(a, self.state.entities)) for a in actors
-            }
+            snaps = [snapshot_entity(a, self.state.entities) for a in actors]
+            batch_fn = getattr(self.rules, "speeds_batch", None)
+            if callable(batch_fn):
+                speed_vals = batch_fn(snaps)
+                speeds = {a.id: int(sv) for a, sv in zip(actors, speed_vals, strict=True)}
+            else:
+                speeds = {a.id: self.rules.speed(s) for a, s in zip(actors, snaps, strict=True)}
             ready = next_ready(actors, threshold=ACTION_COST)
             if ready is None:
                 grant_energy(actors, speeds)

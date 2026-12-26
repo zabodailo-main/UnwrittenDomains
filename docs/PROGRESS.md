@@ -26,7 +26,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M2.2 AST gate | ✅ | `rules/gate.py` + 58 escape-attempt snippets rejected; stock ruleset refactored & passes cleanly |
 | M2.3 sandbox worker | ✅ | Stdlib-only `sandbox/worker.py` + NDJSON `protocol.py` + batching (`tests/sandbox/test_worker.py`) |
 | M2.4 bwrap launcher | ✅ | 9/9 live SteamOS escape & timeout tests green (`RLIMIT_NPROC=0` blocks `os.fork()`) |
-| M2.5 RulesClient | ⬜ | |
+| M2.5 RulesClient | ✅ | `define()` cache, `speeds_batch`, full M1 game in `bwrap` (p50 0.537 ms / turn!) |
 | M2.6 sandboxed contract suite | ⬜ | |
 | M2.7 manifests + tamper checks | ⬜ | |
 | M2.8 fail-closed policy | ⬜ | |
@@ -70,3 +70,4 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | 2026-12-26 | `agy -p` `gemini-helium-medium` (5 calls) | p50 3.994 s, p95 4.224 s, 5/5 schema ok |
 | 2026-12-26 | `agy -p` `gemini-4-neon-medium` (5 calls) | p50 6.345 s, p95 6.470 s, 5/5 schema ok |
 | 2026-12-26 | `agy -p` `gemini-4-neon-high` (5 calls) | p50 7.171 s, p95 7.474 s, 5/5 schema ok |
+| 2026-12-26 | Sandboxed `GameEngine` turn latency (61 turns, `bwrap`) | p50 0.537 ms, p95 0.924 ms, max 3.448 ms (budget < 20 ms) |

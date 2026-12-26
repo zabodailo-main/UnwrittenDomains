@@ -11,6 +11,8 @@ from typing import Any, Protocol
 from udom.engine.entities import Entity, EntityStore
 from udom.rules import api as udom_api
 from udom.rules.api import VALUE_HOOKS, Ctx, Rng, Snapshot
+from udom.rules.gate import check_ruleset_dir
+from udom.sandbox.bwrap import BwrapConfig, BwrapLauncher
 
 
 def snapshot_entity(entity: Entity, store: EntityStore | None = None) -> Snapshot:
@@ -202,3 +204,109 @@ class InProcessRules:
     def price(self, ctx: Ctx) -> int:
         base = int(self.core.price(ctx))
         return int(self._run_hooks("price", ctx, base))
+
+
+def _rng_seed(rng: Rng) -> int:
+    return int(rng.randrange(1, 1 << 62))
+
+
+class RulesClient:
+    """Sandboxed ``RulesInterface`` backed by a persistent ``bwrap`` worker."""
+
+    def __init__(
+        self,
+        rules_dir: Path,
+        *,
+        config: BwrapConfig | None = None,
+        skip_gate: bool = False,
+    ) -> None:
+        self.rules_dir = Path(rules_dir).resolve()
+        if not skip_gate:
+            gate = check_ruleset_dir(self.rules_dir)
+            if not gate.ok:
+                details = "; ".join(v.format() for v in gate.violations[:5])
+                raise PermissionError(f"Ruleset rejected by AST gate: {details}")
+        self._launcher = BwrapLauncher(self.rules_dir, config=config)
+        self._define_cache: dict[str, Any] | None = None
+        self._laws_cache: list[dict[str, Any]] | None = None
+
+    def close(self) -> None:
+        """Stop the sandbox worker and clean up temp runtime files."""
+        self._launcher.close()
+
+    def __enter__(self) -> RulesClient:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def define(self) -> dict[str, Any]:
+        if self._define_cache is None:
+            self._define_cache = dict(self._launcher.call("define"))
+        return self._define_cache
+
+    def laws_metadata(self) -> list[dict[str, Any]]:
+        if self._laws_cache is None:
+            self._laws_cache = [dict(m) for m in self._launcher.call("laws_metadata")]
+        return self._laws_cache
+
+    def speeds_batch(self, snapshots: list[Snapshot]) -> list[int]:
+        """Compute speeds for multiple actors in a single sandbox round-trip."""
+        if not snapshots:
+            return []
+        calls = [{"fn": "speed", "args": {"entity": s.to_dict()}, "seed": 0} for s in snapshots]
+        raw = self._launcher.call("batch", {"calls": calls})
+        return [int(v) for v in raw]
+
+    def create_character(self, race_id: str, class_id: str, rng: Rng) -> dict[str, Any]:
+        return dict(
+            self._launcher.call(
+                "create_character",
+                {"race_id": race_id, "class_id": class_id},
+                seed=_rng_seed(rng),
+            )
+        )
+
+    def derive(self, e: Snapshot) -> dict[str, Any]:
+        return dict(self._launcher.call("derive", {"entity": e.to_dict()}))
+
+    def speed(self, e: Snapshot) -> int:
+        return int(self._launcher.call("speed", {"entity": e.to_dict()}))
+
+    def is_dead(self, e: Snapshot) -> bool:
+        return bool(self._launcher.call("is_dead", {"entity": e.to_dict()}))
+
+    def skill_check(self, ctx: Ctx) -> dict[str, Any]:
+        return dict(
+            self._launcher.call("skill_check", {"ctx": ctx.to_dict()}, seed=_rng_seed(ctx.rng))
+        )
+
+    def price(self, ctx: Ctx) -> int:
+        return int(self._launcher.call("price", {"ctx": ctx.to_dict()}, seed=_rng_seed(ctx.rng)))
+
+    def _call_ops(self, fn: str, ctx: Ctx) -> list[dict[str, Any]]:
+        return list(self._launcher.call(fn, {"ctx": ctx.to_dict()}, seed=_rng_seed(ctx.rng)))
+
+    def melee(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("melee", ctx)
+
+    def ranged(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("ranged", ctx)
+
+    def ability(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("ability", ctx)
+
+    def use_item(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("use_item", ctx)
+
+    def on_turn(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("on_turn", ctx)
+
+    def on_kill(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("on_kill", ctx)
+
+    def level_up(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("level_up", ctx)
+
+    def terrain_enter(self, ctx: Ctx) -> list[dict[str, Any]]:
+        return self._call_ops("terrain_enter", ctx)
