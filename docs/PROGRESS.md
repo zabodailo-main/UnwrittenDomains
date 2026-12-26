@@ -11,7 +11,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
 | M3 Balance simulator | ✅ | `m3-done` | 1,000 duels in 9.49 s in `bwrap`; 5 bots, tuner, validator, cache (self-reviewed per D-25) |
 | M4 Genesis | ✅ | `m4-done` | CliBackend, budget meter, wizard, schemas, pipeline, backstory, Codex `K` (see `D-26` live timeout note) |
-| M5 AI maps and content | ⬜ | | |
+| M5 AI maps and content | ✅ | `m5-done` | Schemas, map parser/repair, entity tuner, FrontierQueue, mists, flavor blending (self-reviewed per D-25) |
 | M6 Story engine | ⬜ | | |
 | M7 GM adjudication | ⬜ | | |
 | M8 Gods and prayer | ⬜ | | |
