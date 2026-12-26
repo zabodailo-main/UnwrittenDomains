@@ -8,7 +8,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|---|
 | M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
 | M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
-| M2 Rules Kernel and sandbox | 🟨 | | Started 2026-12-26 |
+| M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
 | M3 Balance simulator | ⬜ | | |
 | M4 Genesis | ⬜ | | |
 | M5 AI maps and content | ⬜ | | |
