@@ -52,6 +52,7 @@ from udom.ui.screen import Screen
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
+from udom.ui.views.gm_chat import run_gm_chat
 from udom.ui.views.inventory import render_inventory
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
@@ -117,6 +118,11 @@ class GameState:
     backstory: str = ""
     codex_history: list[dict[str, Any]] = field(default_factory=list)
     rules_dir: str | None = None
+    god_mode: bool = False
+    gm_conversation_id: str | None = None
+    gm_chat_history: list[dict[str, Any]] = field(default_factory=list)
+    gm_lore: list[dict[str, str]] = field(default_factory=list)
+    gm_last_usage: dict[str, int] = field(default_factory=dict)
 
     def add_message(self, text: str, importance: str = "normal") -> None:
         """Append a message to the log and unread queue."""
@@ -274,6 +280,7 @@ def render_help(screen: Screen) -> None:
         "  <                      : ascend stairs / leave location",
         "  ; / x                  : look mode",
         "  @                      : character & skills sheet (spend level-up pts)",
+        "  /                      : Game Master AI chat & God Mode",
         "  &                      : free-text GM action",
         "  T                      : talk to adjacent NPC",
         "  P                      : pray at an altar",
@@ -335,6 +342,9 @@ class GameEngine:
         keymap: Keymap | None = None,
         *,
         settings: dict[str, Any] | None = None,
+        ai_provider: Any = None,
+        budget: Any = None,
+        on_ai_cancel: Any = None,
         on_save: Any = None,
         on_death: Any = None,
     ) -> None:
@@ -345,6 +355,9 @@ class GameEngine:
         self.settings: dict[str, Any] = (
             settings if settings is not None else load_settings()
         )
+        self.ai_provider = ai_provider
+        self.budget = budget
+        self.on_ai_cancel = on_ai_cancel
         self.on_save = on_save
         self.on_death = on_death
         self.running = True
@@ -370,6 +383,7 @@ class GameEngine:
                 rdef,
                 glyph_mode=glyph_mode,
                 theme=theme,
+                reveal_all=self.state.god_mode,
             )
             render_status(self.screen, self.state, rdef)
             self.screen.refresh()
@@ -563,11 +577,40 @@ class GameEngine:
             elif len(key) == 1 and key.isprintable() and len(buf) < max_len:
                 buf.append(key)
 
+    def _gm_model(self) -> str:
+        if self.ai_provider is None or self.state.offline_mode:
+            return "offline"
+        roles = self.settings.get("roles", {})
+        if isinstance(roles, dict) and isinstance(roles.get("gm"), dict):
+            return str(roles["gm"].get("model", "gemini-helium-low"))
+        return "gemini-helium-low"
+
+    def _run_gm_chat(self) -> None:
+        run_gm_chat(
+            self.screen,
+            self.state,
+            self.rules,
+            provider=self.ai_provider,
+            budget=self.budget,
+            model=self._gm_model(),
+            on_cancel=self.on_ai_cancel,
+        )
+
     def _run_gm_action(self) -> int:
         text = self._prompt_line("Describe your action:")
         if not text:
             return 0
-        adjudicate_action(self.state, text, self.rules, limiter=self.gm_limiter)
+        adjudicate_action(
+            self.state,
+            text,
+            self.rules,
+            provider=self.ai_provider,
+            budget=self.budget,
+            limiter=self.gm_limiter,
+            model=self._gm_model(),
+        )
+        if self.budget is not None:
+            self.state.budget = self.budget.to_dict()
         return ACTION_COST
 
     def _run_talk(self) -> int:
@@ -589,7 +632,18 @@ class GameEngine:
         topic = self._prompt_line(f"Speak to {npc.name}:")
         if not topic:
             topic = "rumors"
-        run_dialogue_turn(self.state, f"e:{npc.id}", npc.name, topic, self.rules)
+        run_dialogue_turn(
+            self.state,
+            f"e:{npc.id}",
+            npc.name,
+            topic,
+            self.rules,
+            provider=self.ai_provider,
+            budget=self.budget,
+            model=self._gm_model(),
+        )
+        if self.budget is not None:
+            self.state.budget = self.budget.to_dict()
         return ACTION_COST
 
     def _run_pray(self) -> int:
@@ -622,7 +676,11 @@ class GameEngine:
             source_rules_dir=src_dir,
             versions_root=versions_root,
             tracker=self.piety_tracker,
+            provider=self.ai_provider,
+            budget=self.budget,
         )
+        if self.budget is not None:
+            self.state.budget = self.budget.to_dict()
         if res.accepted and res.new_rules_dir is not None:
             try:
                 new_rules, warn = load_rules(
@@ -709,6 +767,9 @@ class GameEngine:
             return 0
         if action == "character":
             self._run_character_sheet()
+            return 0
+        if action == "gm_chat":
+            self._run_gm_chat()
             return 0
         if action == "gm_action":
             return self._run_gm_action()

@@ -1,0 +1,719 @@
+"""Interactive Game Master ('agy' session) chat, world lore canon, and God Mode ops."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
+
+from udom.ai.budget import BudgetManager
+from udom.ai.prompts import render_prompt
+from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.ops import apply_ops
+from udom.gm.adjudicator import _call_provider
+from udom.gm.context import pack_gm_context
+from udom.rules.client import RulesInterface, snapshot_entity
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
+CONTEXT_WINDOW_TOKENS = 128_000
+MAX_CHAT_HISTORY = 60
+MAX_LORE_ENTRIES = 40
+
+GOD_ALLOWED_OPS: frozenset[str] = frozenset(
+    {
+        "reveal_all",
+        "transform_terrain",
+        "fill_rect",
+        "spawn",
+        "destroy",
+        "move",
+        "heal",
+        "damage",
+        "mod_stat",
+        "set_stat",
+        "give_item",
+        "take_item",
+        "grant_xp",
+        "add_status",
+        "remove_status",
+        "piety",
+        "message",
+        "chronicle",
+    }
+)
+
+UI_CONTROLS_SUMMARY: str = (
+    "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
+    "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use: 'q'. Throw: 't'. "
+    "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
+    "Look: ';'/'x'. Character & Skills Sheet / level-up points: '@'. "
+    "Free-text GM action: '&'. Talk to NPC: 'T'. Pray at altar: 'P'. "
+    "Chronicle: 'C'. Codex (laws/gods/races/classes): 'K'. Hall of Legends: 'L'. "
+    "Message Log: 'M'. Radial Menu: 'm'/Tab. Settings & AI Budget: '='. "
+    "This GM Chat: '/'. Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
+    "Level-ups trigger automatically on XP threshold (+1 stat & +2 skill pts)."
+)
+
+
+def render_ascii_snapshot(
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    god_mode: bool = False,
+    radius: int = 8,
+) -> str:
+    """Render compact ASCII snapshot of visible tiles (or entire map in God Mode)."""
+    level = state.current_level()
+    player = state.player()
+    tdefs = {str(t["id"]): t for t in rules_def.get("terrain", ())}
+    px, py = (player.pos[1], player.pos[2]) if player.pos is not None else (0, 0)
+
+    if god_mode:
+        x0, y0, x1, y1 = 0, 0, level.width - 1, level.height - 1
+    else:
+        x0 = max(0, px - radius)
+        y0 = max(0, py - radius)
+        x1 = min(level.width - 1, px + radius)
+        y1 = min(level.height - 1, py + radius)
+
+    actors: dict[tuple[int, int], str] = {}
+    for ent in state.entities.actors_on(level.id):
+        if ent.pos is None:
+            continue
+        if god_mode or ent.id == player.id or (ent.pos[1], ent.pos[2]) in level.visible:
+            actors[(ent.pos[1], ent.pos[2])] = ent.glyph
+    items: dict[tuple[int, int], str] = {}
+    for ent in state.entities.items_on(level.id):
+        if ent.pos is None:
+            continue
+        if god_mode or (ent.pos[1], ent.pos[2]) in level.visible:
+            items[(ent.pos[1], ent.pos[2])] = ent.glyph
+
+    lines: list[str] = []
+    for y in range(y0, y1 + 1):
+        row: list[str] = []
+        for x in range(x0, x1 + 1):
+            if (x, y) in actors:
+                row.append(actors[(x, y)])
+            elif (x, y) in items:
+                row.append(items[(x, y)])
+            elif god_mode or (x, y) in level.visible or level.is_remembered(x, y):
+                tid = level.tile_at(x, y)
+                row.append(str(tdefs.get(tid, {}).get("glyph", "?")))
+            else:
+                row.append(" ")
+        lines.append("".join(row))
+    return "\n".join(lines)
+
+
+def pack_chat_context(
+    state: GameState,
+    rules: RulesInterface,
+    *,
+    god_mode: bool = False,
+) -> dict[str, Any]:
+    """Pack comprehensive world, UI, screen, lore, and player context for GM chat."""
+    rdef = rules.define()
+    level = state.current_level()
+    player = state.player()
+    radius = max(level.width, level.height) if god_mode else 6
+    ctx = pack_gm_context(state, rules, radius=radius, chronicle_limit=12)
+    ctx["mode"] = "GOD" if god_mode else "GAMER"
+    ctx["level_name"] = level.name
+    ctx["level_kind"] = level.kind
+    ctx["level_size"] = [level.width, level.height]
+    ctx["level_feeling"] = getattr(level, "feeling", "")
+    ctx["ascii_map"] = render_ascii_snapshot(state, rdef, god_mode=god_mode, radius=8)
+    ctx["recent_messages"] = [
+        {"turn": m.turn, "text": m.text, "importance": m.importance}
+        for m in state.messages[-12:]
+    ]
+    ctx["world_concept"] = dict(state.world_concept)
+    ctx["pantheon"] = [
+        {
+            "id": str(g.get("id", "")),
+            "name": str(g.get("name", "")),
+            "domain": str(g.get("domain", "")),
+        }
+        for g in state.pantheon[:8]
+    ]
+    ctx["gm_lore"] = list(state.gm_lore[-20:])
+    ctx["derived_stats"] = rules.derive(snapshot_entity(player, state.entities))
+    ctx["abilities"] = list(player.state.get("abilities", ()))
+    ctx["controls_guide"] = UI_CONTROLS_SUMMARY
+    if god_mode:
+        ctx["known_item_templates"] = sorted(
+            str(t["id"]) for t in rdef.get("item_templates", ())
+        )[:30]
+        ctx["known_monster_templates"] = sorted(
+            str(t["id"]) for t in rdef.get("monster_templates", ())
+        )[:30]
+        ctx["all_level_entities"] = [
+            {
+                "id": e.id,
+                "kind": e.kind,
+                "name": e.name,
+                "template_id": e.template_id,
+                "pos": [e.pos[1], e.pos[2]],
+            }
+            for e in state.entities.all()
+            if e.pos is not None and e.pos[0] == level.id
+        ][:50]
+    return ctx
+
+
+def estimate_context_tokens(ctx: dict[str, Any]) -> int:
+    """Fast deterministic token estimate (~4 chars/token) for offline or pre-call display."""
+    raw = json.dumps(ctx, ensure_ascii=False)
+    return max(1, len(raw) // 4)
+
+
+def _fmt_k(n: int) -> str:
+    if n >= 1000:
+        return f"{n / 1000.0:.1f}k"
+    return str(n)
+
+
+def format_session_status_bar(
+    state: GameState,
+    budget: BudgetManager | None = None,
+    *,
+    model: str = "offline",
+    context_tokens: int = 0,
+    context_window: int = CONTEXT_WINDOW_TOKENS,
+) -> str:
+    """Compact ``agy``-style status bar with mode, model, context %, tokens, and lore count."""
+    mode = "GOD" if state.god_mode else "GAMER"
+    usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
+    in_tok = int(usage.get("input_tokens", 0) or 0)
+    ctx_used = in_tok if in_tok > 0 else max(0, int(context_tokens))
+    pct = min(100, int(round((ctx_used / max(1, context_window)) * 100)))
+    out_tok = int(usage.get("output_tokens", 0) or 0)
+    cache_tok = int(usage.get("cache_read_tokens", 0) or 0)
+    gm_rem = budget.remaining_summary("gm") if budget is not None else "offline"
+    tok_part = f"In:{_fmt_k(in_tok)} Out:{_fmt_k(out_tok)}" if in_tok else "Est"
+    if cache_tok:
+        tok_part += f" C:{_fmt_k(cache_tok)}"
+    short_model = model if len(model) <= 18 else model[:15] + "..."
+    return (
+        f" {mode} | {short_model} | Ctx:{_fmt_k(ctx_used)}/{_fmt_k(context_window)} ({pct}%) "
+        f"| {tok_part} | GM:{gm_rem} | Lore:{len(state.gm_lore)}"
+    )
+
+
+def reveal_entire_level(state: GameState) -> int:
+    """Reveal and remember every tile on ``state.current_level()`` (God Mode)."""
+    level = state.current_level()
+    count = 0
+    for y in range(level.height):
+        for x in range(level.width):
+            level.visible.add((x, y))
+            level.memory.add(level.index(x, y))
+            count += 1
+    return count
+
+
+def _record_lore(state: GameState, topic: str, fact: str) -> bool:
+    clean_t = topic.strip()[:48]
+    clean_f = fact.strip()[:220]
+    if not clean_f:
+        return False
+    if any(item.get("fact", "").lower() == clean_f.lower() for item in state.gm_lore):
+        return False
+    state.gm_lore.append({"topic": clean_t or "World Lore", "fact": clean_f})
+    if len(state.gm_lore) > MAX_LORE_ENTRIES:
+        state.gm_lore = state.gm_lore[-MAX_LORE_ENTRIES:]
+    return True
+
+
+def _append_chat(
+    state: GameState,
+    role: str,
+    text: str,
+    *,
+    kind: str = "chat",
+) -> None:
+    cleaned = text.strip()
+    if not cleaned:
+        return
+    state.gm_chat_history.append(
+        {"turn": state.turn, "role": role, "kind": kind, "text": cleaned[:1200]}
+    )
+    if len(state.gm_chat_history) > MAX_CHAT_HISTORY:
+        state.gm_chat_history = state.gm_chat_history[-MAX_CHAT_HISTORY:]
+
+
+def apply_god_ops(
+    state: GameState,
+    ops: Sequence[Any],
+    rules: RulesInterface,
+) -> tuple[int, list[str]]:
+    """Apply map/entity-editing God Mode ops. HARD-BLOCKED unless ``state.god_mode`` is True."""
+    if not state.god_mode:
+        return 0, ["God ops are restricted in Gamer Mode. Enable /god first."]
+
+    rdef = rules.define()
+    level = state.current_level()
+    known_terrain = {str(t["id"]) for t in rdef.get("terrain", ())}
+    applied = 0
+    notes: list[str] = []
+
+    for raw_op in list(ops)[:12]:
+        if not isinstance(raw_op, dict):
+            notes.append("Skipped invalid op (not a dict).")
+            continue
+        name = str(raw_op.get("op", ""))
+        if name not in GOD_ALLOWED_OPS:
+            notes.append(f"Rejected unknown god op: {name!r}.")
+            continue
+
+        if name == "reveal_all":
+            cnt = reveal_entire_level(state)
+            notes.append(f"Revealed entire map ({cnt} tiles).")
+            applied += 1
+            continue
+
+        if name == "transform_terrain":
+            pos = raw_op.get("pos")
+            tid = str(raw_op.get("terrain") or "")
+            if (
+                not isinstance(pos, (list, tuple))
+                or len(pos) != 2
+                or not all(isinstance(v, int) and not isinstance(v, bool) for v in pos)
+            ):
+                notes.append("transform_terrain requires [x, y].")
+                continue
+            if tid not in known_terrain:
+                notes.append(f"Unknown terrain id: {tid!r}.")
+                continue
+            tx, ty = int(pos[0]), int(pos[1])
+            if not level.in_bounds(tx, ty):
+                notes.append(f"Out of bounds: ({tx}, {ty}).")
+                continue
+            level.set_tile(tx, ty, tid)
+            level.visible.add((tx, ty))
+            level.memory.add(level.index(tx, ty))
+            notes.append(f"Changed ({tx}, {ty}) to {tid}.")
+            applied += 1
+            continue
+
+        if name == "fill_rect":
+            tid = str(raw_op.get("terrain") or "")
+            if tid not in known_terrain:
+                notes.append(f"Unknown terrain id: {tid!r}.")
+                continue
+            try:
+                x1, y1 = int(raw_op["x1"]), int(raw_op["y1"])
+                x2, y2 = int(raw_op["x2"]), int(raw_op["y2"])
+            except (KeyError, TypeError, ValueError):
+                notes.append("fill_rect requires integer x1, y1, x2, y2.")
+                continue
+            lo_x, hi_x = max(0, min(x1, x2)), min(level.width - 1, max(x1, x2))
+            lo_y, hi_y = max(0, min(y1, y2)), min(level.height - 1, max(y1, y2))
+            filled = 0
+            for y in range(lo_y, hi_y + 1):
+                for x in range(lo_x, hi_x + 1):
+                    level.set_tile(x, y, tid)
+                    level.visible.add((x, y))
+                    level.memory.add(level.index(x, y))
+                    filled += 1
+            notes.append(f"Filled {filled} tiles ({lo_x},{lo_y})..({hi_x},{hi_y}) with {tid}.")
+            applied += 1
+            continue
+
+        res = apply_ops(state, [raw_op], rdef)
+        if res.applied:
+            applied += res.applied
+            notes.append(f"Applied {name}.")
+            if res.xp_granted:
+                from udom.engine.actions import check_level_up
+
+                check_level_up(state, state.player(), rules)
+        for err in res.rejected:
+            notes.append(f"{err.op}: {err.reason}")
+
+    return applied, notes
+
+
+def _format_lore_list(state: GameState) -> str:
+    if not state.gm_lore:
+        return (
+            "No extra GM lore recorded yet. "
+            "Ask about any place, god, or mystery to create canon."
+        )
+    return "\n".join(f"- [{e.get('topic', 'Lore')}] {e.get('fact', '')}" for e in state.gm_lore)
+
+
+def handle_chat_command(
+    state: GameState,
+    text: str,
+    rules: RulesInterface,
+    *,
+    budget: BudgetManager | None = None,
+    model: str = "offline",
+) -> dict[str, Any] | None:
+    """Handle instant slash commands. Returns response dict, or ``None`` for normal chat."""
+    stripped = text.strip()
+    if not stripped.startswith("/"):
+        return None
+    parts = stripped.split()
+    cmd = parts[0].lower()
+    args = parts[1:]
+
+    if cmd == "/comment":
+        # Signal caller to run commentary prompt instead of instant reply.
+        return None
+
+    if cmd == "/help":
+        reply = (
+            "GM Session Commands:\n"
+            "  /comment        - Ask GM to comment on what is currently on screen\n"
+            "  /context        - Inspect context window, tokens, and remaining budget\n"
+            "  /lore           - Show all persistent lore discovered in this world\n"
+            "  /god [on|off]   - Toggle God Mode (omniscient map + map editing)\n"
+            "God Mode only:\n"
+            "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
+            "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"
+            f"Game Controls: {UI_CONTROLS_SUMMARY}"
+        )
+        return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
+
+    if cmd == "/context":
+        ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
+        est = estimate_context_tokens(ctx)
+        usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
+        conv = state.gm_conversation_id or "(none — starts on next live message)"
+        rem = budget.remaining_summary("gm") if budget is not None else "offline"
+        tot = budget.total_tokens_all() if budget is not None else 0
+        reply = (
+            f"Mode: {'GOD' if state.god_mode else 'GAMER'} | Model: {model}\n"
+            f"Session ID: {conv}\n"
+            f"Context est: {_fmt_k(est)} / {_fmt_k(CONTEXT_WINDOW_TOKENS)} tokens "
+            f"| Last usage: in={usage.get('input_tokens', 0)} out={usage.get('output_tokens', 0)} "
+            f"cache={usage.get('cache_read_tokens', 0)}\n"
+            f"GM calls remaining: {rem} | Cumulative run tokens: {tot}\n"
+            f"Lore facts: {len(state.gm_lore)} | Chat messages: {len(state.gm_chat_history)}"
+        )
+        return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
+
+    if cmd == "/lore":
+        return {"reply": _format_lore_list(state), "kind": "lore", "applied": 0, "notes": []}
+
+    if cmd == "/god":
+        target = args[0].lower() if args else ("off" if state.god_mode else "on")
+        if target in ("on", "true", "1"):
+            state.god_mode = True
+            cnt = reveal_entire_level(state)
+            msg = (
+                f"GOD MODE ENABLED. Entire map revealed ({cnt} tiles). "
+                "You may inspect and edit anything on this level."
+            )
+            state.add_message("God Mode enabled.", importance="high")
+            return {"reply": msg, "kind": "god", "applied": 1, "notes": [msg]}
+        if target in ("off", "false", "0"):
+            state.god_mode = False
+            msg = "God Mode disabled. Returned to Gamer Mode (map edits restricted)."
+            state.add_message("God Mode disabled.", importance="normal")
+            return {"reply": msg, "kind": "god", "applied": 0, "notes": [msg]}
+        return {"reply": "Usage: /god [on|off]", "kind": "system", "applied": 0, "notes": []}
+
+    god_cmds = {"/reveal", "/heal", "/xp", "/tp", "/tile", "/spawn", "/give", "/stat"}
+    if cmd in god_cmds:
+        if not state.god_mode:
+            return {
+                "reply": "Restricted in Gamer Mode. Use /god to enable God Mode.",
+                "kind": "system",
+                "applied": 0,
+                "notes": [],
+            }
+        player = state.player()
+        px, py = (player.pos[1], player.pos[2]) if player.pos is not None else (0, 0)
+        ops: list[dict[str, Any]] = []
+        if cmd == "/reveal":
+            ops.append({"op": "reveal_all"})
+        elif cmd == "/heal":
+            ops.append({"op": "heal", "target": player.id, "amount": 9999})
+        elif cmd == "/xp" and args:
+            try:
+                ops.append({"op": "grant_xp", "target": player.id, "amount": max(0, int(args[0]))})
+            except ValueError:
+                return {"reply": "Usage: /xp <amount>", "kind": "system", "applied": 0, "notes": []}
+        elif cmd == "/tp" and len(args) >= 2:
+            try:
+                ops.append({"op": "move", "target": player.id, "pos": [int(args[0]), int(args[1])]})
+            except ValueError:
+                return {"reply": "Usage: /tp <x> <y>", "kind": "system", "applied": 0, "notes": []}
+        elif cmd == "/tile" and len(args) >= 3:
+            try:
+                ops.append(
+                    {
+                        "op": "transform_terrain",
+                        "pos": [int(args[0]), int(args[1])],
+                        "terrain": args[2],
+                    }
+                )
+            except ValueError:
+                return {
+                    "reply": "Usage: /tile <x> <y> <terrain>",
+                    "kind": "system",
+                    "applied": 0,
+                    "notes": [],
+                }
+        elif cmd == "/spawn" and args:
+            try:
+                sx = int(args[1]) if len(args) >= 3 else px + 1
+                sy = int(args[2]) if len(args) >= 3 else py
+            except ValueError:
+                return {
+                    "reply": "Usage: /spawn <template_id> [x y]",
+                    "kind": "system",
+                    "applied": 0,
+                    "notes": [],
+                }
+            ops.append({"op": "spawn", "template_id": args[0], "pos": [sx, sy]})
+        elif cmd == "/give" and args:
+            cnt = 1
+            if len(args) >= 2:
+                try:
+                    cnt = max(1, min(20, int(args[1])))
+                except ValueError:
+                    cnt = 1
+            ops.append(
+                {
+                    "op": "give_item",
+                    "target": player.id,
+                    "template_id": args[0],
+                    "count": cnt,
+                }
+            )
+        elif cmd == "/stat" and len(args) >= 2:
+            try:
+                ops.append(
+                    {
+                        "op": "set_stat",
+                        "target": player.id,
+                        "stat": args[0],
+                        "value": float(args[1]),
+                    }
+                )
+            except ValueError:
+                return {
+                    "reply": "Usage: /stat <id> <value>",
+                    "kind": "system",
+                    "applied": 0,
+                    "notes": [],
+                }
+        else:
+            return {
+                "reply": f"Incomplete arguments for {cmd}. See /help.",
+                "kind": "system",
+                "applied": 0,
+                "notes": [],
+            }
+        applied, notes = apply_god_ops(state, ops, rules)
+        return {
+            "reply": " ".join(notes) if notes else "Done.",
+            "kind": "god",
+            "applied": applied,
+            "notes": notes,
+        }
+
+    return {
+        "reply": f"Unknown command {cmd!r}. Try /help.",
+        "kind": "system",
+        "applied": 0,
+        "notes": [],
+    }
+
+
+def _offline_reply(
+    state: GameState,
+    user_text: str,
+    rules: RulesInterface,
+) -> dict[str, Any]:
+    """World-aware offline GM fallback answering UI, screen, lore, and God requests."""
+    low = user_text.lower()
+    level = state.current_level()
+    player = state.player()
+    god_ops: list[dict[str, Any]] = []
+    new_lore: list[dict[str, str]] = []
+
+    if state.god_mode and ("reveal" in low or "open the map" in low or "show everything" in low):
+        god_ops.append({"op": "reveal_all"})
+        return {
+            "reply": f"The veil parts across {level.name}; every tile lies open to your sight.",
+            "new_lore": [],
+            "god_ops": god_ops,
+        }
+    if state.god_mode and "heal me" in low:
+        god_ops.append({"op": "heal", "target": player.id, "amount": 9999})
+        return {
+            "reply": "Your wounds close completely under your will.",
+            "new_lore": [],
+            "god_ops": god_ops,
+        }
+    if not state.god_mode and any(
+        k in low
+        for k in ("reveal map", "open the map", "god mode", "spawn ", "teleport", "heal me")
+    ):
+        return {
+            "reply": (
+                "Editing the map, revealing hidden tiles, or granting cheats is restricted in "
+                "Gamer Mode. Type /god on if you want to enter God Mode."
+            ),
+            "new_lore": [],
+            "god_ops": [],
+        }
+
+    if any(k in low for k in ("key", "control", "exit", "leave", "ui", "how do i", "level")):
+        return {"reply": UI_CONTROLS_SUMMARY, "new_lore": [], "god_ops": []}
+
+    if any(k in low for k in ("lore", "history", "story", "why", "who", "origin")):
+        wname = state.world_name
+        fact = (
+            f"Travelers in {level.name} whisper that the stones of {wname} "
+            f"remember oaths spoken near altars before the player arrived."
+        )
+        new_lore.append({"topic": level.name, "fact": fact})
+        return {
+            "reply": f"{fact} (Offline note recorded into /lore; enable live AI for richer tales.)",
+            "new_lore": new_lore,
+            "god_ops": [],
+        }
+
+    # Screen commentary / default observation.
+    nearby = [
+        e.name
+        for e in state.entities.actors_on(level.id)
+        if e.id != player.id
+        and e.pos is not None
+        and (state.god_mode or (e.pos[1], e.pos[2]) in level.visible)
+    ]
+    near_txt = ", ".join(nearby[:5]) if nearby else "no other souls in sight"
+    last_msg = state.messages[-1].text if state.messages else "silence"
+    return {
+        "reply": (
+            f"You stand in {level.name} (danger {level.danger}, turn {state.turn}) of "
+            f"{state.world_name}. Nearby: {near_txt}. Last event: '{last_msg}'. "
+            "Ask about controls, lore, or enable /god to reshape this map."
+        ),
+        "new_lore": [],
+        "god_ops": [],
+    }
+
+
+def send_chat_message(
+    state: GameState,
+    user_text: str,
+    rules: RulesInterface,
+    *,
+    provider: AIProvider | None = None,
+    budget: BudgetManager | None = None,
+    model: str = "gemini-helium-low",
+) -> dict[str, Any]:
+    """Process one user turn in the Game Master session chat."""
+    cleaned = user_text.strip()
+    if not cleaned:
+        return {"reply": "", "used_ai": False}
+
+    _append_chat(state, "user", cleaned, kind="chat")
+    cmd_res = handle_chat_command(state, cleaned, rules, budget=budget, model=model)
+    if cmd_res is not None:
+        _append_chat(state, "gm", str(cmd_res["reply"]), kind=str(cmd_res.get("kind", "system")))
+        return {**cmd_res, "used_ai": False}
+
+    effective_msg = (
+        "Comment briefly on what is currently happening on screen and nearby dangers or hooks."
+        if cleaned.lower() == "/comment"
+        else cleaned
+    )
+
+    payload: dict[str, Any] | None = None
+    used_ai = False
+    can_call = (
+        provider is not None
+        and not state.offline_mode
+        and (budget is None or budget.can_spend("gm"))
+    )
+    if can_call and provider is not None:
+        ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
+        hist_lines = [
+            f"{m.get('role', 'user').upper()}: {m.get('text', '')}"
+            for m in state.gm_chat_history[-10:]
+        ]
+        prompt = render_prompt(
+            "gm_chat",
+            mode="GOD" if state.god_mode else "GAMER",
+            context=json.dumps(ctx, sort_keys=True),
+            history="\n".join(hist_lines) or "(start of conversation)",
+            user_message=effective_msg,
+        )
+        req = AIRequest(
+            role="gm",
+            kind="gm_chat",
+            schema_id="gm_chat",
+            prompt=prompt,
+            model=model,
+            max_latency_s=35.0,
+            conversation_id=state.gm_conversation_id,
+        )
+        try:
+            resp = _call_provider(provider, req)
+            if budget is not None:
+                budget.record("gm", resp.usage)
+                state.budget = budget.to_dict()
+            if resp.usage and isinstance(resp.usage, dict):
+                state.gm_last_usage = {
+                    str(k): int(v)
+                    for k, v in resp.usage.items()
+                    if isinstance(v, (int, float))
+                }
+            if getattr(resp, "conversation_id", None):
+                state.gm_conversation_id = str(resp.conversation_id)
+            if resp.error is None and isinstance(resp.data, dict) and resp.data.get("reply"):
+                payload = resp.data
+                used_ai = True
+        except Exception:
+            payload = None
+
+    if payload is None:
+        payload = _offline_reply(state, effective_msg, rules)
+
+    reply = str(payload.get("reply", "")).strip()
+    lore_added = 0
+    for item in payload.get("new_lore", ()) or ():
+        if isinstance(item, dict) and _record_lore(
+            state, str(item.get("topic", "World Lore")), str(item.get("fact", ""))
+        ):
+            lore_added += 1
+
+    notes: list[str] = []
+    god_ops = payload.get("god_ops")
+    applied = 0
+    if isinstance(god_ops, list) and god_ops:
+        if state.god_mode:
+            applied, notes = apply_god_ops(state, god_ops, rules)
+        else:
+            notes.append("Blocked god_ops in Gamer Mode.")
+
+    if reply:
+        _append_chat(state, "gm", reply, kind="chat")
+    if lore_added:
+        _append_chat(
+            state,
+            "gm",
+            f"Recorded {lore_added} new lore fact(s) into /lore.",
+            kind="lore",
+        )
+    if notes:
+        _append_chat(state, "gm", " | ".join(notes), kind="god" if state.god_mode else "system")
+
+    return {
+        "reply": reply,
+        "used_ai": used_ai,
+        "lore_added": lore_added,
+        "applied": applied,
+        "notes": notes,
+    }

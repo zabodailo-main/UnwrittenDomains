@@ -116,6 +116,8 @@ def _parse_agy_output(
         )
 
     usage = env.get("usage") if isinstance(env.get("usage"), dict) else None
+    raw_conv = env.get("conversation_id")
+    conv_id = str(raw_conv) if isinstance(raw_conv, str) and raw_conv else None
     if env.get("status") == "ERROR" or returncode != 0:
         err = str(env.get("error") or stderr.strip()[:300] or f"exit_code:{returncode}")
         retryable = not _is_availability_error(err)
@@ -127,6 +129,7 @@ def _parse_agy_output(
                 latency_s=elapsed_s,
                 usage=usage,
                 error=err,
+                conversation_id=conv_id,
             ),
             retryable,
         )
@@ -140,6 +143,7 @@ def _parse_agy_output(
                 latency_s=elapsed_s,
                 usage=usage,
                 error=f"denied_actions:{env['denied_actions']}",
+                conversation_id=conv_id,
             ),
             False,
         )
@@ -154,6 +158,7 @@ def _parse_agy_output(
                 latency_s=elapsed_s,
                 usage=usage,
                 error=None,
+                conversation_id=conv_id,
             ),
             False,
         )
@@ -171,6 +176,7 @@ def _parse_agy_output(
                         latency_s=elapsed_s,
                         usage=usage,
                         error=None,
+                        conversation_id=conv_id,
                     ),
                     False,
                 )
@@ -185,6 +191,7 @@ def _parse_agy_output(
             latency_s=elapsed_s,
             usage=usage,
             error="empty_structured_output",
+            conversation_id=conv_id,
         ),
         True,
     )
@@ -197,12 +204,13 @@ def build_agy_cmd(
     timeout_s: float,
     *,
     agy_bin: str = "agy",
+    conversation_id: str | None = None,
 ) -> list[str]:
     """Build the verified locked-down ``agy`` print-mode command line.
 
     Never passes ``--dangerously-skip-permissions``.
     """
-    return [
+    cmd = [
         agy_bin,
         "-p",
         prompt,
@@ -218,6 +226,9 @@ def build_agy_cmd(
         "--settings",
         json.dumps(DENY_SETTINGS, separators=(",", ":")),
     ]
+    if conversation_id:
+        cmd.extend(["--conversation", str(conversation_id)])
+    return cmd
 
 
 class CliBackend:
@@ -388,6 +399,7 @@ class CliBackend:
                     model,
                     req.max_latency_s,
                     agy_bin=self.agy_bin,
+                    conversation_id=req.conversation_id,
                 )
                 t0 = time.monotonic()
                 timeout_s = max(5.0, req.max_latency_s + 10.0)

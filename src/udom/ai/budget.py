@@ -23,6 +23,7 @@ class BudgetManager:
         )
         self.used: dict[str, int] = {role: 0 for role in self.caps}
         self.tokens: dict[str, int] = {role: 0 for role in self.caps}
+        self.last_usage: dict[str, int] = {}
         self.offline = offline
 
     def remaining(self, role: str) -> int:
@@ -38,6 +39,26 @@ class BudgetManager:
         if usage and isinstance(usage, dict):
             tot = int(usage.get("total_tokens", 0) or 0)
             self.tokens[role] = int(self.tokens.get(role, 0)) + max(0, tot)
+            detail: dict[str, int] = {}
+            for key in (
+                "input_tokens",
+                "output_tokens",
+                "thinking_tokens",
+                "cache_read_tokens",
+                "total_tokens",
+            ):
+                if key in usage:
+                    detail[key] = max(0, int(usage.get(key, 0) or 0))
+            if detail:
+                self.last_usage = detail
+
+    def total_tokens_all(self) -> int:
+        """Return cumulative tokens consumed across all roles."""
+        return sum(max(0, int(v)) for v in self.tokens.values())
+
+    def remaining_summary(self, role: str) -> str:
+        """Compact ``rem/cap`` string for ``role``."""
+        return f"{self.remaining(role)}/{int(self.caps.get(role, 0))}"
 
     def divine_attention_ratio(self) -> float:
         """Return overall fraction of remaining call budget in ``[0.0, 1.0]``."""
@@ -62,6 +83,7 @@ class BudgetManager:
             "caps": dict(sorted(self.caps.items())),
             "used": dict(sorted(self.used.items())),
             "tokens": dict(sorted(self.tokens.items())),
+            "last_usage": dict(sorted(self.last_usage.items())),
             "offline": self.offline,
         }
 
@@ -77,4 +99,7 @@ class BudgetManager:
             mgr.used[str(k)] = int(v)
         for k, v in data.get("tokens", {}).items():
             mgr.tokens[str(k)] = int(v)
+        raw_last = data.get("last_usage", {})
+        if isinstance(raw_last, dict):
+            mgr.last_usage = {str(k): int(v) for k, v in raw_last.items()}
         return mgr

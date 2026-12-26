@@ -17,6 +17,7 @@ from udom.config import load_settings, saves_dir
 from udom.engine.game import GameEngine, new_game, run_character_creation
 from udom.engine.save import archive_dead_run, list_saves, load_game, save_game
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
+from udom.gm.chat import reveal_entire_level
 from udom.rules.client import load_rules
 from udom.sandbox.bwrap import is_bwrap_available
 from udom.ui.curses_screen import CursesScreen
@@ -57,6 +58,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Play offline using The Old Law stock ruleset.",
     )
     parser.add_argument(
+        "--god-mode",
+        action="store_true",
+        help="Start with God Mode enabled (omniscient map & GM chat editing).",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=None,
@@ -81,6 +87,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     saves = list_saves()
     rules = None
     warning: str | None = None
+    live_backend: CliBackend | None = None
+    live_budget: BudgetManager | None = None
+    settings = load_settings()
 
     try:
         state = None
@@ -99,10 +108,11 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             run_id = f"run_{seed}"
 
             if use_live_ai:
-                settings = load_settings()
                 caps = {r: int(c["cap"]) for r, c in settings["roles"].items()}
                 budget = BudgetManager(caps=caps, offline=False)
                 backend = CliBackend(role_config=settings["roles"], max_retries=1)
+                live_backend = backend
+                live_budget = budget
                 provider = CachedAIProvider(
                     backend,
                     saves_dir() / run_id / "ai_cache",
@@ -241,6 +251,17 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                 )
 
         assert rules is not None
+        if args.god_mode:
+            state.god_mode = True
+            reveal_entire_level(state)
+        if not state.offline_mode and live_backend is None and is_agy_available():
+            live_backend = CliBackend(role_config=settings["roles"], max_retries=1)
+        if not state.offline_mode and live_budget is None:
+            if state.budget:
+                live_budget = BudgetManager.from_dict(state.budget)
+            else:
+                caps = {r: int(c["cap"]) for r, c in settings["roles"].items()}
+                live_budget = BudgetManager(caps=caps, offline=False)
         if warning:
             state.add_message(warning, "important")
         if state.backstory:
@@ -251,7 +272,6 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             screen.refresh()
             screen.get_key()
 
-        settings = load_settings()
         keymap = Keymap(DECK_KEYMAP) if args.deck else Keymap.load()
         screen.set_theme(str(settings.get("theme", "default")))
         engine = GameEngine(
@@ -260,6 +280,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             screen,
             keymap=keymap,
             settings=settings,
+            ai_provider=live_backend,
+            budget=live_budget,
+            on_ai_cancel=(live_backend.cancel if live_backend is not None else None),
             on_save=save_game,
             on_death=archive_dead_run,
         )

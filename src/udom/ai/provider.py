@@ -31,6 +31,7 @@ class AIRequest:
     max_latency_s: float = 30.0
     priority: int = 0
     model: str = ""
+    conversation_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +44,7 @@ class AIResponse:
     latency_s: float
     usage: dict[str, Any] | None = None
     error: str | None = None
+    conversation_id: str | None = None
 
 
 def request_hash(req: AIRequest, model: str | None = None) -> str:
@@ -54,6 +56,8 @@ def request_hash(req: AIRequest, model: str | None = None) -> str:
         "context": req.context,
         "model": req.model if model is None else model,
     }
+    if req.conversation_id is not None:
+        payload["conversation_id"] = req.conversation_id
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 

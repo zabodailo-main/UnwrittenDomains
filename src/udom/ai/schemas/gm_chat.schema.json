@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "properties": {
+    "reply": {"type": "string"},
+    "new_lore": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "topic": {"type": "string"},
+          "fact": {"type": "string"}
+        },
+        "required": ["topic", "fact"],
+        "additionalProperties": false
+      }
+    },
+    "god_ops": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": {"type": "string"},
+          "target": {"type": "integer"},
+          "amount": {"type": "number"},
+          "stat": {"type": "string"},
+          "delta": {"type": "number"},
+          "value": {},
+          "pos": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "x1": {"type": "integer"},
+          "y1": {"type": "integer"},
+          "x2": {"type": "integer"},
+          "y2": {"type": "integer"},
+          "terrain": {"type": "string"},
+          "template_id": {"type": "string"},
+          "count": {"type": "integer"},
+          "status": {"type": "string"},
+          "turns": {"type": "integer"},
+          "god_id": {"type": "string"},
+          "text": {"type": "string"}
+        },
+        "required": ["op"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": ["reply"],
+  "additionalProperties": false
+}

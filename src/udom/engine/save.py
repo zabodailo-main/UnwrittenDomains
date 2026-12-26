@@ -59,6 +59,11 @@ def serialize_state(state: GameState) -> dict[str, Any]:
         "backstory": state.backstory,
         "codex_history": list(state.codex_history),
         "rules_dir": state.rules_dir,
+        "god_mode": bool(state.god_mode),
+        "gm_conversation_id": state.gm_conversation_id,
+        "gm_chat_history": list(state.gm_chat_history),
+        "gm_lore": list(state.gm_lore),
+        "gm_last_usage": dict(state.gm_last_usage),
     }
 
 
@@ -98,6 +103,11 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         backstory=str(data.get("backstory", "")),
         codex_history=list(data.get("codex_history", ())),
         rules_dir=data.get("rules_dir"),
+        god_mode=bool(data.get("god_mode", False)),
+        gm_conversation_id=data.get("gm_conversation_id"),
+        gm_chat_history=[dict(m) for m in data.get("gm_chat_history", ())],
+        gm_lore=[dict(l_item) for l_item in data.get("gm_lore", ())],
+        gm_last_usage={str(k): int(v) for k, v in data.get("gm_last_usage", {}).items()},
     )
 
 

@@ -22,6 +22,7 @@ def render_map(
     cursor: tuple[int, int] | None = None,
     glyph_mode: str = "ascii",
     theme: str = "default",
+    reveal_all: bool = False,
 ) -> tuple[int, int]:
     """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``."""
     height = view_height if view_height is not None else max(1, screen.height - 4)
@@ -45,8 +46,8 @@ def render_map(
             wx = cam_x + sx
             if wx >= level.width:
                 break
-            vis = (wx, wy) in level.visible
-            mem = level.is_remembered(wx, wy)
+            vis = reveal_all or (wx, wy) in level.visible
+            mem = reveal_all or level.is_remembered(wx, wy)
             if not vis and not mem:
                 continue
             tid = level.tile_at(wx, wy)
@@ -62,26 +63,26 @@ def render_map(
                 dim=not vis,
             )
 
-    # Draw ground items (visible only).
+    # Draw ground items (visible only, or all in God Mode).
     for item in state.entities.items_on(level.id):
         if item.pos is None:
             continue
         _, wx, wy = item.pos
         if (
-            (wx, wy) in level.visible
+            (reveal_all or (wx, wy) in level.visible)
             and cam_x <= wx < cam_x + width
             and cam_y <= wy < cam_y + height
         ):
             screen.put(wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
 
-    # Draw actors (visible only; player always visible).
+    # Draw actors (visible only; player always visible; all in God Mode).
     for actor in state.entities.actors_on(level.id):
         if actor.pos is None:
             continue
         _, wx, wy = actor.pos
         is_player = actor.id == state.player_id
         if (
-            (is_player or (wx, wy) in level.visible)
+            (is_player or reveal_all or (wx, wy) in level.visible)
             and cam_x <= wx < cam_x + width
             and cam_y <= wy < cam_y + height
         ):
