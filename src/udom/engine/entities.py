@@ -41,7 +41,7 @@ class Entity:
             "pos": list(self.pos) if self.pos is not None else None,
             "template_id": self.template_id,
             "tags": sorted(self.tags),
-            "stats": dict(sorted(self.stats.items())),
+            "stats": {str(k): float(v) for k, v in sorted(self.stats.items())},
             "statuses": {k: dict(v) for k, v in sorted(self.statuses.items())},
             "state": dict(self.state),
             "inventory": list(self.inventory),
@@ -137,14 +137,10 @@ class EntityStore:
         ]
         return out
 
-    def at(
-        self, level_id: str, x: int, y: int, kind: EntityKind | None = None
-    ) -> list[Entity]:
+    def at(self, level_id: str, x: int, y: int, kind: EntityKind | None = None) -> list[Entity]:
         """Return all entities at ``(level_id, x, y)``, optionally filtered by kind."""
         target: Pos = (level_id, x, y)
-        return [
-            e for e in self.all() if e.pos == target and (kind is None or e.kind == kind)
-        ]
+        return [e for e in self.all() if e.pos == target and (kind is None or e.kind == kind)]
 
     def actor_at(self, level_id: str, x: int, y: int) -> Entity | None:
         """Return the actor at ``(level_id, x, y)``, if any."""

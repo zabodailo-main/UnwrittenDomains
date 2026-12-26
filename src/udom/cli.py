@@ -6,9 +6,11 @@ import argparse
 import curses
 import os
 from collections.abc import Sequence
+from pathlib import Path
 
 from udom import __version__
 from udom.engine.game import GameEngine, new_game, run_character_creation
+from udom.engine.save import archive_dead_run, list_saves, load_game, save_game
 from udom.rules.client import InProcessRules
 from udom.ui.curses_screen import CursesScreen
 
@@ -57,10 +59,25 @@ def build_parser() -> argparse.ArgumentParser:
 def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     rules = InProcessRules()
     screen = CursesScreen(stdscr)
-    seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
-    race_id, class_id, name = run_character_creation(screen, rules.define())
-    state = new_game(rules, seed=seed, race_id=race_id, class_id=class_id, player_name=name)
-    engine = GameEngine(state, rules, screen)
+    saves = list_saves()
+
+    state = None
+    if not args.new and (args.continue_run or (saves and args.seed is None)):
+        if saves:
+            state = load_game(Path(saves[0]["path"]))
+
+    if state is None:
+        seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
+        race_id, class_id, name = run_character_creation(screen, rules.define())
+        state = new_game(rules, seed=seed, race_id=race_id, class_id=class_id, player_name=name)
+
+    engine = GameEngine(
+        state,
+        rules,
+        screen,
+        on_save=save_game,
+        on_death=archive_dead_run,
+    )
     engine.run()
     return 0
 

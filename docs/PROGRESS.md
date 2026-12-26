@@ -31,7 +31,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M1.7 overworld chunks | ✅ | Lazy chunk streaming, frontier updates, town & multi-level dungeon links (`tests/engine/test_overworld.py`) |
 | M1.8 monster AI | ✅ | `chase`, `flee_low_hp`, `ranged_kite`, `pack`, `wander`, `peaceful` (`tests/engine/test_monster_ai.py`) |
 | M1.9 UI + keymap | ✅ | `Screen`/`BufferScreen`/`CursesScreen`, JSON keymap, views, `GameEngine` loop (`tests/ui/test_ui.py`) |
-| M1.10 save/load + permadeath | ⬜ | |
+| M1.10 save/load + permadeath | ✅ | Atomic save/load, SHA-256 `state_hash` round-trip, graveyard archival (`tests/engine/test_save.py`) |
 | M1.11 chronicle v0 | ⬜ | |
 
 ## Completed milestone: M0

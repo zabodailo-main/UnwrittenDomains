@@ -1,3 +1,205 @@
-"""Save/load (JSON + rules dirs) and state hashing."""
+"""Atomic save/load, deterministic state hashing, and permadeath archival."""
 
 from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from udom import __version__
+from udom.config import graveyard_dir as default_graveyard_dir
+from udom.config import saves_dir as default_saves_dir
+from udom.engine.entities import EntityStore
+from udom.engine.game import GameMessage, GameState
+from udom.engine.level import Level, Overworld
+from udom.engine.rng import RngManager
+from udom.rules.api import API_VERSION
+
+
+class PermadeathError(RuntimeError):
+    """Raised when attempting to load a dead or archived permadeath run."""
+
+
+def serialize_state(state: GameState) -> dict[str, Any]:
+    """Convert ``GameState`` into a deterministic JSON-compatible dict."""
+    return {
+        "run_id": state.run_id,
+        "seed": state.seed,
+        "turn": state.turn,
+        "player_id": state.player_id,
+        "current_level_id": state.current_level_id,
+        "entities": state.entities.to_dict(),
+        "levels": {lid: lvl.to_dict() for lid, lvl in sorted(state.levels.items())},
+        "overworld": state.overworld.to_dict() if state.overworld is not None else None,
+        "rng": state.rng.to_dict(),
+        "messages": [m.to_dict() for m in state.messages],
+        "chronicle": [dict(ev) for ev in state.chronicle],
+        "piety": {k: int(v) for k, v in sorted(state.piety.items())},
+        "alive": state.alive,
+        "cause_of_death": state.cause_of_death,
+        "rules_version": state.rules_version,
+        "world_name": state.world_name,
+        "player_race": state.player_race,
+        "player_class": state.player_class,
+        "unread_messages": list(state.unread_messages),
+        "next_dungeon_id": state.next_dungeon_id,
+        "next_town_id": state.next_town_id,
+        "near_death_warned": state.near_death_warned,
+    }
+
+
+def deserialize_state(data: dict[str, Any]) -> GameState:
+    """Restore ``GameState`` from ``serialize_state()`` output."""
+    levels = {lid: Level.from_dict(ld) for lid, ld in data.get("levels", {}).items()}
+    ow_raw = data.get("overworld")
+    overworld = Overworld.from_dict(ow_raw) if ow_raw is not None else None
+    return GameState(
+        run_id=str(data["run_id"]),
+        seed=int(data["seed"]),
+        turn=int(data.get("turn", 0)),
+        player_id=int(data.get("player_id", 1)),
+        current_level_id=str(data.get("current_level_id", "")),
+        entities=EntityStore.from_dict(data.get("entities", {})),
+        levels=levels,
+        overworld=overworld,
+        rng=RngManager.from_dict(data.get("rng", {"seed": data["seed"], "streams": {}})),
+        messages=[GameMessage.from_dict(m) for m in data.get("messages", ())],
+        chronicle=[dict(ev) for ev in data.get("chronicle", ())],
+        piety={str(k): int(v) for k, v in data.get("piety", {}).items()},
+        alive=bool(data.get("alive", True)),
+        cause_of_death=str(data.get("cause_of_death", "")),
+        rules_version=int(data.get("rules_version", 0)),
+        world_name=str(data.get("world_name", "The Old Law")),
+        player_race=str(data.get("player_race", "")),
+        player_class=str(data.get("player_class", "")),
+        unread_messages=[str(m) for m in data.get("unread_messages", ())],
+        next_dungeon_id=int(data.get("next_dungeon_id", 1)),
+        next_town_id=int(data.get("next_town_id", 1)),
+        near_death_warned=bool(data.get("near_death_warned", False)),
+    )
+
+
+def state_hash(state: GameState) -> str:
+    """Compute a deterministic SHA-256 hash of ``state``."""
+    canonical = json.dumps(
+        serialize_state(state), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _write_run_dir(run_dir: Path, state: GameState) -> Path:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    player = state.entities.get(state.player_id)
+    run_meta = {
+        "run_id": state.run_id,
+        "seed": state.seed,
+        "engine_version": __version__,
+        "api_version": API_VERSION,
+        "rules_version": state.rules_version,
+        "turn": state.turn,
+        "player_name": player.name if player is not None else "Wanderer",
+        "player_race": state.player_race,
+        "player_class": state.player_class,
+        "world_name": state.world_name,
+        "alive": state.alive,
+        "cause_of_death": state.cause_of_death,
+    }
+    _atomic_write(run_dir / "run.json", json.dumps(run_meta, indent=2, sort_keys=True) + "\n")
+    _atomic_write(
+        run_dir / "state.json",
+        json.dumps(serialize_state(state), sort_keys=True, ensure_ascii=False) + "\n",
+    )
+    chronicle_lines = "\n".join(
+        json.dumps(ev, sort_keys=True, ensure_ascii=False) for ev in state.chronicle
+    )
+    if chronicle_lines:
+        chronicle_lines += "\n"
+    _atomic_write(run_dir / "chronicle.jsonl", chronicle_lines)
+    return run_dir
+
+
+def save_game(state: GameState, saves_dir: Path | None = None) -> Path:
+    """Save ``state`` atomically into ``<saves_dir>/<run_id>/``."""
+    base = default_saves_dir() if saves_dir is None else Path(saves_dir)
+    return _write_run_dir(base / state.run_id, state)
+
+
+def load_game(run_dir: Path | str, *, graveyard_root: Path | None = None) -> GameState:
+    """Load a live saved run, refusing graveyard or dead permadeath runs."""
+    target = Path(run_dir).resolve()
+    gy = (default_graveyard_dir() if graveyard_root is None else Path(graveyard_root)).resolve()
+    if target == gy or gy in target.parents or target.parent.name == "graveyard":
+        raise PermadeathError(f"Cannot load archived graveyard run: {target}")
+    run_file = target / "run.json"
+    if run_file.is_file():
+        meta = json.loads(run_file.read_text(encoding="utf-8"))
+        if not meta.get("alive", True):
+            raise PermadeathError(f"Run {meta.get('run_id', target.name)} has already died.")
+    state_file = target / "state.json"
+    data = json.loads(state_file.read_text(encoding="utf-8"))
+    state = deserialize_state(data)
+    if not state.alive:
+        raise PermadeathError(f"Run {state.run_id} has already died.")
+    return state
+
+
+def list_saves(saves_dir: Path | None = None) -> list[dict[str, Any]]:
+    """Return metadata dicts for all live saved runs, sorted by turn descending."""
+    base = default_saves_dir() if saves_dir is None else Path(saves_dir)
+    if not base.is_dir():
+        return []
+    out: list[dict[str, Any]] = []
+    for entry in sorted(base.iterdir()):
+        if not entry.is_dir():
+            continue
+        run_file = entry / "run.json"
+        if not run_file.is_file():
+            continue
+        try:
+            meta = json.loads(run_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not meta.get("alive", True):
+            continue
+        meta["path"] = str(entry)
+        out.append(meta)
+    out.sort(key=lambda m: int(m.get("turn", 0)), reverse=True)
+    return out
+
+
+def archive_dead_run(
+    state: GameState,
+    *,
+    saves_dir: Path | None = None,
+    graveyard_dir: Path | None = None,
+) -> Path:
+    """Persist final dead state to ``graveyard/`` and delete any active save slot."""
+    s_base = default_saves_dir() if saves_dir is None else Path(saves_dir)
+    g_base = default_graveyard_dir() if graveyard_dir is None else Path(graveyard_dir)
+    state.alive = False
+    dest = _write_run_dir(g_base / state.run_id, state)
+    active = s_base / state.run_id
+    if active.is_dir():
+        shutil.rmtree(active)
+    return dest
