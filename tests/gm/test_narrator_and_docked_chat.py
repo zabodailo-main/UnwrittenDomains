@@ -208,3 +208,41 @@ def test_framed_gm_border_adapts_to_world_theme() -> None:
     render_commentary_strip(uni, state, top=18, rows=4, framed=True, glyph_mode="unicode")
     assert uni.row_text(18).startswith("┌") and uni.row_text(18).endswith("┐")
     assert uni.row_text(21).startswith("└") and uni.row_text(21).endswith("┘")
+
+
+def test_unified_console_separates_log_from_gm_commentary() -> None:
+    from udom.ui.views.console import LOG_COLOR, console_height, render_console
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=80, offline_mode=True)
+    state.messages.clear()
+    state.unread_messages = []
+    state.add_message("You pick up the Spirit Tonic.")
+    state.add_message("Hungry Ghoul falls! (+36 XP)")
+    state.gm_commentary = "Frost-rimmed iron groans, smelling of old copper."
+    for w, h in ((80, 25), (130, 35)):
+        scr = BufferScreen(w, h)
+        top = h - 3 - console_height(h)
+        render_console(scr, state, top=top, log_rows=2, gm_rows=2)
+        text = scr.render_text()
+        assert "Log" in text and "Game Master" in text and "[/] chat" in text
+        assert "> You pick up the Spirit Tonic." in text
+        assert "Frost-rimmed iron groans" in text
+        log_row = next(y for y in range(h) if "You pick up" in scr.row_text(y))
+        gm_row = next(y for y in range(h) if "Frost-rimmed" in scr.row_text(y))
+        divider = next(y for y in range(h) if "Game Master" in scr.row_text(y))
+        assert log_row < divider < gm_row
+        assert scr._cells[log_row][2].color == LOG_COLOR
+        assert scr._cells[gm_row][2].color == "yellow"
+        assert state.unread_messages == []
+
+
+def test_engine_render_has_no_top_message_bar_and_keeps_map() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=81, offline_mode=True)
+    state.add_message("Unique log marker line.")
+    scr = BufferScreen(80, 25)
+    GameEngine(state, rules, scr).render()
+    assert "Unique log marker line." in scr.render_text()
+    assert "Unique log marker line." not in scr.row_text(0)
+    assert "@" in scr.render_text()

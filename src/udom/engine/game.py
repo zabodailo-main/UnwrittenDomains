@@ -53,6 +53,7 @@ from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
+from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.death import render_death
 from udom.ui.views.gm_chat import run_gm_chat
 from udom.ui.views.inventory import render_inventory
@@ -394,13 +395,36 @@ class GameEngine:
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
-        use_framed = self.screen.height >= 16
-        use_strip = self.screen.height >= 12
-        strip_rows = 4 if use_framed else (2 if use_strip else 0)
-        map_h = max(1, self.screen.height - (4 + strip_rows))
-        while True:
-            self.screen.clear()
-            has_more = render_message_bar(self.screen, self.state)
+        rows = console_rows(self.screen.height)
+        self.screen.clear()
+        if rows is not None:
+            # Unified Log + Game Master console replaces the old top message bar.
+            box_h = console_height(self.screen.height)
+            map_h = max(1, self.screen.height - 3 - box_h)
+            render_map(
+                self.screen,
+                self.state,
+                rdef,
+                top=0,
+                view_height=map_h,
+                glyph_mode=glyph_mode,
+                theme=theme,
+                reveal_all=self.state.god_mode,
+            )
+            render_console(
+                self.screen,
+                self.state,
+                top=self.screen.height - 3 - box_h,
+                log_rows=rows[0],
+                gm_rows=rows[1],
+                glyph_mode=glyph_mode,
+            )
+        else:
+            # Very short terminals: legacy single-line message bar + plain GM line.
+            strip_rows = 2 if self.screen.height >= 12 else 0
+            map_h = max(1, self.screen.height - (4 + strip_rows))
+            render_message_bar(self.screen, self.state)
+            self.state.unread_messages = []
             render_map(
                 self.screen,
                 self.state,
@@ -416,14 +440,11 @@ class GameEngine:
                     self.state,
                     top=self.screen.height - 3 - strip_rows,
                     rows=strip_rows,
-                    framed=use_framed,
+                    framed=False,
                     glyph_mode=glyph_mode,
                 )
-            render_status(self.screen, self.state, rdef)
-            self.screen.refresh()
-            if not has_more:
-                break
-            self.screen.get_key()
+        render_status(self.screen, self.state, rdef)
+        self.screen.refresh()
 
     def _pick_inventory_item(self, title: str, prompt: str) -> int | None:
         ids = render_inventory(self.screen, self.state, title=title, prompt=prompt)

@@ -27,9 +27,9 @@ from udom.gm.chat import (
     pack_chat_context,
     send_chat_message,
 )
-from udom.gm.narrator import render_commentary_strip
 from udom.rules.client import RulesInterface
 from udom.ui.screen import Screen
+from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.log import render_message_bar
 from udom.ui.views.map import render_map
 from udom.ui.views.status import render_status
@@ -303,37 +303,53 @@ def render_gm_chat(
     mode, (mx, my, mw, mh), (cx, cy, cw, ch) = compute_chat_layout(screen.width, screen.height)
 
     # Left/Top pane: live game map (+ message bar, and status/commentary in side mode).
-    render_message_bar(screen, state, max_width=mw)
     if mode == "side":
-        use_framed = mh >= 16
-        strip_rows = 4 if use_framed else 2
-        map_view_h = max(1, mh - (4 + strip_rows))
-        render_map(
-            screen,
-            state,
-            rdef,
-            top=my + 1,
-            left=mx,
-            view_height=map_view_h,
-            view_width=mw,
-            glyph_mode=glyph_mode,
-            theme=theme,
-            reveal_all=state.god_mode,
-        )
-        render_commentary_strip(
-            screen,
-            state,
-            top=max(my + 1, mh - 3 - strip_rows),
-            left=mx,
-            width=mw,
-            rows=strip_rows,
-            framed=use_framed,
-            glyph_mode=glyph_mode,
-        )
+        rows = console_rows(mh)
+        if rows is not None:
+            box_h = console_height(mh)
+            map_view_h = max(1, mh - 3 - box_h)
+            render_map(
+                screen,
+                state,
+                rdef,
+                top=my,
+                left=mx,
+                view_height=map_view_h,
+                view_width=mw,
+                glyph_mode=glyph_mode,
+                theme=theme,
+                reveal_all=state.god_mode,
+            )
+            render_console(
+                screen,
+                state,
+                top=mh - 3 - box_h,
+                left=mx,
+                width=mw,
+                log_rows=rows[0],
+                gm_rows=rows[1],
+                glyph_mode=glyph_mode,
+            )
+        else:
+            render_message_bar(screen, state, max_width=mw)
+            state.unread_messages = []
+            render_map(
+                screen,
+                state,
+                rdef,
+                top=my + 1,
+                left=mx,
+                view_height=max(1, mh - 6),
+                view_width=mw,
+                glyph_mode=glyph_mode,
+                theme=theme,
+                reveal_all=state.god_mode,
+            )
         render_status(screen, state, rdef, max_width=mw)
         for row in range(screen.height):
             screen.put(mw, row, "|", "grey", dim=True)
     else:
+        render_message_bar(screen, state, max_width=mw)
         map_view_h = max(1, mh - 1)
         render_map(
             screen,
