@@ -45,8 +45,7 @@ def test_rng_manager_named_substreams_isolated(seed: int) -> None:
 def test_scheduler_fair_for_equal_speed(n_actors: int, speed: int, ticks: int) -> None:
     store = EntityStore()
     actors = [
-        store.create("actor", f"a{i}", "@", "white", pos=("lvl:0", i, 0))
-        for i in range(n_actors)
+        store.create("actor", f"a{i}", "@", "white", pos=("lvl:0", i, 0)) for i in range(n_actors)
     ]
     speeds = {a.id: speed for a in actors}
     counts = {a.id: 0 for a in actors}

@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-WORKER_SOURCE = r'''
+WORKER_SOURCE = r"""
 import json
 import os
 import resource
@@ -125,7 +125,7 @@ for line in sys.stdin:
         resp = {"id": rid, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
     sys.stdout.write(json.dumps(resp) + "\n")
     sys.stdout.flush()
-'''
+"""
 
 DUMMY_RULE_SOURCE = """def compute(x):
     return x * 2 + 1

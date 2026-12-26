@@ -22,8 +22,10 @@ def next_ready(actors: Iterable[Entity], threshold: int = ACTION_COST) -> Entity
     for actor in actors:
         if actor.energy < threshold:
             continue
-        if best is None or actor.energy > best.energy or (
-            actor.energy == best.energy and actor.id < best.id
+        if (
+            best is None
+            or actor.energy > best.energy
+            or (actor.energy == best.energy and actor.id < best.id)
         ):
             best = actor
     return best
