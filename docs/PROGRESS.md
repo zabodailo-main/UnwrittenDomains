@@ -9,7 +9,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
 | M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
 | M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
-| M3 Balance simulator | 🟨 | | Started 2026-12-26 |
+| M3 Balance simulator | ✅ | `m3-done` | 1,000 duels in 9.49 s in `bwrap`; 5 bots, tuner, validator, cache (self-reviewed per D-25) |
 | M4 Genesis | ⬜ | | |
 | M5 AI maps and content | ⬜ | | |
 | M6 Story engine | ⬜ | | |
@@ -27,7 +27,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M3.3 metrics | ✅ | Wilson CI, duel/survival/sensitivity metrics + `udom --sim` (`tests/balance/test_metrics.py`) |
 | M3.4 bands.json | ✅ | Danger 1–50 curve + genesis/law/tuner bands (`src/udom/balance/bands.json`) |
 | M3.5 tuner | ✅ | Binary search `f ∈ [0.25, 4.0]`, adaptive Wilson CI, `unfixable` flag (`tests/balance/test_tuner.py`) |
-| M3.6 ruleset validation | ⬜ | |
+| M3.6 ruleset validation | ✅ | `validate_ruleset_balance` flags lethal & godmode laws in `bwrap`; BFS Explorer reaches D3.4–3.8 |
 | M3.7 caching + job runner | ✅ | `SimCache` + single-thread pauseable `SimJobRunner` (`tests/balance/test_jobs.py`) |
 
 ## Completed milestone: M2
@@ -84,3 +84,4 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | 2026-12-26 | `agy -p` `gemini-4-neon-high` (5 calls) | p50 7.171 s, p95 7.474 s, 5/5 schema ok |
 | 2026-12-26 | Sandboxed `GameEngine` turn latency (61 turns, `bwrap`) | p50 0.537 ms, p95 0.924 ms, max 3.448 ms (budget < 20 ms) |
 | 2026-12-26 | 1,000 sandboxed duels (single `bwrap` process, Steam Deck) | 9.49 s (budget < 60 s) |
+| 2026-12-26 | Stock `udom --sim` Explorer D5 survival (n=10/class) | archer 10% (D3.4), fighter 0% (D3.8), priest 0% (D3.4), wizard 20% (D3.7) |
