@@ -22,7 +22,7 @@ Format: `D-<nr> — <title>` · status (accepted / default-pending-confirmation 
 - **D-16 — Input.** Keyboard first. Steam Deck controller support in M10.
 - **D-17 — AI cost.** Per-run role budgets, with models per role (see AI_PIPELINE §2).
 - **D-18 — Process.** agy agents implement milestone by milestone. A human review gate closes each milestone.
-- **D-19 — Location.** `~/projects/UnwrittenDomains`, a git repo with branch `main`.
+- **D-19 — Location.** `~/Projects/UnwrittenDomains`, a git repo with branch `main`.
 
 ## Defaults pending confirmation
 
