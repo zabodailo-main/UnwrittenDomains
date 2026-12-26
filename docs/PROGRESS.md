@@ -29,7 +29,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M2.5 RulesClient | ✅ | `define()` cache, `speeds_batch`, full M1 game in `bwrap` (p50 0.537 ms / turn!) |
 | M2.6 sandboxed contract suite | ✅ | `run_contract_on_dir` verified on stock & broken rulesets inside `bwrap` |
 | M2.7 manifests + tamper checks | ✅ | SHA-256 `manifest.json`, extra-file & law-list checks, wired into `RulesClient` (`tests/rules/test_manifest.py`) |
-| M2.8 fail-closed policy | ⬜ | |
+| M2.8 fail-closed policy | ✅ | `load_rules()` in `client.py`, wired in `cli.py`, mocked-bwrap tests (`tests/rules/test_fail_closed.py`) |
 
 ## Completed milestone: M1
 

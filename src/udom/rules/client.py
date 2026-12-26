@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Protocol
@@ -13,7 +14,14 @@ from udom.rules import api as udom_api
 from udom.rules.api import VALUE_HOOKS, Ctx, Rng, Snapshot
 from udom.rules.gate import check_ruleset_dir
 from udom.rules.manifest import MANIFEST_NAME, verify_manifest
-from udom.sandbox.bwrap import BwrapConfig, BwrapLauncher
+from udom.sandbox.bwrap import (
+    BwrapConfig,
+    BwrapLauncher,
+    BwrapUnavailableError,
+    is_bwrap_available,
+)
+
+STOCK_DIR = Path(__file__).resolve().parent / "stock"
 
 
 def snapshot_entity(entity: Entity, store: EntityStore | None = None) -> Snapshot:
@@ -317,3 +325,36 @@ class RulesClient:
 
     def terrain_enter(self, ctx: Ctx) -> list[dict[str, Any]]:
         return self._call_ops("terrain_enter", ctx)
+
+
+def load_rules(
+    rules_dir: Path | None = None,
+    *,
+    is_stock: bool = False,
+    probe_fn: Callable[[], tuple[bool, str]] | None = None,
+    require_manifest: bool = False,
+    config: BwrapConfig | None = None,
+) -> tuple[RulesInterface, str | None]:
+    """Load rules through ``bwrap`` when available, failing closed otherwise.
+
+    Only the trusted bundled stock ruleset may fall back to ``InProcessRules`` when
+    ``bwrap`` is unavailable, returning a visible warning message alongside it.
+    """
+    target = STOCK_DIR.resolve() if rules_dir is None else Path(rules_dir).resolve()
+    probe = probe_fn or is_bwrap_available
+    ok, reason = probe()
+    if ok:
+        return (
+            RulesClient(target, config=config, require_manifest=require_manifest),
+            None,
+        )
+    if is_stock and target == STOCK_DIR.resolve():
+        warning = (
+            f"WARNING: bwrap sandbox unavailable ({reason}); "
+            "running trusted Old Law in-process. AI-generated rules are disabled."
+        )
+        return InProcessRules(), warning
+    raise BwrapUnavailableError(
+        f"Fail-closed: bwrap sandbox unavailable ({reason}); "
+        "refusing to run untrusted ruleset in-process."
+    )
