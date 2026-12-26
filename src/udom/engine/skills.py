@@ -267,21 +267,21 @@ _STAT_BENEFITS: dict[str, tuple[str, list[str]]] = {
         "Stamina, vitality, and bodily resilience against hardship.",
         [
             "Increases future level-up HP gain (+0.25 * CON).",
-            "Strengthens Second Wind healing and endurance checks.",
+            "Strengthens recovery abilities and endurance checks.",
         ],
     ),
     "int": (
-        "Cunning, memory, and mastery of arcane or ancient lore.",
+        "Cunning, memory, and mastery of old or strange knowledge.",
         [
-            "Raises Spell Power (+0.8/pt) for magic and scrolls.",
-            "Boosts lore, investigation, and ritual checks.",
+            "Raises energy ability power (+0.8/pt).",
+            "Boosts lore, investigation, and technical checks.",
         ],
     ),
     "wil": (
         "Resolve, focus, and spiritual attunement to world laws.",
         [
-            "Raises Spell Power (+0.5/pt) and future level-up PP gain.",
-            "Strengthens Mend Wounds, Smite, perception, and altar faith.",
+            "Raises energy ability power (+0.5/pt) and future level-up PP gain.",
+            "Strengthens healing and energy abilities, perception, and faith.",
         ],
     ),
     "cha": (

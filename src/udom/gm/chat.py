@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 CONTEXT_WINDOW_TOKENS = 128_000
 MAX_CHAT_HISTORY = 60
 MAX_LORE_ENTRIES = 40
+MAX_STORED_ILLUSTRATIONS = 5
 
 GOD_ALLOWED_OPS: frozenset[str] = frozenset(
     {
@@ -44,6 +45,14 @@ GOD_ALLOWED_OPS: frozenset[str] = frozenset(
         "message",
         "chronicle",
     }
+)
+
+ILLUSTRATION_INSTRUCTION: str = (
+    "You can send the player a picture. When the player asks to see, show, draw, or picture "
+    "something, set `illustration` to `Name: description`, using the exact name from the context "
+    "if it has one, then one sentence on the look, shape, and colors of that single subject. "
+    "The game draws it and shows it below your reply, usually within a minute. Otherwise omit "
+    "`illustration`. In GAMER mode never picture unseen secrets. Never put ASCII art in `reply`."
 )
 
 UI_CONTROLS_SUMMARY: str = (
@@ -143,15 +152,17 @@ def pack_chat_context(
     ]
     ctx["gm_lore"] = list(state.gm_lore[-20:])
     ctx["derived_stats"] = rules.derive(snapshot_entity(player, state.entities))
-    ctx["abilities"] = list(player.state.get("abilities", ()))
+    ctx["abilities"] = [
+        a["name"] for a in rdef["abilities"] if a["id"] in player.state.get("abilities", ())
+    ]
     ctx["controls_guide"] = UI_CONTROLS_SUMMARY
     if god_mode:
-        ctx["known_item_templates"] = sorted(
-            str(t["id"]) for t in rdef.get("item_templates", ())
-        )[:30]
-        ctx["known_monster_templates"] = sorted(
-            str(t["id"]) for t in rdef.get("monster_templates", ())
-        )[:30]
+        ctx["known_item_templates"] = {
+            str(t["id"]): str(t["name"]) for t in rdef.get("item_templates", ())
+        }
+        ctx["known_monster_templates"] = {
+            str(t["id"]): str(t["name"]) for t in rdef.get("monster_templates", ())
+        }
         ctx["all_level_entities"] = [
             {
                 "id": e.id,
@@ -241,6 +252,7 @@ def _append_chat(
     kind: str = "chat",
     reasoning: str = "",
     thinking_tokens: int = 0,
+    art: dict[str, Any] | None = None,
 ) -> None:
     cleaned = text.strip()
     if not cleaned:
@@ -255,7 +267,14 @@ def _append_chat(
         entry["reasoning"] = reasoning.strip()[:600]
     if thinking_tokens > 0:
         entry["thinking_tokens"] = int(thinking_tokens)
+    if art is not None:
+        entry["art"] = art
     state.gm_chat_history.append(entry)
+    if art is not None:
+        # Pixel data is saved with the run, so keep only the newest pictures.
+        with_art = [m for m in state.gm_chat_history if "art" in m]
+        for old in with_art[:-MAX_STORED_ILLUSTRATIONS]:
+            del old["art"]
     if len(state.gm_chat_history) > MAX_CHAT_HISTORY:
         state.gm_chat_history = state.gm_chat_history[-MAX_CHAT_HISTORY:]
 
@@ -385,6 +404,8 @@ def handle_chat_command(
         reply = (
             "GM Session Commands:\n"
             "  /comment              - Ask GM to comment on what is on screen\n"
+            "  /draw [new] [subject] - Draw a subject or the scene (new: redraw)\n"
+            "  /view                 - Show the latest illustration full screen\n"
             "  /context              - Show context window, tokens, and 5h quota\n"
             "  /model [id]           - Open model picker or switch model directly\n"
             "  /reasoning [on|off]   - Toggle model reasoning view (alias: /think)\n"
@@ -404,6 +425,7 @@ def handle_chat_command(
         usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
         conv = state.gm_conversation_id or "(none — starts on next live message)"
         rem = budget.remaining_summary("gm") if budget is not None else "offline"
+        art_rem = budget.remaining_summary("illustration") if budget is not None else "offline"
         tot = budget.total_tokens_all() if budget is not None else 0
         _, grp_name = model_quota_group(model)
         reply = (
@@ -414,7 +436,8 @@ def handle_chat_command(
             f"{_fmt_k(win)} tokens | Last usage: in={usage.get('input_tokens', 0)} "
             f"out={usage.get('output_tokens', 0)} think={usage.get('thinking_tokens', 0)} "
             f"cache={usage.get('cache_read_tokens', 0)}\n"
-            f"GM calls remaining: {rem} | Cumulative run tokens: {tot}\n"
+            f"GM calls remaining: {rem} | Illustration calls remaining: {art_rem}\n"
+            f"Cumulative run tokens: {tot}\n"
             f"Lore facts: {len(state.gm_lore)} | Chat messages: {len(state.gm_chat_history)}"
         )
         return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
@@ -634,8 +657,12 @@ def send_chat_message(
     budget: BudgetManager | None = None,
     model: str = "gemini-helium-low",
     show_reasoning: bool = False,
+    can_illustrate: bool = False,
 ) -> dict[str, Any]:
-    """Process one user turn in the Game Master session chat."""
+    """Process one user turn in the Game Master session chat.
+
+    The result's ``illustration`` is a picture subject the caller should draw, or empty.
+    """
     cleaned = user_text.strip()
     if not cleaned:
         return {"reply": "", "used_ai": False}
@@ -675,6 +702,9 @@ def send_chat_message(
             history="\n".join(hist_lines) or "(start of conversation)",
             user_message=effective_msg,
             reasoning_instruction=reasoning_hint,
+            illustration_instruction=(
+                ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
+            ),
         )
         req = AIRequest(
             role="gm",
@@ -684,6 +714,7 @@ def send_chat_message(
             model=model,
             max_latency_s=35.0,
             conversation_id=state.gm_conversation_id,
+            keep_session=True,
         )
         try:
             resp = _call_provider(provider, req)
@@ -723,6 +754,7 @@ def send_chat_message(
         ):
             lore_added += 1
 
+    illustration = payload.get("illustration") if can_illustrate else None
     notes: list[str] = []
     god_ops = payload.get("god_ops")
     applied = 0
@@ -757,4 +789,5 @@ def send_chat_message(
         "lore_added": lore_added,
         "applied": applied,
         "notes": notes,
+        "illustration": illustration.strip() if isinstance(illustration, str) else "",
     }

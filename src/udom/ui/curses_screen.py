@@ -7,6 +7,7 @@ import os
 from typing import Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
+from udom.ui.art import basic_color_for_xterm
 from udom.ui.themes import map_color_for_theme
 
 _COLOR_MAP = {
@@ -46,6 +47,8 @@ class CursesScreen:
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
         self._pairs: dict[str, int] = {}
+        self._next_pair = 1
+        self._background = curses.COLOR_BLACK
         self.theme = theme
         try:
             curses.curs_set(0)
@@ -58,20 +61,37 @@ class CursesScreen:
             curses.start_color()
             try:
                 curses.use_default_colors()
-                bg = -1
+                self._background = -1
             except curses.error:
-                bg = curses.COLOR_BLACK
-            next_pair = 1
+                pass
             for name, fg in _COLOR_MAP.items():
                 if name == "black":
                     continue
-                if next_pair < curses.COLOR_PAIRS:
-                    try:
-                        curses.init_pair(next_pair, fg, bg)
-                        self._pairs[name] = next_pair
-                        next_pair += 1
-                    except curses.error:
-                        break
+                if not self._add_pair(name, fg):
+                    break
+
+    def _add_pair(self, name: str, fg: int) -> bool:
+        # color_pair() can only encode 256 pairs in a character attribute.
+        if self._next_pair >= min(curses.COLOR_PAIRS, 256):
+            return False
+        try:
+            curses.init_pair(self._next_pair, fg, self._background)
+        except curses.error:
+            return False
+        self._pairs[name] = self._next_pair
+        self._next_pair += 1
+        return True
+
+    def _pair_for(self, color: str) -> int:
+        """Return the pair for a color name or an ``x<index>`` xterm-256 color."""
+        if color in self._pairs or not (color[:1] == "x" and color[1:].isdigit()):
+            return self._pairs.get(color, 0)
+        index = int(color[1:])
+        if not self._pairs:
+            return 0
+        if curses.COLORS < 256 or not self._add_pair(color, index):
+            self._pairs[color] = self._pairs.get(basic_color_for_xterm(index), 0)
+        return self._pairs[color]
 
     @property
     def width(self) -> int:
@@ -94,7 +114,7 @@ class CursesScreen:
 
     def _attr(self, color: str, bold: bool, dim: bool) -> int:
         mapped_color, force_bold = map_color_for_theme(color, self.theme)
-        pair_id = self._pairs.get(mapped_color, 0)
+        pair_id = self._pair_for(mapped_color)
         attr = curses.color_pair(pair_id) if pair_id else 0
         if mapped_color == "grey" and not dim:
             attr |= curses.A_DIM

@@ -11,7 +11,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
 | M3 Balance simulator | ✅ | `m3-done` | 1,000 duels in 9.49 s in `bwrap`; 5 bots, tuner, validator, cache (self-reviewed per D-25) |
 | M4 Genesis | ✅ | `m4-done` | CliBackend, budget meter, wizard, schemas, pipeline, backstory, Codex `K` (see `D-26` live timeout note) |
-| M5 AI maps and content | ✅ | `m5-done` | Schemas, map parser/repair, entity tuner, FrontierQueue, mists, flavor blending (self-reviewed per D-25) |
+| M5 AI maps and content | ✅ | `m5-done` | Schemas, map parser/repair, entity tuner, FrontierQueue, mists, flavor blending (self-reviewed per D-25). **Correction 2026-12-26:** the AI map, entity and queue code exists and is tested, but the game does not call it; maps are procedural |
 | M6 Story engine | ✅ | `m6-done` | Chronicle v1, StoryState, summarizer, Director, quests, 5-phase arc (self-reviewed per D-25) |
 | M7 GM adjudication | ✅ | `m7-done` | Context packer, closed GM ops w/ engine checks, NPC dialogue memory, `&`/`T` bindings (self-reviewed per D-25) |
 | M8 Gods and prayer | ✅ | `m8-done` | Pantheon, piety tracker, LawPatch guardrails, staged prayer pipeline + Codex/chronicle, `P` binding (self-reviewed per D-25) |
@@ -28,6 +28,27 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | `--continue` | ✅ | Loads the most recently saved run instead of the one with the most turns |
 | Docs | ✅ | Updated for D-27 (JSON laws, no `bwrap`) |
 | Re-test on SteamOS | ⬜ | These changes were only run on macOS. Checklist: [TESTING.md](TESTING.md) |
+
+## GM chat illustrations (D-28)
+
+| Task | Status | Notes |
+|---|---|---|
+| Sheet drawing, slicing and gallery | ✅ | `gm/illustrator.py`, `ui/art.py`; one 10×10 sheet per call |
+| World library | ✅ | Drawn in the background after world generation |
+| Chat and engine wiring | ✅ | `/draw`, `/view`, GM-requested pictures, background drawing |
+| ESC in GM chat | ✅ | Cancelling a reply no longer disables AI for the rest of the session |
+| Live test on macOS | ✅ | GM request to picture in 36 s at 130×40; new world at 80×25 had 100 pictures 46 s after the race screen |
+| Live test on SteamOS | ⬜ | Rerun setup first to install Pillow |
+
+## Themed worlds (D-29) and session files (D-30)
+
+| Task | Status | Notes |
+|---|---|---|
+| Content pack and neutral prompts | ✅ | `rules/content.py`, `gen/pipeline.py`; new worlds only |
+| `agy` session archive | ✅ | `ai/sessions.py`; live game left only its GM chat session in `agy` |
+| Live test on macOS | ✅ | "fallout4-based" and "1920s gangster city" worlds; timings in `docs/spikes/agy.md` §6 |
+| Live test on SteamOS | ⬜ | |
+| Crafting stations, AI maps | ⬜ | Proposed, not started |
 
 ## Current milestone: M10 (Complete)
 

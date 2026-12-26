@@ -106,7 +106,7 @@ def run_genesis_wizard(screen: Screen, default_seed: int = 1) -> GenesisConfig:
 
     # Tone selection (D-20).
     screen.clear()
-    screen.put(2, 1, "=== Tone (16+ dark-fantasy ceiling) ===", "yellow", bold=True)
+    screen.put(2, 1, "=== Tone (16+ content ceiling) ===", "yellow", bold=True)
     for idx, t in enumerate(TONES):
         screen.put(4, 3 + idx, f"{idx + 1}) {t.title()}", "white")
     screen.put(2, screen.height - 2, "Choose 1-3 (ENTER for Grim):", "cyan")

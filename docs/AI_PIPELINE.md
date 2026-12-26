@@ -18,7 +18,7 @@ class AIProvider(Protocol):
 | `CliBackend` | default live backend | Runs `agy -p "<prompt>" --output-format json --json-schema <schema.json> --model <id> --effort <lvl> --print-timeout <s>` in an **empty scratch working dir**. These flags were checked with `agy --help`. How to disable agent tools is an open item (spike M0.5). **Never** pass `--dangerously-skip-permissions` |
 | `SdkBackend` | optional, later | PyPI package `google-antigravity`, async `Agent`. Per the bundled offline reference it needs `GEMINI_API_KEY`. Not yet checked against the live docs |
 
-Every request and response is stored in the run's `ai_cache/`. The cache key is `sha256(kind, schema_id, prompt, context, model)`.
+Each call's `agy` session is moved to the run's `agy_sessions/` (D-30). Every request and response is stored in the run's `ai_cache/`. The cache key is `sha256(kind, schema_id, prompt, context, model)`.
 
 ## 2. Roles, models and default budgets
 
@@ -26,7 +26,7 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 
 | Role | Used for | Default model | Fallback model | Per-run cap |
 |---|---|---|---|---|
-| `genesis` | world concept, ruleset code, pantheon | `gemini-4-neon-high` | `gemini-4-carbon-high` | 12 calls |
+| `genesis` | world concept, laws, pantheon, themed content | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 20 calls |
 | `law_patch` | prayer patches | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 40 calls |
 | `arc` | Director arc planning, climax, epilogue | `gemini-4-neon-medium` | `gemini-helium-high` | 60 calls |
 | `map` | overworld chunks, levels, towns | `gemini-helium-medium` | `gemini-4-hydrogen-medium` | 400 calls |
@@ -34,6 +34,7 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 | `summarize` | chronicle to story state | `gemini-4-hydrogen-low` | — | 300 calls |
 | `gm` | free-text adjudication, dialogue | `gemini-helium-low` | `gemini-4-hydrogen-low` | 600 calls |
 | `flavor` | descriptions, names, rumors | `gemini-4-hydrogen-low` | — | 600 calls |
+| `illustration` | GM chat pictures, up to 100 per call | `gemini-4-hydrogen-low` | `gemini-4-neon-low` | 40 calls |
 
 - Neon and Carbon availability depends on the user's plan, according to the bundled Antigravity guide. If a model call fails with an availability error, the backend switches to that role's fallback model for the rest of the session.
 - When a role's cap is reached, that role uses the offline fallback generators and templates. The UI shows the **"divine attention"** meter: the remaining budget across roles.
@@ -45,6 +46,7 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 | `world_concept` | name, premise, tone, cosmology, 3 seed conflicts, aesthetic (glyph and color hints) |
 | `ruleset_code` | `{"laws": [<JSON law>], "design_notes": str}` (law format: RULES_API.md §5) |
 | `pantheon` | gods: id, name, domain, alignment, temperament, likes, dislikes, law affinities, altar glyph and color |
+| `genesis_content` | themed names and descriptions for numbered slots, in four parallel calls: people, items, monsters, places (D-29) |
 | `character_backstory` | backstory, starting situation, 2–3 initial thread seeds, starting location concept |
 | `overworld_chunk` | width, height, rows[], legend{glyph: terrain_id}, locations[{pos, kind, name, brief}], edge notes, description |
 | `level` | rows[], legend, features[], exits[], entity placements[{pos, template_ref or inline template}], description, level feeling |

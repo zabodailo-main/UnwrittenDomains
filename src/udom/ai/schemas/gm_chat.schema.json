@@ -3,6 +3,7 @@
   "properties": {
     "reply": {"type": "string"},
     "reasoning": {"type": "string"},
+    "illustration": {"type": "string", "maxLength": 300},
     "new_lore": {
       "type": "array",
       "maxItems": 4,

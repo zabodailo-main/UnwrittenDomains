@@ -63,7 +63,7 @@ def generate_bsp(
         height=height,
         terrain=["wall"] * (width * height),
         origin="fallback",
-        feeling=level_feeling("dungeon", rng),
+        feeling=level_feeling("dungeon", rng, rules_def),
         depth=depth,
     )
     leaves: list[_Rect] = []

@@ -1,4 +1,4 @@
-Write evocative dark-fantasy flavor text (16+ ceiling) for a generated {{kind}} in **Unwritten Domains**.
+Write evocative flavor text (16+ ceiling) that fits the world's genre for a generated {{kind}} in **Unwritten Domains**.
 
 World summary: {{world_summary}}
 Story brief: {{story_brief}}

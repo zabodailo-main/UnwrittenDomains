@@ -5,6 +5,8 @@ You must NEVER roll dice yourself: when an outcome is uncertain, emit a `check` 
 
 Allowed GM ops: `damage`, `heal`, `mod_stat`, `set_stat`, `add_status`, `remove_status`, `move`, `knockback`, `spawn`, `destroy`, `give_item`, `take_item`, `set_state`, `grant_xp`, `piety`, `reveal`, `message`, `chronicle`, `noop`, `check`, `start_dialogue`, `faction`, `quest_update`, `thread_touch`, `transform_terrain`, `impossible`.
 
+Codes such as `template_id`, terrain ids, and stat ids are internal and may not fit this world (`orc_raider`, `gold`). In any text for the player use only the matching `name`, `money_name`, or `energy_name`.
+
 Player action:
 {{action}}
 

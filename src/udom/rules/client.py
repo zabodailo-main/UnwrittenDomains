@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from udom.engine.entities import Entity, EntityStore
 from udom.rules import api as udom_api
 from udom.rules.api import Ctx, Rng, Snapshot
+from udom.rules.content import apply_content, load_content
 from udom.rules.laws import law_metadata, load_json_laws, run_law_hooks
 from udom.rules.manifest import MANIFEST_NAME, verify_manifest
 
@@ -131,6 +132,7 @@ class InProcessRules:
         self.rules_dir = target
         self.core = _get_stock_core()
         self.laws: list[dict[str, Any]] = load_json_laws(target)
+        self.content = load_content(target, self.core.define)
         self._define_cache: dict[str, Any] | None = None
 
     def close(self) -> None:
@@ -143,9 +145,9 @@ class InProcessRules:
         self.close()
 
     def define(self) -> dict[str, Any]:
-        """Return cached static world definition from bundled ``core.define()``."""
+        """Return the cached stock definition, worded by this world's content pack if it has one."""
         if self._define_cache is None:
-            self._define_cache = dict(self.core.define())
+            self._define_cache = apply_content(dict(self.core.define()), self.content)
         return self._define_cache
 
     def laws_metadata(self) -> list[dict[str, Any]]:
@@ -179,11 +181,11 @@ class InProcessRules:
         return list(self._run_hooks("ranged", ctx, base))
 
     def ability(self, ctx: Ctx) -> list[dict[str, Any]]:
-        base = list(self.core.ability(ctx))
+        base = list(self.core.ability(ctx, self.define()))
         return list(self._run_hooks("ability", ctx, base))
 
     def use_item(self, ctx: Ctx) -> list[dict[str, Any]]:
-        base = list(self.core.use_item(ctx))
+        base = list(self.core.use_item(ctx, self.define()))
         return list(self._run_hooks("use_item", ctx, base))
 
     def on_turn(self, ctx: Ctx) -> list[dict[str, Any]]:
@@ -206,7 +208,7 @@ class InProcessRules:
         return dict(self._run_hooks("skill_check", ctx, base))
 
     def terrain_enter(self, ctx: Ctx) -> list[dict[str, Any]]:
-        base = list(self.core.terrain_enter(ctx))
+        base = list(self.core.terrain_enter(ctx, self.define()))
         return list(self._run_hooks("terrain_enter", ctx, base))
 
     def price(self, ctx: Ctx) -> int:

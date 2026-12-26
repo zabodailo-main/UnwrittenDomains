@@ -6,7 +6,7 @@ A terminal roguelike in the spirit of ADOM. There is no pre-made world. At start
 
 ## Install & Run
 
-Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). Runtime dependencies are stdlib only. macOS ships Python 3.9, so install a newer one first (`brew install python@3.12`) and run setup with `python3.12`.
+Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). The only runtime dependency is Pillow, used for illustrations. After pulling an update, run setup again to install new dependencies. macOS ships Python 3.9, so install a newer one first (`brew install python@3.12`) and run setup with `python3.12`.
 
 ```sh
 python3 tools/dev.py setup   # create .venv and install editable package + dev tools
@@ -43,7 +43,7 @@ python3 tools/dev.py setup   # create .venv and install editable package + dev t
 | `>` / `<` | Descend / ascend stairs or enter/leave location |
 | `;` / `x` | Look mode |
 | `@` | Character & skills sheet (spend level-up stat/skill points) |
-| `/` | Docked Game Master AI chat & God Mode (`/model`, `/think`, `/god`) |
+| `/` | Docked Game Master AI chat & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | `T` | Talk to adjacent NPC (memory-persistent dialogue) |
 | `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
@@ -54,12 +54,27 @@ python3 tools/dev.py setup   # create .venv and install editable package + dev t
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
 
+### World themes
+
+Any theme works, not only fantasy: choose "Custom free-text theme" and type, for example, `1920s gangster city`. The AI then names and describes the peoples, classes, skills, items, creatures, places and gods to match. The mechanics stay the same in every world. If a part can't be written, the game keeps its stock names and says so in the log.
+
+### Illustrations
+
+In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/draw <subject>`. `agy` draws it with its image tool and the game turns the picture into colored ASCII art. This takes about 30-60 seconds and you can keep playing meanwhile.
+
+- One drawing call returns a sheet of up to 100 pictures. A new world draws its first sheet in the background while you create your character: its monsters, items, gods, peoples and common places. They are saved per run, so asking for one of them shows it at once and uses no quota.
+- `/draw` alone draws the current scene. `/draw new <subject>` draws a new version.
+- `/view` shows the latest picture full screen. On small terminals, pictures open full screen by themselves.
+- Each run allows 40 drawing calls (`illustration` role in `settings.json`). Illustrations need live AI.
+- Colors look best on a 256-color terminal.
+
 ## Offline vs Live AI
 - **Offline mode (`--offline`)** runs completely deterministically with zero network calls using The Old Law stock ruleset, curated offline prayer boons, keyword-based GM skill checks, and fallback map/dialogue generators.
 - **Live AI mode** uses `agy -p` with explicit deny permissions (`--settings`). World Laws and altar prayer patches are **declarative JSON** evaluated safely in-process over the trusted bundled `core.py` (with schema checks, SHA-256 manifests, and zero AI-generated Python execution), so full online gameplay works identically on Linux, SteamOS, and macOS.
 
 ## Files
 - Saves and legends: `$XDG_DATA_HOME/udom` (default `~/.local/share/udom`), also on macOS
+- `agy` sessions: each run's `agy_sessions/` folder. The game moves its sessions there so they don't fill your `agy` `/resume` list. Only the current GM chat stays in `agy`, until the run ends or a new chat replaces it
 - Settings and optional `keymap.json`: `$XDG_CONFIG_HOME/udom` (default `~/.config/udom`)
 
 ## Verification

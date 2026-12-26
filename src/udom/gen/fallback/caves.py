@@ -90,7 +90,7 @@ def generate_caves(
         height=height,
         terrain=terrain,
         origin="fallback",
-        feeling=level_feeling("dungeon", rng),
+        feeling=level_feeling("dungeon", rng, rules_def),
         depth=depth,
     )
     up_pos = best[0]

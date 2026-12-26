@@ -13,6 +13,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.gm.adjudicator import _call_provider
 from udom.rules.client import RulesInterface
+from udom.rules.content import stat_name
 from udom.ui.screen import Screen
 
 if TYPE_CHECKING:
@@ -180,6 +181,11 @@ def scan_visible_situation(state: GameState, rules_def: dict[str, Any]) -> dict[
         "items": [],
         "features": {},
     }
+    if rules_def.get("themed"):
+        out["names"] = {
+            "pp": stat_name(rules_def, "pp"),
+            **{t["id"]: t["name"] for t in rules_def["terrain"] if t.get("name")},
+        }
     if player.pos is None:
         return out
 
@@ -241,6 +247,8 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
     pp = int(situation.get("pp", 0))
     pp_max = int(situation.get("pp_max", 0))
     pp_pct = float(situation.get("pp_pct", 100.0))
+    names = situation.get("names") or {}
+    energy = names.get("pp", "Spirit")
 
     if hostiles:
         foe = hostiles[0]
@@ -249,7 +257,7 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
     if hp_pct <= 35.0:
         if "stairs_up" in features:
             return (
-                f"Your health is low—heal up or retreat to the stairs "
+                f"Your health is low—heal up or retreat to {names.get('stairs_up', 'the stairs')} "
                 f"{features['stairs_up']['dir']}."
             )
         return "Your health is low—tend your wounds before pushing deeper."
@@ -258,10 +266,10 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
         if items:
             it = items[0]
             return (
-                f"Spirit is low ({pp}/{pp_max} PP)—conserve spells, "
+                f"{energy} is low ({pp}/{pp_max} PP)—conserve your abilities, "
                 f"and grab {it['name']} to the {it['dir']}."
             )
-        return f"Spirit is nearly spent ({pp}/{pp_max} PP)—recover before pushing deeper."
+        return f"{energy} is nearly spent ({pp}/{pp_max} PP)—recover before pushing deeper."
 
     if items:
         it = items[0]
@@ -270,7 +278,7 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
 
     if "altar" in features:
         return (
-            f"An altar stands to the {features['altar']['dir']}—"
+            f"{names.get('altar', 'An altar')} stands to the {features['altar']['dir']}—"
             "worth a prayer if your piety allows."
         )
 
@@ -278,11 +286,15 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
         return "You have unspent level-up points—press @ before the next clash."
 
     if hp_pct >= 65.0 and "stairs_down" in features:
-        return f"Stairs descend to the {features['stairs_down']['dir']} when you're ready."
+        down = f"{names['stairs_down']} leads" if "stairs_down" in names else "Stairs"
+        verb = "down" if "stairs_down" in names else "descend"
+        return f"{down} {verb} to the {features['stairs_down']['dir']} when you're ready."
     if hp_pct < 60.0 and "stairs_up" in features:
-        return f"Stairs lead back up to the {features['stairs_up']['dir']} if you need to regroup."
+        up = f"{names['stairs_up']} leads" if "stairs_up" in names else "Stairs lead"
+        return f"{up} back up to the {features['stairs_up']['dir']} if you need to regroup."
     if "lava" in features:
-        return f"Mind your footing—lava glows to the {features['lava']['dir']}."
+        hazard = names.get("lava", "lava")
+        return f"Mind your footing—{hazard} glows to the {features['lava']['dir']}."
     return ""
 
 
@@ -295,6 +307,7 @@ def build_sensory_commentary(
     level_kind: str = "",
     slain_name: str = "",
     situation: dict[str, Any] | None = None,
+    senses: dict[str, Any] | None = None,
 ) -> str:
     """Build a short deterministic GM observation with sight, sound, smell, feelings, or tips."""
     rng = state.rng.stream("narrator")
@@ -302,6 +315,8 @@ def build_sensory_commentary(
     lname = level_name or lvl.name
     lkind = level_kind or lvl.kind
     advice = build_tactical_advice(situation) if situation else ""
+    themed = senses or {}
+    place_senses = themed.get({"town": "town", "dungeon": "dungeon"}.get(lkind, "wild"))
 
     if trigger_kind == "victory":
         head = rng.choice(_VICTORY_LINES).format(name=slain_name or "your foe")
@@ -309,13 +324,13 @@ def build_sensory_commentary(
 
     if trigger_kind == "enemy_spotted" and actors:
         foe = actors[0]
-        sound, smell, feeling = _ENEMY_SENSES[_actor_sense_key(foe.tags)]
+        sound, smell, feeling = themed.get("foe") or _ENEMY_SENSES[_actor_sense_key(foe.tags)]
         extra = f" (+{len(actors) - 1} more)" if len(actors) > 1 else ""
         return f"{foe.name}{extra} enters sight — {sound}, {smell}; {feeling}."
 
     if trigger_kind == "npc_spotted" and actors:
         npc = actors[0]
-        sound, smell, feeling = rng.choice(_NPC_SENSES)
+        sound, smell, feeling = themed.get("person") or rng.choice(_NPC_SENSES)
         return f"{npc.name} appears nearby — {sound}, {smell}; {feeling}."
 
     if trigger_kind == "low_hp":
@@ -326,10 +341,12 @@ def build_sensory_commentary(
         return f"{base} {advice}".strip()
 
     if trigger_kind == "level_enter":
-        sound, smell, feeling = _LEVEL_SENSES.get(lkind, _LEVEL_SENSES["overworld_chunk"])
+        sound, smell, feeling = place_senses or _LEVEL_SENSES.get(
+            lkind, _LEVEL_SENSES["overworld_chunk"]
+        )
         return f"Entering {lname}: {sound}, {smell}; {feeling}."
 
-    sound, smell, feeling = rng.choice(_AMBIENT_SENSES)
+    sound, smell, feeling = place_senses or rng.choice(_AMBIENT_SENSES)
     base = f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
     return f"{base} {advice}".strip()
 
@@ -585,7 +602,10 @@ class GMNarrator:
             if situation["items"]:
                 ctx_compact["visible_items"] = situation["items"][:3]
             if situation["features"]:
-                ctx_compact["visible_features"] = situation["features"]
+                names = situation.get("names", {})
+                ctx_compact["visible_features"] = {
+                    names.get(tid, tid): info for tid, info in situation["features"].items()
+                }
             if situation["pending_lvl_pts"]:
                 ctx_compact["pending_lvl_pts"] = True
             hint = build_tactical_advice(situation)
@@ -713,6 +733,7 @@ class GMNarrator:
             level_kind=lvl.kind,
             slain_name=slain_name,
             situation=situation,
+            senses=rdef.get("places", {}).get("senses"),
         )
         state.gm_commentary = text
 

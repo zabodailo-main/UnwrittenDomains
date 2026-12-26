@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from udom.rules.api import API_VERSION
+from udom.rules.content import CONTENT_NAME
 
 MANIFEST_NAME = "manifest.json"
 _STOCK_DIR = Path(__file__).resolve().parent / "stock"
@@ -50,6 +51,9 @@ def _collect_rule_files(rules_dir: Path) -> tuple[dict[str, str], list[str]]:
             rel = f"laws/{jf.name}"
             files[rel] = hash_file(jf)
             laws.append(jf.stem.removeprefix("law_"))
+    content = rules_dir / CONTENT_NAME
+    if content.is_file():
+        files[CONTENT_NAME] = hash_file(content)
     return files, laws
 
 
@@ -60,7 +64,7 @@ def build_manifest(
     parent: int | None = None,
     created_by: str = "stock",
 ) -> RulesetManifest:
-    """Compute a ``RulesetManifest`` covering all ``laws/law_*.json`` files."""
+    """Compute a ``RulesetManifest`` covering all ``laws/law_*.json`` files and ``content.json``."""
     target = Path(rules_dir)
     files, laws = _collect_rule_files(target)
     return RulesetManifest(
@@ -115,6 +119,9 @@ def verify_manifest(rules_dir: Path) -> ManifestVerifyResult:
             errors.append(
                 f"hash mismatch for {rel}: expected {expected_hash[:12]}, got {actual_hash[:12]}"
             )
+
+    if (target / CONTENT_NAME).is_file() and CONTENT_NAME not in listed_files:
+        errors.append(f"unlisted content file: {CONTENT_NAME}")
 
     # Check for unexpected extra JSON law files under laws/.
     laws_dir = target / "laws"

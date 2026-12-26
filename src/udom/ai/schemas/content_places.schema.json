@@ -1,0 +1,156 @@
+{
+  "type": "object",
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "desc": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "glyph": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "name",
+          "desc",
+          "color",
+          "glyph"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "places": {
+      "type": "object",
+      "properties": {
+        "towns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dungeons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "first_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "town_roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "town_feelings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dungeon_feelings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wild_feelings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sights": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "senses": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dungeon": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "wild": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "foe": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "person": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "town",
+            "dungeon",
+            "wild",
+            "foe",
+            "person"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "towns",
+        "dungeons",
+        "regions",
+        "first_names",
+        "town_roles",
+        "town_feelings",
+        "dungeon_feelings",
+        "wild_feelings",
+        "sights",
+        "senses"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "entries",
+    "places"
+  ],
+  "additionalProperties": false
+}

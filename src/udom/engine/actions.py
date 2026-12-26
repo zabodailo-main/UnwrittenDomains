@@ -656,7 +656,8 @@ def look_at(state: GameState, x: int, y: int, rules_def: dict[str, Any]) -> dict
     visible = (x, y) in level.visible
     if not seen and not visible:
         return {"in_bounds": True, "seen": False, "summary": "Unseen darkness."}
-    parts = [tid.replace("_", " ")]
+    tdef = next((t for t in rules_def.get("terrain", ()) if t["id"] == tid), {})
+    parts = [str(tdef.get("name") or tid.replace("_", " "))]
     actor = state.entities.actor_at(level.id, x, y) if visible else None
     items = state.entities.at(level.id, x, y, kind="item") if visible else []
     if actor is not None:

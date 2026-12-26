@@ -16,6 +16,7 @@ ROLES: tuple[str, ...] = (
     "summarize",
     "gm",
     "flavor",
+    "illustration",
 )
 
 
@@ -32,6 +33,7 @@ class AIRequest:
     priority: int = 0
     model: str = ""
     conversation_id: str | None = None
+    keep_session: bool = False
 
 
 @dataclass(frozen=True, slots=True)

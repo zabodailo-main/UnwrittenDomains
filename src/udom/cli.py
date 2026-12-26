@@ -14,11 +14,19 @@ from udom import __version__
 from udom.ai.budget import BudgetManager
 from udom.ai.cache import CachedAIProvider
 from udom.ai.cli_backend import CliBackend, is_agy_available
+from udom.ai.sessions import SESSIONS_DIR, SessionArchive
 from udom.config import load_settings, saves_dir
-from udom.engine.game import GameEngine, new_game, run_character_creation
-from udom.engine.save import archive_dead_run, list_saves, load_game, save_game
+from udom.engine.game import GameEngine, GameState, new_game, run_character_creation
+from udom.engine.save import (
+    archive_dead_run,
+    list_saves,
+    load_game,
+    save_game,
+    saved_gm_session,
+)
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
 from udom.gm.chat import reveal_entire_level
+from udom.gm.illustrator import Illustrator
 from udom.rules.client import load_rules
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
@@ -88,6 +96,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     rules = None
     warning: str | None = None
     live_backend: CliBackend | None = None
+    sessions: SessionArchive | None = None
+    run_id = ""
+    illustrator: Illustrator | None = None
     live_budget: BudgetManager | None = None
     settings = load_settings()
 
@@ -125,7 +136,10 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             if use_live_ai:
                 caps = {r: int(c["cap"]) for r, c in settings["roles"].items()}
                 budget = BudgetManager(caps=caps, offline=False)
-                backend = CliBackend(role_config=settings["roles"], max_retries=1)
+                sessions = SessionArchive(saves_dir() / run_id / SESSIONS_DIR)
+                backend = CliBackend(
+                    role_config=settings["roles"], max_retries=1, sessions=sessions
+                )
                 live_backend = backend
                 live_budget = budget
                 provider = CachedAIProvider(
@@ -134,7 +148,11 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                 )
                 gcfg = run_genesis_wizard(screen, default_seed=seed)
                 rules_v1 = saves_dir() / run_id / "rules" / "v1"
-                progress = GenesisProgress(stage="concept", stage_num=1, total_stages=3)
+                progress = GenesisProgress(stage="concept", stage_num=1, total_stages=4)
+
+                def _content_detail(payload: dict[str, Any]) -> str:
+                    ready = f"{payload['done']}/{payload['total']} ready"
+                    return f"Peoples, gear, creatures, places: {ready}"
 
                 def _on_genesis_progress(event: str, payload: dict[str, Any]) -> None:
                     if event == "concept_start":
@@ -178,11 +196,19 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         )
                     elif event == "pantheon_done":
                         progress.update(
-                            stage="done",
-                            stage_num=3,
                             pantheon=list(payload.get("pantheon", ())),
                             detail="The pantheon stirs.",
                         )
+                    elif event == "content_start":
+                        progress.update(
+                            stage="content",
+                            stage_num=4,
+                            detail=_content_detail(payload),
+                        )
+                    elif event == "content_part" and progress.snapshot()["stage"] == "content":
+                        progress.update(detail=_content_detail(payload))
+                    elif event == "content_done":
+                        progress.update(stage="done", detail="The world awakens.")
 
                 gen = run_with_genesis_screen(
                     screen,
@@ -195,12 +221,16 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         mode="layered",
                         on_progress=_on_genesis_progress,
                         should_skip=prog.is_skip_requested,
+                        themed=True,
                     ),
                     progress=progress,
                     on_skip=backend.cancel,
                 )
                 rules, warning = load_rules(gen.rules_dir, require_manifest=True)
                 state_rules_dir = str(gen.rules_dir)
+                # Drawn in the background while the player creates a character.
+                illustrator = Illustrator(backend, budget)
+                illustrator.start_library(rules.define(), gen.world_concept, gen.pantheon)
                 race_id, class_id, name = run_character_creation(screen, rules.define())
                 rdef = rules.define()
                 r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
@@ -216,8 +246,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                 else:
                     bs_progress = GenesisProgress(
                         stage="backstory",
-                        stage_num=4,
-                        total_stages=4,
+                        stage_num=5,
+                        total_stages=5,
                         detail=f"Inscribing the tale of {name}...",
                         world_concept=gen.world_concept,
                         pantheon=gen.pantheon,
@@ -246,6 +276,12 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     budget=budget.to_dict(),
                     rules_dir=state_rules_dir,
                 )
+                if gen.stock_parts:
+                    state.add_message(
+                        "Not everything could be themed. Some stock names remain in: "
+                        f"{', '.join(gen.stock_parts)}.",
+                        "important",
+                    )
                 if gen.used_fallback:
                     state.add_message(
                         "Genesis fell back to The Old Law (see Chronicle/Codex).", "important"
@@ -269,7 +305,11 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             state.god_mode = True
             reveal_entire_level(state)
         if not state.offline_mode and live_backend is None and is_agy_available():
-            live_backend = CliBackend(role_config=settings["roles"], max_retries=1)
+            run_id = state.run_id
+            sessions = SessionArchive(saves_dir() / run_id / SESSIONS_DIR)
+            live_backend = CliBackend(
+                role_config=settings["roles"], max_retries=1, sessions=sessions
+            )
         if not state.offline_mode and live_budget is None:
             if state.budget:
                 live_budget = BudgetManager.from_dict(state.budget)
@@ -290,6 +330,12 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         set_theme = getattr(screen, "set_theme", None)
         if callable(set_theme):
             set_theme(str(settings.get("theme", "default")))
+
+        def _on_death(dead: GameState) -> None:
+            dest = archive_dead_run(dead)
+            if sessions is not None:
+                sessions.root = dest / SESSIONS_DIR
+
         engine = GameEngine(
             state,
             rules,
@@ -300,7 +346,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             budget=live_budget,
             on_ai_cancel=(live_backend.cancel if live_backend is not None else None),
             on_save=save_game,
-            on_death=archive_dead_run,
+            on_death=_on_death,
+            illustrator=illustrator,
         )
         engine.run()
         return 0
@@ -309,6 +356,14 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             live_backend.cancel()
         raise
     finally:
+        if illustrator is not None:
+            illustrator.cancel()
+        if live_backend is not None and sessions is not None:
+            live_backend.cancel()
+            try:
+                sessions.close([saved_gm_session(run_id)])
+            except (OSError, ValueError):
+                pass  # Unreadable save: leave the sessions alone.
         if rules is not None:
             close_fn = getattr(rules, "close", None)
             if callable(close_fn):

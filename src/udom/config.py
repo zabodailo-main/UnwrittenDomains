@@ -19,9 +19,9 @@ DEFAULT_MISTS_TIMEOUT_S = 20.0
 
 ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "genesis": {
-        "model": "gemini-4-neon-high",
-        "fallback_model": "gemini-4-carbon-high",
-        "cap": 12,
+        "model": "gemini-4-neon-medium",
+        "fallback_model": "gemini-4-carbon-medium",
+        "cap": 20,
     },
     "law_patch": {
         "model": "gemini-4-neon-medium",
@@ -57,6 +57,11 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
         "model": "gemini-4-hydrogen-low",
         "fallback_model": None,
         "cap": 600,
+    },
+    "illustration": {
+        "model": "gemini-4-hydrogen-low",
+        "fallback_model": "gemini-4-neon-low",
+        "cap": 40,
     },
 }
 

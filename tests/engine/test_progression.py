@@ -230,7 +230,7 @@ def test_upgrade_screen_shows_explanations_and_benefits() -> None:
     # Stat benefit helper explains exact mechanics & governed skills.
     wil_def = next(s for s in trainable_stats(rdef) if s["id"] == "wil")
     summary, bullets = describe_stat_benefit(wil_def, rdef, player, state.world_concept)
-    assert "Spell Power" in " ".join(bullets)
+    assert "energy ability power" in " ".join(bullets)
     assert "Chimework" in " ".join(bullets)
     assert summary
 

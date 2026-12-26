@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -12,10 +13,12 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from udom.ai.provider import AIRequest, AIResponse
+from udom.ai.sessions import SessionArchive
 from udom.config import ROLE_DEFAULTS
 
 # Explicit tool-lockdown policy (docs/spikes/agy.md §3):
@@ -33,6 +36,29 @@ DENY_SETTINGS: dict[str, Any] = {
         ]
     }
 }
+
+
+# Illustrations need this one extra tool; every other lockdown rule stays in place.
+IMAGE_SETTINGS: dict[str, Any] = {
+    "permissions": {**DENY_SETTINGS["permissions"], "allow": ["generate_image(*)"]}
+}
+IMAGE_TIMEOUT_S = 120.0
+_MAX_IMAGE_BYTES = 20 * 1024 * 1024
+_CONVERSATION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
+
+
+@dataclass(frozen=True, slots=True)
+class ImageResult:
+    """Outcome of one ``CliBackend.generate_image`` call."""
+
+    data: bytes | None
+    error: str | None = None
+    usage: dict[str, Any] | None = None
+
+
+def default_image_root() -> Path:
+    """Return the folder where ``agy`` stores generated files per conversation."""
+    return Path.home() / ".gemini" / "antigravity-cli" / "brain"
 
 
 def is_agy_available(agy_bin: str = "agy") -> bool:
@@ -231,6 +257,48 @@ def build_agy_cmd(
     return cmd
 
 
+def build_agy_image_cmd(
+    prompt: str,
+    model: str,
+    timeout_s: float,
+    *,
+    agy_bin: str = "agy",
+) -> list[str]:
+    """Build the ``agy`` command for one picture, allowing only the image tool."""
+    return [
+        agy_bin,
+        "-p",
+        prompt,
+        "--output-format",
+        "json",
+        "--model",
+        model,
+        "--print-timeout",
+        f"{max(1, int(round(timeout_s)))}s",
+        "--disable-slash-commands",
+        "--settings",
+        json.dumps(IMAGE_SETTINGS, separators=(",", ":")),
+    ]
+
+
+def _read_generated_image(root: Path, conversation_id: Any) -> bytes | None:
+    """Read the newest image of a conversation, never following a path given by the model."""
+    if not isinstance(conversation_id, str) or not _CONVERSATION_ID.fullmatch(conversation_id):
+        return None
+    try:
+        files = [
+            (p.stat().st_mtime, p)
+            for p in (root / conversation_id).iterdir()
+            if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+            and p.is_file()
+            and not p.is_symlink()
+            and p.stat().st_size <= _MAX_IMAGE_BYTES
+        ]
+        return max(files)[1].read_bytes() if files else None
+    except OSError:
+        return None
+
+
 class CliBackend:
     """Live ``AIProvider`` calling ``agy -p`` in an empty scratch directory."""
 
@@ -245,6 +313,8 @@ class CliBackend:
         runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
         sleep_fn: Callable[[float], None] | None = None,
         cancel_event: threading.Event | None = None,
+        image_root: Path | None = None,
+        sessions: SessionArchive | None = None,
     ) -> None:
         self.agy_bin = agy_bin
         self.role_config: dict[str, dict[str, Any]] = {
@@ -254,7 +324,9 @@ class CliBackend:
         self.max_retries = max(0, max_retries)
         self.backoff_s = max(0.0, backoff_s)
         self._runner = runner
+        self._image_root = image_root or default_image_root()
         self._sleep = sleep_fn
+        self._sessions = sessions
         self._cancel_event = cancel_event or threading.Event()
         self._proc_lock = threading.Lock()
         self._active_procs: set[subprocess.Popen[str]] = set()
@@ -290,9 +362,14 @@ class CliBackend:
         cmd: list[str],
         cwd: str,
         timeout_s: float,
+        cancel_event: threading.Event | None = None,
     ) -> tuple[subprocess.CompletedProcess[str] | None, str | None]:
-        """Run ``cmd`` via ``Popen`` with daemon readers, polling for cancel/timeout."""
-        if self._cancel_event.is_set():
+        """Run ``cmd`` via ``Popen`` with daemon readers, polling for cancel/timeout.
+
+        A call with its own ``cancel_event`` is not affected by ``cancel()``.
+        """
+        cancelled = cancel_event or self._cancel_event
+        if cancelled.is_set():
             return None, "cancelled"
         proc = subprocess.Popen(
             cmd,
@@ -303,8 +380,9 @@ class CliBackend:
             text=True,
             start_new_session=True,
         )
-        with self._proc_lock:
-            self._active_procs.add(proc)
+        if cancel_event is None:
+            with self._proc_lock:
+                self._active_procs.add(proc)
 
         out_buf: list[str] = []
         err_buf: list[str] = []
@@ -326,7 +404,7 @@ class CliBackend:
         aborted_reason: str | None = None
         try:
             while proc.poll() is None:
-                if self._cancel_event.is_set():
+                if cancelled.is_set():
                     aborted_reason = "cancelled"
                     break
                 if time.monotonic() >= deadline:
@@ -403,6 +481,9 @@ class CliBackend:
                 )
                 t0 = time.monotonic()
                 timeout_s = max(5.0, req.max_latency_s + 10.0)
+                resp: AIResponse | None = None
+                if self._sessions is not None:
+                    self._sessions.begin(empty_cwd, req.kind)
                 try:
                     if self._runner is not None:
                         proc = self._runner(
@@ -458,6 +539,10 @@ class CliBackend:
                         latency_s=0.0,
                         error=f"agy_exec_error: {exc}",
                     )
+                finally:
+                    if self._sessions is not None:
+                        cid = resp.conversation_id if resp is not None else None
+                        self._sessions.finish(empty_cwd, cid, keep=req.keep_session)
 
             last_resp = resp
             if resp.error is None:
@@ -491,6 +576,79 @@ class CliBackend:
 
         assert last_resp is not None
         return last_resp
+
+    def generate_image(self, prompt: str, *, cancel_event: threading.Event) -> ImageResult:
+        """Ask ``agy`` for one picture and return its bytes. Blocks for about 30 seconds."""
+        cfg = self.role_config.get("illustration", ROLE_DEFAULTS["illustration"])
+        model = self._fallback_active.get("illustration") or str(cfg["model"])
+        fallback = cfg.get("fallback_model")
+        result = self._invoke_image(prompt, model, cancel_event)
+        if (
+            result.error
+            and fallback
+            and fallback != model
+            and _is_availability_error(result.error)
+        ):
+            self._fallback_active["illustration"] = str(fallback)
+            result = self._invoke_image(prompt, str(fallback), cancel_event)
+        return result
+
+    def _invoke_image(
+        self, prompt: str, model: str, cancel_event: threading.Event
+    ) -> ImageResult:
+        cmd = build_agy_image_cmd(prompt, model, IMAGE_TIMEOUT_S, agy_bin=self.agy_bin)
+        timeout_s = IMAGE_TIMEOUT_S + 10.0
+        with tempfile.TemporaryDirectory(prefix="udom_agy_cwd_") as empty_cwd:
+            if self._sessions is not None:
+                self._sessions.begin(empty_cwd, "picture")
+            cid = None
+            try:
+                result, cid = self._run_image(cmd, empty_cwd, timeout_s, cancel_event)
+            finally:
+                if self._sessions is not None:
+                    self._sessions.finish(empty_cwd, cid)
+        return result
+
+    def _run_image(
+        self, cmd: list[str], empty_cwd: str, timeout_s: float, cancel_event: threading.Event
+    ) -> tuple[ImageResult, str | None]:
+        try:
+            if self._runner is not None:
+                proc = self._runner(
+                    cmd,
+                    cwd=empty_cwd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_s,
+                )
+                reason = None
+            else:
+                proc, reason = self._run_cancellable_popen(
+                    cmd, empty_cwd, timeout_s, cancel_event
+                )
+        except subprocess.TimeoutExpired:
+            return ImageResult(None, "timeout"), None
+        except OSError as exc:
+            return ImageResult(None, f"agy_exec_error: {exc}"), None
+        if proc is None:
+            return ImageResult(None, "timeout" if reason == "subprocess_timeout" else reason), None
+        try:
+            env = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            env = None
+        if not isinstance(env, dict):
+            timed_out = proc.returncode == 3 or "DEADLINE_EXCEEDED" in proc.stderr
+            detail = proc.stderr.strip()[:300] or "unexpected agy output"
+            return ImageResult(None, "timeout" if timed_out else detail), None
+        cid = env.get("conversation_id")
+        cid = cid if isinstance(cid, str) else None
+        usage = env.get("usage") if isinstance(env.get("usage"), dict) else None
+        if env.get("status") == "ERROR" or proc.returncode != 0:
+            detail = "timeout" if proc.returncode == 3 else str(env.get("error") or "agy failed")
+            return ImageResult(None, detail[:300], usage), cid
+        data = _read_generated_image(self._image_root, cid)
+        return ImageResult(data, None if data else "agy did not create an image", usage), cid
 
     async def generate(self, req: AIRequest) -> AIResponse:
         """Execute ``agy -p`` off the event loop and return normalized ``AIResponse``."""

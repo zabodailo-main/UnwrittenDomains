@@ -351,20 +351,21 @@ def ranged(ctx: Ctx) -> list[dict]:
     ]
 
 
-def ability(ctx: Ctx) -> list[dict]:
-    """Resolve an active class ability."""
+def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
+    """Resolve an active class ability, worded with the names in ``data`` (default: stock)."""
     actor = ctx.actor
     aid = ctx.ability_id
     if actor is None or not aid:
         return []
-    data = define()
+    data = data or define()
     adef = _find_by_id(data["abilities"], aid)
     if adef is None:
         return [ops.message("Unknown ability.")]
+    label = adef["name"]
     cost_stat = str(adef["cost"]["stat"])
     cost_amt = float(adef["cost"]["amount"])
     if actor.stat(cost_stat, 0.0) < cost_amt:
-        return [ops.message(f"Not enough {cost_stat.upper()} for {adef['name']}.")]
+        return [ops.message(f"Not enough {cost_stat.upper()} for {label}.")]
 
     out: list[dict] = [ops.mod_stat(actor.id, cost_stat, -cost_amt)]
     sp = derive(actor)["spell_power"]
@@ -377,48 +378,48 @@ def ability(ctx: Ctx) -> list[dict]:
         ad = derive(actor)
         dmg = int(ctx.rng.randint(ad["dmg_min"], ad["dmg_max"]) * 1.6) + 2
         out.append(ops.damage(t.id, max(1, dmg), "physical", actor.id))
-        out.append(ops.message(f"{actor.name} delivers a Power Strike on {t.name} for {dmg}!"))
+        out.append(ops.message(f"{actor.name} uses {label} on {t.name} for {dmg}!"))
     elif aid == "second_wind":
         heal_amt = int(8 + actor.stat("con", 10) * 0.6)
         out.append(ops.heal(actor.id, heal_amt, "hp"))
-        out.append(ops.message(f"{actor.name} catches a second wind (+{heal_amt} HP)."))
+        out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
     elif aid == "piercing_shot":
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
         dmg = max(2, int(6 + actor.stat("dex", 10) * 0.7 + ctx.rng.randint(0, 4)))
         out.append(ops.damage(t.id, dmg, "physical", actor.id))
-        out.append(ops.message(f"{actor.name}'s Piercing Shot hits {t.name} for {dmg}!"))
+        out.append(ops.message(f"{actor.name}'s {label} hits {t.name} for {dmg}!"))
     elif aid == "arcane_bolt":
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
         dmg = max(3, int(5 + sp * 0.75 + ctx.rng.randint(1, 5)))
         out.append(ops.damage(t.id, dmg, "arcane", actor.id))
-        out.append(ops.message(f"An arcane bolt sears {t.name} for {dmg}!"))
+        out.append(ops.message(f"{actor.name}'s {label} sears {t.name} for {dmg}!"))
     elif aid == "cinder_burst":
         for t in targets:
             dmg = max(3, int(4 + sp * 0.8 + ctx.rng.randint(1, 6)))
             out.append(ops.damage(t.id, dmg, "fire", actor.id))
             out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
-        out.append(ops.message(f"{actor.name} unleashes a Cinder Burst!"))
+        out.append(ops.message(f"{actor.name} unleashes {label}!"))
     elif aid == "mend_wounds":
         heal_amt = int(10 + actor.stat("wil", 10) * 0.8)
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.remove_status(actor.id, "bleeding"))
-        out.append(ops.message(f"{actor.name}'s wounds knit shut (+{heal_amt} HP)."))
+        out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
     elif aid == "smite":
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
-        mult = 1.4 if t.has_tag("undead") or t.has_tag("demon") else 1.0
+        mult = 1.4 if any(t.has_tag(x) for x in ("undead", "demon", "smite_weak")) else 1.0
         dmg = max(3, int((6 + sp * 0.7 + ctx.rng.randint(1, 5)) * mult))
         out.append(ops.damage(t.id, dmg, "holy", actor.id))
-        out.append(ops.message(f"Radiant light smites {t.name} for {dmg}!"))
+        out.append(ops.message(f"{actor.name}'s {label} strikes {t.name} for {dmg}!"))
     return out
 
 
-def use_item(ctx: Ctx) -> list[dict]:
+def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
     """Use a consumable item on ``ctx.actor`` or ``ctx.targets``."""
     actor = ctx.actor
     item = ctx.item
@@ -433,29 +434,30 @@ def use_item(ctx: Ctx) -> list[dict]:
     if "heal_pp" in st:
         amt = int(st["heal_pp"])
         out.append(ops.heal(actor.id, amt, "pp"))
-        out.append(ops.message(f"{actor.name} drinks {item['name']} (+{amt} PP)."))
+        out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} PP)."))
     if "cure" in st:
         out.append(ops.remove_status(actor.id, "poisoned"))
         out.append(ops.remove_status(actor.id, "bleeding"))
-        out.append(ops.message(f"{actor.name} feels cleansed."))
+        out.append(ops.message(f"{actor.name} feels healthier."))
     if "grant_status_hasted" in st:
         out.append(ops.add_status(actor.id, "hasted", int(st["grant_status_hasted"])))
         out.append(ops.message(f"The world slows around {actor.name}!"))
     if "grant_status_blessed" in st:
         out.append(ops.add_status(actor.id, "blessed", int(st["grant_status_blessed"])))
-        out.append(ops.message(f"A quiet warmth shields {actor.name}."))
+        out.append(ops.message(f"{actor.name} feels protected."))
     if "gold_amount" in st:
         amt = int(st["gold_amount"])
         out.append(ops.mod_stat(actor.id, "gold", amt))
-        out.append(ops.message(f"Found {amt} gold."))
+        money = _find_by_id((data or define())["stats"], "gold")
+        out.append(ops.message(f"Found {amt} {money['name'].lower()}."))
     if "reveal_radius" in st and actor.pos is not None:
         out.append(ops.reveal((actor.pos[1], actor.pos[2]), int(st["reveal_radius"])))
-        out.append(ops.message("Hidden paths etch themselves into memory."))
+        out.append(ops.message(f"{actor.name} learns the layout of the area."))
     if "aoe_dmg" in st:
         dmg = int(st["aoe_dmg"])
         for t in ctx.targets:
             out.append(ops.damage(t.id, dmg, "fire", actor.id))
-        out.append(ops.message(f"{item['name']} erupts in cinders!"))
+        out.append(ops.message(f"{item['name']} erupts in flames!"))
     return out
 
 
@@ -546,17 +548,18 @@ def skill_check(ctx: Ctx) -> dict:
     return {"success": margin >= 0, "margin": margin, "rank": rank}
 
 
-def terrain_enter(ctx: Ctx) -> list[dict]:
+def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
     """Handle hazards when stepping onto special terrain."""
     actor = ctx.actor
     tid = ctx.terrain_id
     if actor is None or tid is None:
         return []
     if tid == "lava":
+        hazard = _find_by_id((data or define())["terrain"], tid) or {}
         return [
             ops.damage(actor.id, 6, "fire"),
             ops.add_status(actor.id, "burning", 2, {"dmg": 3}),
-            ops.message(f"The lava sears {actor.name}!", "important"),
+            ops.message(f"{hazard.get('name', 'Lava')} burns {actor.name}!", "important"),
         ]
     return []
 

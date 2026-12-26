@@ -27,7 +27,9 @@ from udom.gm.chat import (
     pack_chat_context,
     send_chat_message,
 )
+from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
+from udom.ui.art import ArtRow, render_art
 from udom.ui.screen import Screen
 from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.log import render_message_bar
@@ -38,6 +40,10 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 _SPINNER = "|/-\\"
+# Below this pane height an inline picture is too small to recognize.
+_MIN_INLINE_ART_ROWS = 14
+
+ChatLine = tuple[str | ArtRow, str, bool, bool]
 
 
 def compute_chat_layout(
@@ -232,9 +238,13 @@ def _wrap_history(
     width: int,
     *,
     show_reasoning: bool = False,
-) -> list[tuple[str, str, bool, bool]]:
-    """Return ``(text, color, bold, dim)`` wrapped chat lines."""
-    out: list[tuple[str, str, bool, bool]] = []
+    art_rows: int = 0,
+) -> list[ChatLine]:
+    """Return ``(text, color, bold, dim)`` wrapped chat lines.
+
+    Picture lines hold ``(text, color)`` runs instead of plain text.
+    """
+    out: list[ChatLine] = []
     wrap_w = max(16, width - 2)
     if not state.gm_chat_history:
         return [
@@ -267,8 +277,17 @@ def _wrap_history(
             prefix, color, bold = "[Lore] ", "green", False
         elif kind == "system":
             prefix, color, bold = "[Sys] ", "yellow", False
+        elif kind == "art":
+            prefix, color, bold = "[Art] ", "green", False
         else:
             prefix, color, bold = "GM: ", "white", False
+        if "art" in msg:
+            if art_rows >= _MIN_INLINE_ART_ROWS:
+                out.extend(
+                    (row, "white", False, False) for row in render_art(msg["art"], width, art_rows)
+                )
+            else:
+                raw += " (/view to see it)"
         first = True
         for para in raw.splitlines() or [""]:
             wrapped = textwrap.wrap(para, width=max(8, wrap_w - len(prefix))) or [""]
@@ -277,6 +296,36 @@ def _wrap_history(
                 out.append((f"{lead}{line}", color, bold and first, False))
                 first = False
     return out
+
+
+def _put_art_row(screen: Screen, x: int, y: int, row: ArtRow) -> None:
+    for text, color in row:
+        screen.put(x, y, text, color)
+        x += len(text)
+
+
+def _latest_art(state: GameState) -> dict[str, Any] | None:
+    return next((m for m in reversed(state.gm_chat_history) if "art" in m), None)
+
+
+def view_illustration(screen: Screen, entry: dict[str, Any]) -> str:
+    """Show one picture full screen until a key is pressed, and return that key."""
+    screen.clear()
+    rows = render_art(entry.get("art"), screen.width - 2, screen.height - 2)
+    cols = max((sum(len(text) for text, _ in row) for row in rows), default=0)
+    left = max(0, (screen.width - cols) // 2)
+    top = 1 + max(0, (screen.height - 2 - len(rows)) // 2)
+    screen.put(1, 0, str(entry.get("text", ""))[: screen.width - 2], "yellow", bold=True)
+    for i, row in enumerate(rows):
+        _put_art_row(screen, left, top + i, row)
+    screen.put(1, screen.height - 1, "[any key] back to chat", "cyan")
+    screen.refresh()
+    return screen.get_key()
+
+
+def _chat_body_rows(screen: Screen) -> int:
+    _, _, (_, _, cw, ch) = compute_chat_layout(screen.width, screen.height)
+    return max(1, ch - (2 if cw >= 52 else 3) - 2)
 
 
 def render_gm_chat(
@@ -296,6 +345,7 @@ def render_gm_chat(
     usage_buckets: dict[str, dict[str, Any]] | None = None,
     models_catalog: list[tuple[str, str]] | None = None,
     show_reasoning: bool = False,
+    drawing_s: int | None = None,
 ) -> int:
     """Render the live map AND the docked GM session chat panel in the same frame."""
     rdef = rules.define()
@@ -387,15 +437,19 @@ def render_gm_chat(
         show_reasoning=show_reasoning,
     )
 
-    lines = _wrap_history(state, cw, show_reasoning=show_reasoning)
     body_top = cy + header_rows
     body_h = max(1, ch - header_rows - 2)
+    # One row stays free so the caption is visible together with its picture.
+    lines = _wrap_history(state, cw, show_reasoning=show_reasoning, art_rows=body_h - 1)
     max_scroll = max(0, len(lines) - body_h)
     scroll = max(0, min(scroll_offset, max_scroll))
     end = len(lines) - scroll
     start = max(0, end - body_h)
     for i, (txt, col, bld, dm) in enumerate(lines[start:end]):
-        screen.put(cx, body_top + i, txt[:cw], col, bold=bld, dim=dm)
+        if isinstance(txt, str):
+            screen.put(cx, body_top + i, txt[:cw], col, bold=bld, dim=dm)
+        else:
+            _put_art_row(screen, cx, body_top + i, txt)
 
     input_y = cy + ch - 2
     if thinking:
@@ -405,7 +459,9 @@ def render_gm_chat(
         shown = input_buf[-(max(6, cw - 4)) :]
         screen.put(cx, input_y, f"> {shown}_"[:cw], "white", bold=True)
 
-    footer = "[ENTER] send [/model /think /god] [ESC] map"
+    footer = "[ENTER] send [/draw /model /think /god] [ESC] map"
+    if drawing_s is not None:
+        footer = f"Drawing... {drawing_s}s  [ENTER] send [ESC] map"
     screen.put(cx, cy + ch - 1, footer[:cw], "cyan")
     screen.refresh()
     return max_scroll
@@ -506,13 +562,14 @@ def _send_with_spinner(
     usage_buckets: dict[str, dict[str, Any]] | None,
     models_catalog: list[tuple[str, str]] | None,
     show_reasoning: bool,
-) -> None:
+    can_illustrate: bool,
+) -> dict[str, Any]:
     if (
         provider is None
         or state.offline_mode
         or (text.strip().startswith("/") and text.strip().lower() != "/comment")
     ):
-        send_chat_message(
+        return send_chat_message(
             state,
             text,
             rules,
@@ -521,13 +578,16 @@ def _send_with_spinner(
             model=model,
             show_reasoning=show_reasoning,
         )
-        return
 
-    done_box: dict[str, Any] = {"error": None}
+    done_box: dict[str, Any] = {"error": None, "result": {}}
+    # An earlier ESC leaves the backend cancelled, which would reject every later call.
+    reset_cancel = getattr(provider, "reset_cancel", None)
+    if callable(reset_cancel):
+        reset_cancel()
 
     def _worker() -> None:
         try:
-            send_chat_message(
+            done_box["result"] = send_chat_message(
                 state,
                 text,
                 rules,
@@ -535,6 +595,7 @@ def _send_with_spinner(
                 budget=budget,
                 model=model,
                 show_reasoning=show_reasoning,
+                can_illustrate=can_illustrate,
             )
         except BaseException as exc:
             done_box["error"] = exc
@@ -567,6 +628,9 @@ def _send_with_spinner(
         if key == "ESC" and on_cancel is not None:
             on_cancel()
     thread.join()
+    if callable(reset_cancel):
+        reset_cancel()
+    return done_box["result"]
 
 
 def run_gm_chat(
@@ -582,8 +646,11 @@ def run_gm_chat(
     theme: str = "default",
     settings: dict[str, Any] | None = None,
     status_cache: AgyStatusCache | None = None,
+    illustrator: Illustrator | None = None,
 ) -> None:
     """Run the docked GM chat session loop while keeping the live map visible."""
+    illustrator = illustrator or Illustrator(provider, budget)
+    poll_fn = getattr(screen, "poll_key", None)
     buf: list[str] = []
     scroll = 0
     active_model = model
@@ -593,6 +660,8 @@ def run_gm_chat(
         status_cache.refresh_async()
 
     while True:
+        if illustrator.collect(state):
+            scroll = 0
         usage_buckets, catalog = (
             status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
         )
@@ -610,8 +679,24 @@ def run_gm_chat(
             usage_buckets=usage_buckets,
             models_catalog=catalog,
             show_reasoning=show_reasoning,
+            drawing_s=illustrator.elapsed_s if illustrator.pending else None,
         )
-        key = screen.get_key()
+        art_entry = _latest_art(state)
+        if illustrator.unseen and art_entry is not None and not buf:
+            illustrator.unseen = False
+            if _chat_body_rows(screen) - 1 < _MIN_INLINE_ART_ROWS:
+                key = view_illustration(screen, art_entry)
+                # Keep a letter typed just as the picture opened.
+                if len(key) == 1 and key.isprintable() and key != " ":
+                    buf.append(key)
+                continue
+        if illustrator.pending and callable(poll_fn):
+            polled = poll_fn(250)
+            if polled is None:
+                continue
+            key = polled
+        else:
+            key = screen.get_key()
         if key == "ESC":
             if buf:
                 buf.clear()
@@ -660,7 +745,28 @@ def run_gm_chat(
                 scroll = 0
                 continue
 
-            _send_with_spinner(
+            if low_cmd == "/draw":
+                _append_chat(state, "user", msg, kind="chat")
+                fresh = len(parts) >= 2 and parts[1].lower() == "new"
+                subject = " ".join(parts[2:] if fresh else parts[1:])
+                illustrator.request(
+                    state, rules.define(), subject or scene_subject(state), fresh=fresh
+                )
+                scroll = 0
+                continue
+
+            if low_cmd == "/view":
+                art_entry = _latest_art(state)
+                if art_entry is not None:
+                    view_illustration(screen, art_entry)
+                else:
+                    _append_chat(
+                        state, "gm", "No illustrations yet. Try /draw <subject>.", kind="system"
+                    )
+                scroll = 0
+                continue
+
+            result = _send_with_spinner(
                 screen,
                 state,
                 msg,
@@ -676,7 +782,10 @@ def run_gm_chat(
                 usage_buckets=usage_buckets,
                 models_catalog=catalog,
                 show_reasoning=show_reasoning,
+                can_illustrate=not illustrator.unavailable_reason(state),
             )
+            if result.get("illustration"):
+                illustrator.request(state, rules.define(), str(result["illustration"]))
             if status_cache is not None and provider is not None and not state.offline_mode:
                 status_cache.refresh_async()
             scroll = 0

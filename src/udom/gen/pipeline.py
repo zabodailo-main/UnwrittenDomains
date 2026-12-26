@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import shutil
 from collections.abc import Callable
@@ -20,7 +21,17 @@ from udom.gen.validators.ruleset import (
     validate_generated_ruleset,
     validate_pantheon,
 )
-from udom.rules.laws import validate_law_dict, write_law_json
+from udom.rules.client import InProcessRules
+from udom.rules.content import (
+    CONTENT_PARTS,
+    KINDS,
+    clean_content,
+    content_from_reply,
+    content_gaps,
+    part_slots,
+    write_content,
+)
+from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
 from udom.ui.views.genesis import GenesisConfig, check_content_ceiling
 
@@ -98,6 +109,7 @@ class GenesisResult:
     used_fallback: bool
     repair_attempts: int
     errors: list[str] = field(default_factory=list)
+    stock_parts: list[str] = field(default_factory=list)
 
 
 def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
@@ -105,11 +117,11 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
         "name": config.theme,
         "premise": f"An unwritten land shaped by {config.theme.lower()}.",
         "tone": config.tone,
-        "cosmology": "Ancient laws govern steel, ash, and prayer until broken at an altar.",
+        "cosmology": "A few deep laws govern this world until someone dares to change them.",
         "seed_conflicts": [
-            "Rival shrines vie for the last living oaths.",
-            "The wilds remember heroes who never returned.",
-            "A sealed vault whispers beneath the starting reach.",
+            "Rival factions compete for what little is left.",
+            "People who leave the settlements rarely return.",
+            "Something sealed underground is waking up.",
         ],
         "aesthetic": {"palette": ["white", "cyan", "yellow", "red"], "motif": config.theme},
         "world_skills": [
@@ -120,13 +132,114 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
                 "desc": "Read landmarks and unwritten paths across the frontier.",
             },
             {
-                "id": "ritual_lore",
-                "name": "Ritual Lore",
+                "id": "old_records",
+                "name": "Old Records",
                 "governing_stat": "int",
-                "desc": "Interpret altar customs, oaths, and shifting world laws.",
+                "desc": "Interpret local customs, old records, and shifting world laws.",
             },
         ],
     }
+
+
+_CONTENT_SCHEMAS = {"monsters": "content_monsters", "places": "content_places"}
+_PART_RULES = {
+    "people": "",
+    "items": "",
+    "monsters": (
+        "- `glyph`: one letter that stands for it on the map; related creatures may share one\n"
+        f"- `kind`: one of {', '.join(KINDS)}\n\n"
+        "Vary the creatures. Include people and other kinds where the theme allows it."
+    ),
+    "places": """- `glyph`: one map symbol for the outdoor ground slots, otherwise an empty string
+
+Also fill `places`:
+- `towns`, `dungeons`, `regions`: 16 different names each (2-28 characters) for settlements, \
+dangerous sites, and stretches of land
+- `first_names`: 16 given names of people in this world
+- `town_roles`: exactly 3 one- or two-word jobs: a local leader, someone who heals, and \
+someone who makes or repairs equipment
+- `town_feelings`, `dungeon_feelings`, `wild_feelings`: 4 atmospheric sentences each, \
+at most 100 characters
+- `senses`: for `town`, `dungeon`, `wild` (outdoors), `foe` (an enemy appears), and `person` \
+(a peaceful person appears), exactly 3 lowercase phrases of at most 60 characters without final \
+punctuation: a sound, a smell, and the hero's gut feeling as a full clause
+- `sights`: 24 pictures of typical buildings, vehicles, people, objects, and landscapes of this \
+world, each as `Name: short visual description`""",
+}
+_FATAL_ERRORS = ("timeout", "subprocess_timeout", "cancelled")
+
+
+async def _generate_content_part(
+    provider: AIProvider,
+    budget: BudgetManager,
+    part: str,
+    base: dict[str, Any],
+    theme: str,
+    wc_json: str,
+    errors: list[str],
+    skipped: Callable[[], bool],
+) -> dict[str, Any]:
+    """Name one part of the world, asking once more for anything missing or invalid."""
+    content: dict[str, Any] = {}
+    missing, problems = part_slots(part, base), []
+    for attempt in range(2):
+        if skipped() or not budget.can_spend("genesis"):
+            break
+        repair = ""
+        if attempt:
+            taken = [
+                look["name"]
+                for section, looks in content.items()
+                if section != "places"
+                for look in looks.values()
+            ]
+            repair = "\nThis is a second pass for what was missing or invalid. " + "; ".join(
+                [*problems, f"names already taken: {', '.join(taken) or 'none'}"]
+            )
+        req = AIRequest(
+            role="genesis",
+            kind="genesis_content",
+            schema_id=_CONTENT_SCHEMAS.get(part, "content_entries"),
+            prompt=render_prompt(
+                "genesis_content",
+                theme=theme,
+                world_concept_json=wc_json,
+                slots="\n".join(f"{s['slot']}: {s['role']}" for s in missing) or "(none left)",
+                part_rules=_PART_RULES[part],
+                repair=repair,
+            ),
+            context={"part": part, "attempt": attempt},
+            max_latency_s=150.0,
+        )
+        resp = await provider.generate(req)
+        budget.record("genesis", resp.usage)
+        if resp.error is not None or not isinstance(resp.data, dict):
+            errors.append(f"content {part}: {resp.error or 'missing data'}")
+            if resp.error in _FATAL_ERRORS:
+                break
+            continue
+        if not check_content_ceiling(json.dumps(resp.data))[0]:
+            errors.append(f"content {part} failed D-20 content ceiling filter")
+            continue
+        content = content_from_reply(part, resp.data, base, content)
+        missing, problems = content_gaps(part, content, base)
+        if not missing and not problems:
+            break
+    return content
+
+
+def _install_content(
+    rules_dir: Path, content: dict[str, Any], base: dict[str, Any], created_by: str
+) -> None:
+    """Write the pack and the themed law wording, then seal the ruleset again."""
+    wording = content.pop("laws", {})
+    for law in load_json_laws(rules_dir):
+        look = wording.get(str(law.get("id", "")))
+        if look:
+            text = look.get("desc") or law["text"]
+            write_law_json(rules_dir / "laws", {**law, "title": look["name"], "text": text})
+    write_content(rules_dir, clean_content(content, base))
+    write_manifest(rules_dir, build_manifest(rules_dir, version=1, created_by=created_by))
 
 
 async def run_genesis(
@@ -141,8 +254,13 @@ async def run_genesis(
     validate_fn: Callable[[Path], RulesetValidationResult] | None = None,
     on_progress: Callable[[str, dict[str, Any]], None] | None = None,
     should_skip: Callable[[], bool] | None = None,
+    themed: bool = False,
 ) -> GenesisResult:
-    """Run World Concept -> Ruleset Code (+ repairs) or Layered Laws -> Pantheon."""
+    """Run World Concept -> Ruleset Code (+ repairs) or Layered Laws -> Pantheon.
+
+    With ``themed``, a content pack that renames the stock races, items, monsters, and places
+    is generated in parallel with the laws and pantheon.
+    """
     validator = validate_fn or validate_generated_ruleset
     errors: list[str] = []
     out_dir = Path(out_rules_dir)
@@ -171,7 +289,7 @@ async def run_genesis(
             schema_id="world_concept",
             prompt=prompt,
             context={"theme": config.theme, "tone": config.tone, "seed": config.seed},
-            max_latency_s=35.0,
+            max_latency_s=75.0,
         )
         resp = await provider.generate(req)
         budget.record("genesis", resp.usage)
@@ -186,6 +304,24 @@ async def run_genesis(
     _emit("concept_done", world_concept=world_concept)
 
     wc_json = json.dumps(world_concept, indent=2)
+
+    # The four content calls only need the concept, so they run while laws and gods are made.
+    base: dict[str, Any] = {}
+    content_tasks: list[asyncio.Task[dict[str, Any]]] = []
+    parts_done: list[str] = []
+
+    async def _content_part(part: str) -> dict[str, Any]:
+        found = await _generate_content_part(
+            provider, budget, part, base, config.theme, wc_json, errors, _skipped
+        )
+        parts_done.append(part)
+        _emit("content_part", done=len(parts_done), total=len(CONTENT_PARTS))
+        return found
+
+    if themed and not _skipped():
+        with InProcessRules() as stock:
+            base = {**stock.define(), "laws": stock.laws}
+        content_tasks = [asyncio.create_task(_content_part(part)) for part in CONTENT_PARTS]
 
     # 2. Ruleset code (layered split-law mode OR monolithic mode).
     accepted = False
@@ -232,7 +368,7 @@ async def run_genesis(
                 schema_id="law_patch",
                 prompt=law_prompt,
                 context={"world_name": world_concept.get("name", ""), "slot": idx + 1},
-                max_latency_s=40.0,
+                max_latency_s=75.0,
             )
             resp = await provider.generate(req)
             budget.record("genesis", resp.usage)
@@ -370,7 +506,7 @@ async def run_genesis(
             schema_id="pantheon",
             prompt=pan_prompt,
             context={"world_name": world_concept.get("name", ""), "laws": law_ids},
-            max_latency_s=35.0,
+            max_latency_s=75.0,
         )
         resp = await provider.generate(req)
         budget.record("genesis", resp.usage)
@@ -384,6 +520,27 @@ async def run_genesis(
             errors.append(f"pantheon: {resp.error}")
     _emit("pantheon_done", pantheon=pantheon)
 
+    # 4. Themed content.
+    stock_parts: list[str] = []
+    if themed:
+        _emit("content_start", done=len(parts_done), total=len(CONTENT_PARTS))
+        found = await asyncio.gather(*content_tasks)
+        content: dict[str, Any] = {}
+        for sections in found:
+            content.update(sections)
+        stock_parts = [
+            part
+            for part in CONTENT_PARTS
+            if not base or any(content_gaps(part, content, base))
+        ]
+        if pantheon == DEFAULT_PANTHEON:
+            stock_parts.append("gods")
+        if content:
+            _install_content(
+                out_dir, content, base, "stock_fallback" if used_fallback else "genesis"
+            )
+        _emit("content_done", stock_parts=stock_parts)
+
     return GenesisResult(
         world_concept=world_concept,
         rules_dir=out_dir,
@@ -391,6 +548,7 @@ async def run_genesis(
         used_fallback=used_fallback,
         repair_attempts=repair_attempts,
         errors=errors,
+        stock_parts=stock_parts,
     )
 
 
@@ -406,8 +564,8 @@ async def generate_backstory(
     fallback = {
         "backstory": (
             f"{player_name}, a {race_def.get('name', 'wanderer')} "
-            f"{class_def.get('name', 'traveler')}, enters {world_concept.get('name', 'the realm')} "
-            "seeking truth among forgotten laws."
+            f"{class_def.get('name', 'traveler')}, enters "
+            f"{world_concept.get('name', 'this world')} seeking truth among forgotten laws."
         ),
         "starting_situation": "The crossroads lie quiet; a town waits west and a dark delve east.",
         "thread_seeds": [

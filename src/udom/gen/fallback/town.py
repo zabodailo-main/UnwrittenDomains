@@ -43,7 +43,7 @@ def generate_town(
         height=height,
         terrain=["grass"] * (width * height),
         origin="fallback",
-        feeling=level_feeling("town", rng),
+        feeling=level_feeling("town", rng, rules_def),
     )
     # Stone road cross through town center.
     mid_y = height // 2
@@ -72,21 +72,24 @@ def generate_town(
     level.exits.append({"pos": list(entry_pos), "kind": "leave", "name": "overworld"})
 
     if populate:
-        npcs = (
-            ("Elder", "cyan", (mid_x - 3, mid_y)),
-            ("Healer", "green", (mid_x + 4, mid_y + 1)),
-            ("Smith", "yellow", (mid_x - 6, mid_y + 1)),
+        places = rules_def.get("places", {})
+        roles = places.get("town_roles") or ("Elder", "Healer", "Smith")
+        spots = (
+            ("cyan", (mid_x - 3, mid_y)),
+            ("green", (mid_x + 4, mid_y + 1)),
+            ("yellow", (mid_x - 6, mid_y + 1)),
         )
-        for role, color, (nx, ny) in npcs:
+        for role, (color, (nx, ny)) in zip(roles, spots, strict=False):
+            slug = "_".join(role.lower().split())
             if level.in_bounds(nx, ny):
                 store.create(
                     "actor",
-                    npc_name(rng, role),
+                    npc_name(rng, role, places.get("first_names")),
                     "t",
                     color,
                     pos=(level_id, nx, ny),
-                    template_id=f"npc_{role.lower()}",
-                    tags={"npc", "peaceful", role.lower()},
+                    template_id=f"npc_{slug}",
+                    tags={"npc", "peaceful", slug},
                     stats={"hp": 30, "hp_max": 30, "str": 8, "dex": 8, "cha": 12, "level": 1},
                     faction="peaceful",
                     ai="peaceful",

@@ -41,7 +41,8 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     stat_line = " ".join(parts)
     place = level.name if level is not None else "?"
     danger = f" D:{level.danger}" if level is not None and level.danger > 0 else ""
-    statuses = ",".join(sorted(player.statuses.keys()))
+    status_names = {s["id"]: str(s["name"]).lower() for s in rules_def.get("statuses", ())}
+    statuses = ",".join(status_names.get(s, s) for s in sorted(player.statuses))
     status_tag = f" [{statuses}]" if statuses else ""
     lvl_tag = ""
     if int(player.state.get("pending_stat_pts", 0) or 0) > 0 or int(

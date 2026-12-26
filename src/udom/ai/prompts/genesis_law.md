@@ -3,6 +3,8 @@ Write ONE bespoke starting World Law for **Unwritten Domains** matching the `law
 World concept:
 {{world_concept_json}}
 
+Keep `title`, `text`, and `god_reply` in the genre and era of the world concept, with original names. The example below is from a different world.
+
 Law slot: {{law_slot}}
 Existing law IDs (do NOT duplicate these): {{existing_laws}}
 

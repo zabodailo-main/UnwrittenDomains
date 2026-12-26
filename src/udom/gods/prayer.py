@@ -17,6 +17,7 @@ from udom.gods.codex import CodexEntry
 from udom.gods.pantheon import get_god, rival_gods
 from udom.gods.piety import PietyTracker
 from udom.rules.client import RulesInterface
+from udom.rules.content import CONTENT_NAME
 from udom.rules.contract import run_contract_on_dir
 from udom.rules.laws import write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
@@ -120,7 +121,7 @@ def stage_law_patch(
     new_version: int,
     god_id: str | None = None,
 ) -> Path:
-    """Copy declarative JSON laws into staging ``v{new_version}``, apply patch, write manifest."""
+    """Copy laws and content pack into staging ``v{new_version}``, apply patch, write manifest."""
     staging = Path(versions_root) / f"v{new_version}"
     if staging.exists():
         shutil.rmtree(staging)
@@ -130,6 +131,9 @@ def stage_law_patch(
     if src_laws.is_dir():
         for jf in sorted(src_laws.glob("law_*.json")):
             shutil.copy2(jf, laws_dst / jf.name)
+    content = Path(source_rules_dir) / CONTENT_NAME
+    if content.is_file():
+        shutil.copy2(content, staging / CONTENT_NAME)
 
     action = str(patch["action"]).lower()
     law_file = laws_dst / f"law_{sanitized_id}.json"

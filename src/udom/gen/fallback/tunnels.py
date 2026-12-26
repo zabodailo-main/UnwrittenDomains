@@ -34,7 +34,7 @@ def generate_tunnels(
         height=height,
         terrain=["cave_wall"] * (width * height),
         origin="fallback",
-        feeling=level_feeling("dungeon", rng),
+        feeling=level_feeling("dungeon", rng, rules_def),
         depth=depth,
     )
     target = int(width * height * 0.36)

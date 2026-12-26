@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from udom import __version__
+from udom.ai.sessions import SESSIONS_DIR
 from udom.config import graveyard_dir as default_graveyard_dir
 from udom.config import saves_dir as default_saves_dir
 from udom.engine.entities import EntityStore
@@ -214,6 +215,16 @@ def list_saves(saves_dir: Path | None = None) -> list[dict[str, Any]]:
     return [meta for _, meta in found]
 
 
+def saved_gm_session(run_id: str, saves_dir: Path | None = None) -> str | None:
+    """Return the ``agy`` session that the saved run's GM chat continues, if any."""
+    base = default_saves_dir() if saves_dir is None else Path(saves_dir)
+    path = base / run_id / "state.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data.get("gm_conversation_id") if isinstance(data, dict) else None
+
+
 def archive_dead_run(
     state: GameState,
     *,
@@ -233,6 +244,9 @@ def archive_dead_run(
     )
     export_legend(state, path=target_legends)
     active = s_base / state.run_id
+    sessions = active / SESSIONS_DIR
+    if sessions.is_dir():
+        shutil.copytree(sessions, dest / SESSIONS_DIR, dirs_exist_ok=True)
     if active.is_dir():
         shutil.rmtree(active)
     return dest

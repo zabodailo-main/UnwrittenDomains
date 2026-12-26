@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 
-def render_death(screen: Screen, state: GameState) -> None:
+def render_death(screen: Screen, state: GameState, money: str = "Gold") -> None:
     """Render the permadeath summary screen."""
     screen.clear()
     player = state.entities.get(state.player_id)
@@ -24,7 +24,7 @@ def render_death(screen: Screen, state: GameState) -> None:
         2, 3, f"Name:  {name} ({state.player_race} {state.player_class})", "white", bold=True
     )
     screen.put(2, 4, f"Cause: {state.cause_of_death or 'Unknown peril'}", "red")
-    screen.put(2, 5, f"Turns: {state.turn}   Level: {lvl}   Gold: {gold}", "cyan")
+    screen.put(2, 5, f"Turns: {state.turn}   Level: {lvl}   {money}: {gold}", "cyan")
     screen.put(2, 6, f"World: {state.world_name} (seed {state.seed})", "grey")
 
     screen.put(2, 8, "Deeds remembered:", "yellow", bold=True)

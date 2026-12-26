@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from udom.engine.rng import Rng
 
 _DUNGEON_FEELINGS = (
@@ -25,9 +27,10 @@ _OVERWORLD_FEELINGS = (
 )
 
 
-def level_feeling(kind: str, rng: Rng) -> str:
+def level_feeling(kind: str, rng: Rng, rules_def: dict[str, Any]) -> str:
+    places = rules_def.get("places", {})
     if kind == "town":
-        return rng.choice(_TOWN_FEELINGS)
+        return rng.choice(places.get("town_feelings") or _TOWN_FEELINGS)
     if kind == "overworld_chunk":
-        return rng.choice(_OVERWORLD_FEELINGS)
-    return rng.choice(_DUNGEON_FEELINGS)
+        return rng.choice(places.get("wild_feelings") or _OVERWORLD_FEELINGS)
+    return rng.choice(places.get("dungeon_feelings") or _DUNGEON_FEELINGS)

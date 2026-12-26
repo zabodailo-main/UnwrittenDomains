@@ -41,6 +41,7 @@ from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_e
 from udom.engine.skills import init_character_skills, pending_points
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.dialogue import run_dialogue_turn
+from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import GMNarrator, render_commentary_strip
 from udom.gods.codex import Codex
 from udom.gods.pantheon import altar_god_for_pos
@@ -48,6 +49,7 @@ from udom.gods.piety import PietyTracker
 from udom.legacy.legends import load_legends
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
+from udom.rules.content import stat_name
 from udom.story.chronicle import append_event
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
@@ -147,6 +149,12 @@ class GameState:
         return self.levels[self.current_level_id]
 
 
+def _exit_name(level: Any, loc_kind: str) -> str:
+    return next(
+        (str(ex["name"]) for ex in level.exits if ex.get("loc_kind") == loc_kind), f"A {loc_kind}"
+    )
+
+
 def new_game(
     rules: RulesInterface,
     *,
@@ -201,6 +209,14 @@ def new_game(
         budget=dict(budget or {}),
         rules_dir=rules_dir,
     )
+    if rdef.get("themed"):
+        # Display only: the hero's own state keeps the ids that rules use.
+        for attr, key, pid in (
+            ("player_race", "races", race_id),
+            ("player_class", "classes", class_id),
+        ):
+            entry = next((e for e in rdef[key] if e["id"] == pid), {})
+            setattr(state, attr, str(entry.get("name", pid)))
     chunk = ensure_overworld_chunk(state, 0, 0, rdef)
     state.current_level_id = chunk.id
     start_x, start_y = chunk.width // 2, chunk.height // 2
@@ -240,12 +256,14 @@ def new_game(
 
     update_fov(state, rdef)
     state.add_message(
-        f"Welcome to Unwritten Domains, {player_name}. A town lies west, a dungeon east."
+        f"Welcome to {wname}, {player_name}. "
+        f"{_exit_name(chunk, 'town')} lies west, {_exit_name(chunk, 'dungeon')} lies east."
     )
     append_event(
         state,
         "discover",
-        f"{player_name} ({race_id} {class_id}) stepped into the unwritten world.",
+        f"{player_name} ({state.player_race} {state.player_class}) "
+        "stepped into the unwritten world.",
         actors=[f"e:{hero.id}"],
         weight=0.6,
         tags=["start"],
@@ -277,7 +295,7 @@ def render_help(screen: Screen) -> None:
         "  d                      : drop item",
         "  i                      : view inventory",
         "  e                      : equip / unequip item",
-        "  q                      : quaff / read / eat consumable",
+        "  q                      : use / eat consumable",
         "  t                      : throw / shoot item",
         "  z / a                  : use class ability",
         "  >                      : descend stairs / enter town or dungeon",
@@ -351,6 +369,7 @@ class GameEngine:
         on_ai_cancel: Any = None,
         on_save: Any = None,
         on_death: Any = None,
+        illustrator: Illustrator | None = None,
     ) -> None:
         self.state = state
         self.rules = rules
@@ -370,6 +389,7 @@ class GameEngine:
         self.piety_tracker = PietyTracker(self.rules.define())
         self.narrator = GMNarrator()
         self.agy_status = AgyStatusCache()
+        self.illustrator = illustrator or Illustrator(ai_provider, budget)
 
     def _flavor_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -381,6 +401,8 @@ class GameEngine:
 
     def render(self) -> None:
         """Render one frame including the GM sensory strip and ``--more--`` paging."""
+        if self.illustrator.collect(self.state):
+            self.state.add_message("Your illustration is ready. Open the GM chat to see it.")
         rdef = self.rules.define()
         update_fov(self.state, rdef)
         self.narrator.observe(
@@ -593,7 +615,7 @@ class GameEngine:
             cost = ab.get("cost", {})
             c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
             self.screen.put(2, 2 + idx, f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})", "white")
-        self.screen.put(0, self.screen.height - 1, "[letter] cast  [ESC] cancel", "cyan")
+        self.screen.put(0, self.screen.height - 1, "[letter] use  [ESC] cancel", "cyan")
         self.screen.refresh()
         key = self.screen.get_key()
         if len(key) == 1 and "a" <= key <= "z":
@@ -605,7 +627,7 @@ class GameEngine:
                 target_pos = (
                     None
                     if targeting == "self"
-                    else self._pick_target("Aim ability [move, ENTER cast, ESC cancel]")
+                    else self._pick_target("Aim ability [move, ENTER use, ESC cancel]")
                 )
                 if targeting != "self" and target_pos is None:
                     return 0
@@ -653,6 +675,7 @@ class GameEngine:
             theme=str(self.settings.get("theme", "default")),
             settings=self.settings,
             status_cache=self.agy_status,
+            illustrator=self.illustrator,
         )
 
     def _run_gm_action(self) -> int:
@@ -893,6 +916,12 @@ class GameEngine:
 
     def run(self) -> GameState:
         """Execute the main interactive loop until quit, save, or permadeath."""
+        try:
+            return self._run_loop()
+        finally:
+            self.illustrator.cancel()
+
+    def _run_loop(self) -> GameState:
         while self.running and self.state.alive:
             self._run_world_until_player()
             if not self.state.alive:
@@ -920,7 +949,8 @@ class GameEngine:
         if not self.state.alive:
             if self.on_death is not None:
                 self.on_death(self.state)
-            render_death(self.screen, self.state)
+            money = stat_name(self.rules.define(), "gold").title()
+            render_death(self.screen, self.state, money)
             try:
                 self.screen.get_key()
             except EOFError:

@@ -1,4 +1,4 @@
-You are shaping the divine pantheon for **Unwritten Domains**.
+You are shaping the higher powers of **Unwritten Domains**.
 
 World concept:
 {{world_concept_json}}
@@ -6,7 +6,7 @@ World concept:
 Active law IDs:
 {{law_ids}}
 
-Create 5-9 distinct gods (staying within a 16+ dark-fantasy ceiling). Each god must have:
+Create 5-9 distinct powers that people in this world revere, fear, or obey, and that can answer someone at an altar (staying within a 16+ content ceiling). The game calls them gods, but they must fit the world: deities, machine minds, founders, corporations, cult leaders, forces of nature, or anything else. Use original names, not ones from existing works. Each must have:
 - `id`: lowercase `[a-z0-9_]+`
 - `name`, `domain`, `alignment`, `temperament`
 - `likes` and `dislikes` (short chronicle tag strings)

@@ -83,3 +83,36 @@ Key takeaways:
 3. Read structured data from `envelope["structured_output"]` (fall back to parsing `envelope["response"]` only if missing and non-empty), and store `envelope["usage"]` verbatim in `AIResponse.usage`.
 4. Map exit code `3` / `DEADLINE_EXCEEDED` to timeout errors; parse `AGY_ERROR:` JSON on stderr when present; treat `denied_actions` or empty `structured_output` as an error.
 5. Current latency fits the pre-generation budget well (`~4 s` for Hydrogen/Helium, `~6–7 s` for Neon). Keep the M5 default `mists` timeout at `20 s`.
+
+## 5. Image generation (agy 1.6.4, 2026-12-26, macOS)
+
+- `agy models` lists no image model. Pictures come from the built-in `generate_image` tool, which runs in a subagent. It works in print mode when `--settings` allows `generate_image(*)` next to the usual deny rules. A subagent told to run `touch` was still blocked.
+- Output is one 1024×1024 JPEG in `~/.gemini/antigravity-cli/brain/<conversation_id>/`. The path in `response` varies in format, so do not parse it.
+- Tested without `--json-schema`; the combination is unverified.
+
+| Sheet | Pictures | Time | Total tokens | Correct and in order |
+|---|---|---|---|---|
+| 1×1 | 1 | ~32 s | ~19k | 1/1 |
+| 4×4 | 16 | 35.2 s | 19,949 | 16/16 |
+| 6×6 | 36 | 32.9 s | 19,519 | 36/36 |
+| 8×8 | 64 | 37.8 s | 20,048 | 64/64 |
+| 10×10 | 100 | 41.9 s | 20,161 | 100/100 |
+| 10×10, stock world library | 100 | 48.7 s | 21,616 | 100/100 |
+
+Each row is a single sample with `gemini-4-hydrogen-low`, checked by eye. The first 10×10 sheet had an outer margin that moved rows up to 27 px off an even grid, so the slicer cuts along the black gaps it finds. The game uses 10×10. A cell is about 102 px and a sprite about 85 px, just above the 80 columns stored per picture, so a larger grid would lose detail. The game drops blank or cut cells, but it cannot detect a sprite drawn in the wrong cell.
+
+## 6. Themed genesis timing (2026-12-26, macOS)
+
+One run each, full genesis with up to five `agy` calls in parallel. No rate-limit errors.
+
+| Model | Theme | Time | Result |
+|---|---|---|---|
+| `gemini-4-neon-high` | fallout4-based | 268 s | One law and the pantheon timed out |
+| `gemini-4-neon-medium` | fallout4-based | 98 s | No errors |
+| `gemini-helium-medium` | 1920s gangster city | 43 s | No errors |
+
+## 7. Saved sessions
+
+- Data is in `~/.gemini/antigravity-cli/`: `conversations/<id>.db`, and `brain/<id>/` with `.system_generated/logs/transcript_full.jsonl` and generated images.
+- `agy conversations clean --yes <id>` takes about 0.1 s and works while other calls run. It leaves `brain/<id>/` behind. An unknown id returns 1 with "not found".
+- `cache/last_conversations.json` maps a working directory to its session. This finds the session of a call that was killed before it printed its id.

@@ -8,7 +8,7 @@ from typing import Any
 
 from udom.engine.level import Level
 from udom.engine.rng import Rng
-from udom.gen.fallback.names import dungeon_name, region_name, town_name
+from udom.gen.fallback.names import dungeon_name, region_name, themed_place, town_name
 from udom.gen.fallback.text import level_feeling
 
 
@@ -69,7 +69,15 @@ def generate_overworld_chunk(
     dist = abs(cx) + abs(cy)
     danger = max(1, 1 + dist)
     level_id = f"ow:{cx},{cy}"
-    name = "Starting Reach" if (cx, cy) == (0, 0) else region_name(rng)
+    name = themed_place(rules_def, "regions", cx, cy) or (
+        "Starting Reach" if (cx, cy) == (0, 0) else region_name(rng)
+    )
+
+    def _town() -> str:
+        return themed_place(rules_def, "towns", cx, cy) or town_name(rng)
+
+    def _dungeon() -> str:
+        return themed_place(rules_def, "dungeons", cx, cy) or dungeon_name(rng)
 
     terrain: list[str] = []
     for y in range(height):
@@ -92,7 +100,7 @@ def generate_overworld_chunk(
         height=height,
         terrain=terrain,
         origin="fallback",
-        feeling=level_feeling("overworld_chunk", rng),
+        feeling=level_feeling("overworld_chunk", rng, rules_def),
         chunk_coord=(cx, cy),
     )
 
@@ -110,10 +118,10 @@ def generate_overworld_chunk(
         level.set_tile(t_pos[0], t_pos[1], "town_gate")
         level.set_tile(d_pos[0], d_pos[1], "dungeon_entrance")
         level.exits.append(
-            {"pos": list(t_pos), "kind": "enter", "loc_kind": "town", "name": town_name(rng)}
+            {"pos": list(t_pos), "kind": "enter", "loc_kind": "town", "name": _town()}
         )
         level.exits.append(
-            {"pos": list(d_pos), "kind": "enter", "loc_kind": "dungeon", "name": dungeon_name(rng)}
+            {"pos": list(d_pos), "kind": "enter", "loc_kind": "dungeon", "name": _dungeon()}
         )
         level.set_tile(mid_x + 3, mid_y - 3, "altar")
     else:
@@ -121,7 +129,7 @@ def generate_overworld_chunk(
             t_pos = (mid_x - rng.randint(4, 12), mid_y)
             level.set_tile(t_pos[0], t_pos[1], "town_gate")
             level.exits.append(
-                {"pos": list(t_pos), "kind": "enter", "loc_kind": "town", "name": town_name(rng)}
+                {"pos": list(t_pos), "kind": "enter", "loc_kind": "town", "name": _town()}
             )
         if rng.randint(1, 2) == 1:
             d_pos = (mid_x + rng.randint(4, 12), mid_y)
@@ -131,7 +139,7 @@ def generate_overworld_chunk(
                     "pos": list(d_pos),
                     "kind": "enter",
                     "loc_kind": "dungeon",
-                    "name": dungeon_name(rng),
+                    "name": _dungeon(),
                 }
             )
         if rng.randint(1, 4) == 1:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from udom.engine.rng import Rng
 
 _ADJ = (
@@ -121,8 +123,34 @@ def region_name(rng: Rng) -> str:
     return f"{rng.choice(_ADJ)} {rng.choice(_REGION_NOUN)}"
 
 
-def npc_name(rng: Rng, role: str | None = None) -> str:
-    first = rng.choice(_NPC_FIRST)
+def _chunk_index(cx: int, cy: int) -> int:
+    """Number overworld chunks ring by ring outward from ``(0, 0)``, which is 0."""
+    r = max(abs(cx), abs(cy))
+    if r == 0:
+        return 0
+    ring = [
+        (x, y)
+        for y in range(-r, r + 1)
+        for x in range(-r, r + 1)
+        if max(abs(x), abs(y)) == r
+    ]
+    return (2 * r - 1) ** 2 + ring.index((cx, cy))
+
+
+def themed_place(rules_def: dict[str, Any], kind: str, cx: int, cy: int) -> str | None:
+    """Name the ``kind`` ("towns", "dungeons" or "regions") of a chunk, if the world is themed.
+
+    Nearby chunks never share a name. A number is added once all names are used.
+    """
+    names = rules_def.get("places", {}).get(kind)
+    if not names:
+        return None
+    lap, idx = divmod(_chunk_index(cx, cy), len(names))
+    return f"{names[idx]} {lap + 1}" if lap else str(names[idx])
+
+
+def npc_name(rng: Rng, role: str | None = None, first_names: list[str] | None = None) -> str:
+    first = rng.choice(first_names or _NPC_FIRST)
     if role:
         return f"{first} the {role}"
     return f"{first} {rng.choice(_NPC_TITLE)}"

@@ -20,6 +20,8 @@ Active mode: **{{mode}}**
 
 Whenever you answer a world-lore question with newly invented details, record them concisely in `new_lore` (`topic`, `fact`) so they become persistent canon for this world.
 Keep `reply` concise, engaging, grounded in the actual context below, and written in clean plain terminal text (no markdown `**bold**` or backticks).
+Stay in the genre, era, and technology of this world. Codes such as `template_id`, terrain ids, and stat ids are internal and may not fit this world (`orc_raider`, `gold`). In any text for the player use only the matching `name`, `money_name`, or `energy_name`.
+{{illustration_instruction}}
 {{reasoning_instruction}}
 
 World & screen context:

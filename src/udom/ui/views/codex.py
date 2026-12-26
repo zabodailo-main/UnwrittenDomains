@@ -32,8 +32,10 @@ def _tab_lines(codex: Codex, tab_idx: int) -> list[str]:
     elif tab_idx == 1:
         if not codex.gods:
             lines.append("(No gods known.)")
+        titles = {law.get("id"): law.get("title") for law in codex.laws}
         for god in codex.gods:
-            aff = ", ".join(god.get("law_affinities", ())) or "none"
+            affinities = god.get("law_affinities", ())
+            aff = ", ".join(titles.get(a) or a.replace("_", " ") for a in affinities) or "none"
             lines.append(
                 f"{god.get('altar_glyph', '_')} {god.get('name', '?')} — "
                 f"{god.get('domain', '?')} ({god.get('alignment', '?')}, "
@@ -53,13 +55,15 @@ def _tab_lines(codex: Codex, tab_idx: int) -> list[str]:
                 lines.append(f"    {race['desc']}")
             lines.append("")
     else:
+        ability_names = {a["id"]: a["name"] for a in codex.abilities}
         for cls in codex.classes:
             mods = " ".join(f"{k}:{v:+d}" for k, v in cls.get("stat_mods", {}).items())
             lines.append(f"* {cls.get('name', cls.get('id', '?'))}  [{mods}]")
             if cls.get("desc"):
                 lines.append(f"    {cls['desc']}")
             if cls.get("abilities"):
-                lines.append(f"    Abilities: {', '.join(cls['abilities'])}")
+                known = ", ".join(ability_names.get(a, a) for a in cls["abilities"])
+                lines.append(f"    Abilities: {known}")
             lines.append("")
     return lines
 

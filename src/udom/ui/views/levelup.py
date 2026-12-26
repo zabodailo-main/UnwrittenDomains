@@ -327,7 +327,9 @@ def render_character_sheet(
     screen.put(2, 3, drv_line[: screen.width - 4], "cyan")
 
     # Abilities on row 4.
-    abilities = ", ".join(str(a) for a in player.state.get("abilities", ())) or "(none)"
+    ability_names = {a["id"]: str(a["name"]) for a in rdef.get("abilities", ())}
+    known = player.state.get("abilities", ())
+    abilities = ", ".join(ability_names.get(a, str(a)) for a in known) or "(none)"
     screen.put(2, 4, f"Abilities: {abilities}"[: screen.width - 4], "grey")
 
     screen.put(

@@ -6,6 +6,7 @@ Generated rulesets are **declarative JSON data**. The game never executes AI-gen
 
 ```text
 rules/v{N}/
+├── content.json         # optional: themed names, descriptions, colors by stock id (D-29)
 ├── manifest.json        # {api_version, version, parent, created_by, files: {path: sha256}, laws: [...]}
 └── laws/
     ├── law_<id>.json    # one law per file; a prayer adds, removes or replaces exactly one

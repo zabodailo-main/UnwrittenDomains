@@ -57,6 +57,7 @@ class Codex:
     races: list[dict[str, Any]] = field(default_factory=list)
     classes: list[dict[str, Any]] = field(default_factory=list)
     history: list[dict[str, Any]] = field(default_factory=list)
+    abilities: list[dict[str, Any]] = field(default_factory=list)
 
     def record_change(self, entry: CodexEntry) -> None:
         self.history.append(entry.to_dict())
@@ -75,4 +76,5 @@ class Codex:
             races=list(rules_def.get("races", ())),
             classes=list(rules_def.get("classes", ())),
             history=list(history or ()),
+            abilities=list(rules_def.get("abilities", ())),
         )

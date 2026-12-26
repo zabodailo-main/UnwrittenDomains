@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.skills import player_skill_rows
 from udom.rules.client import RulesInterface
+from udom.rules.content import stat_name
 from udom.story.state import StoryState
 
 if TYPE_CHECKING:
@@ -39,6 +40,7 @@ def pack_gm_context(
             tid = str(level.terrain[idx])
             visible_tiles.append(
                 {
+                    "name": str(terrain_defs.get(tid, {}).get("name") or tid.replace("_", " ")),
                     "x": tx,
                     "y": ty,
                     "dx": dx,
@@ -114,6 +116,7 @@ def pack_gm_context(
         for ev in state.chronicle[-chronicle_limit:]
     ]
 
+    status_names = {s["id"]: str(s["name"]) for s in rdef.get("statuses", ())}
     return {
         "world_name": state.world_name,
         "rules_version": state.rules_version,
@@ -127,7 +130,7 @@ def pack_gm_context(
             "class": state.player_class,
             "pos": [px, py],
             "stats": {k: float(v) for k, v in player.stats.items()},
-            "statuses": sorted(player.statuses.keys()),
+            "statuses": [status_names.get(s, s) for s in sorted(player.statuses)],
             "skills": [
                 {
                     "id": sk["id"],
@@ -146,4 +149,6 @@ def pack_gm_context(
         "recent_chronicle": recent_chronicle,
         "piety": {k: int(v) for k, v in sorted(state.piety.items())},
         "known_terrain_ids": sorted(terrain_defs.keys()),
+        "money_name": stat_name(rdef, "gold"),
+        "energy_name": stat_name(rdef, "pp"),
     }

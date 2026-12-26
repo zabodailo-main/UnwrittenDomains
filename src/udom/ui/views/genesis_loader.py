@@ -21,7 +21,8 @@ _STAGE_LABELS: dict[str, tuple[int, str]] = {
     "concept": (1, "Dreaming the World"),
     "ruleset": (2, "Forging World Laws"),
     "pantheon": (3, "Naming the Pantheon"),
-    "backstory": (4, "Weaving Your Origins"),
+    "content": (4, "Filling the World"),
+    "backstory": (5, "Weaving Your Origins"),
     "done": (4, "World Awakens"),
 }
 
@@ -441,7 +442,7 @@ def build_genesis_story(
     pages.append(
         (
             "Prologue",
-            f"{opener} a realm takes shape from '{config.theme}'. "
+            f"{opener} a world takes shape from '{config.theme}'. "
             "No lore existed until you asked for it; only what you live will endure.",
         )
     )

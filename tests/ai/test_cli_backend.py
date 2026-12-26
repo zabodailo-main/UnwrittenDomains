@@ -117,7 +117,7 @@ def test_cli_backend_switches_to_fallback_model(tmp_path: Path) -> None:
     def avail_run(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
         mdl = cmd[cmd.index("--model") + 1]
         models_seen.append(mdl)
-        if mdl == "gemini-4-neon-high":
+        if mdl == "gemini-4-neon-medium":
             return subprocess.CompletedProcess(
                 cmd,
                 1,
@@ -139,10 +139,10 @@ def test_cli_backend_switches_to_fallback_model(tmp_path: Path) -> None:
     backend = CliBackend(schema_resolver=lambda _: sp, runner=avail_run, sleep_fn=lambda _: None)
     resp = asyncio.run(backend.generate(_req()))
     assert resp.error is None
-    assert resp.model == "gemini-4-carbon-high"
-    assert models_seen == ["gemini-4-neon-high", "gemini-4-carbon-high"]
+    assert resp.model == "gemini-4-carbon-medium"
+    assert models_seen == ["gemini-4-neon-medium", "gemini-4-carbon-medium"]
     # Subsequent request for same role stays on fallback model.
-    assert backend.resolve_model(_req()) == "gemini-4-carbon-high"
+    assert backend.resolve_model(_req()) == "gemini-4-carbon-medium"
 
 
 def test_cached_ai_provider_hits_disk(tmp_path: Path) -> None:
