@@ -19,7 +19,6 @@ from udom.engine.save import archive_dead_run, list_saves, load_game, save_game
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
 from udom.gm.chat import reveal_entire_level
 from udom.rules.client import load_rules
-from udom.sandbox.bwrap import is_bwrap_available
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.views.genesis import run_genesis_wizard
@@ -97,13 +96,20 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             if saves:
                 state = load_game(Path(saves[0]["path"]))
                 rdir = Path(state.rules_dir) if state.rules_dir else None
-                rules, warning = load_rules(
-                    rdir, is_stock=(rdir is None), require_manifest=(rdir is not None)
-                )
+                if rdir is not None:
+                    try:
+                        rules, warning = load_rules(
+                            rdir, is_stock=False, require_manifest=True
+                        )
+                    except (PermissionError, ValueError, OSError):
+                        rules, _ = load_rules(is_stock=True)
+                        state.rules_dir = None
+                        warning = "Migrated legacy Python ruleset to declarative stock laws."
+                else:
+                    rules, warning = load_rules(is_stock=True)
 
         if state is None:
             seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
-            bwrap_ok, _ = is_bwrap_available()
             use_live_ai = not args.offline and is_agy_available()
             run_id = f"run_{seed}"
 
@@ -150,13 +156,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         progress.update(
                             used_fallback=used_fb,
                             detail=(
-                                "Using The Old Law ruleset."
-                                if not bwrap_ok
-                                else (
-                                    "Falling back to The Old Law."
-                                    if used_fb
-                                    else "World laws sealed."
-                                )
+                                "Falling back to The Old Law."
+                                if used_fb
+                                else "World laws sealed."
                             ),
                         )
                     elif event == "pantheon_start":
@@ -173,7 +175,6 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                             detail="The pantheon stirs.",
                         )
 
-                genesis_mode = "layered" if bwrap_ok else "stock"
                 gen = run_with_genesis_screen(
                     screen,
                     gcfg,
@@ -182,21 +183,15 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         budget,
                         gcfg,
                         rules_v1,
-                        mode=genesis_mode,
+                        mode="layered",
                         on_progress=_on_genesis_progress,
                         should_skip=prog.is_skip_requested,
                     ),
                     progress=progress,
                     on_skip=backend.cancel,
                 )
-                if bwrap_ok:
-                    rules, warning = load_rules(
-                        gen.rules_dir, is_stock=gen.used_fallback, require_manifest=True
-                    )
-                    state_rules_dir: str | None = str(gen.rules_dir)
-                else:
-                    rules, warning = load_rules(is_stock=True)
-                    state_rules_dir = None
+                rules, warning = load_rules(gen.rules_dir, require_manifest=True)
+                state_rules_dir = str(gen.rules_dir)
                 race_id, class_id, name = run_character_creation(screen, rules.define())
                 rdef = rules.define()
                 r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
@@ -242,7 +237,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     budget=budget.to_dict(),
                     rules_dir=state_rules_dir,
                 )
-                if bwrap_ok and gen.used_fallback:
+                if gen.used_fallback:
                     state.add_message(
                         "Genesis fell back to The Old Law (see Chronicle/Codex).", "important"
                     )

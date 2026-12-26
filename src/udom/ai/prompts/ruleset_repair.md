@@ -1,6 +1,6 @@
-Your previous generated ruleset for **Unwritten Domains** failed validation at stage `{{stage}}`.
+Your previous generated declarative JSON laws for **Unwritten Domains** failed validation at stage `{{stage}}`.
 
-Fix ALL errors listed below and return a complete, valid `ruleset_code` JSON object (`core_py`, `laws`, `design_notes`). Keep the same world theme and AST-gate rules.
+Fix ALL errors listed below and return a complete, valid `ruleset_code` JSON object (`laws`, `design_notes`). Do NOT write Python code.
 
 Validation errors:
 {{errors}}

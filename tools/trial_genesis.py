@@ -1,4 +1,4 @@
-"""Live Genesis trial runner (M4.5): measures real agy + bwrap acceptance rate."""
+"""Live Genesis trial runner: measures real agy acceptance rate for declarative JSON laws."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ async def _run_trials(count: int, max_repairs: int) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run live Genesis trials via agy + bwrap.")
+    parser = argparse.ArgumentParser(description="Run live Genesis trials via agy.")
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--max-repairs", type=int, default=2)
     args = parser.parse_args()

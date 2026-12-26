@@ -150,19 +150,19 @@ def test_cli_version_and_legends(
     assert exc.value.code == 0
 
 
-def test_cli_live_ai_stock_rules_mode_when_bwrap_unavailable(
+def test_cli_live_ai_uses_layered_declarative_laws(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from udom import cli as cli_mod
     from udom.ai.provider import AIRequest, AIResponse
     from udom.gen.pipeline import DEFAULT_PANTHEON, GenesisResult
+    from udom.gen.validators.ruleset import fallback_reskinned_stock
     from udom.rules.client import InProcessRules
     from udom.ui.screen import BufferScreen
     from udom.ui.views.genesis import GenesisConfig
 
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
-    monkeypatch.setattr(cli_mod, "is_bwrap_available", lambda: (False, "darwin: no bwrap"))
     monkeypatch.setattr(cli_mod, "is_agy_available", lambda: True)
 
     class _FakeCliBackend:
@@ -179,6 +179,7 @@ def test_cli_live_ai_stock_rules_mode_when_bwrap_unavailable(
 
     async def _fake_run_genesis(provider, budget, gcfg, out_rules_dir, **kwargs):
         captured["mode"] = kwargs.get("mode")
+        fallback_reskinned_stock(out_rules_dir, version=1, created_by="genesis")
         return GenesisResult(
             world_concept={
                 "name": "Salt & Spire",
@@ -190,7 +191,7 @@ def test_cli_live_ai_stock_rules_mode_when_bwrap_unavailable(
             },
             rules_dir=out_rules_dir,
             pantheon=list(DEFAULT_PANTHEON),
-            used_fallback=True,
+            used_fallback=False,
             repair_attempts=0,
         )
 
@@ -230,10 +231,10 @@ def test_cli_live_ai_stock_rules_mode_when_bwrap_unavailable(
 
     rc = cli_mod._curses_main(None, cli_mod.build_parser().parse_args(["--new", "--seed", "7"]))
     assert rc == 0
-    assert captured["mode"] == "stock"
+    assert captured["mode"] == "layered"
     assert isinstance(captured["rules"], InProcessRules)
     state = captured["state"]
     assert state.offline_mode is False
-    assert state.rules_dir is None
+    assert state.rules_dir is not None
     assert state.world_name == "Salt & Spire"
     assert captured["ai_provider"] is not None

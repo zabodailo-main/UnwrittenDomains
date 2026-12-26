@@ -1,21 +1,117 @@
 {
   "type": "object",
   "properties": {
-    "core_py": {"type": "string"},
     "laws": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
           "id": {"type": "string"},
-          "py": {"type": "string"}
+          "title": {"type": "string"},
+          "text": {"type": "string"},
+          "mechanics": {"type": "string"},
+          "great": {"type": "boolean"},
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hook": {
+                  "type": "string",
+                  "enum": [
+                    "derive",
+                    "speed",
+                    "melee",
+                    "ranged",
+                    "ability",
+                    "use_item",
+                    "on_turn",
+                    "on_kill",
+                    "level_up",
+                    "skill_check",
+                    "terrain_enter",
+                    "price"
+                  ]
+                },
+                "priority": {"type": "integer"},
+                "when": {
+                  "type": "object",
+                  "properties": {
+                    "actor_has_tag": {"type": "string"},
+                    "actor_lacks_tag": {"type": "string"},
+                    "target_has_tag": {"type": "string"},
+                    "target_lacks_tag": {"type": "string"},
+                    "actor_has_status": {"type": "string"},
+                    "target_has_status": {"type": "string"},
+                    "actor_stat": {"type": "string"},
+                    "actor_stat_gte": {"type": "number"},
+                    "actor_stat_lte": {"type": "number"},
+                    "actor_hp_pct_gt": {"type": "number"},
+                    "actor_hp_pct_lt": {"type": "number"},
+                    "actor_hp_below_max": {"type": "boolean"},
+                    "target_hp_pct_lt": {"type": "number"},
+                    "weapon_has_tag": {"type": "string"},
+                    "item_has_tag": {"type": "string"},
+                    "terrain_id": {"type": "string"},
+                    "ability_id": {"type": "string"},
+                    "result_has_op": {"type": "string"},
+                    "turn_mod": {"type": "integer"},
+                    "state_key": {"type": "string"},
+                    "state_mod": {"type": "integer"},
+                    "state_eq": {"type": "integer"},
+                    "state_min": {"type": "integer"},
+                    "chance_pct": {"type": "number"}
+                  },
+                  "additionalProperties": false
+                },
+                "effect": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "damage",
+                        "heal",
+                        "mod_stat",
+                        "add_status",
+                        "remove_status",
+                        "grant_xp",
+                        "message",
+                        "add_value",
+                        "mult_value",
+                        "skill_bonus",
+                        "derive_add"
+                      ]
+                    },
+                    "who": {"type": "string", "enum": ["actor", "target"]},
+                    "amount": {"type": "number"},
+                    "kind": {"type": "string"},
+                    "stat": {"type": "string"},
+                    "delta": {"type": "number"},
+                    "status_id": {"type": "string"},
+                    "turns": {"type": "integer"},
+                    "status_dmg": {"type": "number"},
+                    "text": {"type": "string"},
+                    "factor": {"type": "number"},
+                    "min_val": {"type": "number"},
+                    "max_val": {"type": "number"},
+                    "key": {"type": "string"}
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["hook", "effect"],
+              "additionalProperties": false
+            }
+          }
         },
-        "required": ["id", "py"],
+        "required": ["id", "title", "text", "mechanics", "rules"],
         "additionalProperties": false
       }
     },
     "design_notes": {"type": "string"}
   },
-  "required": ["core_py", "laws", "design_notes"],
+  "required": ["laws", "design_notes"],
   "additionalProperties": false
 }

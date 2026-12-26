@@ -188,19 +188,9 @@ def validate_ruleset_balance(
         allow_stock_inprocess=allow_stock_inprocess,
     )
     _ = rdef_res
-    # Read races/classes safely via RulesClient / InProcessRules.
-    if target == STOCK_DIR.resolve():
-        rdef = InProcessRules().define()
-    else:
-        from udom.rules.client import load_rules
-
-        loaded, _ = load_rules(target, is_stock=False)
-        try:
-            rdef = loaded.define()
-        finally:
-            close_fn = getattr(loaded, "close", None)
-            if callable(close_fn):
-                close_fn()
+    # Read races/classes directly via InProcessRules.
+    with InProcessRules(target) as loaded:
+        rdef = loaded.define()
 
     report = RulesetBalanceReport()
     seeds = list(range(100, 100 + max(1, samples_per_pair)))

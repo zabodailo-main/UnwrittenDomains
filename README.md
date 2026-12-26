@@ -2,17 +2,17 @@
 
 > *No map. No lore. Only what you live.*
 
-A terminal roguelike in the spirit of ADOM. There is no pre-made world. At startup an AI writes the **laws of reality**, the gods, the races and the classes. As you play, it writes the land, its people and the plot from what your character has actually lived. Laws change only when you pray at altars, and every creation runs inside a `bwrap` sandbox and is balanced by simulation.
+A terminal roguelike in the spirit of ADOM. There is no pre-made world. At startup an AI writes the world concept, its **declarative World Laws**, the pantheon, and your origins. As you play, it writes the land, its people and the plot from what your character has actually lived. Laws change only when you pray at altars, and every law is validated against a closed declarative JSON schema and balanced by simulation — with **zero OS sandbox dependency** across Linux, SteamOS, and macOS.
 
 ## Install & Run
 
-Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). `bwrap` (Linux) is required for AI-authored Python rulesets and altar law patches; on macOS (or Linux without `bwrap`), live `agy` runs in **AI World + Stock Rules** mode (AI worldbuilding, story, maps, dialogue, and GM chat stay live while trusted stock rules run in-process).
+Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). Runtime dependencies are stdlib only.
 
 ```sh
 python3 tools/dev.py setup   # create .venv and install editable package + dev tools
 .venv/bin/udom --offline     # play offline with The Old Law stock ruleset
 .venv/bin/udom --deck        # launch with the Steam Deck keymap preset
-.venv/bin/udom               # live AI Genesis (when agy + bwrap are available)
+.venv/bin/udom               # live AI Genesis (when agy is available)
 ```
 
 > On systems with GNU `make`, `make setup`, `make test`, `make lint`, and `make play` mirror `tools/dev.py`.
@@ -46,7 +46,7 @@ python3 tools/dev.py setup   # create .venv and install editable package + dev t
 | `/` | Docked Game Master AI chat & God Mode (`/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | `T` | Talk to adjacent NPC (memory-persistent dialogue) |
-| `P` | Pray at an altar (staged single-law patch via AST gate + `bwrap`) |
+| `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `m` / `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
@@ -56,7 +56,7 @@ See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings a
 
 ## Offline vs Live AI
 - **Offline mode (`--offline`)** runs completely deterministically with zero network calls using The Old Law stock ruleset, curated offline prayer boons, keyword-based GM skill checks, and fallback map/dialogue generators.
-- **Live AI mode** uses `agy -p` with explicit deny permissions (`--settings`) and enforces AST static gating, SHA-256 manifests, and `bwrap` namespace isolation (fail-closed) on every generated Python ruleset and prayer law patch. When `bwrap` is unavailable (e.g., on macOS) and `agy` is installed, a new run automatically uses **AI World + Stock Rules** mode so all AI narrative, world concept, pantheon, map, dialogue, and GM chat features work natively alongside the trusted stock ruleset.
+- **Live AI mode** uses `agy -p` with explicit deny permissions (`--settings`). World Laws and altar prayer patches are **declarative JSON** evaluated safely in-process over the trusted bundled `core.py` (with schema checks, SHA-256 manifests, and zero AI-generated Python execution), so full online gameplay works identically on Linux, SteamOS, and macOS.
 
 ## Verification
 ```sh

@@ -20,7 +20,7 @@ from udom.gen.validators.ruleset import (
     validate_generated_ruleset,
     validate_pantheon,
 )
-from udom.rules.gate import check_ruleset_dir
+from udom.rules.laws import validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
 from udom.ui.views.genesis import GenesisConfig, check_content_ceiling
 
@@ -202,7 +202,7 @@ async def run_genesis(
     staging = out_dir.parent / f".{out_dir.name}.staging"
 
     if mode == "stock":
-        _emit("ruleset_start", detail="Using The Old Law (sandbox unavailable)...")
+        _emit("ruleset_start", detail="Using The Old Law edicts...")
     elif mode == "layered":
         _emit("ruleset_start", detail="Seeding base laws and forging custom edicts...")
         fallback_reskinned_stock(staging, version=1, created_by="stock_fallback")
@@ -241,21 +241,25 @@ async def run_genesis(
                 if resp.error in ("timeout", "subprocess_timeout", "cancelled"):
                     break
                 continue
-            code = str(resp.data.get("code", ""))
             raw_id = str(resp.data.get("law_id", f"genesis_law_{idx + 1}"))
             lid = sanitize_law_id(raw_id)
-            if not code.strip() or lid in seen_ids:
-                errors.append(f"law {idx + 1}: empty code or duplicate id {lid!r}")
+            if lid in seen_ids:
+                errors.append(f"law {idx + 1}: duplicate id {lid!r}")
                 continue
-            law_file = staging / "laws" / f"law_{lid}.py"
-            law_file.write_text(code, encoding="utf-8")
-            gate = check_ruleset_dir(staging)
-            if not gate.ok:
-                law_file.unlink(missing_ok=True)
-                errors.append(
-                    f"law {idx + 1} ({lid}) ast_gate: {gate.violations[0].format()}"
-                )
+            law_obj = {
+                "id": lid,
+                "title": str(resp.data.get("title", "")).strip() or lid,
+                "text": str(resp.data.get("text", "")).strip() or lid,
+                "mechanics": str(resp.data.get("mechanics", "")).strip() or lid,
+                "god": None,
+                "great": False,
+                "rules": resp.data.get("rules"),
+            }
+            schema_errs = validate_law_dict(law_obj)
+            if schema_errs:
+                errors.append(f"law {idx + 1} ({lid}) law_schema: {schema_errs[0]}")
                 continue
+            write_law_json(staging / "laws", law_obj)
             seen_ids.add(lid)
             custom_added += 1
 
@@ -279,7 +283,7 @@ async def run_genesis(
         elif staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
     else:
-        _emit("ruleset_start", detail="Drafting starting laws for the sandbox...")
+        _emit("ruleset_start", detail="Drafting starting declarative laws...")
         if not _skipped() and budget.can_spend("genesis"):
             rc_prompt = render_prompt("ruleset_code", world_concept_json=wc_json)
             design_notes = ""
@@ -320,16 +324,19 @@ async def run_genesis(
                     )
                     continue
 
-                core_py = str(resp.data.get("core_py", ""))
                 laws = list(resp.data.get("laws", ()))
                 design_notes = str(resp.data.get("design_notes", ""))
-                materialize_ruleset(staging, core_py, laws, version=1, created_by="genesis")
+                materialize_ruleset(staging, laws, version=1, created_by="genesis")
                 vres = validator(staging)
                 if vres.ok:
                     if out_dir.exists():
                         shutil.rmtree(out_dir)
                     staging.rename(out_dir)
-                    law_ids = [str(law.get("id", "")) for law in laws if law.get("id")]
+                    law_ids = [
+                        sanitize_law_id(str(law.get("id", "")))
+                        for law in laws
+                        if isinstance(law, dict) and law.get("id")
+                    ]
                     accepted = True
                     break
                 errors.append(f"attempt {attempt} ({vres.stage}): {'; '.join(vres.errors[:3])}")

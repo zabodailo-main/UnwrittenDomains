@@ -1,4 +1,4 @@
-"""Offline tests for the Genesis validation/repair pipeline and stock fallback."""
+"""Offline tests for the declarative JSON Genesis validation/repair pipeline."""
 
 from __future__ import annotations
 
@@ -53,17 +53,29 @@ _PANTHEON = {
     ]
 }
 
+_TIDE_OATH = {
+    "id": "tide_oath",
+    "title": "The Law of Tide Oath",
+    "text": "Salt seals every vow.",
+    "mechanics": "Adds +1 cold damage on melee hit.",
+    "great": False,
+    "rules": [
+        {
+            "hook": "melee",
+            "priority": 55,
+            "when": {"result_has_op": "damage"},
+            "effect": {"type": "damage", "who": "target", "amount": 1, "kind": "cold"},
+        }
+    ],
+}
+
 
 def test_genesis_accepts_first_attempt(tmp_path: Path) -> None:
     provider = _ScriptedProvider(
         [
             AIResponse(data=_CONCEPT, raw="", model="m", latency_s=0.1),
             AIResponse(
-                data={
-                    "core_py": "META = {'api_version': 1}\ndef define():\n    return {}\n",
-                    "laws": [{"id": "tide_oath", "py": "LAW = {'id': 'tide_oath'}\n"}],
-                    "design_notes": "ok",
-                },
+                data={"laws": [_TIDE_OATH], "design_notes": "ok"},
                 raw="",
                 model="m",
                 latency_s=0.2,
@@ -85,6 +97,7 @@ def test_genesis_accepts_first_attempt(tmp_path: Path) -> None:
     assert res.repair_attempts == 0
     assert res.world_concept["name"] == "Salt & Spire"
     assert len(res.pantheon) == 5
+    assert (res.rules_dir / "laws" / "law_tide_oath.json").is_file()
     assert verify_manifest(res.rules_dir).ok
 
 
@@ -93,17 +106,13 @@ def test_genesis_repairs_once_and_succeeds(tmp_path: Path) -> None:
         [
             AIResponse(data=_CONCEPT, raw="", model="m", latency_s=0.1),
             AIResponse(
-                data={"core_py": "import os\n", "laws": [], "design_notes": "bad"},
+                data={"laws": [], "design_notes": "bad"},
                 raw="",
                 model="m",
                 latency_s=0.1,
             ),
             AIResponse(
-                data={
-                    "core_py": "META = {'api_version': 1}\n",
-                    "laws": [{"id": "tide_oath", "py": "LAW = {'id': 'tide_oath'}\n"}],
-                    "design_notes": "fixed",
-                },
+                data={"laws": [_TIDE_OATH], "design_notes": "fixed"},
                 raw="",
                 model="m",
                 latency_s=0.1,
@@ -117,7 +126,7 @@ def test_genesis_repairs_once_and_succeeds(tmp_path: Path) -> None:
         nonlocal seen
         seen += 1
         if seen == 1:
-            return RulesetValidationResult(ok=False, stage="ast_gate", errors=["disallowed import"])
+            return RulesetValidationResult(ok=False, stage="law_schema", errors=["invalid hook"])
         return RulesetValidationResult(ok=True, stage="accepted")
 
     res = asyncio.run(
@@ -131,12 +140,12 @@ def test_genesis_repairs_once_and_succeeds(tmp_path: Path) -> None:
     )
     assert not res.used_fallback
     assert res.repair_attempts == 1
-    assert "disallowed import" in provider.prompts[2]
+    assert "invalid hook" in provider.prompts[2]
 
 
 def test_genesis_exhausted_repairs_and_budget_fall_back_to_stock(tmp_path: Path) -> None:
     bad_resp = AIResponse(
-        data={"core_py": "import os\n", "laws": [], "design_notes": "still bad"},
+        data={"laws": [], "design_notes": "still bad"},
         raw="",
         model="m",
         latency_s=0.1,
@@ -152,7 +161,7 @@ def test_genesis_exhausted_repairs_and_budget_fall_back_to_stock(tmp_path: Path)
             tmp_path / "v1",
             max_repairs=2,
             validate_fn=lambda _: RulesetValidationResult(
-                ok=False, stage="ast_gate", errors=["bad"]
+                ok=False, stage="law_schema", errors=["bad"]
             ),
         )
     )
@@ -160,7 +169,6 @@ def test_genesis_exhausted_repairs_and_budget_fall_back_to_stock(tmp_path: Path)
     assert res.repair_attempts == 2
     assert verify_manifest(res.rules_dir).ok
 
-    # Budget exhausted -> immediate stock fallback without calling provider.
     empty_provider = _ScriptedProvider([])
     res2 = asyncio.run(
         run_genesis(
@@ -198,6 +206,5 @@ def test_genesis_stock_mode_runs_ai_world_and_pantheon_without_codegen(tmp_path:
     assert len(res.pantheon) == 5
     assert res.used_fallback is True
     assert res.errors == []
-    # Only 2 AI prompts (world_concept + pantheon) — zero Python ruleset generation calls.
     assert len(provider.prompts) == 2
     assert "ruleset_start" in events and "ruleset_done" in events

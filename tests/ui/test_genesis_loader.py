@@ -236,29 +236,15 @@ def test_run_with_genesis_screen_fires_on_skip() -> None:
 
 
 def test_pipeline_layered_mode_accepts_valid_and_rejects_bad_law(tmp_path: Path) -> None:
-    good_law_1 = (
-        "from udom_api import Ctx, ops\n\n"
-        "LAW = {\n"
-        '    "id": "salt_oath",\n'
-        '    "title": "Salt Oath",\n'
-        '    "text": "Salt remembers.",\n'
-        '    "mechanics": "+1 cold damage on melee hit.",\n'
-        '    "god": None,\n'
-        '    "great": False,\n'
-        '    "hooks": {"melee": 55},\n'
-        "}\n\n"
-        "def melee(ctx: Ctx, result: list[dict]) -> list[dict]:\n"
-        "    if ctx.actor is None or ctx.target is None:\n"
-        "        return result\n"
-        '    if not any(op.get("op") == "damage" for op in result):\n'
-        "        return result\n"
-        '    return [*result, ops.damage(ctx.target.id, 1, "cold", ctx.actor.id)]\n'
-    )
-    bad_law = (
-        "import os\n"
-        "LAW = {'id': 'evil_law', 'title': 'Evil', 'text': '', 'mechanics': '', "
-        "'god': None, 'great': False, 'hooks': {}}\n"
-    )
+    good_rules = [
+        {
+            "hook": "melee",
+            "priority": 55,
+            "when": {"result_has_op": "damage"},
+            "effect": {"type": "damage", "who": "target", "amount": 1, "kind": "cold"},
+        }
+    ]
+    bad_rules = [{"hook": "bogus_hook", "effect": {"type": "message", "text": "evil"}}]
 
     class _LayeredProvider:
         def __init__(self, law_payloads: list[dict]) -> None:
@@ -285,8 +271,22 @@ def test_pipeline_layered_mode_accepts_valid_and_rejects_bad_law(tmp_path: Path)
 
     provider = _LayeredProvider(
         [
-            {"action": "add", "law_id": "salt_oath", "code": good_law_1},
-            {"action": "add", "law_id": "evil_law", "code": bad_law},
+            {
+                "action": "add",
+                "law_id": "salt_oath",
+                "title": "Salt Oath",
+                "text": "Salt remembers.",
+                "mechanics": "+1 cold damage on melee hit.",
+                "rules": good_rules,
+            },
+            {
+                "action": "add",
+                "law_id": "evil_law",
+                "title": "Evil",
+                "text": "Bad.",
+                "mechanics": "Bad.",
+                "rules": bad_rules,
+            },
         ]
     )
     res = asyncio.run(
@@ -302,6 +302,6 @@ def test_pipeline_layered_mode_accepts_valid_and_rejects_bad_law(tmp_path: Path)
     )
     assert res.used_fallback is False
     assert verify_manifest(res.rules_dir).ok
-    assert (res.rules_dir / "laws" / "law_salt_oath.py").is_file()
-    assert not (res.rules_dir / "laws" / "law_evil_law.py").exists()
-    assert any("ast_gate" in e for e in res.errors)
+    assert (res.rules_dir / "laws" / "law_salt_oath.json").is_file()
+    assert not (res.rules_dir / "laws" / "law_evil_law.json").exists()
+    assert any("law_schema" in e for e in res.errors)

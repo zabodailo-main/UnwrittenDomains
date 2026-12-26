@@ -1,4 +1,4 @@
-"""Versioned ruleset manifests and SHA-256 tamper verification."""
+"""Versioned declarative ruleset manifests and SHA-256 tamper verification."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from udom.rules.api import API_VERSION
 
 MANIFEST_NAME = "manifest.json"
+_STOCK_DIR = Path(__file__).resolve().parent / "stock"
 
 
 @dataclass(frozen=True)
@@ -43,18 +44,12 @@ def hash_file(path: Path) -> str:
 def _collect_rule_files(rules_dir: Path) -> tuple[dict[str, str], list[str]]:
     files: dict[str, str] = {}
     laws: list[str] = []
-    core = rules_dir / "core.py"
-    if core.is_file():
-        files["core.py"] = hash_file(core)
     laws_dir = rules_dir / "laws"
     if laws_dir.is_dir():
-        for py in sorted(laws_dir.glob("*.py")):
-            if py.name == "__init__.py":
-                continue
-            rel = f"laws/{py.name}"
-            files[rel] = hash_file(py)
-            if py.name.startswith("law_"):
-                laws.append(py.stem.removeprefix("law_"))
+        for jf in sorted(laws_dir.glob("law_*.json")):
+            rel = f"laws/{jf.name}"
+            files[rel] = hash_file(jf)
+            laws.append(jf.stem.removeprefix("law_"))
     return files, laws
 
 
@@ -65,10 +60,8 @@ def build_manifest(
     parent: int | None = None,
     created_by: str = "stock",
 ) -> RulesetManifest:
-    """Compute a ``RulesetManifest`` covering ``core.py`` and all ``laws/*.py``."""
+    """Compute a ``RulesetManifest`` covering all ``laws/law_*.json`` files."""
     target = Path(rules_dir)
-    if not (target / "core.py").is_file():
-        raise FileNotFoundError(f"core.py not found in {target}")
     files, laws = _collect_rule_files(target)
     return RulesetManifest(
         api_version=API_VERSION,
@@ -88,7 +81,7 @@ def write_manifest(rules_dir: Path, manifest: RulesetManifest) -> Path:
 
 
 def verify_manifest(rules_dir: Path) -> ManifestVerifyResult:
-    """Verify every file hash and law listing against ``manifest.json``."""
+    """Verify every declarative law file hash, disallow stray ``.py`` files, check law list."""
     target = Path(rules_dir)
     manifest_path = target / MANIFEST_NAME
     if not manifest_path.is_file():
@@ -107,8 +100,8 @@ def verify_manifest(rules_dir: Path) -> ManifestVerifyResult:
         )
 
     listed_files = data.get("files")
-    if not isinstance(listed_files, dict) or not listed_files:
-        errors.append("manifest 'files' must be a non-empty dict")
+    if not isinstance(listed_files, dict):
+        errors.append("manifest 'files' must be a dict")
         return ManifestVerifyResult(errors)
 
     # Check all listed files exist and match SHA-256.
@@ -123,15 +116,26 @@ def verify_manifest(rules_dir: Path) -> ManifestVerifyResult:
                 f"hash mismatch for {rel}: expected {expected_hash[:12]}, got {actual_hash[:12]}"
             )
 
-    # Check for unexpected extra .py files anywhere under target.
-    for py in sorted(target.rglob("*.py")):
-        if py.name == "__init__.py":
-            continue
-        rel = py.relative_to(target).as_posix()
-        if rel not in listed_files:
-            errors.append(f"unlisted extra python file: {rel}")
+    # Check for unexpected extra JSON law files under laws/.
+    laws_dir = target / "laws"
+    if laws_dir.is_dir():
+        for jf in sorted(laws_dir.glob("*.json")):
+            rel = f"laws/{jf.name}"
+            if rel not in listed_files:
+                errors.append(f"unlisted extra law file: {rel}")
+        for py in sorted(laws_dir.rglob("*.py")):
+            rel = py.relative_to(target).as_posix()
+            errors.append(f"disallowed python file in laws: {rel}")
 
-    # Check declared law list matches laws/law_*.py files.
+    # Disallow any Python file anywhere under non-stock rules directories.
+    if target.resolve() != _STOCK_DIR.resolve():
+        for py in sorted(target.rglob("*.py")):
+            rel = py.relative_to(target).as_posix()
+            msg = f"disallowed python file in rules dir: {rel}"
+            if msg not in errors and f"disallowed python file in laws: {rel}" not in errors:
+                errors.append(msg)
+
+    # Check declared law list matches laws/law_*.json files.
     _, actual_laws = _collect_rule_files(target)
     listed_laws = sorted(str(x) for x in data.get("laws", ()))
     if listed_laws != sorted(actual_laws):

@@ -8,8 +8,7 @@ from typing import Any
 
 from udom.engine.ops import validate_op_shape
 from udom.rules.api import HOOK_NAMES, Ctx, Rng, Snapshot
-from udom.rules.client import RulesClient, RulesInterface
-from udom.rules.gate import check_ruleset_dir
+from udom.rules.client import InProcessRules, RulesInterface
 
 REQUIRED_DEFINE_KEYS = (
     "stats",
@@ -290,10 +289,10 @@ def run_contract_on_dir(
     *,
     fuzz_iters: int = 100,
 ) -> ContractReport:
-    """Validate ``rules_dir`` through the AST gate and contract suite inside ``bwrap``."""
+    """Validate declarative JSON laws in ``rules_dir`` against the Rules API v1 contract suite."""
     target = Path(rules_dir)
-    gate = check_ruleset_dir(target)
-    if not gate.ok:
-        return ContractReport([f"AST gate: {v.format()}" for v in gate.violations])
-    with RulesClient(target, skip_gate=True) as client:
-        return run_contract_suite(client, fuzz_iters=fuzz_iters)
+    try:
+        with InProcessRules(target) as rules:
+            return run_contract_suite(rules, fuzz_iters=fuzz_iters)
+    except (ValueError, PermissionError, OSError) as exc:
+        return ContractReport([f"law_schema: {exc}"])

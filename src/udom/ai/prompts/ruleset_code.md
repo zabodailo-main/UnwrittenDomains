@@ -1,51 +1,35 @@
-You are the Lawmaker writing the executable Python **World Laws** (Rules API v1) for **Unwritten Domains**.
+You are the Lawmaker writing declarative JSON **World Laws** for **Unwritten Domains**. Do NOT write Python code.
 
 World concept:
 {{world_concept_json}}
 
-CRITICAL AST-GATE & SECURITY RULES (code is rejected if violated):
-- The ONLY allowed import is: `from udom_api import API_VERSION, HOOK_NAMES, VALUE_HOOKS, Rng, Snapshot, Ctx, ops, clamp, chebyshev, manhattan, dice, safe_floor` (plus optional `from __future__ import annotations`).
-- NO other imports. NO `open`, `eval`, `exec`, `compile`, `getattr`, `setattr`, `print`, `global`, `nonlocal`, `with`, `async`, `yield`, `del`, `bytes`, decorators, metaclasses, bare `except:`, or `except BaseException`.
-- NO attribute names starting with `_`, NO `str.format`, NO dunder methods except `__init__`.
-- File <= 2000 lines, every function <= 150 lines, nesting <= 12, string literals <= 2048 bytes.
-- Module top-level may only contain docstring, imports, defs, classes, and pure literal assignments.
+Write 5 balanced initial laws (`id` lowercase `[a-z0-9_]+`, `title`, `text`, `mechanics`, `great`, `rules`).
+Each rule has `hook`, optional `priority` (0..100), optional `when`, and `effect`.
 
-REQUIRED `core.py` EXPORTS:
-- `META = {"api_version": 1, "name": "...", "summary": "..."}`
-- `define()` returning keys: `stats`, `life_stat`, `terrain`, `damage_kinds`, `statuses`, `slots`, `races` (3-4), `classes` (3-4), `abilities`, `skills`, `item_categories`, `item_templates` (12-16 items including every starting kit item), `monster_templates` (10-12 monsters spanning danger 1..15), `xp_table` (strictly increasing), `piety`.
-- Must include standard terrain ids: `floor`, `wall`, `cave_floor`, `cave_wall`, `door_closed`, `door_open`, `stairs_down`, `stairs_up`, `altar`, `water`, `lava`, `grass`, `forest`, `hills`, `mountain`, `swamp`, `sand`, `road`, `town_gate`, `dungeon_entrance`.
-- Pure functions: `create_character(race_id, class_id, rng)`, `derive(e)`, `speed(e)`, `melee(ctx)`, `ranged(ctx)`, `ability(ctx)`, `use_item(ctx)`, `on_turn(ctx)`, `on_kill(ctx)`, `level_up(ctx)`, `is_dead(e)`, `skill_check(ctx)`, `terrain_enter(ctx)`, `price(ctx)`.
-- Every race/class MUST start alive (`not is_dead`). Danger-1 monster MUST NOT one-shot a fresh hero.
-- Keep functions concise and readable (no verbose prose inside code). Provide 5 initial `laws` (`id` lowercase `[a-z0-9_]+`, `py` defining `LAW` dict with `id`, `title`, `text`, `mechanics`, `god`, `great`, `hooks` and implementing each hooked function).
+Allowed hooks & effects:
+- Ops hooks (`melee`, `ranged`, `ability`, `use_item`, `on_turn`, `on_kill`, `level_up`, `terrain_enter`):
+  `damage` (`who`, `amount`, `kind`), `heal` (`who`, `amount`, `stat`), `mod_stat` (`who`, `stat`, `delta`), `add_status` (`who`, `status_id`, `turns`, optional `status_dmg`), `remove_status` (`who`, `status_id`), `grant_xp` (`who`, `amount`), `message` (`text`).
+- Value hooks:
+  `speed`/`price` (`add_value` or `mult_value`), `skill_check` (`skill_bonus`), `derive` (`derive_add`).
+- `when` keys: `actor_has_tag`, `actor_lacks_tag`, `target_has_tag`, `target_lacks_tag`, `actor_has_status`, `target_has_status`, `actor_stat` + `actor_stat_gte`/`actor_stat_lte`, `actor_hp_pct_gt`/`actor_hp_pct_lt`, `actor_hp_below_max`, `target_hp_pct_lt`, `weapon_has_tag`, `item_has_tag`, `terrain_id`, `ability_id`, `result_has_op`, `turn_mod`, `state_key` + `state_mod`/`state_eq`/`state_min`, `chance_pct` (not on `speed`/`derive`).
 
-Few-shot law example:
-```python
-from udom_api import Ctx, ops
-
-LAW = {
-    "id": "iron_momentum",
-    "title": "The Law of Iron Momentum",
-    "text": "A chain of blows lends weight to the blade.",
-    "mechanics": "Every third kill grants +2 melee damage.",
-    "god": None,
-    "great": False,
-    "hooks": {"melee": 50},
+Example law:
+```json
+{
+  "id": "iron_momentum",
+  "title": "The Law of Iron Momentum",
+  "text": "A chain of blows lends weight to the blade.",
+  "mechanics": "Every third kill grants +2 melee damage.",
+  "great": false,
+  "rules": [
+    {
+      "hook": "melee",
+      "priority": 50,
+      "when": {"result_has_op": "damage", "state_key": "kills", "state_mod": 3, "state_eq": 0, "state_min": 1},
+      "effect": {"type": "damage", "who": "target", "amount": 2, "kind": "physical"}
+    }
+  ]
 }
-
-def melee(ctx: Ctx, result: list[dict]) -> list[dict]:
-    if ctx.actor is None or ctx.target is None:
-        return result
-    if not any(op.get("op") == "damage" for op in result):
-        return result
-    kills = int(ctx.actor.state.get("kills", 0))
-    if kills > 0 and kills % 3 == 0:
-        return [*result, ops.damage(ctx.target.id, 2, "physical", ctx.actor.id)]
-    return result
 ```
 
-Core stat example:
-```python
-{"id": "hp", "name": "Vitality", "abbr": "HP", "min": 0, "max": 9999, "display": "current_max", "max_stat": "hp_max", "scales_with_power": True}
-```
-
-Return JSON matching the `ruleset_code` schema.
+Keep laws balanced (danger-1 monsters must not one-shot a fresh hero). Return JSON matching the `ruleset_code` schema (`laws`, `design_notes`).

@@ -1,4 +1,4 @@
-"""Ruleset materialization, validation orchestration, and stock fallback."""
+"""Declarative JSON ruleset materialization, validation orchestration, and stock fallback."""
 
 from __future__ import annotations
 
@@ -12,16 +12,15 @@ from udom.balance.headless import run_job
 from udom.balance.metrics import summarize_duels
 from udom.rules.client import STOCK_DIR
 from udom.rules.contract import run_contract_on_dir
-from udom.rules.gate import check_ruleset_dir
+from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
-from udom.sandbox.bwrap import BwrapUnavailableError
 
 _SAFE_ID = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 
 
 @dataclass
 class RulesetValidationResult:
-    """Result from validating a materialized ruleset directory."""
+    """Result from validating a materialized declarative JSON ruleset directory."""
 
     ok: bool
     stage: str
@@ -39,27 +38,38 @@ def sanitize_law_id(raw_id: str) -> str:
 
 def materialize_ruleset(
     target_dir: Path,
-    core_py: str,
-    laws: list[dict[str, str]],
+    laws: list[dict[str, Any]],
     *,
     version: int = 1,
     parent: int | None = None,
     created_by: str = "genesis",
 ) -> Path:
-    """Write ``core.py``, ``laws/law_<id>.py``, and ``manifest.json`` into ``target_dir``."""
+    """Write ``laws/law_<id>.json`` files and ``manifest.json`` into ``target_dir``."""
     target = Path(target_dir)
     if target.exists():
         shutil.rmtree(target)
     laws_dir = target / "laws"
     laws_dir.mkdir(parents=True, exist_ok=True)
-    (target / "core.py").write_text(core_py, encoding="utf-8")
     seen_ids: set[str] = set()
     for law in laws:
+        if not isinstance(law, dict):
+            continue
         lid = sanitize_law_id(str(law.get("id", "unnamed")))
         if not _SAFE_ID.match(lid) or lid in seen_ids:
             continue
+        normalized = {
+            "id": lid,
+            "title": str(law.get("title", lid)),
+            "text": str(law.get("text", "")),
+            "mechanics": str(law.get("mechanics", "")),
+            "god": law.get("god"),
+            "great": bool(law.get("great", False)),
+            "rules": list(law.get("rules", ())),
+        }
+        if validate_law_dict(normalized):
+            continue
         seen_ids.add(lid)
-        (laws_dir / f"law_{lid}.py").write_text(str(law.get("py", "")), encoding="utf-8")
+        write_law_json(laws_dir, normalized)
     manifest = build_manifest(target, version=version, parent=parent, created_by=created_by)
     write_manifest(target, manifest)
     return target
@@ -71,13 +81,16 @@ def fallback_reskinned_stock(
     version: int = 1,
     created_by: str = "stock_fallback",
 ) -> Path:
-    """Copy the trusted stock ruleset into ``target_dir`` and write a fresh manifest."""
+    """Copy the trusted stock JSON laws into ``target_dir`` and write a fresh manifest."""
     target = Path(target_dir)
     if target.exists():
         shutil.rmtree(target)
-    shutil.copytree(
-        STOCK_DIR, target, ignore=shutil.ignore_patterns("__pycache__", "manifest.json")
-    )
+    laws_dst = target / "laws"
+    laws_dst.mkdir(parents=True, exist_ok=True)
+    stock_laws = STOCK_DIR / "laws"
+    if stock_laws.is_dir():
+        for jf in sorted(stock_laws.glob("law_*.json")):
+            shutil.copy2(jf, laws_dst / jf.name)
     manifest = build_manifest(target, version=version, parent=None, created_by=created_by)
     write_manifest(target, manifest)
     return target
@@ -89,25 +102,14 @@ def validate_generated_ruleset(
     fuzz_iters: int = 30,
     run_balance: bool = True,
 ) -> RulesetValidationResult:
-    """Run AST gate -> sandboxed contract tests -> quick balance smoke check."""
+    """Run declarative law schema check -> contract tests -> quick balance smoke check."""
     target = Path(rules_dir)
-    gate = check_ruleset_dir(target)
-    if not gate.ok:
-        return RulesetValidationResult(
-            ok=False,
-            stage="ast_gate",
-            errors=[v.format() for v in gate.violations[:12]],
-        )
-
     try:
-        contract = run_contract_on_dir(target, fuzz_iters=fuzz_iters)
-    except BwrapUnavailableError as exc:
-        return RulesetValidationResult(ok=False, stage="sandbox_unavailable", errors=[str(exc)])
-    except Exception as exc:
-        return RulesetValidationResult(
-            ok=False, stage="sandbox_load", errors=[f"{type(exc).__name__}: {exc}"]
-        )
+        load_json_laws(target)
+    except ValueError as exc:
+        return RulesetValidationResult(ok=False, stage="law_schema", errors=[str(exc)])
 
+    contract = run_contract_on_dir(target, fuzz_iters=fuzz_iters)
     if not contract.ok:
         return RulesetValidationResult(ok=False, stage="contract", errors=contract.failures[:12])
 
@@ -116,7 +118,6 @@ def validate_generated_ruleset(
             res = run_job(
                 target,
                 {"kind": "duels", "bot": "survivor", "player_level": 1, "seeds": list(range(8))},
-                allow_stock_inprocess=False,
                 timeout_s=20.0,
             )
             summary = summarize_duels(res["results"])

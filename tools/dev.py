@@ -44,8 +44,6 @@ def run_target(target: str, extra: list[str]) -> int:
         return _run([str(VENV_UDOM), "--sim", *extra])
     if target == "spike-agy":
         return _run([str(VENV_PY), "tools/spike_agy.py", *extra])
-    if target == "spike-sandbox":
-        return _run([str(VENV_PY), "tools/spike_sandbox.py", *extra])
     raise ValueError(f"Unknown target: {target}")
 
 
@@ -57,7 +55,6 @@ TARGETS = (
     "fmt",
     "sim",
     "spike-agy",
-    "spike-sandbox",
 )
 
 

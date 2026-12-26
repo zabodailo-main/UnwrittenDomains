@@ -1,15 +1,7 @@
-"""Headless deterministic balance simulator runnable inside a single ``bwrap`` process.
-
-Avoids per-call IPC by executing the entire simulation batch (engine + rules) inside
-one sandboxed Python process (BALANCE.md §1).
-"""
+"""Headless deterministic balance simulator for declarative JSON World Laws."""
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -34,13 +26,6 @@ from udom.gen.fallback.bsp import generate_bsp
 from udom.rules.api import Rng as ApiRng
 from udom.rules.api import chebyshev
 from udom.rules.client import STOCK_DIR, InProcessRules, RulesInterface, snapshot_entity
-from udom.sandbox.bwrap import (
-    DEFAULT_BWRAP_PATH,
-    DEFAULT_PYTHON_PATH,
-    BwrapUnavailableError,
-    SandboxError,
-    is_bwrap_available,
-)
 
 
 def _scale_monster_template(
@@ -481,193 +466,15 @@ def run_job_inprocess(job: dict[str, Any], rules: RulesInterface) -> dict[str, A
     raise ValueError(f"Unknown sim job kind: {kind!r}")
 
 
-def _build_sim_bwrap_cmd(src_root: Path, rules_dir: Path) -> list[str]:
-    return [
-        DEFAULT_BWRAP_PATH,
-        "--unshare-all",
-        "--die-with-parent",
-        "--new-session",
-        "--clearenv",
-        "--ro-bind",
-        "/usr",
-        "/usr",
-        "--symlink",
-        "usr/bin",
-        "/bin",
-        "--symlink",
-        "usr/bin",
-        "/sbin",
-        "--symlink",
-        "usr/lib",
-        "/lib",
-        "--symlink",
-        "usr/lib",
-        "/lib64",
-        "--ro-bind",
-        str(src_root),
-        "/opt/udom_src",
-        "--ro-bind",
-        str(rules_dir),
-        "/rules",
-        "--proc",
-        "/proc",
-        "--dev",
-        "/dev",
-        "--tmpfs",
-        "/tmp",
-        "--chdir",
-        "/tmp",
-        DEFAULT_PYTHON_PATH,
-        "-I",
-        "-S",
-        "-c",
-        (
-            "import sys; sys.path.insert(0, '/opt/udom_src'); "
-            "from udom.balance.headless import _worker_main; "
-            "raise SystemExit(_worker_main('/rules'))"
-        ),
-    ]
-
-
-def run_job_sandboxed(
-    rules_dir: Path,
-    job: dict[str, Any],
-    *,
-    timeout_s: float = 60.0,
-) -> dict[str, Any]:
-    """Run an entire simulation batch inside a single ``bwrap`` worker process."""
-    ok, reason = is_bwrap_available()
-    if not ok:
-        raise BwrapUnavailableError(f"bwrap unavailable for simulation: {reason}")
-    src_root = Path(__file__).resolve().parents[2]
-    cmd = _build_sim_bwrap_cmd(src_root, Path(rules_dir).resolve())
-    try:
-        proc = subprocess.run(
-            cmd,
-            input=json.dumps(job),
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise SandboxError(f"Simulation timed out after {timeout_s}s") from exc
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout).strip()[:400]
-        raise SandboxError(f"Sandboxed sim failed (rc={proc.returncode}): {detail}")
-    payload = json.loads(proc.stdout)
-    if not payload.get("ok"):
-        raise SandboxError(str(payload.get("error", "Unknown sim error")))
-    return dict(payload["result"])
-
-
 def run_job(
     rules_dir: Path | None,
     job: dict[str, Any],
     *,
-    allow_stock_inprocess: bool = False,
+    allow_stock_inprocess: bool = True,
     timeout_s: float = 60.0,
 ) -> dict[str, Any]:
-    """Run simulation inside ``bwrap`` when available; stock fallback only if allowed."""
+    """Run a balance simulation job in-process against declarative JSON laws."""
+    _ = allow_stock_inprocess, timeout_s
     target = STOCK_DIR.resolve() if rules_dir is None else Path(rules_dir).resolve()
-    ok, reason = is_bwrap_available()
-    if ok:
-        return run_job_sandboxed(target, job, timeout_s=timeout_s)
-    if allow_stock_inprocess and target == STOCK_DIR.resolve():
-        return run_job_inprocess(job, InProcessRules())
-    raise BwrapUnavailableError(
-        f"Fail-closed: bwrap unavailable ({reason}); refusing in-process simulation."
-    )
-
-
-def _worker_main(rules_dir_str: str) -> int:
-    """Entry point executed inside the single sandboxed simulation process."""
-    from udom.sandbox.worker import RulesWorker, apply_rlimits
-
-    apply_rlimits(cpu_s=60, mem_mb=512, nofile=32, block_fork=True)
-    raw = sys.stdin.read()
-    try:
-        job = json.loads(raw)
-        import udom.rules.api as api_mod
-
-        worker = RulesWorker(Path(rules_dir_str), api_mod)
-        adapter = _WorkerRulesAdapter(worker)
-        result = run_job_inprocess(job, adapter)
-        sys.stdout.write(json.dumps({"ok": True, "result": result}) + "\n")
-        return 0
-    except Exception as exc:
-        sys.stdout.write(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}) + "\n")
-        return 1
-
-
-class _WorkerRulesAdapter:
-    """Thin in-process adapter forwarding ``RulesInterface`` calls to ``RulesWorker``."""
-
-    def __init__(self, worker: Any) -> None:
-        self._w = worker
-
-    def define(self) -> dict[str, Any]:
-        return self._w.dispatch("define", {}, 0)
-
-    def laws_metadata(self) -> list[dict[str, Any]]:
-        return self._w.dispatch("laws_metadata", {}, 0)
-
-    def create_character(self, race_id: str, class_id: str, rng: ApiRng) -> dict[str, Any]:
-        return self._w.dispatch(
-            "create_character",
-            {"race_id": race_id, "class_id": class_id},
-            int(rng.randrange(1, 1 << 62)),
-        )
-
-    def derive(self, e: Any) -> dict[str, Any]:
-        return self._w.dispatch("derive", {"entity": e.to_dict()}, 0)
-
-    def speed(self, e: Any) -> int:
-        return int(self._w.dispatch("speed", {"entity": e.to_dict()}, 0))
-
-    def is_dead(self, e: Any) -> bool:
-        return bool(self._w.dispatch("is_dead", {"entity": e.to_dict()}, 0))
-
-    def skill_check(self, ctx: Any) -> dict[str, Any]:
-        return self._w.dispatch(
-            "skill_check", {"ctx": ctx.to_dict()}, int(ctx.rng.randrange(1, 1 << 62))
-        )
-
-    def price(self, ctx: Any) -> int:
-        return int(
-            self._w.dispatch("price", {"ctx": ctx.to_dict()}, int(ctx.rng.randrange(1, 1 << 62)))
-        )
-
-    def _call(self, fn: str, ctx: Any) -> list[dict[str, Any]]:
-        return list(
-            self._w.dispatch(fn, {"ctx": ctx.to_dict()}, int(ctx.rng.randrange(1, 1 << 62)))
-        )
-
-    def melee(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("melee", ctx)
-
-    def ranged(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("ranged", ctx)
-
-    def ability(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("ability", ctx)
-
-    def use_item(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("use_item", ctx)
-
-    def on_turn(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("on_turn", ctx)
-
-    def on_kill(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("on_kill", ctx)
-
-    def level_up(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("level_up", ctx)
-
-    def terrain_enter(self, ctx: Any) -> list[dict[str, Any]]:
-        return self._call("terrain_enter", ctx)
-
-
-if __name__ == "__main__":
-    # Optional CLI invocation inside bwrap.
-    _ = os.environ
-    raise SystemExit(_worker_main(sys.argv[1] if len(sys.argv) > 1 else "/rules"))
+    with InProcessRules(target) as rules:
+        return run_job_inprocess(job, rules)

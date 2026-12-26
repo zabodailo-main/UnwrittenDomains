@@ -1,4 +1,4 @@
-"""Structural guardrails for prayer-driven single-law patches."""
+"""Structural guardrails for prayer-driven declarative single-law patches."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from udom.gen.validators.ruleset import sanitize_law_id
+from udom.rules.laws import validate_law_dict
 
 MAX_ACTIVE_LAWS = 12
 VALID_PATCH_ACTIONS: frozenset[str] = frozenset({"add", "remove", "replace"})
@@ -27,7 +28,7 @@ def validate_law_patch(
     god_id: str | None = None,
     max_laws: int = MAX_ACTIVE_LAWS,
 ) -> PatchValidationResult:
-    """Enforce single-law, max-law-cap, great-law, and affinity guardrails."""
+    """Enforce single-law, max-law-cap, great-law, affinity, and declarative schema guardrails."""
     errors: list[str] = []
     if not isinstance(patch, dict):
         return PatchValidationResult(False, errors=["patch must be a dict"])
@@ -39,7 +40,7 @@ def validate_law_patch(
     raw_id = str(patch.get("law_id", "")).strip()
     if not raw_id:
         errors.append("law_id is required")
-    if raw_id.lower() in ("core", "core.py") or "core.py" in str(patch.get("code", "")):
+    if raw_id.lower() in ("core", "core.py"):
         errors.append("law patch may never modify core.py")
     lid = sanitize_law_id(raw_id or "unnamed")
 
@@ -61,11 +62,16 @@ def validate_law_patch(
             if owner and god_id and str(owner) != god_id:
                 errors.append(f"law {lid!r} belongs to {owner!r}, not {god_id!r}")
 
-    if action in ("add", "replace"):
-        code = str(patch.get("code", ""))
-        if not code.strip():
-            errors.append("law code must be non-empty")
-        elif "LAW" not in code:
-            errors.append("law code must define LAW metadata dict")
+    if action in ("add", "replace") and not errors:
+        candidate = {
+            "id": lid,
+            "title": str(patch.get("title", "")).strip() or lid,
+            "text": str(patch.get("text", "")).strip() or lid,
+            "mechanics": str(patch.get("mechanics", "")).strip() or lid,
+            "god": god_id,
+            "great": False,
+            "rules": patch.get("rules"),
+        }
+        errors.extend(validate_law_dict(candidate))
 
     return PatchValidationResult(ok=not errors, sanitized_id=lid, errors=errors)

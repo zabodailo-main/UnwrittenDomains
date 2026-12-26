@@ -33,17 +33,17 @@ def test_prompts_render_placeholders() -> None:
 
     rc = render_prompt("ruleset_code", world_concept_json='{"name": "Tidebound"}')
     assert "Tidebound" in rc
-    assert "from udom_api import" in rc
     assert "iron_momentum" in rc
+    assert "declarative JSON" in rc
     assert "{{" not in rc
 
     rep = render_prompt(
         "ruleset_repair",
-        stage="ast_gate",
-        errors="bad import",
+        stage="law_schema",
+        errors="invalid hook",
         design_notes="initial",
     )
-    assert "ast_gate" in rep and "bad import" in rep
+    assert "law_schema" in rep and "invalid hook" in rep
     assert "{{" not in rep
 
     pan = render_prompt("pantheon", world_concept_json="{}", law_ids="law_a, law_b")

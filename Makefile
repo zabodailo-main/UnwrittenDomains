@@ -3,7 +3,7 @@ PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 UDOM := $(VENV)/bin/udom
 
-.PHONY: setup play test lint fmt sim spike-agy spike-sandbox
+.PHONY: setup play test lint fmt sim spike-agy
 
 setup:
 	test -d $(VENV) || python3 -m venv $(VENV)
@@ -27,6 +27,3 @@ sim:
 
 spike-agy:
 	$(PY) tools/spike_agy.py
-
-spike-sandbox:
-	$(PY) tools/spike_sandbox.py

@@ -461,7 +461,7 @@ def build_genesis_story(
     pages.append(
         (
             "The Unwritten Pact",
-            "The laws of reality are being forged now inside an isolated sandbox. "
+            "The laws of reality are being forged now as declarative world edicts. "
             "Once set, only a prayer at an altar may ever ask the heavens to bend them.",
         )
     )

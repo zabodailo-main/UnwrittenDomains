@@ -1,8 +1,4 @@
-"""Rules API v1 — the sole module importable by rulesets (``from udom_api import ...``).
-
-This module MUST stay 100% stdlib-only with zero imports from ``udom.*`` so it can be
-mounted verbatim inside the bwrap sandbox as ``udom_api.py`` in M2.
-"""
+"""Rules API v1 — shared data types and op builders for trusted core rules and JSON laws."""
 
 from __future__ import annotations
 

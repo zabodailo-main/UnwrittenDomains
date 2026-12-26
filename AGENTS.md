@@ -22,10 +22,9 @@ You are building **Unwritten Domains** (package and command `udom`), a terminal 
 - Determinism: all randomness goes through `udom.engine.rng`. No `random`, no `time` in game logic.
 
 ## Security rules (non-negotiable)
-- **Never execute AI-generated code outside the bwrap sandbox.** Only the trusted stock ruleset (`udom/rules/stock/`) may run in-process.
-- Never weaken the AST gate or the sandbox flags to make a test pass. Fix the ruleset or the test instead.
+- **Never execute AI-generated Python code.** World Laws and prayer patches are strictly **declarative JSON** interpreted in-process over the trusted bundled `udom/rules/stock/core.py` (`udom/rules/laws.py`).
+- Validate every law JSON file against `validate_law_dict` and verify SHA-256 manifests (`udom/rules/manifest.py`); disallow `.py` files in generated rules directories.
 - Never pass `--dangerously-skip-permissions` to `agy`. Run agy generation calls from an empty scratch directory.
-- If bwrap is unavailable, fail closed (see M2.8).
 
 ## When unsure
 - Don't guess facts about tools, flags or APIs. Check them with `--help`, read the source, or write a spike, and record the findings in `docs/spikes/`.

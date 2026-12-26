@@ -1,0 +1,25 @@
+{
+  "god": null,
+  "great": false,
+  "id": "arcane_echo",
+  "mechanics": "Casting an ability has a 20% chance to refund 1 PP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 1,
+        "stat": "pp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "ability",
+      "priority": 50,
+      "when": {
+        "actor_stat": "int",
+        "actor_stat_gte": 12,
+        "chance_pct": 20
+      }
+    }
+  ],
+  "text": "A keen mind draws back stray sparks from every spell.",
+  "title": "The Law of Arcane Echo"
+}
