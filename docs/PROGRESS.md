@@ -25,7 +25,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M0.1 pyproject + venv | ✅ | `udom 0.0.1` editable in `.venv` (pytest 9.2.0, hypothesis 6.179.0, ruff 0.17.8) |
 | M0.2 Makefile | ✅ | `Makefile` + stdlib `tools/dev.py` mirror (`make` absent on SteamOS; see D-24) |
 | M0.3 package skeleton | ✅ | 98 stub modules matching `ARCHITECTURE.md` §2; imports, pytest collect, ruff green |
-| M0.4 AIProvider + ReplayBackend | ⬜ | |
+| M0.4 AIProvider + ReplayBackend | ✅ | 6 unit tests green offline (`tests/ai/test_replay_backend.py`) |
 | M0.5 spike: agy print mode | ⬜ | |
 | M0.6 spike: bwrap | ⬜ | |
 | M0.7 docs + PROGRESS | 🟨 | Planning docs in place |

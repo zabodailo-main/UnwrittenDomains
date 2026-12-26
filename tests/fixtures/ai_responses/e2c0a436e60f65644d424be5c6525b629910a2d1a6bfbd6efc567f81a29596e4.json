@@ -1,0 +1,32 @@
+{
+  "accepted": true,
+  "latency_s": 0.5,
+  "model": "gemini-4-hydrogen-low",
+  "request": {
+    "context": {
+      "biome": "ashen_steppe",
+      "turn": 12
+    },
+    "kind": "flavor",
+    "max_latency_s": 30.0,
+    "model": "gemini-4-hydrogen-low",
+    "priority": 0,
+    "prompt": "Describe a cracked obsidian altar.",
+    "role": "flavor",
+    "schema_id": "flavor.v1"
+  },
+  "request_hash": "e2c0a436e60f65644d424be5c6525b629910a2d1a6bfbd6efc567f81a29596e4",
+  "response": {
+    "data": {
+      "text": "A cracked obsidian altar hums beneath pale ash."
+    },
+    "error": null,
+    "latency_s": 0.5,
+    "model": "gemini-4-hydrogen-low",
+    "raw": "{\"text\": \"A cracked obsidian altar hums beneath pale ash.\"}",
+    "usage": {
+      "input_tokens": 24,
+      "output_tokens": 11
+    }
+  }
+}
