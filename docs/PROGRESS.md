@@ -9,7 +9,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M0 Skeleton and spikes | ✅ | `m0-done` | Ready for human review; see `docs/demos/M0.md` |
 | M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
 | M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
-| M3 Balance simulator | ⬜ | | |
+| M3 Balance simulator | 🟨 | | Started 2026-12-26 |
 | M4 Genesis | ⬜ | | |
 | M5 AI maps and content | ⬜ | | |
 | M6 Story engine | ⬜ | | |
@@ -18,7 +18,19 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M9 Legacy | ⬜ | | |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M2
+## Current milestone: M3
+
+| Task | Status | Notes |
+|---|---|---|
+| M3.1 headless sandboxed sim | ✅ | Single-`bwrap` batch sim; **1,000 duels in 9.49 s** (budget `< 60 s`) |
+| M3.2 reference bots | ⬜ | |
+| M3.3 metrics | ⬜ | |
+| M3.4 bands.json | ⬜ | |
+| M3.5 tuner | ⬜ | |
+| M3.6 ruleset validation | ⬜ | |
+| M3.7 caching + job runner | ⬜ | |
+
+## Completed milestone: M2
 
 | Task | Status | Notes |
 |---|---|---|
@@ -71,3 +83,4 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | 2026-12-26 | `agy -p` `gemini-4-neon-medium` (5 calls) | p50 6.345 s, p95 6.470 s, 5/5 schema ok |
 | 2026-12-26 | `agy -p` `gemini-4-neon-high` (5 calls) | p50 7.171 s, p95 7.474 s, 5/5 schema ok |
 | 2026-12-26 | Sandboxed `GameEngine` turn latency (61 turns, `bwrap`) | p50 0.537 ms, p95 0.924 ms, max 3.448 ms (budget < 20 ms) |
+| 2026-12-26 | 1,000 sandboxed duels (single `bwrap` process, Steam Deck) | 9.49 s (budget < 60 s) |
