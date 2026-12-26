@@ -18,6 +18,17 @@ SKILL_POINTS_PER_LEVEL = 2
 
 _NON_TRAINABLE_STATS: frozenset[str] = frozenset({"level", "xp", "gold"})
 
+_DEFAULT_SKILL_DESCS: dict[str, str] = {
+    "athletics": "Climbing, forcing doors, leaping hazards, and feats of raw strength.",
+    "stealth": "Moving unseen, slipping past foes, and hiding in shadows.",
+    "endurance": "Resisting fatigue, harsh terrain, toxins, and physical strain.",
+    "lore": "Deciphering ruins, arcane mechanisms, world laws, and forgotten history.",
+    "perception": "Spotting hidden seams, ambushes, tracks, and subtle omens.",
+    "persuasion": "Bargaining, swaying NPCs, diplomacy, and winning favor.",
+    "survival": "Foraging, reading trails, weathering the wilds, and sensing danger.",
+    "lockpicking": "Opening locked chests, disarming mechanisms, and delicate sleight of hand.",
+}
+
 
 def normalize_skill_id(raw_id: str) -> str:
     """Normalize a skill ID to lowercase ``[a-z0-9_]+``."""
@@ -53,7 +64,7 @@ def _normalize_skill_def(
     gov = str(raw.get("governing_stat") or default_stat_id).strip().lower()
     if valid_stat_ids and gov not in valid_stat_ids:
         gov = default_stat_id
-    desc = str(raw.get("desc") or "").strip()[:120]
+    desc = str(raw.get("desc") or "").strip()[:120] or _DEFAULT_SKILL_DESCS.get(sid, "")
     return {
         "id": sid,
         "name": name,
@@ -187,20 +198,186 @@ def init_character_skills(
     player.state["skill_defs"] = skill_defs
 
 
+def _skill_source_map(
+    rules_def: Mapping[str, Any],
+    world_concept: Mapping[str, Any] | None,
+    player_state: Mapping[str, Any] | None,
+) -> dict[str, str]:
+    sources: dict[str, str] = {}
+    for entry in rules_def.get("skills", ()):
+        if isinstance(entry, Mapping):
+            raw_id = str(entry.get("id") or entry.get("name") or "").strip()
+            if raw_id:
+                sources.setdefault(normalize_skill_id(raw_id), "ruleset")
+    if world_concept:
+        for entry in world_concept.get("world_skills", ()):
+            if isinstance(entry, Mapping):
+                raw_id = str(entry.get("id") or entry.get("name") or "").strip()
+                if raw_id:
+                    sources[normalize_skill_id(raw_id)] = "world"
+    if player_state:
+        sdefs = player_state.get("skill_defs", {})
+        if isinstance(sdefs, Mapping):
+            for k, v in sdefs.items():
+                if isinstance(v, Mapping):
+                    sid = normalize_skill_id(str(v.get("id") or k))
+                    sources.setdefault(sid, "character")
+    return sources
+
+
 def player_skill_rows(
     player: Entity,
     rules_def: Mapping[str, Any],
     world_concept: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return available skills enriched with current ``rank``, trained ones first."""
+    """Return available skills enriched with current ``rank`` and ``source``."""
     ranks = player.state.get("skills", {})
     rank_map = ranks if isinstance(ranks, Mapping) else {}
+    sources = _skill_source_map(rules_def, world_concept, player.state)
     rows: list[dict[str, Any]] = []
     for sdef in collect_available_skills(rules_def, world_concept, player.state):
         sid = sdef["id"]
-        rows.append({**sdef, "rank": int(rank_map.get(sid, 0) or 0)})
+        rows.append(
+            {
+                **sdef,
+                "rank": int(rank_map.get(sid, 0) or 0),
+                "source": sources.get(sid, "ruleset"),
+            }
+        )
     rows.sort(key=lambda r: (0 if r["rank"] > 0 else 1, -r["rank"], r["name"].lower()))
     return rows
+
+
+_STAT_BENEFITS: dict[str, tuple[str, list[str]]] = {
+    "str": (
+        "Raw physical power and leverage for combat and strenuous tasks.",
+        [
+            "Raises melee damage (+0.5 max / +0.25 min per point above 8).",
+            "Improves physical ability checks (forcing doors, climbing, lifting).",
+        ],
+    ),
+    "dex": (
+        "Agility, precision, and reflexes in combat and movement.",
+        [
+            "Raises melee/ranged To-Hit (+0.8/pt) and Defense (+0.6/pt).",
+            "Boosts player Speed (+2 per point) and ranged damage.",
+        ],
+    ),
+    "con": (
+        "Stamina, vitality, and bodily resilience against hardship.",
+        [
+            "Increases future level-up HP gain (+0.25 * CON).",
+            "Strengthens Second Wind healing and endurance checks.",
+        ],
+    ),
+    "int": (
+        "Cunning, memory, and mastery of arcane or ancient lore.",
+        [
+            "Raises Spell Power (+0.8/pt) for magic and scrolls.",
+            "Boosts lore, investigation, and ritual checks.",
+        ],
+    ),
+    "wil": (
+        "Resolve, focus, and spiritual attunement to world laws.",
+        [
+            "Raises Spell Power (+0.5/pt) and future level-up PP gain.",
+            "Strengthens Mend Wounds, Smite, perception, and altar faith.",
+        ],
+    ),
+    "cha": (
+        "Presence, persuasion, and sway over mortals and factions.",
+        [
+            "Boosts bargaining, diplomacy, bluffing, and NPC checks.",
+            "Helps resolve free-text social GM encounters smoothly.",
+        ],
+    ),
+}
+
+
+def _stat_mod(value: float) -> int:
+    return int((float(value) - 10.0) * 0.5)
+
+
+def describe_stat_benefit(
+    stat_def: Mapping[str, Any],
+    rules_def: Mapping[str, Any],
+    player: Entity,
+    world_concept: Mapping[str, Any] | None = None,
+) -> tuple[str, list[str]]:
+    """Return ``(summary, bullet_lines)`` explaining what raising ``stat_def`` does."""
+    sid = str(stat_def.get("id", ""))
+    cur = float(player.stats.get(sid, 10.0))
+    nxt = cur + 1.0
+    cur_m = _stat_mod(cur)
+    nxt_m = _stat_mod(nxt)
+    custom_desc = str(stat_def.get("desc") or "").strip()
+    base_summary, base_bullets = _STAT_BENEFITS.get(
+        sid,
+        (
+            "Core ruleset attribute governing related checks and formulas.",
+            ["Increases derived checks linked to this attribute."],
+        ),
+    )
+    summary = custom_desc or base_summary
+    bullets = list(base_bullets)
+    if nxt_m > cur_m:
+        bullets.append(
+            f"d20 check modifier: {cur_m:+d} -> {nxt_m:+d} (immediate +1 on governed skills!)."
+        )
+    else:
+        bullets.append(
+            f"d20 check modifier: {cur_m:+d} (next +1 bonus arrives at an even score)."
+        )
+    governed = [
+        str(sk["name"])
+        for sk in collect_available_skills(rules_def, world_concept, player.state)
+        if str(sk.get("governing_stat", "")).lower() == sid.lower()
+    ]
+    if governed:
+        bullets.append(f"Governs skills: {', '.join(governed[:6])}.")
+    return summary, bullets
+
+
+def describe_skill_benefit(
+    skill_row: Mapping[str, Any],
+    player: Entity,
+    rules_def: Mapping[str, Any],
+) -> tuple[str, list[str]]:
+    """Return ``(meaning, bullet_lines)`` explaining a skill and its rank-up benefit."""
+    sid = str(skill_row.get("id", ""))
+    gov = str(skill_row.get("governing_stat", "wil")).lower()
+    gov_val = float(player.stats.get(gov, 10.0))
+    gov_mod = _stat_mod(gov_val)
+    rank = int(skill_row.get("rank", 0) or 0)
+    next_rank = min(MAX_SKILL_RANK, rank + 1)
+    cur_bonus = gov_mod + rank
+    next_bonus = gov_mod + next_rank
+    src_label = {
+        "world": "World Skill (unique to this world)",
+        "character": "Character Skill (from your hero's origins)",
+        "ruleset": "Ruleset Skill (core world law)",
+    }.get(str(skill_row.get("source", "ruleset")), "Skill")
+
+    meaning = str(skill_row.get("desc") or "").strip()
+    if not meaning:
+        meaning = (
+            f"Training in {skill_row.get('name', sid)}, governed by {gov.upper()}. "
+            "Adds directly to related d20 checks and free-text GM actions (&)."
+        )
+    bullets = [
+        f"Origin: {src_label}",
+        f"Governing attribute: {gov.upper()} ({int(round(gov_val))} -> mod {gov_mod:+d})",
+    ]
+    if rank >= MAX_SKILL_RANK:
+        bullets.append(
+            f"Mastered at Rank {rank}/{MAX_SKILL_RANK} (total check bonus {cur_bonus:+d})."
+        )
+    else:
+        bullets.append(
+            f"Check bonus: {cur_bonus:+d} -> {next_bonus:+d} on d20 rolls (+1 per rank)."
+        )
+    bullets.append("Used in skill checks, NPC interactions, and free-text GM actions (&).")
+    return meaning, bullets
 
 
 def pending_points(player: Entity) -> tuple[int, int]:

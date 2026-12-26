@@ -10,8 +10,11 @@ from udom.engine.game import GameEngine, new_game
 from udom.engine.save import load_game, save_game
 from udom.engine.skills import (
     collect_available_skills,
+    describe_skill_benefit,
+    describe_stat_benefit,
     init_character_skills,
     pending_points,
+    player_skill_rows,
     spend_skill_point,
     spend_stat_point,
     trainable_stats,
@@ -22,7 +25,13 @@ from udom.rules.api import Rng as ApiRng
 from udom.rules.client import InProcessRules, snapshot_entity
 from udom.ui.keymap import DECK_KEYMAP, DEFAULT_KEYMAP, Keymap
 from udom.ui.screen import BufferScreen
-from udom.ui.views.levelup import render_character_sheet, run_character_sheet, run_levelup_picker
+from udom.ui.views.levelup import (
+    render_character_sheet,
+    render_levelup_skill_step,
+    render_levelup_stat_step,
+    run_character_sheet,
+    run_levelup_picker,
+)
 from udom.ui.views.status import format_status_lines
 
 
@@ -193,3 +202,74 @@ def test_levelup_picker_and_character_sheet_ui() -> None:
 
     eng = GameEngine(state, rules, BufferScreen(80, 25, keys=["ESC"]), keymap=km)
     assert eng.handle_player_key("@") == 0
+
+
+def test_upgrade_screen_shows_explanations_and_benefits() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(
+        rules,
+        seed=44,
+        race_id="human",
+        class_id="wizard",
+        world_concept={
+            "world_skills": [
+                {
+                    "id": "chimework",
+                    "name": "Chimework",
+                    "governing_stat": "wil",
+                    "desc": "Weave frost-bound wards by striking tuned icicles.",
+                }
+            ]
+        },
+    )
+    player = state.player()
+    player.state["pending_stat_pts"] = 1
+    player.state["pending_skill_pts"] = 2
+
+    # Stat benefit helper explains exact mechanics & governed skills.
+    wil_def = next(s for s in trainable_stats(rdef) if s["id"] == "wil")
+    summary, bullets = describe_stat_benefit(wil_def, rdef, player, state.world_concept)
+    assert "Spell Power" in " ".join(bullets)
+    assert "Chimework" in " ".join(bullets)
+    assert summary
+
+    # Skill benefit helper explains meaning, origin, and current->next check bonus.
+    rows = player_skill_rows(player, rdef, state.world_concept)
+    chime = next(r for r in rows if r["id"] == "chimework")
+    meaning, sk_bullets = describe_skill_benefit(chime, player, rdef)
+    assert "tuned icicles" in meaning
+    assert any("World Skill" in b for b in sk_bullets)
+    assert any("->" in b for b in sk_bullets)
+
+    # Both 80x25 and 120x35 render attribute & skill benefit panels clearly.
+    for w, h in ((80, 25), (120, 35)):
+        scr_st = BufferScreen(w, h)
+        render_levelup_stat_step(scr_st, state, rdef, selected=0)
+        assert "Benefits" in scr_st.render_text()
+        assert "->" in scr_st.render_text()
+
+        scr_sk = BufferScreen(w, h)
+        render_levelup_skill_step(scr_sk, state, rdef, offset=0, selected=0)
+        sk_txt = scr_sk.render_text()
+        assert "Meaning & Benefits" in sk_txt
+        assert "Check bonus:" in sk_txt
+        assert "Origin:" in sk_txt
+
+    # Arrow navigation + ENTER spends stat & skill points cleanly.
+    run_levelup_picker(
+        BufferScreen(80, 25, keys=["DOWN", "ENTER", "DOWN", "ENTER", "ENTER"]),
+        state,
+        rdef,
+    )
+    assert pending_points(player) == (0, 0)
+
+    # Legacy ruleset skill entry without 'desc' still receives a fallback explanation.
+    legacy_rules = {
+        "stats": rdef["stats"],
+        "skills": [{"id": "lore", "name": "Lore", "governing_stat": "int"}],
+    }
+    legacy_rows = player_skill_rows(player, legacy_rules, None)
+    lore_row = next(r for r in legacy_rows if r["id"] == "lore")
+    lore_meaning, _ = describe_skill_benefit(lore_row, player, legacy_rules)
+    assert "Deciphering ruins" in lore_meaning

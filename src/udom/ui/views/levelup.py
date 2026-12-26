@@ -1,11 +1,14 @@
-"""Interactive level-up stat/skill picker and Character & Skills Sheet ('@')."""
+"""Interactive level-up stat/skill picker with live benefits panel and '@' Character Sheet."""
 
 from __future__ import annotations
 
+import textwrap
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.skills import (
     MAX_SKILL_RANK,
+    describe_skill_benefit,
+    describe_stat_benefit,
     pending_points,
     player_skill_rows,
     spend_skill_point,
@@ -19,34 +22,117 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 
+def _draw_detail_panel(
+    screen: Screen,
+    title: str,
+    summary: str,
+    bullets: list[str],
+    *,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+) -> None:
+    if width < 20 or height < 3:
+        return
+    screen.put(x, y, f"--- {title} ---"[:width], "yellow", bold=True)
+    row = y + 1
+    limit = y + height
+    for line in textwrap.wrap(summary, width=width):
+        if row >= limit:
+            return
+        screen.put(x, row, line, "white")
+        row += 1
+    if row < limit:
+        row += 1
+    for b in bullets:
+        if row >= limit:
+            return
+        wrapped = textwrap.wrap(b, width=max(10, width - 2))
+        for i, line in enumerate(wrapped):
+            if row >= limit:
+                return
+            prefix = "* " if i == 0 else "  "
+            screen.put(x, row, f"{prefix}{line}"[:width], "cyan")
+            row += 1
+
+
+def _compute_panel_layout(
+    screen_w: int,
+    screen_h: int,
+) -> tuple[str, int, int, int, int, int]:
+    """Return ``(mode, list_w, detail_x, detail_y, detail_w, detail_h)``."""
+    if screen_w >= 100:
+        list_w = max(46, int(screen_w * 0.48))
+        return "side", list_w, list_w + 3, 3, screen_w - list_w - 4, max(4, screen_h - 5)
+    detail_h = min(8, max(5, screen_h // 3))
+    detail_y = max(6, screen_h - 2 - detail_h)
+    return "bottom", screen_w - 4, 2, detail_y, screen_w - 4, detail_h
+
+
 def render_levelup_stat_step(
     screen: Screen,
     state: GameState,
     rules_def: dict[str, Any],
+    selected: int = 0,
 ) -> list[dict[str, Any]]:
-    """Render core stat selection screen from ``trainable_stats(rules_def)``."""
+    """Render core attribute selection with live mechanical benefits inspector."""
     player = state.player()
     stat_pts, skill_pts = pending_points(player)
-    stats = trainable_stats(rules_def)
+    stats = trainable_stats(rules_def)[:26]
+    sel = max(0, min(selected, max(0, len(stats) - 1)))
+
     screen.clear()
     lvl = int(player.stats.get("level", 1))
     screen.put(2, 0, f"=== Level {lvl} — Raise an Attribute ===", "yellow", bold=True)
     screen.put(
         2,
         1,
-        f"Points remaining: {stat_pts} stat, {skill_pts} skill",
+        f"Points remaining: {stat_pts} stat, {skill_pts} skill  "
+        "(Choose an attribute to permanently raise by +1)",
         "cyan",
     )
-    for idx, sd in enumerate(stats[:26]):
+
+    mode, list_w, dx, dy, dw, dh = _compute_panel_layout(screen.width, screen.height)
+    max_list_rows = max(1, (screen.height - 5) if mode == "side" else (dy - 4))
+    for idx, sd in enumerate(stats[:max_list_rows]):
         ch = chr(ord("a") + idx)
         sid = str(sd["id"])
         val = int(round(player.stats.get(sid, 0.0)))
         name = str(sd.get("name", sid))
         abbr = str(sd.get("abbr", sid.upper()))
-        screen.put(4, 3 + idx, f"{ch}) {abbr:<4} {name:<16} {val}", "white")
-    screen.put(0, screen.height - 1, "[a-z] raise stat  [ESC] decide later", "cyan")
+        marker = ">" if idx == sel else " "
+        line = f"{marker} {ch}) {abbr:<4} {name:<14} {val:>2} -> {val + 1}"
+        screen.put(
+            2,
+            3 + idx,
+            line[:list_w],
+            "yellow" if idx == sel else "white",
+            bold=(idx == sel),
+        )
+
+    if mode == "side":
+        for row in range(2, screen.height - 2):
+            screen.put(list_w + 1, row, "|", "grey", dim=True)
+
+    if stats:
+        chosen = stats[sel]
+        summary, bullets = describe_stat_benefit(chosen, rules_def, player, state.world_concept)
+        _draw_detail_panel(
+            screen,
+            f"{chosen.get('name', chosen['id'])} Benefits",
+            summary,
+            bullets,
+            x=dx,
+            y=dy,
+            width=dw,
+            height=dh,
+        )
+
+    hint = "[UP/DN] inspect  [ENTER/a-z] raise attribute  [ESC] decide later"
+    screen.put(0, screen.height - 1, hint[: screen.width], "cyan")
     screen.refresh()
-    return stats[:26]
+    return stats
 
 
 def render_levelup_skill_step(
@@ -54,11 +140,13 @@ def render_levelup_skill_step(
     state: GameState,
     rules_def: dict[str, Any],
     offset: int = 0,
+    selected: int = 0,
 ) -> list[dict[str, Any]]:
-    """Render dynamic skillset picker screen (trained skills first)."""
+    """Render dynamic skillset picker with live meaning & bonus inspector."""
     player = state.player()
     stat_pts, skill_pts = pending_points(player)
     rows = player_skill_rows(player, rules_def, state.world_concept)
+
     screen.clear()
     lvl = int(player.stats.get("level", 1))
     screen.put(2, 0, f"=== Level {lvl} — Train a Skill ===", "yellow", bold=True)
@@ -66,21 +154,57 @@ def render_levelup_skill_step(
         2,
         1,
         f"Points remaining: {stat_pts} stat, {skill_pts} skill  "
-        f"(world & character skills included)",
+        "(Each rank adds +1 to d20 skill checks & GM actions)",
         "cyan",
     )
-    page_size = max(1, min(26, screen.height - 6))
+
+    mode, list_w, dx, dy, dw, dh = _compute_panel_layout(screen.width, screen.height)
+    max_list_rows = max(1, min(26, (screen.height - 5) if mode == "side" else (dy - 4)))
     start = max(0, min(offset, max(0, len(rows) - 1)))
-    visible = rows[start : start + page_size]
+    visible = rows[start : start + max_list_rows]
+    sel = max(0, min(selected, max(0, len(visible) - 1)))
+
     for idx, sk in enumerate(visible):
         ch = chr(ord("a") + idx)
         rank = int(sk["rank"])
-        gov = str(sk["governing_stat"]).upper()
-        desc = f" — {sk['desc']}" if sk.get("desc") else ""
-        line = f"{ch}) {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] ({gov}){desc}"
-        color = "white" if rank > 0 else "grey"
-        screen.put(2, 3 + idx, line[: screen.width - 4], color, bold=(rank > 0))
-    hint = "[a-z] train skill  [UP/DOWN] scroll  [ESC] decide later"
+        gov = str(sk["governing_stat"]).lower()
+        gov_val = float(player.stats.get(gov, 10.0))
+        gov_mod = int((gov_val - 10.0) * 0.5)
+        cur_b = gov_mod + rank
+        nxt_b = gov_mod + min(MAX_SKILL_RANK, rank + 1)
+        marker = ">" if idx == sel else " "
+        src_tag = {"world": "W", "character": "C"}.get(str(sk.get("source", "ruleset")), "R")
+        line = (
+            f"{marker} {ch}) {sk['name']:<17} [{rank}/{MAX_SKILL_RANK}] "
+            f"({gov.upper()} {cur_b:+d}->{nxt_b:+d}) [{src_tag}]"
+        )
+        if idx == sel:
+            color, bold = "yellow", True
+        elif rank > 0:
+            color, bold = "white", True
+        else:
+            color, bold = "grey", False
+        screen.put(2, 3 + idx, line[:list_w], color, bold=bold)
+
+    if mode == "side":
+        for row in range(2, screen.height - 2):
+            screen.put(list_w + 1, row, "|", "grey", dim=True)
+
+    if visible:
+        chosen = visible[sel]
+        meaning, bullets = describe_skill_benefit(chosen, player, rules_def)
+        _draw_detail_panel(
+            screen,
+            f"{chosen['name']} — Meaning & Benefits",
+            meaning,
+            bullets,
+            x=dx,
+            y=dy,
+            width=dw,
+            height=dh,
+        )
+
+    hint = "[UP/DN] inspect  [ENTER/a-z] train skill  [ESC] decide later  (W=World C=Char R=Rules)"
     screen.put(0, screen.height - 1, hint[: screen.width], "cyan")
     screen.refresh()
     return visible
@@ -93,22 +217,32 @@ def run_levelup_picker(
 ) -> None:
     """Interactively spend pending stat and skill points; ``ESC`` defers remaining points."""
     player = state.player()
+    stat_sel = 0
     while True:
         stat_pts, _ = pending_points(player)
         if stat_pts <= 0:
             break
-        stats = render_levelup_stat_step(screen, state, rules_def)
+        stats = render_levelup_stat_step(screen, state, rules_def, selected=stat_sel)
         if not stats:
             break
+        stat_sel = max(0, min(stat_sel, len(stats) - 1))
         key = screen.get_key()
         if key == "ESC":
             return
-        if len(key) == 1 and "a" <= key <= "z":
+        if key in ("DOWN", "j"):
+            stat_sel = (stat_sel + 1) % len(stats)
+        elif key in ("UP", "k"):
+            stat_sel = (stat_sel - 1) % len(stats)
+        elif key in ("ENTER", " "):
+            spend_stat_point(state, str(stats[stat_sel]["id"]), rules_def)
+        elif len(key) == 1 and "a" <= key <= "z":
             idx = ord(key) - ord("a")
             if 0 <= idx < len(stats):
+                stat_sel = idx
                 spend_stat_point(state, str(stats[idx]["id"]), rules_def)
 
     offset = 0
+    sel_global = 0
     while True:
         _, skill_pts = pending_points(player)
         if skill_pts <= 0:
@@ -116,17 +250,37 @@ def run_levelup_picker(
         rows = player_skill_rows(player, rules_def, state.world_concept)
         if not rows:
             break
-        visible = render_levelup_skill_step(screen, state, rules_def, offset=offset)
+        sel_global = max(0, min(sel_global, len(rows) - 1))
+        mode, _, _, dy, _, _ = _compute_panel_layout(screen.width, screen.height)
+        page_size = max(1, min(26, (screen.height - 5) if mode == "side" else (dy - 4)))
+        if sel_global < offset:
+            offset = sel_global
+        elif sel_global >= offset + page_size:
+            offset = sel_global - page_size + 1
+
+        visible = render_levelup_skill_step(
+            screen,
+            state,
+            rules_def,
+            offset=offset,
+            selected=sel_global - offset,
+        )
         key = screen.get_key()
         if key == "ESC":
             return
-        if key in ("DOWN", ">", "PGDN") and offset + 1 < len(rows):
-            offset += 1
-        elif key in ("UP", "<", "PGUP") and offset > 0:
-            offset -= 1
+        if key in ("DOWN", "j", ">", "PGDN"):
+            step = page_size if key == "PGDN" else 1
+            sel_global = min(len(rows) - 1, sel_global + step)
+        elif key in ("UP", "k", "<", "PGUP"):
+            step = page_size if key == "PGUP" else 1
+            sel_global = max(0, sel_global - step)
+        elif key in ("ENTER", " "):
+            chosen_id = str(rows[sel_global]["id"])
+            spend_skill_point(state, chosen_id, rules_def)
         elif len(key) == 1 and "a" <= key <= "z":
             idx = ord(key) - ord("a")
             if 0 <= idx < len(visible):
+                sel_global = offset + idx
                 spend_skill_point(state, str(visible[idx]["id"]), rules_def)
 
 
@@ -176,14 +330,24 @@ def render_character_sheet(
     abilities = ", ".join(str(a) for a in player.state.get("abilities", ())) or "(none)"
     screen.put(2, 4, f"Abilities: {abilities}"[: screen.width - 4], "grey")
 
-    screen.put(2, 6, f"--- Skills ({len(rows)}) ---", "yellow", bold=True)
+    screen.put(
+        2,
+        6,
+        f"--- Skills ({len(rows)}) — rank adds +1 per rank to d20 checks & GM actions ---"[
+            : screen.width - 4
+        ],
+        "yellow",
+        bold=True,
+    )
     page_size = max(1, screen.height - 9)
     start = max(0, min(offset, max(0, len(rows) - 1)))
     for idx, sk in enumerate(rows[start : start + page_size]):
         rank = int(sk["rank"])
-        gov = str(sk["governing_stat"]).upper()
+        gov = str(sk["governing_stat"]).lower()
+        gov_mod = int((float(player.stats.get(gov, 10.0)) - 10.0) * 0.5)
+        bonus = gov_mod + rank
         desc = f" — {sk['desc']}" if sk.get("desc") else ""
-        line = f"  {sk['name']:<20} [{rank}/{MAX_SKILL_RANK}] ({gov}){desc}"
+        line = f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] ({gov.upper()} {bonus:+d}){desc}"
         screen.put(2, 7 + idx, line[: screen.width - 4], "white" if rank > 0 else "grey")
 
     if stat_pts > 0 or skill_pts > 0:
