@@ -23,6 +23,7 @@ python3 tools/dev.py setup   # create .venv and install editable package + dev t
 |---|---|
 | `--offline` | Play offline using **The Old Law** stock ruleset |
 | `--deck` | Use the Steam Deck controller-friendly keymap preset |
+| `--god-mode` | Start with God Mode enabled (omniscient map & GM chat editing) |
 | `--seed N` | Specify a deterministic world seed for a new run |
 | `--new` | Start a new run even if a save exists |
 | `--continue` | Continue the most recent saved run |
@@ -41,6 +42,8 @@ python3 tools/dev.py setup   # create .venv and install editable package + dev t
 | `z` / `a` | Class ability |
 | `>` / `<` | Descend / ascend stairs or enter/leave location |
 | `;` / `x` | Look mode |
+| `@` | Character & skills sheet (spend level-up stat/skill points) |
+| `/` | Docked Game Master AI chat & God Mode (`/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | `T` | Talk to adjacent NPC (memory-persistent dialogue) |
 | `P` | Pray at an altar (staged single-law patch via AST gate + `bwrap`) |
