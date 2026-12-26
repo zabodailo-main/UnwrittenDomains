@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "properties": {
+    "narration": {"type": "string"},
+    "ops": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": {"type": "string"},
+          "target": {"type": "integer"},
+          "amount": {"type": "number"},
+          "stat": {"type": "string"},
+          "delta": {"type": "number"},
+          "value": {},
+          "key": {"type": "string"},
+          "status": {"type": "string"},
+          "turns": {"type": "integer"},
+          "pos": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "template_id": {"type": "string"},
+          "item_id": {"type": "integer"},
+          "count": {"type": "integer"},
+          "god_id": {"type": "string"},
+          "text": {"type": "string"},
+          "importance": {"type": "string"},
+          "event_type": {"type": "string"},
+          "summary": {"type": "string"},
+          "weight": {"type": "number"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "stat_or_skill": {"type": "string"},
+          "difficulty": {"type": "integer"},
+          "on_success": {"type": "array", "items": {"type": "object"}},
+          "on_failure": {"type": "array", "items": {"type": "object"}},
+          "npc_id": {"type": "string"},
+          "faction_id": {"type": "string"},
+          "quest_id": {"type": "string"},
+          "objective_id": {"type": "string"},
+          "quest_status": {"type": "string"},
+          "thread_id": {"type": "string"},
+          "tension_delta": {"type": "number"},
+          "terrain": {"type": "string"},
+          "reason": {"type": "string"}
+        },
+        "required": ["op"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": ["narration", "ops"],
+  "additionalProperties": false
+}

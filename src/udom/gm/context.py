@@ -1,3 +1,139 @@
-"""Context packer for GM and dialogue calls."""
+"""Context packer for GM adjudication and NPC dialogue calls."""
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from udom.rules.client import RulesInterface
+from udom.story.state import StoryState
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
+
+def pack_gm_context(
+    state: GameState,
+    rules: RulesInterface,
+    *,
+    radius: int = 4,
+    story: StoryState | None = None,
+    chronicle_limit: int = 8,
+) -> dict[str, Any]:
+    """Pack a compact, grounded snapshot of the player's surroundings and story state."""
+    rdef = rules.define()
+    player = state.player()
+    level = state.current_level()
+    terrain_defs = {str(t["id"]): t for t in rdef.get("terrain", ())}
+
+    px, py = (player.pos[1], player.pos[2]) if player.pos is not None else (0, 0)
+    visible_tiles: list[dict[str, Any]] = []
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            tx, ty = px + dx, py + dy
+            if not level.in_bounds(tx, ty):
+                continue
+            idx = level.index(tx, ty)
+            if idx not in level.visible and (dx, dy) != (0, 0):
+                continue
+            tid = str(level.terrain[idx])
+            visible_tiles.append(
+                {
+                    "x": tx,
+                    "y": ty,
+                    "dx": dx,
+                    "dy": dy,
+                    "terrain": tid,
+                    "glyph": str(terrain_defs.get(tid, {}).get("glyph", "?")),
+                }
+            )
+
+    adjacent_entities: list[dict[str, Any]] = []
+    for ent in state.entities.all():
+        if ent.id == player.id or ent.pos is None or ent.pos[0] != level.id:
+            continue
+        dist = max(abs(ent.pos[1] - px), abs(ent.pos[2] - py))
+        if dist <= radius:
+            adjacent_entities.append(
+                {
+                    "id": ent.id,
+                    "kind": ent.kind,
+                    "name": ent.name,
+                    "template_id": ent.template_id,
+                    "faction": ent.faction,
+                    "tags": sorted(ent.tags),
+                    "x": ent.pos[1],
+                    "y": ent.pos[2],
+                    "distance": dist,
+                    "hp": ent.stats.get(str(rdef.get("life_stat", "hp"))),
+                }
+            )
+    adjacent_entities.sort(key=lambda e: (int(e["distance"]), int(e["id"])))
+
+    inventory: list[dict[str, Any]] = []
+    for iid in player.inventory:
+        item = state.entities.get(iid)
+        if item is None:
+            continue
+        inventory.append(
+            {
+                "id": item.id,
+                "name": item.name,
+                "template_id": item.template_id,
+                "tags": sorted(item.tags),
+            }
+        )
+
+    active_laws = [
+        {
+            "id": str(meta.get("id", "")),
+            "title": str(meta.get("title", "")),
+            "text": str(meta.get("text", "")),
+            "mechanics": str(meta.get("mechanics", "")),
+        }
+        for meta in rules.laws_metadata()
+    ]
+
+    threads = story.active_threads() if story is not None else list(state.story_threads)
+    compact_threads = [
+        {
+            "id": str(t.get("id", "")),
+            "title": str(t.get("title", "")),
+            "status": str(t.get("status", "active")),
+            "tension": float(t.get("tension", 0.0)),
+        }
+        for t in threads[:6]
+    ]
+
+    recent_chronicle = [
+        {
+            "turn": int(ev.get("turn", 0)),
+            "type": str(ev.get("type", "")),
+            "summary": str(ev.get("summary", "")),
+        }
+        for ev in state.chronicle[-chronicle_limit:]
+    ]
+
+    return {
+        "world_name": state.world_name,
+        "rules_version": state.rules_version,
+        "turn": state.turn,
+        "level_id": level.id,
+        "danger": int(getattr(level, "danger", 1)),
+        "player": {
+            "id": player.id,
+            "name": player.name,
+            "race": state.player_race,
+            "class": state.player_class,
+            "pos": [px, py],
+            "stats": {k: float(v) for k, v in player.stats.items()},
+            "statuses": sorted(player.statuses.keys()),
+        },
+        "visible_tiles": visible_tiles,
+        "adjacent_entities": adjacent_entities,
+        "inventory": inventory,
+        "active_laws": active_laws,
+        "active_threads": compact_threads,
+        "recent_chronicle": recent_chronicle,
+        "piety": {k: int(v) for k, v in sorted(state.piety.items())},
+        "known_terrain_ids": sorted(terrain_defs.keys()),
+    }

@@ -13,12 +13,21 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M4 Genesis | ✅ | `m4-done` | CliBackend, budget meter, wizard, schemas, pipeline, backstory, Codex `K` (see `D-26` live timeout note) |
 | M5 AI maps and content | ✅ | `m5-done` | Schemas, map parser/repair, entity tuner, FrontierQueue, mists, flavor blending (self-reviewed per D-25) |
 | M6 Story engine | ✅ | `m6-done` | Chronicle v1, StoryState, summarizer, Director, quests, 5-phase arc (self-reviewed per D-25) |
-| M7 GM adjudication | ⬜ | | |
+| M7 GM adjudication | ✅ | `m7-done` | Context packer, closed GM ops w/ engine checks, NPC dialogue memory, `&`/`T` bindings (self-reviewed per D-25) |
 | M8 Gods and prayer | ⬜ | | |
 | M9 Legacy | ⬜ | | |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M4
+## Current milestone: M7
+
+| Task | Status | Notes |
+|---|---|---|
+| M7.1 GM context packer | ✅ | `pack_gm_context` packs visible tiles, entities, inventory, active laws, threads, chronicle |
+| M7.2 outcome adjudicator | ✅ | `gm_outcome.{schema.json,md}`, max 10 ops, danger bounds, engine-rolled `check` |
+| M7.3 NPC dialogue | ✅ | `dialogue_turn.{schema.json,md}`, `StoryState.npcs` memory, disposition, topics, offline fallback |
+| M7.4 rate limits & UI bindings | ✅ | `GMRateLimiter`, `gm` budget guard, keyword fallback, `&`/`T` in `keymap.py` & `GameEngine` |
+
+## Completed milestone: M4
 
 | Task | Status | Notes |
 |---|---|---|
