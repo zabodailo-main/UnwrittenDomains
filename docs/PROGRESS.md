@@ -10,7 +10,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
 | M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
 | M3 Balance simulator | ✅ | `m3-done` | 1,000 duels in 9.49 s in `bwrap`; 5 bots, tuner, validator, cache (self-reviewed per D-25) |
-| M4 Genesis | ⬜ | | |
+| M4 Genesis | 🟨 | | Started 2026-12-26 |
 | M5 AI maps and content | ⬜ | | |
 | M6 Story engine | ⬜ | | |
 | M7 GM adjudication | ⬜ | | |
@@ -18,7 +18,19 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M9 Legacy | ⬜ | | |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M3
+## Current milestone: M4
+
+| Task | Status | Notes |
+|---|---|---|
+| M4.1 CliBackend + cache | ✅ | Locked-down `agy` flags, deny settings, retries, fallback model switch, `CachedAIProvider` |
+| M4.2 budget manager + meter | ⬜ | |
+| M4.3 Genesis wizard UI | ⬜ | |
+| M4.4 Genesis schemas + prompts | ⬜ | |
+| M4.5 pipeline + repair + trial | ⬜ | |
+| M4.6 char creation + backstory | ⬜ | |
+| M4.7 Codex UI + CLI Genesis | ⬜ | |
+
+## Completed milestone: M3
 
 | Task | Status | Notes |
 |---|---|---|

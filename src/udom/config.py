@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+from typing import Any
 
 APP_NAME = "udom"
 MIN_TERM_WIDTH = 80
@@ -13,6 +15,50 @@ OVERWORLD_CHUNK_HEIGHT = 32
 DUNGEON_WIDTH = 80
 DUNGEON_HEIGHT = 21
 DEFAULT_FOV_RADIUS = 8
+DEFAULT_MISTS_TIMEOUT_S = 20.0
+
+ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
+    "genesis": {
+        "model": "gemini-4-neon-high",
+        "fallback_model": "gemini-4-carbon-high",
+        "cap": 12,
+    },
+    "law_patch": {
+        "model": "gemini-4-neon-medium",
+        "fallback_model": "gemini-4-carbon-medium",
+        "cap": 40,
+    },
+    "arc": {
+        "model": "gemini-4-neon-medium",
+        "fallback_model": "gemini-helium-high",
+        "cap": 60,
+    },
+    "map": {
+        "model": "gemini-helium-medium",
+        "fallback_model": "gemini-4-hydrogen-medium",
+        "cap": 400,
+    },
+    "content": {
+        "model": "gemini-helium-low",
+        "fallback_model": "gemini-4-hydrogen-low",
+        "cap": 400,
+    },
+    "summarize": {
+        "model": "gemini-4-hydrogen-low",
+        "fallback_model": None,
+        "cap": 300,
+    },
+    "gm": {
+        "model": "gemini-helium-low",
+        "fallback_model": "gemini-4-hydrogen-low",
+        "cap": 600,
+    },
+    "flavor": {
+        "model": "gemini-4-hydrogen-low",
+        "fallback_model": None,
+        "cap": 600,
+    },
+}
 
 
 def data_dir() -> Path:
@@ -44,3 +90,31 @@ def config_dir() -> Path:
 def keymap_path() -> Path:
     """Return the user keymap override JSON path."""
     return config_dir() / "keymap.json"
+
+
+def settings_path() -> Path:
+    """Return the user settings JSON path."""
+    return config_dir() / "settings.json"
+
+
+def load_settings(path: Path | None = None) -> dict[str, Any]:
+    """Load settings JSON merged lightly over ``ROLE_DEFAULTS``."""
+    target = settings_path() if path is None else Path(path)
+    out: dict[str, Any] = {
+        "roles": {k: dict(v) for k, v in ROLE_DEFAULTS.items()},
+        "mists_timeout_s": DEFAULT_MISTS_TIMEOUT_S,
+    }
+    if target.is_file():
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return out
+        if isinstance(raw, dict):
+            if "mists_timeout_s" in raw:
+                out["mists_timeout_s"] = float(raw["mists_timeout_s"])
+            user_roles = raw.get("roles")
+            if isinstance(user_roles, dict):
+                for rname, rcfg in user_roles.items():
+                    if rname in out["roles"] and isinstance(rcfg, dict):
+                        out["roles"][rname].update(rcfg)
+    return out
