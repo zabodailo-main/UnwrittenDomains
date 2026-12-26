@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
-from udom.engine.game import GameState
 from udom.engine.level import Level
 from udom.engine.ops import apply_ops
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
 
 
 @dataclass(frozen=True)

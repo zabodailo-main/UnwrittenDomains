@@ -1,3 +1,150 @@
-"""Curses implementation of the Screen protocol."""
+"""Curses implementation of the Screen protocol (8/16-color friendly)."""
 
 from __future__ import annotations
+
+import curses
+from typing import Any
+
+from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
+
+_COLOR_MAP = {
+    "black": curses.COLOR_BLACK,
+    "red": curses.COLOR_RED,
+    "green": curses.COLOR_GREEN,
+    "yellow": curses.COLOR_YELLOW,
+    "brown": curses.COLOR_YELLOW,
+    "blue": curses.COLOR_BLUE,
+    "magenta": curses.COLOR_MAGENTA,
+    "cyan": curses.COLOR_CYAN,
+    "white": curses.COLOR_WHITE,
+    "grey": curses.COLOR_WHITE,
+}
+
+_SPECIAL_KEYS = {
+    curses.KEY_UP: "UP",
+    curses.KEY_DOWN: "DOWN",
+    curses.KEY_LEFT: "LEFT",
+    curses.KEY_RIGHT: "RIGHT",
+    curses.KEY_ENTER: "ENTER",
+    curses.KEY_BACKSPACE: "BACKSPACE",
+    curses.KEY_DC: "DELETE",
+    curses.KEY_PPAGE: "PGUP",
+    curses.KEY_NPAGE: "PGDN",
+    curses.KEY_HOME: "HOME",
+    curses.KEY_END: "END",
+}
+
+
+class CursesScreen:
+    """Wraps a ``curses`` window to satisfy the ``Screen`` protocol."""
+
+    def __init__(self, stdscr: Any) -> None:
+        self._stdscr = stdscr
+        self._pairs: dict[str, int] = {}
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass
+        stdscr.keypad(True)
+        if curses.has_colors():
+            curses.start_color()
+            try:
+                curses.use_default_colors()
+                bg = -1
+            except curses.error:
+                bg = curses.COLOR_BLACK
+            next_pair = 1
+            for name, fg in _COLOR_MAP.items():
+                if name == "black":
+                    continue
+                if next_pair < curses.COLOR_PAIRS:
+                    try:
+                        curses.init_pair(next_pair, fg, bg)
+                        self._pairs[name] = next_pair
+                        next_pair += 1
+                    except curses.error:
+                        break
+
+    @property
+    def width(self) -> int:
+        _, w = self._stdscr.getmaxyx()
+        return max(1, int(w))
+
+    @property
+    def height(self) -> int:
+        h, _ = self._stdscr.getmaxyx()
+        return max(1, int(h))
+
+    def is_too_small(self) -> bool:
+        return self.width < MIN_TERM_WIDTH or self.height < MIN_TERM_HEIGHT
+
+    def clear(self) -> None:
+        self._stdscr.erase()
+
+    def _attr(self, color: str, bold: bool, dim: bool) -> int:
+        pair_id = self._pairs.get(color, 0)
+        attr = curses.color_pair(pair_id) if pair_id else 0
+        if color == "grey" and not dim:
+            attr |= curses.A_DIM
+        if bold:
+            attr |= curses.A_BOLD
+        if dim:
+            attr |= curses.A_DIM
+        return attr
+
+    def put(
+        self,
+        x: int,
+        y: int,
+        text: str,
+        color: str = "white",
+        *,
+        bold: bool = False,
+        dim: bool = False,
+    ) -> None:
+        max_h, max_w = self._stdscr.getmaxyx()
+        if not (0 <= y < max_h) or x >= max_w:
+            return
+        if x < 0:
+            text = text[-x:]
+            x = 0
+        clipped = text[: max(0, max_w - x)]
+        if not clipped:
+            return
+        attr = self._attr(color, bold, dim)
+        try:
+            self._stdscr.addstr(y, x, clipped, attr)
+        except curses.error:
+            # Curses raises error when writing the bottom-right corner cell.
+            if y == max_h - 1 and x + len(clipped) >= max_w and len(clipped) > 1:
+                try:
+                    self._stdscr.addstr(y, x, clipped[:-1], attr)
+                except curses.error:
+                    pass
+
+    def refresh(self) -> None:
+        if self.is_too_small():
+            self._stdscr.erase()
+            msg = (
+                f"Terminal too small ({self.width}x{self.height}). "
+                f"Need at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT}."
+            )
+            self.put(0, 0, msg, "yellow", bold=True)
+        self._stdscr.refresh()
+
+    def get_key(self) -> str:
+        while True:
+            ch = self._stdscr.getch()
+            if ch == curses.KEY_RESIZE:
+                self.refresh()
+                continue
+            if ch in _SPECIAL_KEYS:
+                return _SPECIAL_KEYS[ch]
+            if ch == 27:
+                return "ESC"
+            if ch in (10, 13):
+                return "ENTER"
+            if ch in (8, 127):
+                return "BACKSPACE"
+            if 0 <= ch <= 0x10FFFF:
+                return chr(ch)

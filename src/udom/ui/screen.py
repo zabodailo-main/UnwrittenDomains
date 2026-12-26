@@ -1,3 +1,107 @@
-"""Screen protocol and in-memory BufferScreen for tests."""
+"""Screen protocol and in-memory BufferScreen for headless UI tests."""
 
 from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass
+class Cell:
+    ch: str = " "
+    color: str = "white"
+    bold: bool = False
+    dim: bool = False
+
+
+class Screen(Protocol):
+    """Minimal terminal abstraction implemented by ``CursesScreen`` and ``BufferScreen``."""
+
+    @property
+    def width(self) -> int: ...
+    @property
+    def height(self) -> int: ...
+    def clear(self) -> None: ...
+    def put(
+        self,
+        x: int,
+        y: int,
+        text: str,
+        color: str = "white",
+        *,
+        bold: bool = False,
+        dim: bool = False,
+    ) -> None: ...
+    def refresh(self) -> None: ...
+    def get_key(self) -> str: ...
+
+
+class BufferScreen:
+    """In-memory text screen with scripted key queue for snapshot and flow tests."""
+
+    def __init__(self, width: int = 80, height: int = 25, keys: list[str] | None = None) -> None:
+        self._width = width
+        self._height = height
+        self._cells: list[list[Cell]] = [[Cell() for _ in range(width)] for _ in range(height)]
+        self._keys: deque[str] = deque(keys or ())
+        self.refresh_count = 0
+
+    @property
+    def width(self) -> int:
+        return self._width
+
+    @property
+    def height(self) -> int:
+        return self._height
+
+    def push_keys(self, *keys: str) -> None:
+        self._keys.extend(keys)
+
+    def clear(self) -> None:
+        for row in self._cells:
+            for cell in row:
+                cell.ch = " "
+                cell.color = "white"
+                cell.bold = False
+                cell.dim = False
+
+    def put(
+        self,
+        x: int,
+        y: int,
+        text: str,
+        color: str = "white",
+        *,
+        bold: bool = False,
+        dim: bool = False,
+    ) -> None:
+        if not (0 <= y < self._height):
+            return
+        for offset, ch in enumerate(text):
+            tx = x + offset
+            if tx < 0:
+                continue
+            if tx >= self._width:
+                break
+            cell = self._cells[y][tx]
+            cell.ch = ch
+            cell.color = color
+            cell.bold = bold
+            cell.dim = dim
+
+    def refresh(self) -> None:
+        self.refresh_count += 1
+
+    def get_key(self) -> str:
+        if not self._keys:
+            raise EOFError("BufferScreen key queue exhausted")
+        return self._keys.popleft()
+
+    def row_text(self, y: int) -> str:
+        """Return text content of row ``y``."""
+        return "".join(cell.ch for cell in self._cells[y])
+
+    def render_text(self) -> str:
+        """Return full screen contents joined by newlines."""
+        return "\n".join(self.row_text(y) for y in range(self._height))

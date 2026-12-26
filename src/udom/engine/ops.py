@@ -6,11 +6,13 @@ import json
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
-from udom.engine.game import GameState
 from udom.engine.level import Level
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
 
 VALID_OPS: frozenset[str] = frozenset(
     {

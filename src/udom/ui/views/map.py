@@ -1,3 +1,95 @@
 """Scrolling map viewport view."""
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from udom.engine.level import Level
+from udom.ui.screen import Screen
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
+
+def render_map(
+    screen: Screen,
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    top: int = 1,
+    view_height: int | None = None,
+    cursor: tuple[int, int] | None = None,
+) -> tuple[int, int]:
+    """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``."""
+    height = view_height if view_height is not None else max(1, screen.height - 4)
+    width = screen.width
+    level: Level = state.levels[state.current_level_id]
+    player = state.entities.get(state.player_id)
+    focus = (
+        cursor
+        if cursor is not None
+        else ((player.pos[1], player.pos[2]) if player and player.pos else (0, 0))
+    )
+    cam_x = max(0, min(max(0, level.width - width), focus[0] - width // 2))
+    cam_y = max(0, min(max(0, level.height - height), focus[1] - height // 2))
+
+    tdefs = {t["id"]: t for t in rules_def.get("terrain", ())}
+    for sy in range(height):
+        wy = cam_y + sy
+        if wy >= level.height:
+            break
+        for sx in range(width):
+            wx = cam_x + sx
+            if wx >= level.width:
+                break
+            vis = (wx, wy) in level.visible
+            mem = level.is_remembered(wx, wy)
+            if not vis and not mem:
+                continue
+            tid = level.tile_at(wx, wy)
+            td = tdefs.get(tid, {"glyph": "?", "color": "white"})
+            screen.put(
+                sx,
+                top + sy,
+                str(td.get("glyph", "?")),
+                str(td.get("color", "white")),
+                dim=not vis,
+            )
+
+    # Draw ground items (visible only).
+    for item in state.entities.items_on(level.id):
+        if item.pos is None:
+            continue
+        _, wx, wy = item.pos
+        if (
+            (wx, wy) in level.visible
+            and cam_x <= wx < cam_x + width
+            and cam_y <= wy < cam_y + height
+        ):
+            screen.put(wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
+
+    # Draw actors (visible only; player always visible).
+    for actor in state.entities.actors_on(level.id):
+        if actor.pos is None:
+            continue
+        _, wx, wy = actor.pos
+        is_player = actor.id == state.player_id
+        if (
+            (is_player or (wx, wy) in level.visible)
+            and cam_x <= wx < cam_x + width
+            and cam_y <= wy < cam_y + height
+        ):
+            screen.put(
+                wx - cam_x,
+                top + (wy - cam_y),
+                actor.glyph,
+                actor.color,
+                bold=is_player,
+            )
+
+    if cursor is not None:
+        cx, cy = cursor
+        if cam_x <= cx < cam_x + width and cam_y <= cy < cam_y + height:
+            screen.put(cx - cam_x, top + (cy - cam_y), "X", "yellow", bold=True)
+
+    return cam_x, cam_y

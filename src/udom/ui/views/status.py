@@ -1,3 +1,52 @@
-"""Ruleset-driven status line view."""
+"""Status line view rendered dynamically from ruleset ``define()['stats']``."""
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from udom.engine.level import Level
+from udom.ui.screen import Screen
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
+
+def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[str, str]:
+    """Return the 2-line status HUD built directly from ruleset stat definitions."""
+    player = state.entities.get(state.player_id)
+    level: Level | None = state.levels.get(state.current_level_id)
+    if player is None:
+        return "No character.", ""
+
+    parts: list[str] = []
+    for sd in rules_def.get("stats", ()):
+        display = sd.get("display", "value")
+        if display == "hidden":
+            continue
+        sid = sd["id"]
+        abbr = sd.get("abbr", sid[:2].title())
+        val = int(round(player.stats.get(sid, 0.0)))
+        if display == "current_max":
+            max_id = sd.get("max_stat", f"{sid}_max")
+            max_v = int(round(player.stats.get(max_id, val)))
+            parts.append(f"{abbr}:{val}/{max_v}")
+        else:
+            parts.append(f"{abbr}:{val}")
+
+    stat_line = " ".join(parts)
+    place = level.name if level is not None else "?"
+    danger = f" D:{level.danger}" if level is not None and level.danger > 0 else ""
+    statuses = ",".join(sorted(player.statuses.keys()))
+    status_tag = f" [{statuses}]" if statuses else ""
+    meta_line = f"{place}{danger}  T:{state.turn}  [{state.world_name}]{status_tag}"
+    return stat_line, meta_line
+
+
+def render_status(screen: Screen, state: GameState, rules_def: dict[str, Any]) -> None:
+    """Render the 2 status rows and bottom key hint row."""
+    stat_line, meta_line = format_status_lines(state, rules_def)
+    y0 = max(0, screen.height - 3)
+    screen.put(0, y0, stat_line[: screen.width], "white", bold=True)
+    screen.put(0, y0 + 1, meta_line[: screen.width], "cyan")
+    hint = "[hjkl/arrows] move  [i] inv  [z] ability  [;/x] look  [C] chronicle  [?] help  [S] save"
+    screen.put(0, y0 + 2, hint[: screen.width], "grey", dim=True)

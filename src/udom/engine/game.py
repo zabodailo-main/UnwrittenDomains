@@ -1,12 +1,48 @@
-"""Main game loop, GameState container, event bus, and background-result draining."""
+"""Main game loop, GameState container, character creation, and UI turn driver."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
 
+from udom.config import DEFAULT_FOV_RADIUS, OVERWORLD_CHUNK_HEIGHT, OVERWORLD_CHUNK_WIDTH
+from udom.engine.actions import (
+    ascend_or_leave,
+    descend_or_enter,
+    drop,
+    equip,
+    move_or_bump,
+    pickup,
+    terrain_map,
+    throw_or_shoot,
+    tick_actor_turn,
+    unequip,
+    use_ability,
+    use_item,
+    wait,
+)
 from udom.engine.entities import EntityStore
-from udom.engine.rng import RngManager
+from udom.engine.fov import compute_fov
+from udom.engine.level import (
+    Overworld,
+    ensure_overworld_chunk,
+    handle_overworld_edge,
+    provide_location_level,
+)
+from udom.engine.monster_ai import run_monster_turn
+from udom.engine.rng import RngManager, derive_seed
+from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
+from udom.rules.api import Rng as ApiRng
+from udom.rules.client import RulesInterface, snapshot_entity
+from udom.ui.keymap import MOVE_DELTAS, Keymap
+from udom.ui.screen import Screen
+from udom.ui.views.chronicle import render_chronicle
+from udom.ui.views.death import render_death
+from udom.ui.views.inventory import render_inventory
+from udom.ui.views.log import render_message_bar
+from udom.ui.views.look import render_look
+from udom.ui.views.map import render_map
+from udom.ui.views.status import render_status
 
 
 @dataclass
@@ -73,3 +109,428 @@ class GameState:
     def current_level(self) -> Any:
         """Return the active level."""
         return self.levels[self.current_level_id]
+
+
+def new_game(
+    rules: RulesInterface,
+    *,
+    seed: int = 1,
+    race_id: str = "human",
+    class_id: str = "fighter",
+    player_name: str = "Wanderer",
+    run_id: str | None = None,
+) -> GameState:
+    """Create a fresh run starting on overworld chunk ``(0, 0)``."""
+    rdef = rules.define()
+    rid = run_id or f"run_{seed}"
+    rng_mgr = RngManager(seed)
+    store = EntityStore()
+    ch = rules.create_character(race_id, class_id, ApiRng(derive_seed(seed, "char")))
+    state = GameState(
+        run_id=rid,
+        seed=seed,
+        entities=store,
+        overworld=Overworld(chunk_size=(OVERWORLD_CHUNK_WIDTH, OVERWORLD_CHUNK_HEIGHT)),
+        rng=rng_mgr,
+        player_race=race_id,
+        player_class=class_id,
+        world_name="The Old Law",
+    )
+    chunk = ensure_overworld_chunk(state, 0, 0, rdef)
+    state.current_level_id = chunk.id
+    start_x, start_y = chunk.width // 2, chunk.height // 2
+    hero = store.create(
+        "actor",
+        player_name,
+        "@",
+        "white",
+        pos=(chunk.id, start_x, start_y),
+        tags={"player"},
+        stats={k: float(v) for k, v in ch["stats"].items()},
+        state={**ch.get("state", {}), "abilities": list(ch.get("abilities", ()))},
+        faction="player",
+    )
+    state.player_id = hero.id
+    items_by_id = {t["id"]: t for t in rdef.get("item_templates", ())}
+    for tid in ch.get("inventory", ()):
+        tpl = items_by_id.get(tid)
+        if tpl is None:
+            continue
+        item = store.create(
+            "item",
+            str(tpl["name"]),
+            str(tpl.get("glyph", "?")),
+            str(tpl.get("color", "white")),
+            pos=None,
+            template_id=tid,
+            tags=set(tpl.get("tags", ())),
+            stats={k: float(v) for k, v in tpl.get("stats", {}).items()},
+            state=dict(tpl.get("state", {})),
+        )
+        hero.inventory.append(item.id)
+        slot = tpl.get("slot")
+        if slot and slot not in hero.equipment:
+            hero.equipment[str(slot)] = item.id
+
+    update_fov(state, rdef)
+    state.add_message(
+        f"Welcome to Unwritten Domains, {player_name}. A town lies west, a dungeon east."
+    )
+    state.chronicle.append(
+        {
+            "turn": 0,
+            "type": "discover",
+            "actors": [f"e:{hero.id}"],
+            "place": chunk.id,
+            "summary": f"{player_name} ({race_id} {class_id}) stepped into the unwritten world.",
+            "weight": 0.6,
+            "tags": ["start"],
+        }
+    )
+    return state
+
+
+def update_fov(
+    state: GameState, rules_def: dict[str, Any], radius: int = DEFAULT_FOV_RADIUS
+) -> None:
+    """Recompute player FOV and update level memory."""
+    player = state.entities.get(state.player_id)
+    if player is None or player.pos is None:
+        return
+    level = state.levels[player.pos[0]]
+    vis = compute_fov(level, (player.pos[1], player.pos[2]), radius, terrain_map(rules_def))
+    level.mark_visible(vis)
+
+
+def render_help(screen: Screen) -> None:
+    """Display keyboard controls overlay."""
+    lines = [
+        "=== Unwritten Domains — Help ===",
+        "",
+        "  hjkl / arrows / numpad : move / bump-attack / open door",
+        "  y u b n / 7 9 1 3      : diagonal movement",
+        "  . / 5                  : wait one turn",
+        "  , / g                  : pick up item",
+        "  d                      : drop item",
+        "  i                      : view inventory",
+        "  e                      : equip / unequip item",
+        "  q                      : quaff / read / eat consumable",
+        "  t                      : throw / shoot item",
+        "  z / a                  : use class ability",
+        "  >                      : descend stairs / enter town or dungeon",
+        "  <                      : ascend stairs / leave location",
+        "  ; / x                  : look mode",
+        "  C                      : view Chronicle",
+        "  S                      : save and quit",
+        "  Q                      : quit without saving",
+        "  ?                      : this help screen",
+    ]
+    screen.clear()
+    for i, line in enumerate(lines[: screen.height - 2]):
+        color = "yellow" if i == 0 else "white"
+        screen.put(2, i, line[: screen.width - 4], color, bold=(i == 0))
+    screen.put(2, screen.height - 1, "Press any key to return.", "cyan")
+    screen.refresh()
+
+
+def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[str, str, str]:
+    """Simple keyboard-driven race/class/name selection."""
+    races = list(rules_def.get("races", ()))
+    classes = list(rules_def.get("classes", ()))
+
+    def _pick(title: str, options: list[dict[str, Any]]) -> str:
+        screen.clear()
+        screen.put(2, 1, f"=== {title} ===", "yellow", bold=True)
+        for idx, opt in enumerate(options):
+            ch = chr(ord("a") + idx)
+            desc = str(opt.get("desc", ""))
+            screen.put(4, 3 + idx, f"{ch}) {opt['name']} — {desc}", "white")
+        screen.put(2, screen.height - 2, "Choose a letter (ENTER for first):", "cyan")
+        screen.refresh()
+        while True:
+            key = screen.get_key()
+            if key in ("ENTER", " "):
+                return str(options[0]["id"])
+            if len(key) == 1 and "a" <= key <= "z":
+                idx = ord(key) - ord("a")
+                if 0 <= idx < len(options):
+                    return str(options[idx]["id"])
+
+    race_id = _pick("Choose your Race", races)
+    class_id = _pick("Choose your Class", classes)
+    name = "Wanderer"
+    return race_id, class_id, name
+
+
+class GameEngine:
+    """Synchronous turn-based game loop driving any ``Screen`` implementation."""
+
+    def __init__(
+        self,
+        state: GameState,
+        rules: RulesInterface,
+        screen: Screen,
+        keymap: Keymap | None = None,
+        *,
+        on_save: Any = None,
+        on_death: Any = None,
+    ) -> None:
+        self.state = state
+        self.rules = rules
+        self.screen = screen
+        self.keymap = keymap or Keymap.load()
+        self.on_save = on_save
+        self.on_death = on_death
+        self.running = True
+        self.saved = False
+
+    def render(self) -> None:
+        """Render one frame, handling ``--more--`` message paging."""
+        rdef = self.rules.define()
+        update_fov(self.state, rdef)
+        while True:
+            self.screen.clear()
+            has_more = render_message_bar(self.screen, self.state)
+            render_map(self.screen, self.state, rdef)
+            render_status(self.screen, self.state, rdef)
+            self.screen.refresh()
+            if not has_more:
+                break
+            self.screen.get_key()
+
+    def _pick_inventory_item(self, title: str, prompt: str) -> int | None:
+        ids = render_inventory(self.screen, self.state, title=title, prompt=prompt)
+        if not ids:
+            self.screen.get_key()
+            return None
+        key = self.screen.get_key()
+        if key in ("ESC", "ENTER", " "):
+            return None
+        if len(key) == 1 and "a" <= key <= "z":
+            idx = ord(key) - ord("a")
+            if 0 <= idx < len(ids):
+                return ids[idx]
+        return None
+
+    def _pick_target(self, prompt: str) -> tuple[int, int] | None:
+        rdef = self.rules.define()
+        player = self.state.player()
+        if player.pos is None:
+            return None
+        cx, cy = player.pos[1], player.pos[2]
+        level = self.state.current_level()
+        while True:
+            self.screen.clear()
+            self.screen.put(0, 0, prompt[: self.screen.width], "yellow", bold=True)
+            render_map(self.screen, self.state, rdef, cursor=(cx, cy))
+            render_status(self.screen, self.state, rdef)
+            self.screen.refresh()
+            key = self.screen.get_key()
+            if key == "ESC":
+                return None
+            if key in ("ENTER", " ", "f"):
+                return cx, cy
+            act = self.keymap.resolve(key)
+            if act in MOVE_DELTAS:
+                dx, dy = MOVE_DELTAS[act]
+                nx, ny = cx + dx, cy + dy
+                if level.in_bounds(nx, ny):
+                    cx, cy = nx, ny
+
+    def _run_look(self) -> None:
+        rdef = self.rules.define()
+        player = self.state.player()
+        if player.pos is None:
+            return
+        cx, cy = player.pos[1], player.pos[2]
+        level = self.state.current_level()
+        while True:
+            render_look(self.screen, self.state, rdef, (cx, cy))
+            key = self.screen.get_key()
+            if key in ("ESC", "ENTER", "q", ";", "x"):
+                return
+            act = self.keymap.resolve(key)
+            if act in MOVE_DELTAS:
+                dx, dy = MOVE_DELTAS[act]
+                nx, ny = cx + dx, cy + dy
+                if level.in_bounds(nx, ny):
+                    cx, cy = nx, ny
+
+    def _run_chronicle(self) -> None:
+        offset = 0
+        while True:
+            render_chronicle(self.screen, self.state, offset)
+            key = self.screen.get_key()
+            if key in ("ESC", "ENTER", "q", "C"):
+                return
+            if key in ("j", "DOWN") and offset + 1 < len(self.state.chronicle):
+                offset += 1
+            elif key in ("k", "UP") and offset > 0:
+                offset -= 1
+
+    def _run_ability_menu(self) -> int:
+        player = self.state.player()
+        rdef = self.rules.define()
+        ab_map = {a["id"]: a for a in rdef.get("abilities", ())}
+        ab_ids = list(player.state.get("abilities", ()))
+        if not ab_ids:
+            self.state.add_message("You know no abilities.")
+            return 0
+        self.screen.clear()
+        self.screen.put(0, 0, "=== Abilities ===", "yellow", bold=True)
+        for idx, aid in enumerate(ab_ids):
+            ab = ab_map.get(aid, {"name": aid, "cost": {"stat": "pp", "amount": 0}})
+            cost = ab.get("cost", {})
+            c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
+            self.screen.put(2, 2 + idx, f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})", "white")
+        self.screen.put(0, self.screen.height - 1, "[letter] cast  [ESC] cancel", "cyan")
+        self.screen.refresh()
+        key = self.screen.get_key()
+        if len(key) == 1 and "a" <= key <= "z":
+            idx = ord(key) - ord("a")
+            if 0 <= idx < len(ab_ids):
+                aid = ab_ids[idx]
+                ab = ab_map.get(aid, {})
+                targeting = ab.get("targeting", "self")
+                target_pos = (
+                    None
+                    if targeting == "self"
+                    else self._pick_target("Aim ability [move, ENTER cast, ESC cancel]")
+                )
+                if targeting != "self" and target_pos is None:
+                    return 0
+                res = use_ability(self.state, player.id, aid, target_pos, self.rules)
+                return res.cost if res.ok else 0
+        return 0
+
+    def handle_player_key(self, key: str) -> int:
+        """Process one keystroke from the player. Returns energy cost (0 = free action)."""
+        action = self.keymap.resolve(key)
+        if action is None:
+            return 0
+        player = self.state.player()
+        rdef = self.rules.define()
+
+        if action in MOVE_DELTAS:
+            dx, dy = MOVE_DELTAS[action]
+            res = move_or_bump(
+                self.state,
+                player.id,
+                dx,
+                dy,
+                self.rules,
+                edge_transition=handle_overworld_edge,
+            )
+            return res.cost if res.ok else 0
+        if action == "wait":
+            return wait(self.state, player.id, self.rules).cost
+        if action == "pickup":
+            res = pickup(self.state, player.id)
+            return res.cost if res.ok else 0
+        if action == "inventory":
+            render_inventory(self.screen, self.state, prompt="[any key] close")
+            self.screen.get_key()
+            return 0
+        if action == "drop":
+            iid = self._pick_inventory_item("Drop Item", "[letter] drop  [ESC] cancel")
+            return drop(self.state, player.id, iid).cost if iid is not None else 0
+        if action == "equip":
+            iid = self._pick_inventory_item("Equip / Unequip", "[letter] toggle  [ESC] cancel")
+            if iid is None:
+                return 0
+            for slot, eq_id in list(player.equipment.items()):
+                if eq_id == iid:
+                    return unequip(self.state, player.id, slot).cost
+            return equip(self.state, player.id, iid, rdef).cost
+        if action == "use":
+            iid = self._pick_inventory_item("Use Item", "[letter] use  [ESC] cancel")
+            if iid is None:
+                return 0
+            res = use_item(self.state, player.id, iid, self.rules)
+            return res.cost if res.ok else 0
+        if action == "throw":
+            iid = self._pick_inventory_item("Throw / Shoot", "[letter] choose  [ESC] cancel")
+            if iid is None:
+                return 0
+            tpos = self._pick_target("Target tile [move, ENTER throw, ESC cancel]")
+            if tpos is None:
+                return 0
+            res = throw_or_shoot(self.state, player.id, iid, tpos, self.rules)
+            return res.cost if res.ok else 0
+        if action == "ability":
+            return self._run_ability_menu()
+        if action == "descend":
+            res = descend_or_enter(
+                self.state, player.id, self.rules, level_provider=provide_location_level
+            )
+            return res.cost if res.ok else 0
+        if action == "ascend":
+            res = ascend_or_leave(self.state, player.id, self.rules)
+            return res.cost if res.ok else 0
+        if action == "look":
+            self._run_look()
+            return 0
+        if action == "chronicle":
+            self._run_chronicle()
+            return 0
+        if action == "help":
+            render_help(self.screen)
+            self.screen.get_key()
+            return 0
+        if action == "save_quit":
+            if self.on_save is not None:
+                self.on_save(self.state)
+            self.saved = True
+            self.running = False
+            return 0
+        if action == "quit":
+            self.running = False
+            return 0
+        return 0
+
+    def _run_world_until_player(self) -> None:
+        while self.running and self.state.alive:
+            actors = self.state.entities.actors_on(self.state.current_level_id)
+            if not actors:
+                return
+            speeds = {
+                a.id: self.rules.speed(snapshot_entity(a, self.state.entities)) for a in actors
+            }
+            ready = next_ready(actors, threshold=ACTION_COST)
+            if ready is None:
+                grant_energy(actors, speeds)
+                continue
+            if ready.id == self.state.player_id:
+                return
+            res = run_monster_turn(self.state, ready.id, self.rules)
+            if self.state.entities.get(ready.id) is not None:
+                tick_actor_turn(self.state, ready.id, self.rules)
+                spend_energy(ready, res.cost or ACTION_COST)
+
+    def run(self) -> GameState:
+        """Execute the main interactive loop until quit, save, or permadeath."""
+        while self.running and self.state.alive:
+            self._run_world_until_player()
+            if not self.state.alive:
+                break
+            self.render()
+            try:
+                key = self.screen.get_key()
+            except EOFError:
+                break
+            cost = self.handle_player_key(key)
+            if cost > 0 and self.state.alive:
+                player = self.state.player()
+                self.state.turn += 1
+                tick_actor_turn(self.state, player.id, self.rules)
+                spend_energy(player, cost)
+
+        if not self.state.alive:
+            if self.on_death is not None:
+                self.on_death(self.state)
+            render_death(self.screen, self.state)
+            try:
+                self.screen.get_key()
+            except EOFError:
+                pass
+        return self.state

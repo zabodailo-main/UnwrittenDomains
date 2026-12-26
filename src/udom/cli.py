@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import curses
+import os
 from collections.abc import Sequence
 
 from udom import __version__
+from udom.engine.game import GameEngine, new_game, run_character_creation
+from udom.rules.client import InProcessRules
+from udom.ui.curses_screen import CursesScreen
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -24,7 +29,40 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run the headless balance simulator (implemented in M3).",
     )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Play offline using The Old Law stock ruleset.",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="World generation seed for a new run.",
+    )
+    parser.add_argument(
+        "--new",
+        action="store_true",
+        help="Start a new run even if a save exists.",
+    )
+    parser.add_argument(
+        "--continue",
+        dest="continue_run",
+        action="store_true",
+        help="Continue the most recent saved run if present.",
+    )
     return parser
+
+
+def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
+    rules = InProcessRules()
+    screen = CursesScreen(stdscr)
+    seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
+    race_id, class_id, name = run_character_creation(screen, rules.define())
+    state = new_game(rules, seed=seed, race_id=race_id, class_id=class_id, player_name=name)
+    engine = GameEngine(state, rules, screen)
+    engine.run()
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -33,5 +71,4 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.sim:
         print("udom simulator is not implemented yet (scheduled for M3).")
         return 0
-    print(f"Unwritten Domains {__version__} — game loop is not implemented yet (scheduled for M1).")
-    return 0
+    return curses.wrapper(_curses_main, args)

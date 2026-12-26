@@ -1,0 +1,68 @@
+"""Headless UI snapshot and interaction tests using BufferScreen."""
+
+from __future__ import annotations
+
+from udom.engine.game import GameEngine, new_game
+from udom.rules.client import InProcessRules
+from udom.ui.keymap import Keymap
+from udom.ui.screen import BufferScreen
+from udom.ui.views.status import format_status_lines
+
+
+def test_render_at_80x25_and_120x35() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=101, race_id="dwarf", class_id="fighter", player_name="Torin")
+
+    for w, h in ((80, 25), (120, 35)):
+        scr = BufferScreen(w, h, keys=["Q"])
+        eng = GameEngine(state, rules, scr)
+        eng.render()
+        text = scr.render_text()
+        assert "@" in text
+        stat_line, meta_line = format_status_lines(state, rules.define())
+        assert "HP:" in stat_line
+        assert "St:" in stat_line
+        assert "The Old Law" in meta_line
+        assert stat_line[:40] in text
+
+
+def test_status_line_is_dynamic_from_ruleset_stats() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=7)
+    state.player().stats["resonance"] = 42.0
+    custom_def = {
+        "stats": [
+            {"id": "resonance", "abbr": "Rs", "display": "value"},
+            {"id": "hp", "abbr": "Vit", "display": "current_max", "max_stat": "hp_max"},
+        ]
+    }
+    stat_line, _ = format_status_lines(state, custom_def)
+    assert "Rs:42" in stat_line
+    assert "Vit:" in stat_line
+
+
+def test_more_paging_and_modal_flows() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=55)
+    state.unread_messages = [
+        "A distant bell tolls across the ash fields.",
+        "Something shifts inside the shadow of the old tower.",
+        "You feel a sudden chill along the iron hilt of your blade.",
+    ]
+    scr = BufferScreen(80, 25, keys=[" ", "i", " ", ";", "ESC", "C", "ESC", "?", " ", "l", "Q"])
+    eng = GameEngine(state, rules, scr, keymap=Keymap())
+    eng.run()
+    assert scr.refresh_count >= 5
+    assert state.turn >= 1
+
+
+def test_scripted_movement_and_town_entry() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=202)
+    # Starting player sits at (32, 16); town gate is at (24, 16) -> 8 steps west + '>'
+    keys = ["h"] * 8 + [">", "<", "Q"]
+    scr = BufferScreen(80, 25, keys=keys)
+    eng = GameEngine(state, rules, scr)
+    eng.run()
+    assert state.turn == 10
+    assert state.current_level_id == "ow:0,0"
