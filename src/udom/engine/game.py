@@ -392,8 +392,10 @@ class GameEngine:
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
+        use_framed = self.screen.height >= 16
         use_strip = self.screen.height >= 12
-        map_h = max(1, self.screen.height - (6 if use_strip else 4))
+        strip_rows = 4 if use_framed else (2 if use_strip else 0)
+        map_h = max(1, self.screen.height - (4 + strip_rows))
         while True:
             self.screen.clear()
             has_more = render_message_bar(self.screen, self.state)
@@ -406,12 +408,13 @@ class GameEngine:
                 theme=theme,
                 reveal_all=self.state.god_mode,
             )
-            if use_strip:
+            if strip_rows:
                 render_commentary_strip(
                     self.screen,
                     self.state,
-                    top=self.screen.height - 5,
-                    rows=2,
+                    top=self.screen.height - 3 - strip_rows,
+                    rows=strip_rows,
+                    framed=use_framed,
                 )
             render_status(self.screen, self.state, rdef)
             self.screen.refresh()

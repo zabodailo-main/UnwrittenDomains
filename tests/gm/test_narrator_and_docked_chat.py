@@ -12,6 +12,7 @@ from udom.gm.narrator import (
     GMNarrator,
     render_commentary_strip,
     sanitize_ai_prose,
+    select_gm_border,
 )
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
@@ -164,3 +165,38 @@ def test_sanitize_ai_prose_unwraps_fenced_json_commentary() -> None:
     assert scr._cells[20][0].bold is True
     assert scr._cells[21][4].color == "yellow"
     assert scr._cells[21][4].dim is False
+
+
+def test_framed_gm_border_adapts_to_world_theme() -> None:
+    col_ice, top_ice, _ = select_gm_border("The Frostbell Ossuary")
+    col_ash, top_ash, _ = select_gm_border("Ashen Steppe")
+    assert col_ice == "cyan"
+    assert col_ash == "red"
+    assert top_ice != top_ash
+
+    rules = InProcessRules()
+    state = new_game(
+        rules,
+        seed=72,
+        offline_mode=True,
+        world_concept={"name": "The Frostbell Ossuary", "aesthetic": {"motif": "rime bells"}},
+    )
+    state.gm_commentary = (
+        "Frost-rimmed iron groans softly, smelling of wet copper and pine. "
+        "Your gut warns that something is watching from the dark."
+    )
+    for w, h in ((80, 25), (130, 35)):
+        scr = BufferScreen(w, h)
+        render_commentary_strip(scr, state, top=h - 7, rows=4, framed=True)
+        top_row = scr.row_text(h - 7)
+        mid1 = scr.row_text(h - 6)
+        mid2 = scr.row_text(h - 5)
+        bot_row = scr.row_text(h - 4)
+        assert top_row.startswith("+") and top_row.endswith("+")
+        assert "[ GAME MASTER ]" in top_row
+        assert mid1.startswith("|") and mid1.endswith("|")
+        assert mid2.startswith("|") and mid2.endswith("|")
+        assert bot_row.startswith("+") and bot_row.endswith("+")
+        assert scr._cells[h - 6][2].color == "yellow"
+        if mid2.strip("| "):
+            assert scr._cells[h - 5][6].color == "yellow"

@@ -103,7 +103,9 @@ def render_gm_chat(
     # Left/Top pane: live game map (+ message bar, and status/commentary in side mode).
     render_message_bar(screen, state, max_width=mw)
     if mode == "side":
-        map_view_h = max(1, mh - 6)
+        use_framed = mh >= 16
+        strip_rows = 4 if use_framed else 2
+        map_view_h = max(1, mh - (4 + strip_rows))
         render_map(
             screen,
             state,
@@ -119,10 +121,11 @@ def render_gm_chat(
         render_commentary_strip(
             screen,
             state,
-            top=max(my + 1, mh - 5),
+            top=max(my + 1, mh - 3 - strip_rows),
             left=mx,
             width=mw,
-            rows=2,
+            rows=strip_rows,
+            framed=use_framed,
         )
         render_status(screen, state, rdef, max_width=mw)
         # Vertical divider between map and GM chat.

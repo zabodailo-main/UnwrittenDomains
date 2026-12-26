@@ -200,6 +200,56 @@ def sanitize_ai_prose(raw: str, *, collapse_whitespace: bool = True) -> str:
     return text
 
 
+_GM_BORDERS: dict[str, tuple[str, str, str]] = {
+    "frozen": ("cyan", "-*-.=~=", "-=~=.-*-"),
+    "drowned": ("cyan", "~o~.~=~", "~=~.~o~"),
+    "clockwork": ("yellow", "=+-(*)-+", "+-(*)-+="),
+    "ashen": ("red", "-*-^=^-", "-^=^-*-"),
+    "fungal": ("magenta", ".*o*.:.", ".:.*o*."),
+    "sky": ("cyan", "~-^~-~^", "^~-~^-~"),
+    "dying_sun": ("yellow", "-=\\|/=-", "-=/|\\=-"),
+    "feral": ("green", "-\\|/-.-", "-.-/|\\-"),
+    "default": ("cyan", "-=~<>~=-", "-=~<>~=-"),
+}
+
+_BORDER_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("frost", "ice", "snow", "frozen", "necrop", "rime", "bell", "ossuary", "cold"), "frozen"),
+    (("drown", "water", "sea", "ocean", "tide", "salt", "spire", "flood"), "drowned"),
+    (("clock", "gear", "brass", "iron", "machine", "theocracy", "debt", "steam"), "clockwork"),
+    (("ash", "cinder", "fire", "ember", "volcan", "steppe", "flame", "burn"), "ashen"),
+    (("fung", "spore", "mushroom", "mycel", "underdark", "cave"), "fungal"),
+    (("sky", "cloud", "island", "archipel", "storm", "wind"), "sky"),
+    (("sun", "sand", "desert", "amber", "dusk", "twilight", "dune", "dying"), "dying_sun"),
+    (("feral", "forest", "beast", "wild", "blood", "hunt", "jungle"), "feral"),
+)
+
+
+def select_gm_border(theme_text: str) -> tuple[str, str, str]:
+    """Return ``(color, top_pattern, bottom_pattern)`` tailored to the active world theme."""
+    low = theme_text.strip().lower()
+    for keywords, key in _BORDER_KEYWORDS:
+        if any(kw in low for kw in keywords):
+            return _GM_BORDERS[key]
+    return _GM_BORDERS["default"]
+
+
+def _build_ornate_line(pattern: str, width: int, label: str = "") -> str:
+    """Tile ``pattern`` symmetrically to ``width`` around an optional centered medallion."""
+    w = max(4, int(width))
+    inner_w = w - 2
+    pat = pattern or "-="
+    if label:
+        medallion = f"[ {label} ]"
+        if len(medallion) + 2 <= inner_w:
+            left_w = (inner_w - len(medallion)) // 2
+            right_w = inner_w - len(medallion) - left_w
+            left_fill = (pat * ((left_w // len(pat)) + 1))[:left_w]
+            right_fill = (pat * ((right_w // len(pat)) + 1))[:right_w]
+            return f"+{left_fill}{medallion}{right_fill}+"
+    fill = (pat * ((inner_w // len(pat)) + 1))[:inner_w]
+    return f"+{fill}+"
+
+
 def render_commentary_strip(
     screen: Screen,
     state: GameState,
@@ -208,13 +258,59 @@ def render_commentary_strip(
     left: int = 0,
     width: int | None = None,
     rows: int = 2,
+    framed: bool = True,
 ) -> None:
-    """Render the compact GM sensory & feelings strip inside ``rows`` lines."""
-    max_w = max(12, width if width is not None else screen.width)
+    """Render the GM sensory strip, optionally framed by world-themed ASCII borders."""
+    max_w = max(16, width if width is not None else screen.width)
     text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
     if not text:
         text = "Quiet settles around you as the world waits for your next step."
     prefix = "GM: "
+
+    if framed and rows >= 4:
+        wc = state.world_concept if isinstance(state.world_concept, dict) else {}
+        aesthetic = wc.get("aesthetic", {}) if isinstance(wc.get("aesthetic"), dict) else {}
+        theme_hint = " ".join(
+            [
+                str(state.world_name or ""),
+                str(wc.get("name", "")),
+                str(aesthetic.get("motif", "")),
+                str(wc.get("premise", "")),
+            ]
+        )
+        border_col, top_pat, bot_pat = select_gm_border(theme_hint)
+        top_line = _build_ornate_line(top_pat, max_w, "GAME MASTER")
+        bot_line = _build_ornate_line(bot_pat, max_w)
+        if 0 <= top < screen.height:
+            screen.put(left, top, top_line[:max_w], border_col, bold=True)
+
+        inner_rows = rows - 2
+        inner_w = max(8, max_w - 4)  # "| " + content + " |"
+        lines = textwrap.wrap(text, width=max(6, inner_w - len(prefix)))
+        for i in range(inner_rows):
+            ry = top + 1 + i
+            if not (0 <= ry < screen.height):
+                break
+            screen.put(left, ry, "|", border_col, bold=True)
+            screen.put(left + max_w - 1, ry, "|", border_col, bold=True)
+            if i < len(lines):
+                if i == 0:
+                    screen.put(left + 2, ry, prefix, "yellow", bold=True)
+                    screen.put(
+                        left + 2 + len(prefix),
+                        ry,
+                        lines[i][: max(0, inner_w - len(prefix))],
+                        "yellow",
+                    )
+                else:
+                    pad = " " * len(prefix)
+                    screen.put(left + 2, ry, f"{pad}{lines[i]}"[:inner_w], "yellow")
+
+        bot_y = top + rows - 1
+        if 0 <= bot_y < screen.height:
+            screen.put(left, bot_y, bot_line[:max_w], border_col, bold=True)
+        return
+
     lines = textwrap.wrap(text, width=max(10, max_w - len(prefix)))
     for i in range(max(1, rows)):
         if top + i >= screen.height or top + i < 0:
