@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "monster_normal": {
+    "bot": "survivor",
+    "win_rate_min": 0.55,
+    "win_rate_max": 0.85
+  },
+  "monster_boss": {
+    "bot": "survivor",
+    "win_rate_min": 0.25,
+    "win_rate_max": 0.55,
+    "best_bot_min": 0.4,
+    "best_bot_max": 0.7
+  },
+  "item_tier_delta": {
+    "min": 0.03,
+    "max": 0.15
+  },
+  "artifact_delta": {
+    "min": 0.1,
+    "max": 0.3
+  },
+  "ruleset_genesis": {
+    "target_danger": 5,
+    "survival_min": 0.35,
+    "survival_max": 0.8,
+    "max_class_spread": 0.3,
+    "max_stat_sensitivity_ratio": 3.0
+  },
+  "law_patch": {
+    "max_survival_delta": 0.2,
+    "max_class_survival_delta": 0.25
+  },
+  "tuner": {
+    "search_min": 0.25,
+    "search_max": 4.0,
+    "accept_min": 0.5,
+    "accept_max": 2.0,
+    "max_iters": 8
+  },
+  "danger_curve": {
+    "1": {
+      "target_player_level": 1,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "2": {
+      "target_player_level": 2,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "3": {
+      "target_player_level": 3,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "4": {
+      "target_player_level": 4,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "5": {
+      "target_player_level": 5,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "6": {
+      "target_player_level": 6,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "7": {
+      "target_player_level": 7,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "8": {
+      "target_player_level": 8,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "9": {
+      "target_player_level": 9,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "10": {
+      "target_player_level": 10,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "11": {
+      "target_player_level": 11,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "12": {
+      "target_player_level": 12,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "13": {
+      "target_player_level": 13,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "14": {
+      "target_player_level": 14,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "15": {
+      "target_player_level": 15,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "16": {
+      "target_player_level": 16,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "17": {
+      "target_player_level": 17,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "18": {
+      "target_player_level": 18,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "19": {
+      "target_player_level": 19,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "20": {
+      "target_player_level": 20,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "21": {
+      "target_player_level": 21,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "22": {
+      "target_player_level": 22,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "23": {
+      "target_player_level": 23,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "24": {
+      "target_player_level": 24,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "25": {
+      "target_player_level": 25,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "26": {
+      "target_player_level": 26,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "27": {
+      "target_player_level": 27,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "28": {
+      "target_player_level": 28,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "29": {
+      "target_player_level": 29,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "30": {
+      "target_player_level": 30,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "31": {
+      "target_player_level": 31,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "32": {
+      "target_player_level": 32,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "33": {
+      "target_player_level": 33,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "34": {
+      "target_player_level": 34,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "35": {
+      "target_player_level": 35,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "36": {
+      "target_player_level": 36,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "37": {
+      "target_player_level": 37,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "38": {
+      "target_player_level": 38,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "39": {
+      "target_player_level": 39,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "40": {
+      "target_player_level": 40,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "41": {
+      "target_player_level": 41,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "42": {
+      "target_player_level": 42,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "43": {
+      "target_player_level": 43,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "44": {
+      "target_player_level": 44,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "45": {
+      "target_player_level": 45,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "46": {
+      "target_player_level": 46,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "47": {
+      "target_player_level": 47,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "48": {
+      "target_player_level": 48,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "49": {
+      "target_player_level": 49,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    },
+    "50": {
+      "target_player_level": 50,
+      "win_rate_min": 0.55,
+      "win_rate_max": 0.85
+    }
+  }
+}

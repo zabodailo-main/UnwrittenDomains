@@ -24,8 +24,8 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|
 | M3.1 headless sandboxed sim | ✅ | Single-`bwrap` batch sim; **1,000 duels in 9.49 s** (budget `< 60 s`) |
 | M3.2 reference bots | ✅ | Brute, Caster, Skirmisher, Survivor, Explorer (`tests/balance/test_bots.py`) |
-| M3.3 metrics | ⬜ | |
-| M3.4 bands.json | ⬜ | |
+| M3.3 metrics | ✅ | Wilson CI, duel/survival/sensitivity metrics + `udom --sim` (`tests/balance/test_metrics.py`) |
+| M3.4 bands.json | ✅ | Danger 1–50 curve + genesis/law/tuner bands (`src/udom/balance/bands.json`) |
 | M3.5 tuner | ⬜ | |
 | M3.6 ruleset validation | ⬜ | |
 | M3.7 caching + job runner | ⬜ | |

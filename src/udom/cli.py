@@ -96,6 +96,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the udom CLI."""
     args = build_parser().parse_args(argv)
     if args.sim:
-        print("udom simulator is not implemented yet (scheduled for M3).")
+        from udom.balance.metrics import format_report_text, run_stock_sim_summary
+
+        print(format_report_text(run_stock_sim_summary()))
         return 0
     return curses.wrapper(_curses_main, args)
