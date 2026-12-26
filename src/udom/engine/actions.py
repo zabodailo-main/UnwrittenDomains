@@ -1,3 +1,683 @@
-"""Player and monster actions invoking rules and producing ops."""
+"""Player and monster actions calling rules and applying validated effect ops."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from udom.engine.entities import Entity
+from udom.engine.fov import has_line_of_sight
+from udom.engine.game import GameState
+from udom.engine.level import Level
+from udom.engine.ops import apply_ops
+from udom.rules.api import Ctx, Rng, chebyshev
+from udom.rules.client import RulesInterface, snapshot_entity
+
+
+@dataclass(frozen=True)
+class ActionResult:
+    """Outcome of a single attempted action."""
+
+    ok: bool
+    cost: int = 100
+    reason: str = ""
+    transitioned: bool = False
+
+
+def terrain_map(rules_def: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Build a ``terrain_id -> terrain_def`` lookup dict."""
+    return {t["id"]: t for t in rules_def.get("terrain", ())}
+
+
+def _item_template(rules_def: dict[str, Any], template_id: str) -> dict[str, Any] | None:
+    for tpl in rules_def.get("item_templates", ()):
+        if tpl["id"] == template_id:
+            return tpl
+    return None
+
+
+def _ability_def(rules_def: dict[str, Any], ability_id: str) -> dict[str, Any] | None:
+    for ab in rules_def.get("abilities", ()):
+        if ab["id"] == ability_id:
+            return ab
+    return None
+
+
+def _item_dict(item: Entity) -> dict[str, Any]:
+    return {
+        "id": item.id,
+        "name": item.name,
+        "template_id": item.template_id,
+        "tags": sorted(item.tags),
+        "stats": dict(item.stats),
+        "state": dict(item.state),
+    }
+
+
+def _call_rng(state: GameState, label: str = "combat") -> Rng:
+    return Rng(state.rng.stream(label).next_u64())
+
+
+def _is_hostile(a: Entity, b: Entity) -> bool:
+    if a.id == b.id:
+        return False
+    if a.faction == "peaceful" or b.faction == "peaceful":
+        return False
+    return (a.faction or "neutral") != (b.faction or "neutral")
+
+
+def _record_chronicle(
+    state: GameState,
+    event_type: str,
+    summary: str,
+    *,
+    actors: list[str] | None = None,
+    weight: float = 0.3,
+    tags: list[str] | None = None,
+) -> None:
+    state.chronicle.append(
+        {
+            "turn": state.turn,
+            "type": event_type,
+            "actors": list(actors or ()),
+            "place": state.current_level_id,
+            "summary": summary[:200],
+            "weight": max(0.0, min(1.0, float(weight))),
+            "tags": list(tags or ()),
+        }
+    )
+
+
+def handle_post_effects(
+    state: GameState,
+    rules: RulesInterface,
+    killer_id: int | None,
+    damaged_ids: list[int],
+) -> None:
+    """Resolve deaths, ``on_kill``, XP level-ups, near-death, and player permadeath."""
+    rdef = rules.define()
+    life_stat = str(rdef.get("life_stat", "hp"))
+    xp_table = list(rdef.get("xp_table", ()))
+
+    seen: set[int] = set()
+    for target_id in damaged_ids:
+        if target_id in seen:
+            continue
+        seen.add(target_id)
+        victim = state.entities.get(target_id)
+        if victim is None or victim.kind != "actor":
+            continue
+        v_snap = snapshot_entity(victim, state.entities)
+        if rules.is_dead(v_snap):
+            if victim.id == state.player_id:
+                if state.alive:
+                    state.alive = False
+                    killer = state.entities.get(killer_id) if killer_id is not None else None
+                    cause = (
+                        f"Slain by {killer.name}" if killer is not None else "Succumbed to peril"
+                    )
+                    state.cause_of_death = cause
+                    state.add_message(f"You die... ({cause})", "important")
+                    _record_chronicle(
+                        state,
+                        "death",
+                        f"Fell on {state.current_level_id}: {cause}.",
+                        actors=[f"e:{victim.id}"],
+                        weight=1.0,
+                        tags=["death"],
+                    )
+                continue
+
+            # Non-player killed.
+            killer = state.entities.get(killer_id) if killer_id is not None else None
+            if killer is not None:
+                killer.state["kills"] = int(killer.state.get("kills", 0)) + 1
+                k_snap = snapshot_entity(killer, state.entities)
+                kill_ops = rules.on_kill(
+                    Ctx(rng=_call_rng(state, "loot"), turn=state.turn, actor=k_snap, target=v_snap)
+                )
+                apply_ops(state, kill_ops, rdef)
+                danger = int(victim.stats.get("danger", 1))
+                weight = min(0.95, 0.2 + 0.08 * danger)
+                _record_chronicle(
+                    state,
+                    "kill",
+                    f"{killer.name} slew {victim.name}.",
+                    actors=[f"e:{killer.id}", f"tpl:{victim.template_id}"],
+                    weight=weight,
+                    tags=["combat", *sorted(victim.tags)[:2]],
+                )
+                # Check level-up.
+                if "player" in killer.tags and xp_table:
+                    _check_level_up(state, killer, rules, xp_table)
+            state.entities.remove(victim.id)
+        elif victim.id == state.player_id:
+            hp = float(victim.stats.get(life_stat, 0.0))
+            hp_max = max(1.0, float(victim.stats.get(f"{life_stat}_max", hp)))
+            if hp <= hp_max * 0.2 and not state.near_death_warned:
+                state.near_death_warned = True
+                _record_chronicle(
+                    state,
+                    "near_death",
+                    f"Barely survived with {int(hp)}/{int(hp_max)} {life_stat.upper()}.",
+                    actors=[f"e:{victim.id}"],
+                    weight=0.75,
+                    tags=["danger", "survival"],
+                )
+            elif hp > hp_max * 0.35:
+                state.near_death_warned = False
+
+
+def _check_level_up(
+    state: GameState,
+    actor: Entity,
+    rules: RulesInterface,
+    xp_table: list[int],
+) -> None:
+    rdef = rules.define()
+    for _ in range(10):
+        lvl = int(actor.stats.get("level", 1))
+        if lvl >= len(xp_table):
+            break
+        if float(actor.stats.get("xp", 0)) >= xp_table[lvl]:
+            snap = snapshot_entity(actor, state.entities)
+            ops_out = rules.level_up(
+                Ctx(rng=_call_rng(state, "combat"), turn=state.turn, actor=snap)
+            )
+            apply_ops(state, ops_out, rdef)
+        else:
+            break
+
+
+def move_or_bump(
+    state: GameState,
+    actor_id: int,
+    dx: int,
+    dy: int,
+    rules: RulesInterface,
+    *,
+    edge_transition: Callable[[GameState, Entity, int, int, dict[str, Any]], bool] | None = None,
+) -> ActionResult:
+    """Move ``actor_id`` by ``(dx, dy)``, open closed doors, or melee-attack hostile actors."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None:
+        return ActionResult(False, 0, "actor not on a level")
+    level: Level = state.levels[actor.pos[0]]
+    rdef = rules.define()
+    tdefs = terrain_map(rdef)
+    nx, ny = actor.pos[1] + dx, actor.pos[2] + dy
+
+    if not level.in_bounds(nx, ny):
+        if actor.id == state.player_id and edge_transition is not None:
+            if edge_transition(state, actor, dx, dy, rdef):
+                return ActionResult(True, 100, transitioned=True)
+        return ActionResult(False, 0, "blocked by edge")
+
+    target = state.entities.actor_at(level.id, nx, ny)
+    if target is not None and target.id != actor.id:
+        if _is_hostile(actor, target):
+            a_snap = snapshot_entity(actor, state.entities)
+            t_snap = snapshot_entity(target, state.entities)
+            weapon_id = actor.equipment.get("main_hand")
+            weapon = state.entities.get(weapon_id) if weapon_id is not None else None
+            out = rules.melee(
+                Ctx(
+                    rng=_call_rng(state, "combat"),
+                    turn=state.turn,
+                    actor=a_snap,
+                    target=t_snap,
+                    weapon=_item_dict(weapon) if weapon is not None else None,
+                )
+            )
+            res = apply_ops(state, out, rdef)
+            damaged = [d[0] for d in res.damaged]
+            handle_post_effects(state, rules, actor.id, damaged)
+            return ActionResult(True, 100)
+        if actor.id == state.player_id and target.faction == "peaceful":
+            state.add_message(f"{target.name} nods quietly as you pass.")
+            return ActionResult(False, 0, "peaceful npc")
+        return ActionResult(False, 0, "occupied")
+
+    tid = level.tile_at(nx, ny)
+    if tid == "door_closed":
+        level.set_tile(nx, ny, "door_open")
+        if actor.id == state.player_id:
+            state.add_message("You open the door.")
+        return ActionResult(True, 100)
+
+    if not level.is_passable(nx, ny, tdefs):
+        if actor.id == state.player_id:
+            state.add_message("The way is blocked.")
+        return ActionResult(False, 0, "impassable")
+
+    actor.pos = (level.id, nx, ny)
+    move_cost = int(tdefs.get(tid, {}).get("move_cost", 100)) or 100
+
+    # Trigger terrain hazards.
+    a_snap = snapshot_entity(actor, state.entities)
+    terr_ops = rules.terrain_enter(
+        Ctx(
+            rng=_call_rng(state, "combat"),
+            turn=state.turn,
+            actor=a_snap,
+            terrain_id=tid,
+        )
+    )
+    if terr_ops:
+        res = apply_ops(state, terr_ops, rdef)
+        handle_post_effects(state, rules, None, [d[0] for d in res.damaged])
+
+    if actor.id == state.player_id:
+        items_here = state.entities.at(level.id, nx, ny, kind="item")
+        if items_here:
+            names = ", ".join(it.name for it in items_here[:3])
+            state.add_message(f"You see here: {names}.")
+        elif tid == "stairs_down":
+            state.add_message("Stairs lead down here (>).")
+        elif tid == "stairs_up":
+            state.add_message("Stairs lead up here (<).")
+        elif tid == "dungeon_entrance":
+            state.add_message("A dark entrance descends below (>).")
+        elif tid == "town_gate":
+            state.add_message("A gate leads into a settlement (>).")
+        elif tid == "altar":
+            state.add_message("An ancient silent altar stands here.")
+
+    return ActionResult(True, max(50, move_cost))
+
+
+def wait(state: GameState, actor_id: int, rules: RulesInterface) -> ActionResult:
+    """Pass one turn resting in place."""
+    if state.entities.get(actor_id) is None:
+        return ActionResult(False, 0, "actor missing")
+    return ActionResult(True, 100)
+
+
+def pickup(state: GameState, actor_id: int, item_id: int | None = None) -> ActionResult:
+    """Pick up one item at the actor's position."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None:
+        return ActionResult(False, 0, "actor not on map")
+    level_id, x, y = actor.pos
+    ground = state.entities.at(level_id, x, y, kind="item")
+    if not ground:
+        if actor.id == state.player_id:
+            state.add_message("There is nothing here to pick up.")
+        return ActionResult(False, 0, "no items")
+    target = ground[0] if item_id is None else state.entities.get(item_id)
+    if target is None or target.pos != actor.pos or target.kind != "item":
+        return ActionResult(False, 0, "item not here")
+    target.pos = None
+    actor.inventory.append(target.id)
+    if actor.id == state.player_id:
+        state.add_message(f"You pick up the {target.name}.")
+    return ActionResult(True, 100)
+
+
+def drop(state: GameState, actor_id: int, item_id: int) -> ActionResult:
+    """Drop an item from inventory onto the actor's tile."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None or item_id not in actor.inventory:
+        return ActionResult(False, 0, "item not in inventory")
+    item = state.entities.get(item_id)
+    if item is None:
+        return ActionResult(False, 0, "item missing")
+    for slot in [s for s, iid in actor.equipment.items() if iid == item_id]:
+        del actor.equipment[slot]
+    actor.inventory.remove(item_id)
+    item.pos = actor.pos
+    if actor.id == state.player_id:
+        state.add_message(f"You drop the {item.name}.")
+    return ActionResult(True, 100)
+
+
+def equip(state: GameState, actor_id: int, item_id: int, rules_def: dict[str, Any]) -> ActionResult:
+    """Equip an inventory item into its template slot."""
+    actor = state.entities.get(actor_id)
+    if actor is None or item_id not in actor.inventory:
+        return ActionResult(False, 0, "item not in inventory")
+    item = state.entities.get(item_id)
+    if item is None:
+        return ActionResult(False, 0, "item missing")
+    tpl = _item_template(rules_def, item.template_id)
+    slot = tpl.get("slot") if tpl is not None else item.state.get("slot")
+    if not slot:
+        if actor.id == state.player_id:
+            state.add_message(f"You cannot equip the {item.name}.")
+        return ActionResult(False, 0, "not equippable")
+    actor.equipment[str(slot)] = item.id
+    if actor.id == state.player_id:
+        state.add_message(f"You equip the {item.name} ({slot}).")
+    return ActionResult(True, 100)
+
+
+def unequip(state: GameState, actor_id: int, slot: str) -> ActionResult:
+    """Remove whatever is equipped in ``slot`` (it remains in inventory)."""
+    actor = state.entities.get(actor_id)
+    if actor is None or slot not in actor.equipment:
+        return ActionResult(False, 0, "slot empty")
+    item = state.entities.get(actor.equipment.pop(slot))
+    if actor.id == state.player_id and item is not None:
+        state.add_message(f"You unequip the {item.name}.")
+    return ActionResult(True, 100)
+
+
+def use_item(
+    state: GameState,
+    actor_id: int,
+    item_id: int,
+    rules: RulesInterface,
+    target_id: int | None = None,
+) -> ActionResult:
+    """Use a consumable item from ``actor_id``'s inventory."""
+    actor = state.entities.get(actor_id)
+    if actor is None or item_id not in actor.inventory:
+        return ActionResult(False, 0, "item not in inventory")
+    item = state.entities.get(item_id)
+    if item is None:
+        return ActionResult(False, 0, "item missing")
+    if "consumable" not in item.tags:
+        if actor.id == state.player_id:
+            state.add_message(f"You cannot use the {item.name} that way.")
+        return ActionResult(False, 0, "not consumable")
+    rdef = rules.define()
+    a_snap = snapshot_entity(actor, state.entities)
+    targets = ()
+    if target_id is not None:
+        t = state.entities.get(target_id)
+        if t is not None:
+            targets = (snapshot_entity(t, state.entities),)
+    elif "aoe_dmg" in item.stats and actor.pos is not None:
+        level: Level = state.levels[actor.pos[0]]
+        nearby = [
+            e
+            for e in state.entities.actors_on(level.id)
+            if e.id != actor.id
+            and e.pos is not None
+            and _is_hostile(actor, e)
+            and chebyshev((actor.pos[1], actor.pos[2]), (e.pos[1], e.pos[2])) <= 5
+        ]
+        targets = tuple(snapshot_entity(e, state.entities) for e in nearby)
+    out = rules.use_item(
+        Ctx(
+            rng=_call_rng(state, "combat"),
+            turn=state.turn,
+            actor=a_snap,
+            targets=targets,
+            item=_item_dict(item),
+        )
+    )
+    res = apply_ops(state, out, rdef)
+    actor.inventory.remove(item.id)
+    state.entities.remove(item.id)
+    handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
+    return ActionResult(True, 100)
+
+
+def throw_or_shoot(
+    state: GameState,
+    actor_id: int,
+    item_id: int,
+    target_pos: tuple[int, int],
+    rules: RulesInterface,
+) -> ActionResult:
+    """Throw or shoot an item toward ``target_pos`` if line of sight permits."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None or item_id not in actor.inventory:
+        return ActionResult(False, 0, "item not in inventory")
+    item = state.entities.get(item_id)
+    if item is None:
+        return ActionResult(False, 0, "item missing")
+    rdef = rules.define()
+    tdefs = terrain_map(rdef)
+    level: Level = state.levels[actor.pos[0]]
+    tx, ty = target_pos
+    if not level.in_bounds(tx, ty):
+        return ActionResult(False, 0, "target out of bounds")
+    max_range = int(item.stats.get("range", 6))
+    if chebyshev((actor.pos[1], actor.pos[2]), (tx, ty)) > max_range:
+        if actor.id == state.player_id:
+            state.add_message("Out of range.")
+        return ActionResult(False, 0, "out of range")
+    if not has_line_of_sight(level, (actor.pos[1], actor.pos[2]), (tx, ty), tdefs):
+        if actor.id == state.player_id:
+            state.add_message("No clear line of sight.")
+        return ActionResult(False, 0, "no los")
+
+    target = state.entities.actor_at(level.id, tx, ty)
+    if target is not None and target.id != actor.id:
+        out = rules.ranged(
+            Ctx(
+                rng=_call_rng(state, "combat"),
+                turn=state.turn,
+                actor=snapshot_entity(actor, state.entities),
+                target=snapshot_entity(target, state.entities),
+                item=_item_dict(item),
+            )
+        )
+        res = apply_ops(state, out, rdef)
+        handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
+    elif actor.id == state.player_id:
+        state.add_message(f"Your {item.name} clatters onto the ground.")
+
+    if "ammo" in item.tags:
+        for slot in [s for s, iid in actor.equipment.items() if iid == item_id]:
+            del actor.equipment[slot]
+        actor.inventory.remove(item_id)
+        item.pos = (level.id, tx, ty)
+    return ActionResult(True, 100)
+
+
+def use_ability(
+    state: GameState,
+    actor_id: int,
+    ability_id: str,
+    target_pos: tuple[int, int] | None,
+    rules: RulesInterface,
+) -> ActionResult:
+    """Invoke a class ability with range, LOS, and resource checks."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None:
+        return ActionResult(False, 0, "actor missing")
+    rdef = rules.define()
+    tdefs = terrain_map(rdef)
+    adef = _ability_def(rdef, ability_id)
+    if adef is None:
+        return ActionResult(False, 0, "unknown ability")
+    targeting = str(adef.get("targeting", "self"))
+    max_range = int(adef.get("range", 0))
+    radius = int(adef.get("radius", 0))
+    level: Level = state.levels[actor.pos[0]]
+    origin = (actor.pos[1], actor.pos[2])
+
+    cost = adef.get("cost", {})
+    cost_stat = str(cost.get("stat", "pp"))
+    cost_amt = float(cost.get("amount", 0))
+    if float(actor.stats.get(cost_stat, 0.0)) < cost_amt:
+        if actor.id == state.player_id:
+            state.add_message(f"Not enough {cost_stat.upper()} for {adef['name']}.")
+        return ActionResult(False, 0, "insufficient resource")
+
+    targets: list[Entity] = []
+    if targeting == "self":
+        targets = [actor]
+    else:
+        if target_pos is None:
+            return ActionResult(False, 0, "target required")
+        tx, ty = target_pos
+        if not level.in_bounds(tx, ty):
+            return ActionResult(False, 0, "target out of bounds")
+        if chebyshev(origin, (tx, ty)) > max_range:
+            if actor.id == state.player_id:
+                state.add_message("Target is out of range.")
+            return ActionResult(False, 0, "out of range")
+        if targeting != "self" and not has_line_of_sight(level, origin, (tx, ty), tdefs):
+            if actor.id == state.player_id:
+                state.add_message("No line of sight to target.")
+            return ActionResult(False, 0, "no los")
+        if targeting == "ball":
+            for ent in state.entities.actors_on(level.id):
+                if ent.id != actor.id and ent.pos is not None:
+                    if chebyshev((tx, ty), (ent.pos[1], ent.pos[2])) <= radius:
+                        targets.append(ent)
+        else:
+            foe = state.entities.actor_at(level.id, tx, ty)
+            if foe is not None and foe.id != actor.id:
+                targets.append(foe)
+        if not targets:
+            if actor.id == state.player_id:
+                state.add_message("No valid target there.")
+            return ActionResult(False, 0, "no target")
+
+    ctx = Ctx(
+        rng=_call_rng(state, "combat"),
+        turn=state.turn,
+        actor=snapshot_entity(actor, state.entities),
+        target=snapshot_entity(targets[0], state.entities) if targets else None,
+        targets=tuple(snapshot_entity(t, state.entities) for t in targets),
+        ability_id=ability_id,
+    )
+    out = rules.ability(ctx)
+    res = apply_ops(state, out, rdef)
+    handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
+    return ActionResult(True, 100)
+
+
+def descend_or_enter(
+    state: GameState,
+    actor_id: int,
+    rules: RulesInterface,
+    *,
+    level_provider: Callable[
+        [GameState, Level, dict[str, Any], dict[str, Any]], tuple[str, int, int] | None
+    ]
+    | None = None,
+) -> ActionResult:
+    """Descend stairs or enter a location marker beneath ``actor_id``."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None:
+        return ActionResult(False, 0, "actor missing")
+    level: Level = state.levels[actor.pos[0]]
+    x, y = actor.pos[1], actor.pos[2]
+    tid = level.tile_at(x, y)
+    ex = level.exit_at(x, y)
+    if tid not in ("stairs_down", "dungeon_entrance", "town_gate") and (
+        ex is None or ex.get("kind") not in ("down", "enter")
+    ):
+        state.add_message("There is no way down here.")
+        return ActionResult(False, 0, "no exit")
+
+    rdef = rules.define()
+    if ex is not None and ex.get("to_level") in state.levels:
+        dest_lvl = ex["to_level"]
+        dx, dy = ex["to_pos"]
+        actor.pos = (dest_lvl, int(dx), int(dy))
+        state.current_level_id = dest_lvl
+        state.add_message(f"You enter {state.levels[dest_lvl].name}.")
+        return ActionResult(True, 100, transitioned=True)
+
+    if level_provider is not None:
+        dest = level_provider(state, level, ex or {"pos": [x, y], "kind": tid}, rdef)
+        if dest is not None:
+            dest_lvl, dx, dy = dest
+            actor.pos = (dest_lvl, dx, dy)
+            state.current_level_id = dest_lvl
+            state.add_message(f"You enter {state.levels[dest_lvl].name}.")
+            _record_chronicle(
+                state,
+                "enter",
+                f"Entered {state.levels[dest_lvl].name}.",
+                actors=[f"e:{actor.id}"],
+                weight=0.5,
+                tags=["discovery", state.levels[dest_lvl].kind],
+            )
+            return ActionResult(True, 100, transitioned=True)
+
+    state.add_message("The passage is sealed.")
+    return ActionResult(False, 0, "sealed")
+
+
+def ascend_or_leave(
+    state: GameState,
+    actor_id: int,
+    rules: RulesInterface,
+) -> ActionResult:
+    """Ascend stairs or leave a location back to its linked exit."""
+    actor = state.entities.get(actor_id)
+    if actor is None or actor.pos is None:
+        return ActionResult(False, 0, "actor missing")
+    level: Level = state.levels[actor.pos[0]]
+    x, y = actor.pos[1], actor.pos[2]
+    ex = level.exit_at(x, y)
+    if ex is None or ex.get("kind") not in ("up", "leave"):
+        state.add_message("There is no way up here.")
+        return ActionResult(False, 0, "no exit")
+    dest_lvl = ex.get("to_level")
+    if dest_lvl not in state.levels:
+        state.add_message("The way back is gone.")
+        return ActionResult(False, 0, "missing destination")
+    dx, dy = ex["to_pos"]
+    actor.pos = (dest_lvl, int(dx), int(dy))
+    state.current_level_id = dest_lvl
+    state.add_message(f"You return to {state.levels[dest_lvl].name}.")
+    return ActionResult(True, 100, transitioned=True)
+
+
+def look_at(state: GameState, x: int, y: int, rules_def: dict[str, Any]) -> dict[str, Any]:
+    """Inspect a tile without spending a turn."""
+    level: Level = state.levels[state.current_level_id]
+    if not level.in_bounds(x, y):
+        return {"in_bounds": False, "summary": "Beyond the edge."}
+    tid = level.tile_at(x, y)
+    seen = level.is_remembered(x, y)
+    visible = (x, y) in level.visible
+    if not seen and not visible:
+        return {"in_bounds": True, "seen": False, "summary": "Unseen darkness."}
+    parts = [tid.replace("_", " ")]
+    actor = state.entities.actor_at(level.id, x, y) if visible else None
+    items = state.entities.at(level.id, x, y, kind="item") if visible else []
+    if actor is not None:
+        hp = int(actor.stats.get("hp", 0))
+        hp_max = int(actor.stats.get("hp_max", hp))
+        parts.append(f"{actor.name} ({hp}/{hp_max} HP)")
+    if items:
+        parts.append("items: " + ", ".join(it.name for it in items))
+    ex = level.exit_at(x, y)
+    if ex and ex.get("name"):
+        parts.append(f"leads to {ex['name']}")
+    return {
+        "in_bounds": True,
+        "seen": True,
+        "visible": visible,
+        "terrain": tid,
+        "actor": actor.name if actor is not None else None,
+        "items": [it.name for it in items],
+        "summary": " | ".join(parts),
+    }
+
+
+def tick_actor_turn(state: GameState, actor_id: int, rules: RulesInterface) -> None:
+    """Invoke ``rules.on_turn`` and decrement status timers for ``actor_id``."""
+    actor = state.entities.get(actor_id)
+    if actor is None:
+        return
+    rdef = rules.define()
+    snap = snapshot_entity(actor, state.entities)
+    out = rules.on_turn(Ctx(rng=_call_rng(state, "combat"), turn=state.turn, actor=snap))
+    if out:
+        res = apply_ops(state, out, rdef)
+        handle_post_effects(state, rules, None, [d[0] for d in res.damaged])
+    if state.entities.get(actor_id) is None:
+        return
+    expired: list[str] = []
+    for sid, sdata in actor.statuses.items():
+        left = int(sdata.get("turns_left", 1)) - 1
+        if left <= 0:
+            expired.append(sid)
+        else:
+            sdata["turns_left"] = left
+    for sid in expired:
+        actor.statuses.pop(sid, None)
+        if actor.id == state.player_id:
+            state.add_message(f"You are no longer {sid}.")
