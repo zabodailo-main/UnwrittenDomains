@@ -32,9 +32,13 @@ from udom.engine.level import (
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
+from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
+from udom.gm.dialogue import run_dialogue_turn
 from udom.gods.codex import Codex
+from udom.gods.pantheon import altar_god_for_pos
+from udom.gods.piety import PietyTracker
 from udom.rules.api import Rng as ApiRng
-from udom.rules.client import RulesInterface, snapshot_entity
+from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.story.chronicle import append_event
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
@@ -257,6 +261,9 @@ def render_help(screen: Screen) -> None:
         "  >                      : descend stairs / enter town or dungeon",
         "  <                      : ascend stairs / leave location",
         "  ; / x                  : look mode",
+        "  &                      : free-text GM action",
+        "  T                      : talk to adjacent NPC",
+        "  P                      : pray at an altar",
         "  C                      : view Chronicle",
         "  K                      : view Codex (laws, gods, races, classes)",
         "  S                      : save and quit",
@@ -321,6 +328,8 @@ class GameEngine:
         self.on_death = on_death
         self.running = True
         self.saved = False
+        self.gm_limiter = GMRateLimiter()
+        self.piety_tracker = PietyTracker(self.rules.define())
 
     def render(self) -> None:
         """Render one frame, handling ``--more--`` message paging."""
@@ -463,6 +472,102 @@ class GameEngine:
                 return res.cost if res.ok else 0
         return 0
 
+    def _prompt_line(self, prompt: str, max_len: int = 120) -> str:
+        buf: list[str] = []
+        while True:
+            self.screen.clear()
+            self.screen.put(0, 0, prompt[: self.screen.width], "yellow", bold=True)
+            self.screen.put(0, 2, ("> " + "".join(buf))[: self.screen.width], "white")
+            self.screen.put(0, self.screen.height - 1, "[ENTER] submit  [ESC] cancel", "cyan")
+            self.screen.refresh()
+            key = self.screen.get_key()
+            if key == "ESC":
+                return ""
+            if key == "ENTER":
+                return "".join(buf).strip()
+            if key in ("BACKSPACE", "BS", "\x7f", "\b"):
+                if buf:
+                    buf.pop()
+            elif len(key) == 1 and key.isprintable() and len(buf) < max_len:
+                buf.append(key)
+
+    def _run_gm_action(self) -> int:
+        text = self._prompt_line("Describe your action:")
+        if not text:
+            return 0
+        adjudicate_action(self.state, text, self.rules, limiter=self.gm_limiter)
+        return ACTION_COST
+
+    def _run_talk(self) -> int:
+        player = self.state.player()
+        if player.pos is None:
+            return 0
+        lid, px, py = player.pos
+        nearby = [
+            e
+            for e in self.state.entities.actors_on(lid)
+            if e.id != player.id
+            and e.pos is not None
+            and max(abs(e.pos[1] - px), abs(e.pos[2] - py)) <= 1
+        ]
+        if not nearby:
+            self.state.add_message("There is no one nearby to talk to.")
+            return 0
+        npc = nearby[0]
+        topic = self._prompt_line(f"Speak to {npc.name}:")
+        if not topic:
+            topic = "rumors"
+        run_dialogue_turn(self.state, f"e:{npc.id}", npc.name, topic, self.rules)
+        return ACTION_COST
+
+    def _run_pray(self) -> int:
+        from pathlib import Path
+
+        from udom.config import data_dir
+        from udom.gods.prayer import pray_at_altar
+
+        player = self.state.player()
+        if player.pos is None:
+            return 0
+        lid, px, py = player.pos
+        level = self.state.current_level()
+        tile = str(level.terrain[level.index(px, py)])
+        if tile != "altar":
+            self.state.add_message("You must stand at an altar to pray.")
+            return 0
+        god = altar_god_for_pos(self.state.pantheon, lid, px, py)
+        god_id = str(god["id"]) if god else "the_old_law"
+        prayer_text = self._prompt_line(f"Offer a prayer to {god['name'] if god else god_id}:")
+        if not prayer_text:
+            return 0
+        src_dir = Path(self.state.rules_dir) if self.state.rules_dir else STOCK_DIR
+        versions_root = data_dir() / "runs" / self.state.run_id / "rules"
+        res = pray_at_altar(
+            self.state,
+            god_id,
+            prayer_text,
+            self.rules,
+            source_rules_dir=src_dir,
+            versions_root=versions_root,
+            tracker=self.piety_tracker,
+        )
+        if res.accepted and res.new_rules_dir is not None:
+            try:
+                new_rules, warn = load_rules(
+                    res.new_rules_dir, is_stock=False, require_manifest=True
+                )
+            except Exception as exc:
+                self.state.add_message(f"Law activation deferred: {exc}", importance="high")
+            else:
+                old_rules = self.rules
+                self.rules = new_rules
+                close_fn = getattr(old_rules, "close", None)
+                if callable(close_fn):
+                    close_fn()
+                if warn:
+                    self.state.add_message(warn, importance="important")
+        return ACTION_COST
+
     def handle_player_key(self, key: str) -> int:
         """Process one keystroke from the player. Returns energy cost (0 = free action)."""
         action = self.keymap.resolve(key)
@@ -530,6 +635,12 @@ class GameEngine:
         if action == "look":
             self._run_look()
             return 0
+        if action == "gm_action":
+            return self._run_gm_action()
+        if action == "talk":
+            return self._run_talk()
+        if action == "pray":
+            return self._run_pray()
         if action == "chronicle":
             self._run_chronicle()
             return 0

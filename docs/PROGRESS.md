@@ -14,11 +14,21 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M5 AI maps and content | ✅ | `m5-done` | Schemas, map parser/repair, entity tuner, FrontierQueue, mists, flavor blending (self-reviewed per D-25) |
 | M6 Story engine | ✅ | `m6-done` | Chronicle v1, StoryState, summarizer, Director, quests, 5-phase arc (self-reviewed per D-25) |
 | M7 GM adjudication | ✅ | `m7-done` | Context packer, closed GM ops w/ engine checks, NPC dialogue memory, `&`/`T` bindings (self-reviewed per D-25) |
-| M8 Gods and prayer | ⬜ | | |
+| M8 Gods and prayer | ✅ | `m8-done` | Pantheon, piety tracker, LawPatch guardrails, staged prayer pipeline + Codex/chronicle, `P` binding (self-reviewed per D-25) |
 | M9 Legacy | ⬜ | | |
 | M10 Polish and Steam Deck | ⬜ | | |
 
-## Current milestone: M7
+## Current milestone: M8
+
+| Task | Status | Notes |
+|---|---|---|
+| M8.1 pantheon & altars | ✅ | Deterministic `altar_god_for_pos`, conversion, desecration (`src/udom/gods/pantheon.py`) |
+| M8.2 piety tracker | ✅ | Bounds/cooldown from `define()["piety"]`, likes/dislikes tags, `sacrifice_item` |
+| M8.3 LawPatch guardrails | ✅ | Single law, max 12 laws, no `core.py`, `great` protection, god affinity |
+| M8.4 prayer pipeline | ✅ | `law_patch.{schema.json,md}`, staging `v{N+1}`, AST+contract+manifest, offline boons |
+| M8.5 `P` altar binding | ✅ | Bound `"pray": ["P"]` in `keymap.py` and `GameEngine._run_pray` |
+
+## Completed milestone: M7
 
 | Task | Status | Notes |
 |---|---|---|

@@ -63,7 +63,7 @@ def test_pack_gm_context_includes_tiles_laws_and_inventory() -> None:
     )
     ctx = pack_gm_context(state, rules, radius=3, story=story)
     assert ctx["world_name"] == state.world_name
-    assert ctx["visible_tiles"]
+    assert len(ctx["visible_tiles"]) > 1
     assert ctx["inventory"]
     assert ctx["active_laws"]
     assert ctx["active_threads"][0]["id"] == "t1"

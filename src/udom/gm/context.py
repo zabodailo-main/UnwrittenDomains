@@ -33,7 +33,7 @@ def pack_gm_context(
             if not level.in_bounds(tx, ty):
                 continue
             idx = level.index(tx, ty)
-            if idx not in level.visible and (dx, dy) != (0, 0):
+            if (tx, ty) not in level.visible and (dx, dy) != (0, 0):
                 continue
             tid = str(level.terrain[idx])
             visible_tiles.append(

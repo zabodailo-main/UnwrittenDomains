@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["add", "remove", "replace"]
+    },
+    "law_id": {"type": "string"},
+    "title": {"type": "string"},
+    "text": {"type": "string"},
+    "mechanics": {"type": "string"},
+    "code": {"type": "string"},
+    "god_reply": {"type": "string"},
+    "piety_cost": {"type": "integer"}
+  },
+  "required": ["action", "law_id", "title", "text", "mechanics", "code", "god_reply"],
+  "additionalProperties": false
+}
