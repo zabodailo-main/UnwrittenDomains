@@ -64,6 +64,7 @@ def serialize_state(state: GameState) -> dict[str, Any]:
         "gm_chat_history": list(state.gm_chat_history),
         "gm_lore": list(state.gm_lore),
         "gm_last_usage": dict(state.gm_last_usage),
+        "gm_commentary": state.gm_commentary,
     }
 
 
@@ -108,6 +109,7 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         gm_chat_history=[dict(m) for m in data.get("gm_chat_history", ())],
         gm_lore=[dict(l_item) for l_item in data.get("gm_lore", ())],
         gm_last_usage={str(k): int(v) for k, v in data.get("gm_last_usage", {}).items()},
+        gm_commentary=str(data.get("gm_commentary", "")),
     )
 
 

@@ -18,7 +18,9 @@ def render_map(
     rules_def: dict[str, Any],
     *,
     top: int = 1,
+    left: int = 0,
     view_height: int | None = None,
+    view_width: int | None = None,
     cursor: tuple[int, int] | None = None,
     glyph_mode: str = "ascii",
     theme: str = "default",
@@ -26,7 +28,7 @@ def render_map(
 ) -> tuple[int, int]:
     """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``."""
     height = view_height if view_height is not None else max(1, screen.height - 4)
-    width = screen.width
+    width = view_width if view_width is not None else screen.width
     level: Level = state.levels[state.current_level_id]
     player = state.entities.get(state.player_id)
     focus = (
@@ -55,7 +57,7 @@ def render_map(
             glyph = resolve_terrain_glyph(tid, str(td.get("glyph", "?")), glyph_mode)
             col, fbold = map_color_for_theme(str(td.get("color", "white")), theme)
             screen.put(
-                sx,
+                left + sx,
                 top + sy,
                 glyph,
                 col,
@@ -73,7 +75,7 @@ def render_map(
             and cam_x <= wx < cam_x + width
             and cam_y <= wy < cam_y + height
         ):
-            screen.put(wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
+            screen.put(left + wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
 
     # Draw actors (visible only; player always visible; all in God Mode).
     for actor in state.entities.actors_on(level.id):
@@ -87,7 +89,7 @@ def render_map(
             and cam_y <= wy < cam_y + height
         ):
             screen.put(
-                wx - cam_x,
+                left + wx - cam_x,
                 top + (wy - cam_y),
                 actor.glyph,
                 actor.color,
@@ -97,6 +99,6 @@ def render_map(
     if cursor is not None:
         cx, cy = cursor
         if cam_x <= cx < cam_x + width and cam_y <= cy < cam_y + height:
-            screen.put(cx - cam_x, top + (cy - cam_y), "X", "yellow", bold=True)
+            screen.put(left + cx - cam_x, top + (cy - cam_y), "X", "yellow", bold=True)
 
     return cam_x, cam_y

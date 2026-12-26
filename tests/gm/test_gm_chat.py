@@ -190,6 +190,6 @@ def test_gm_chat_ui_and_keymap_binding() -> None:
 
     render_gm_chat(scr, state, rules, model="offline")
     text = scr.render_text()
-    assert "Game Master Session" in text
-    assert "[GAMER MODE]" in text
+    assert "Game Master" in text
+    assert "[GAMER]" in text
     assert "Ctx:" in text

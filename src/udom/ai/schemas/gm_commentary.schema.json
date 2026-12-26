@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "commentary": {"type": "string"}
+  },
+  "required": ["commentary"],
+  "additionalProperties": false
+}

@@ -1,0 +1,133 @@
+"""Tests for docked split-pane GM chat and periodic/event-driven GM sensory narrator."""
+
+from __future__ import annotations
+
+import time
+
+from udom.ai.budget import BudgetManager
+from udom.ai.provider import AIRequest, AIResponse
+from udom.engine.game import GameEngine, new_game, update_fov
+from udom.gm.narrator import PERIODIC_INTERVAL_TURNS, GMNarrator
+from udom.rules.client import InProcessRules
+from udom.ui.screen import BufferScreen
+from udom.ui.views.gm_chat import compute_chat_layout, render_gm_chat
+
+
+def test_docked_chat_shows_map_and_chat_at_80x25_and_130x35() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=41, offline_mode=True)
+    update_fov(state, rules.define())
+
+    mode_small, _, _ = compute_chat_layout(80, 25)
+    assert mode_small == "bottom"
+    scr_small = BufferScreen(80, 25)
+    render_gm_chat(scr_small, state, rules, model="offline")
+    txt_small = scr_small.render_text()
+    assert "@" in txt_small
+    assert "Game Master" in txt_small
+    assert "[GAMER]" in txt_small
+    assert "GM CHAT" in txt_small
+
+    mode_wide, _, _ = compute_chat_layout(130, 35)
+    assert mode_wide == "side"
+    scr_wide = BufferScreen(130, 35)
+    render_gm_chat(scr_wide, state, rules, model="offline")
+    txt_wide = scr_wide.render_text()
+    assert "@" in txt_wide
+    assert "Game Master" in txt_wide
+    assert "HP:" in txt_wide  # left pane keeps status HUD visible on wide screens
+    assert "GM:" in txt_wide
+
+
+def test_narrator_triggers_for_enemy_npc_level_and_periodic() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=45, offline_mode=True)
+    lvl = state.current_level()
+    player = state.player()
+    px, py = player.pos[1], player.pos[2]
+    narrator = GMNarrator()
+
+    update_fov(state, rules.define())
+    # Initial observation -> level_enter commentary.
+    c0 = narrator.observe(state, rules)
+    assert c0 is not None
+    assert lvl.name in c0
+
+    # Spawn a visible hostile undead enemy -> enemy_spotted sensory commentary.
+    state.entities.create(
+        "actor",
+        "Crypt Skeleton",
+        "s",
+        "white",
+        pos=(lvl.id, px + 1, py),
+        tags={"undead"},
+        faction="hostile",
+    )
+    lvl.visible.add((px + 1, py))
+    c1 = narrator.observe(state, rules)
+    assert c1 is not None
+    assert "Crypt Skeleton" in c1
+    assert "bone" in c1.lower() or "dust" in c1.lower()
+
+    # Same actor on next turn should NOT re-trigger.
+    assert narrator.observe(state, rules) is None
+
+    # Spawn a visible peaceful NPC -> npc_spotted commentary.
+    state.entities.create(
+        "actor",
+        "Elder Bram",
+        "t",
+        "cyan",
+        pos=(lvl.id, px, py + 1),
+        tags={"npc", "peaceful"},
+        faction="peaceful",
+    )
+    lvl.visible.add((px, py + 1))
+    c2 = narrator.observe(state, rules)
+    assert c2 is not None
+    assert "Elder Bram" in c2
+
+    # Advance PERIODIC_INTERVAL_TURNS -> ambient periodic commentary.
+    state.turn += PERIODIC_INTERVAL_TURNS
+    c3 = narrator.observe(state, rules)
+    assert c3 is not None
+    assert lvl.name in c3
+
+
+def test_narrator_nonblocking_ai_upgrade() -> None:
+    class _FlavorProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            return AIResponse(
+                data={"commentary": "Ash crackles softly; a sharp dread curls in your ribs."},
+                raw="{}",
+                model="gemini-4-hydrogen-low",
+                latency_s=0.05,
+                usage={"total_tokens": 90},
+            )
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=51, offline_mode=False)
+    update_fov(state, rules.define())
+    narrator = GMNarrator()
+    budget = BudgetManager(caps={"flavor": 5}, offline=False)
+
+    immediate = narrator.observe(state, rules, provider=_FlavorProvider(), budget=budget)
+    assert immediate is not None
+    # Wait briefly for daemon thread to finish upgrading gm_commentary.
+    deadline = time.monotonic() + 2.0
+    while "Ash crackles softly" not in state.gm_commentary and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert "Ash crackles softly" in state.gm_commentary
+    assert budget.remaining("flavor") == 4
+
+
+def test_game_engine_renders_commentary_strip() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=60, offline_mode=True)
+    scr = BufferScreen(80, 25)
+    eng = GameEngine(state, rules, scr)
+    eng.render()
+    text = scr.render_text()
+    assert "GM:" in text
+    assert "@" in text
+    assert "HP:" in text

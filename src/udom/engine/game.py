@@ -40,6 +40,7 @@ from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_e
 from udom.engine.skills import init_character_skills, pending_points
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.dialogue import run_dialogue_turn
+from udom.gm.narrator import GMNarrator, render_commentary_strip
 from udom.gods.codex import Codex
 from udom.gods.pantheon import altar_god_for_pos
 from udom.gods.piety import PietyTracker
@@ -123,6 +124,7 @@ class GameState:
     gm_chat_history: list[dict[str, Any]] = field(default_factory=list)
     gm_lore: list[dict[str, str]] = field(default_factory=list)
     gm_last_usage: dict[str, int] = field(default_factory=dict)
+    gm_commentary: str = ""
 
     def add_message(self, text: str, importance: str = "normal") -> None:
         """Append a message to the log and unread queue."""
@@ -364,16 +366,34 @@ class GameEngine:
         self.saved = False
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
+        self.narrator = GMNarrator()
+
+    def _flavor_model(self) -> str:
+        if self.ai_provider is None or self.state.offline_mode:
+            return "offline"
+        roles = self.settings.get("roles", {})
+        if isinstance(roles, dict) and isinstance(roles.get("flavor"), dict):
+            return str(roles["flavor"].get("model", "gemini-4-hydrogen-low"))
+        return "gemini-4-hydrogen-low"
 
     def render(self) -> None:
-        """Render one frame, handling ``--more--`` message paging."""
+        """Render one frame including the GM sensory strip and ``--more--`` paging."""
         rdef = self.rules.define()
         update_fov(self.state, rdef)
+        self.narrator.observe(
+            self.state,
+            self.rules,
+            provider=self.ai_provider,
+            budget=self.budget,
+            model=self._flavor_model(),
+        )
         theme = str(self.settings.get("theme", "default"))
         glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
+        use_strip = self.screen.height >= 12
+        map_h = max(1, self.screen.height - (6 if use_strip else 4))
         while True:
             self.screen.clear()
             has_more = render_message_bar(self.screen, self.state)
@@ -381,10 +401,18 @@ class GameEngine:
                 self.screen,
                 self.state,
                 rdef,
+                view_height=map_h,
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=self.state.god_mode,
             )
+            if use_strip:
+                render_commentary_strip(
+                    self.screen,
+                    self.state,
+                    top=self.screen.height - 5,
+                    rows=2,
+                )
             render_status(self.screen, self.state, rdef)
             self.screen.refresh()
             if not has_more:
@@ -594,6 +622,8 @@ class GameEngine:
             budget=self.budget,
             model=self._gm_model(),
             on_cancel=self.on_ai_cancel,
+            glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
+            theme=str(self.settings.get("theme", "default")),
         )
 
     def _run_gm_action(self) -> int:

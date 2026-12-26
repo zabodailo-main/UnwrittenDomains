@@ -1,0 +1,342 @@
+"""Event-driven and periodic GM sensory narrator (sight, sound, smell, feelings)."""
+
+from __future__ import annotations
+
+import json
+import textwrap
+import threading
+from typing import TYPE_CHECKING, Any
+
+from udom.ai.budget import BudgetManager
+from udom.ai.prompts import render_prompt
+from udom.ai.provider import AIProvider, AIRequest
+from udom.gm.adjudicator import _call_provider
+from udom.rules.client import RulesInterface
+from udom.ui.screen import Screen
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
+PERIODIC_INTERVAL_TURNS = 10
+LOW_HP_COOLDOWN_TURNS = 6
+AI_COOLDOWN_TURNS = 6
+
+_ENEMY_SENSES: dict[str, tuple[str, str, str]] = {
+    "undead": (
+        "dry bone clicking in the dark",
+        "cold dust and stale graves",
+        "a chill locks at the base of your spine",
+    ),
+    "beast": (
+        "a low, wet growl",
+        "damp fur and coppery earth",
+        "every muscle coils for flight or steel",
+    ),
+    "orc": (
+        "heavy boots and harsh breath",
+        "old iron, smoke, and sweat",
+        "your pulse hammers a fierce warning",
+    ),
+    "demon": (
+        "a crackling whisper beneath speech",
+        "brimstone and scorched wax",
+        "dread tightens coldly across your chest",
+    ),
+    "dragon": (
+        "scales scraping like grinding stone",
+        "cinders and blistered ash",
+        "instinct screams that you are small here",
+    ),
+    "humanoid": (
+        "sharp steel clearing leather",
+        "rain-soaked cloth and lamp oil",
+        "your eyes lock on every twitch of their hands",
+    ),
+    "default": (
+        "slow footsteps closing in",
+        "damp stone and bitter rust",
+        "sharp unease pricks the back of your neck",
+    ),
+}
+
+_NPC_SENSES: tuple[tuple[str, str, str], ...] = (
+    (
+        "quiet footsteps and a murmured greeting",
+        "hearth-smoke and dried herbs",
+        "a guarded relief settles in your shoulders",
+    ),
+    (
+        "the soft rustle of travel-worn cloth",
+        "parchment dust and old lantern oil",
+        "curiosity warms beneath your caution",
+    ),
+    (
+        "a calm breath and tapping fingers",
+        "cool rain and cedar shavings",
+        "you feel watched, though not unwelcome",
+    ),
+)
+
+_LEVEL_SENSES: dict[str, tuple[str, str, str]] = {
+    "town": (
+        "muted voices and creaking shutters",
+        "woodsmoke, wet timber, and soup",
+        "some of the road's tension ebbs from your jaw",
+    ),
+    "dungeon": (
+        "water dripping into distant blackness",
+        "mold, old iron, and sealed air",
+        "the darkness feels thick and watchful",
+    ),
+    "overworld_chunk": (
+        "wind combing grass and distant branches",
+        "loam, crushed pine, and open sky",
+        "the wide horizon feels both free and exposed",
+    ),
+}
+
+_AMBIENT_SENSES: tuple[tuple[str, str, str], ...] = (
+    (
+        "a faint draft hums past your ears",
+        "the air smells faintly of ozone and ash",
+        "something unseen seems to hold its breath",
+    ),
+    (
+        "stone settles softly somewhere out of sight",
+        "dust and old tallow hang in the stillness",
+        "quiet vigilance keeps your hand near your gear",
+    ),
+    (
+        "a distant chime or echo dies into silence",
+        "cold iron and damp earth linger on the breeze",
+        "a sudden nostalgia tugs at your thoughts",
+    ),
+)
+
+
+def _actor_sense_key(tags: set[str] | tuple[str, ...]) -> str:
+    tag_set = {str(t).lower() for t in tags}
+    for key in ("undead", "dragon", "demon", "orc", "beast", "humanoid"):
+        if key in tag_set:
+            return key
+    return "default"
+
+
+def build_sensory_commentary(
+    state: GameState,
+    trigger_kind: str,
+    *,
+    actors: list[Any] | tuple[Any, ...] = (),
+    level_name: str = "",
+    level_kind: str = "",
+) -> str:
+    """Build a short deterministic GM observation including sound, smell, and feelings."""
+    rng = state.rng.stream("narrator")
+    lvl = state.current_level()
+    lname = level_name or lvl.name
+    lkind = level_kind or lvl.kind
+
+    if trigger_kind == "enemy_spotted" and actors:
+        foe = actors[0]
+        sound, smell, feeling = _ENEMY_SENSES[_actor_sense_key(foe.tags)]
+        extra = f" (+{len(actors) - 1} more)" if len(actors) > 1 else ""
+        return f"{foe.name}{extra} enters sight — {sound}, {smell}; {feeling}."
+
+    if trigger_kind == "npc_spotted" and actors:
+        npc = actors[0]
+        sound, smell, feeling = rng.choice(_NPC_SENSES)
+        return f"{npc.name} appears nearby — {sound}, {smell}; {feeling}."
+
+    if trigger_kind == "low_hp":
+        return (
+            "Your own pulse thuds deafeningly in your ears amid the copper tang of blood; "
+            "every step begs for caution or shelter."
+        )
+
+    if trigger_kind == "level_enter":
+        sound, smell, feeling = _LEVEL_SENSES.get(lkind, _LEVEL_SENSES["overworld_chunk"])
+        return f"Entering {lname}: {sound}, {smell}; {feeling}."
+
+    sound, smell, feeling = rng.choice(_AMBIENT_SENSES)
+    return f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
+
+
+def render_commentary_strip(
+    screen: Screen,
+    state: GameState,
+    *,
+    top: int,
+    left: int = 0,
+    width: int | None = None,
+    rows: int = 2,
+) -> None:
+    """Render the compact GM sensory & feelings strip inside ``rows`` lines."""
+    max_w = max(12, width if width is not None else screen.width)
+    text = (getattr(state, "gm_commentary", "") or "").strip()
+    if not text:
+        text = "Quiet settles around you as the world waits for your next step."
+    prefix = "GM: "
+    lines = textwrap.wrap(text, width=max(10, max_w - len(prefix)))
+    for i in range(max(1, rows)):
+        if top + i >= screen.height or top + i < 0:
+            break
+        if i < len(lines):
+            lead = prefix if i == 0 else " " * len(prefix)
+            screen.put(
+                left,
+                top + i,
+                f"{lead}{lines[i]}"[:max_w],
+                "yellow" if i == 0 else "white",
+                bold=(i == 0),
+                dim=(i > 0),
+            )
+
+
+class GMNarrator:
+    """Tracks visible actors and triggers short GM sensory commentary on events/cadence."""
+
+    def __init__(self) -> None:
+        self.seen_actors: dict[str, set[int]] = {}
+        self.last_level_id: str = ""
+        self.last_comment_turn: int = -999
+        self.last_ai_turn: int = -999
+        self.last_low_hp_turn: int = -999
+        self._lock = threading.Lock()
+        self._ai_busy = False
+
+    def _spawn_ai_upgrade(
+        self,
+        state: GameState,
+        trigger_desc: str,
+        provider: AIProvider,
+        budget: BudgetManager | None,
+        model: str,
+    ) -> None:
+        with self._lock:
+            if self._ai_busy:
+                return
+            self._ai_busy = True
+        self.last_ai_turn = state.turn
+
+        lvl = state.current_level()
+        tone = str(state.world_concept.get("tone", "grim"))
+        ctx_compact = {
+            "level": lvl.name,
+            "kind": lvl.kind,
+            "danger": lvl.danger,
+            "turn": state.turn,
+            "recent": state.messages[-1].text if state.messages else "",
+        }
+        prompt = render_prompt(
+            "gm_commentary",
+            world_name=state.world_name,
+            tone=tone,
+            trigger=trigger_desc,
+            context=json.dumps(ctx_compact, sort_keys=True),
+        )
+        req = AIRequest(
+            role="flavor",
+            kind="gm_commentary",
+            schema_id="gm_commentary",
+            prompt=prompt,
+            model=model,
+            max_latency_s=15.0,
+        )
+
+        def _worker() -> None:
+            try:
+                resp = _call_provider(provider, req)
+                if budget is not None:
+                    budget.record("flavor", resp.usage)
+                    state.budget = budget.to_dict()
+                if resp.error is None and isinstance(resp.data, dict):
+                    line = str(resp.data.get("commentary", "")).strip()
+                    if line:
+                        state.gm_commentary = line[:200]
+            except Exception:
+                pass
+            finally:
+                with self._lock:
+                    self._ai_busy = False
+
+        threading.Thread(target=_worker, name="udom-narrator", daemon=True).start()
+
+    def observe(
+        self,
+        state: GameState,
+        rules: RulesInterface,
+        *,
+        provider: AIProvider | None = None,
+        budget: BudgetManager | None = None,
+        model: str = "gemini-4-hydrogen-low",
+    ) -> str | None:
+        """Inspect current FOV/state and update ``state.gm_commentary`` if triggered."""
+        lvl = state.current_level()
+        player = state.player()
+        seen = self.seen_actors.setdefault(lvl.id, set())
+
+        new_enemies: list[Any] = []
+        new_npcs: list[Any] = []
+        for actor in state.entities.actors_on(lvl.id):
+            if actor.id == player.id or actor.pos is None:
+                continue
+            if (actor.pos[1], actor.pos[2]) not in lvl.visible:
+                continue
+            if actor.id in seen:
+                continue
+            seen.add(actor.id)
+            if actor.faction == "peaceful" or "npc" in actor.tags:
+                new_npcs.append(actor)
+            else:
+                new_enemies.append(actor)
+
+        rdef = rules.define()
+        life_stat = str(rdef.get("life_stat", "hp"))
+        hp = float(player.stats.get(life_stat, 1.0))
+        hp_max = max(1.0, float(player.stats.get(f"{life_stat}_max", hp)))
+
+        trigger_kind: str | None = None
+        trigger_desc = ""
+        actors: list[Any] = []
+        if new_enemies:
+            trigger_kind = "enemy_spotted"
+            actors = new_enemies
+            trigger_desc = f"Hostile spotted: {new_enemies[0].name}"
+        elif new_npcs:
+            trigger_kind = "npc_spotted"
+            actors = new_npcs
+            trigger_desc = f"NPC spotted: {new_npcs[0].name}"
+        elif lvl.id != self.last_level_id or not state.gm_commentary:
+            trigger_kind = "level_enter"
+            trigger_desc = f"Entered {lvl.name} ({lvl.kind})"
+        elif hp <= hp_max * 0.3 and (state.turn - self.last_low_hp_turn) >= LOW_HP_COOLDOWN_TURNS:
+            trigger_kind = "low_hp"
+            self.last_low_hp_turn = state.turn
+            trigger_desc = f"Badly wounded ({int(hp)}/{int(hp_max)} HP)"
+        elif (state.turn - self.last_comment_turn) >= PERIODIC_INTERVAL_TURNS:
+            trigger_kind = "periodic"
+            trigger_desc = f"Ambient moment in {lvl.name}"
+
+        self.last_level_id = lvl.id
+        if trigger_kind is None:
+            return None
+
+        self.last_comment_turn = state.turn
+        text = build_sensory_commentary(
+            state,
+            trigger_kind,
+            actors=actors,
+            level_name=lvl.name,
+            level_kind=lvl.kind,
+        )
+        state.gm_commentary = text
+
+        can_ai = (
+            provider is not None
+            and not state.offline_mode
+            and (budget is None or budget.can_spend("flavor"))
+            and (state.turn - self.last_ai_turn) >= AI_COOLDOWN_TURNS
+        )
+        if can_ai and provider is not None:
+            self._spawn_ai_upgrade(state, trigger_desc, provider, budget, model)
+        return text

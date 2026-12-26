@@ -59,11 +59,18 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     return stat_line, meta_line
 
 
-def render_status(screen: Screen, state: GameState, rules_def: dict[str, Any]) -> None:
+def render_status(
+    screen: Screen,
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    max_width: int | None = None,
+) -> None:
     """Render the 2 status rows and bottom key hint row."""
     stat_line, meta_line = format_status_lines(state, rules_def)
+    max_w = max(10, max_width if max_width is not None else screen.width)
     y0 = max(0, screen.height - 3)
-    screen.put(0, y0, stat_line[: screen.width], "white", bold=True)
-    screen.put(0, y0 + 1, meta_line[: screen.width], "cyan")
+    screen.put(0, y0, stat_line[:max_w], "white", bold=True)
+    screen.put(0, y0 + 1, meta_line[:max_w], "cyan")
     hint = "[hjkl] move  [@] char  [/] gm  [i] inv  [K] codex  [C] chron  [?] help  [S] save"
-    screen.put(0, y0 + 2, hint[: screen.width], "grey", dim=True)
+    screen.put(0, y0 + 2, hint[:max_w], "grey", dim=True)

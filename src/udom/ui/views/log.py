@@ -15,9 +15,10 @@ def render_message_bar(
     state: GameState,
     *,
     override_text: str | None = None,
+    max_width: int | None = None,
 ) -> bool:
     """Render top message row. Returns ``True`` if ``--more--`` paging is needed."""
-    max_w = max(10, screen.width)
+    max_w = max(10, max_width if max_width is not None else screen.width)
     if override_text is not None:
         screen.put(0, 0, override_text[:max_w], "yellow", bold=True)
         return False
