@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "rows": {"type": "array", "items": {"type": "string"}},
+    "legend": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "exits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pos": {"type": "array", "items": {"type": "integer"}},
+          "kind": {"type": "string"},
+          "name": {"type": "string"}
+        },
+        "required": ["pos", "kind"],
+        "additionalProperties": false
+      }
+    },
+    "placements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pos": {"type": "array", "items": {"type": "integer"}},
+          "kind": {"type": "string"},
+          "template_id": {"type": "string"}
+        },
+        "required": ["pos", "kind", "template_id"],
+        "additionalProperties": false
+      }
+    },
+    "description": {"type": "string"},
+    "feeling": {"type": "string"}
+  },
+  "required": ["rows", "legend", "exits", "placements", "description", "feeling"],
+  "additionalProperties": false
+}

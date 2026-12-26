@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "monsters": {
+      "type": "array",
+      "items": {"type": "object"}
+    },
+    "items": {
+      "type": "array",
+      "items": {"type": "object"}
+    },
+    "npcs": {
+      "type": "array",
+      "items": {"type": "object"}
+    }
+  },
+  "required": ["monsters", "items", "npcs"],
+  "additionalProperties": false
+}

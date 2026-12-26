@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "width": {"type": "integer"},
+    "height": {"type": "integer"},
+    "rows": {"type": "array", "items": {"type": "string"}},
+    "legend": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pos": {"type": "array", "items": {"type": "integer"}},
+          "kind": {"type": "string"},
+          "name": {"type": "string"},
+          "brief": {"type": "string"}
+        },
+        "required": ["pos", "kind", "name", "brief"],
+        "additionalProperties": false
+      }
+    },
+    "edge_notes": {"type": "string"},
+    "description": {"type": "string"}
+  },
+  "required": ["width", "height", "rows", "legend", "locations", "edge_notes", "description"],
+  "additionalProperties": false
+}
