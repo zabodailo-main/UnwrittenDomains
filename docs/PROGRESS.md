@@ -10,7 +10,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M1 Offline roguelike | ✅ | `m1-done` | Ready for human review; see `docs/demos/M1.md` |
 | M2 Rules Kernel and sandbox | ✅ | `m2-done` | 58 AST + 10 live bwrap tests green; p50 0.537 ms/turn (self-reviewed per D-25) |
 | M3 Balance simulator | ✅ | `m3-done` | 1,000 duels in 9.49 s in `bwrap`; 5 bots, tuner, validator, cache (self-reviewed per D-25) |
-| M4 Genesis | 🟨 | | Started 2026-12-26 |
+| M4 Genesis | ✅ | `m4-done` | CliBackend, budget meter, wizard, schemas, pipeline, backstory, Codex `K` (see `D-26` live timeout note) |
 | M5 AI maps and content | ⬜ | | |
 | M6 Story engine | ⬜ | | |
 | M7 GM adjudication | ⬜ | | |
@@ -98,4 +98,4 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | 2026-12-26 | 1,000 sandboxed duels (single `bwrap` process, Steam Deck) | 9.49 s (budget < 60 s) |
 | 2026-12-26 | Stock `udom --sim` Explorer D5 survival (n=10/class) | archer 10% (D3.4), fighter 0% (D3.8), priest 0% (D3.4), wizard 20% (D3.7) |
 | 2026-12-26 | Live Genesis `world_concept` (`gemini-4-neon-high`) | 23.4 s, 15,578 tokens, valid schema |
-| 2026-12-26 | Live Genesis `ruleset_code` (monolithic) | Timed out at 92.2 s (`neon-high`) and 152.3 s (`neon-medium`) — see M4.5 note |
+| 2026-12-26 | Live Genesis `ruleset_code` (monolithic) | Timed out at 92.2 s (`neon-high`), 152.3 s (`neon-medium`), 62.1 s (`helium-medium`) — see `D-26` |
