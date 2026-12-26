@@ -197,3 +197,222 @@ class Overworld:
             chunks=chunks,
             frontier=frontier,
         )
+
+
+def _nearest_border_passable(
+    level: Level,
+    target_x: int,
+    target_y: int,
+    edge: str,
+    terrain_defs: Mapping[str, dict[str, Any]],
+) -> tuple[int, int]:
+    """Find the closest passable tile along the requested chunk border."""
+    x = max(0, min(level.width - 1, target_x))
+    y = max(0, min(level.height - 1, target_y))
+    if level.is_passable(x, y, terrain_defs):
+        return x, y
+    if edge in ("west", "east"):
+        for d in range(1, level.height):
+            for ny in (y - d, y + d):
+                if 0 <= ny < level.height and level.is_passable(x, ny, terrain_defs):
+                    return x, ny
+    else:
+        for d in range(1, level.width):
+            for nx in (x - d, x + d):
+                if 0 <= nx < level.width and level.is_passable(nx, y, terrain_defs):
+                    return nx, y
+    # Fallback: search anywhere on the chunk.
+    for yy in range(level.height):
+        for xx in range(level.width):
+            if level.is_passable(xx, yy, terrain_defs):
+                return xx, yy
+    return x, y
+
+
+def ensure_overworld_chunk(
+    state: Any,
+    cx: int,
+    cy: int,
+    rules_def: dict[str, Any],
+) -> Level:
+    """Return existing overworld chunk ``(cx, cy)``, generating and caching it if absent."""
+    from udom.gen.fallback.overworld import generate_overworld_chunk
+
+    if state.overworld is None:
+        state.overworld = Overworld(chunk_size=(64, 32))
+    existing_id = state.overworld.chunks.get((cx, cy))
+    if existing_id is not None and existing_id in state.levels:
+        return state.levels[existing_id]
+    cw, ch = state.overworld.chunk_size
+    lvl = generate_overworld_chunk(state.seed, cx, cy, rules_def, width=cw, height=ch)
+    state.levels[lvl.id] = lvl
+    state.overworld.register_chunk(cx, cy, lvl.id)
+    return lvl
+
+
+def handle_overworld_edge(
+    state: Any,
+    actor: Any,
+    dx: int,
+    dy: int,
+    rules_def: dict[str, Any],
+) -> bool:
+    """Transition the player onto the adjacent overworld chunk when stepping past an edge."""
+    if actor.pos is None:
+        return False
+    cur: Level = state.levels[actor.pos[0]]
+    if cur.kind != "overworld_chunk" or cur.chunk_coord is None:
+        return False
+    cx, cy = cur.chunk_coord
+    x, y = actor.pos[1], actor.pos[2]
+    nx, ny = x + dx, y + dy
+    ncx, ncy = cx, cy
+    tx, ty = nx, ny
+    edge = "west"
+    if nx < 0:
+        ncx -= 1
+        edge = "east"
+    elif nx >= cur.width:
+        ncx += 1
+        edge = "west"
+    if ny < 0:
+        ncy -= 1
+        edge = "south"
+    elif ny >= cur.height:
+        ncy += 1
+        edge = "north"
+    if (ncx, ncy) == (cx, cy):
+        return False
+    dest = ensure_overworld_chunk(state, ncx, ncy, rules_def)
+    if nx < 0:
+        tx = dest.width - 1
+    elif nx >= cur.width:
+        tx = 0
+    if ny < 0:
+        ty = dest.height - 1
+    elif ny >= cur.height:
+        ty = 0
+    tdefs = {t["id"]: t for t in rules_def.get("terrain", ())}
+    px, py = _nearest_border_passable(dest, tx, ty, edge, tdefs)
+    actor.pos = (dest.id, px, py)
+    state.current_level_id = dest.id
+    state.add_message(f"You enter {dest.name} ({ncx}, {ncy}).")
+    return True
+
+
+def provide_location_level(
+    state: Any,
+    from_level: Level,
+    exit_info: dict[str, Any],
+    rules_def: dict[str, Any],
+) -> tuple[str, int, int] | None:
+    """Lazily generate a town or multi-level dungeon connected back to ``from_level``."""
+    from udom.engine.rng import Rng, derive_seed
+    from udom.gen.fallback.bsp import generate_bsp
+    from udom.gen.fallback.caves import generate_caves
+    from udom.gen.fallback.names import dungeon_name, town_name
+    from udom.gen.fallback.town import generate_town
+    from udom.gen.fallback.tunnels import generate_tunnels
+
+    pos = exit_info.get("pos", [0, 0])
+    fx, fy = int(pos[0]), int(pos[1])
+
+    if from_level.kind == "overworld_chunk":
+        loc_kind = exit_info.get("loc_kind")
+        if loc_kind is None:
+            tid = from_level.tile_at(fx, fy)
+            loc_kind = "town" if tid == "town_gate" else "dungeon"
+        if loc_kind == "town":
+            tid_num = state.next_town_id
+            state.next_town_id += 1
+            lid = f"town:{tid_num}"
+            rng = Rng(derive_seed(state.seed, lid))
+            name = str(exit_info.get("name") or town_name(rng))
+            lvl, entry = generate_town(lid, name, rules_def, state.entities, rng)
+            for ex in lvl.exits:
+                if ex.get("kind") == "leave":
+                    ex["to_level"] = from_level.id
+                    ex["to_pos"] = [fx, fy]
+            state.levels[lid] = lvl
+            _link_exit(from_level, fx, fy, lid, entry, "enter", name)
+            return lid, entry[0], entry[1]
+
+        d_num = state.next_dungeon_id
+        state.next_dungeon_id += 1
+        lid = f"dng:{d_num}:1"
+        rng = Rng(derive_seed(state.seed, lid))
+        name = str(exit_info.get("name") or dungeon_name(rng))
+        lvl, up_pos, _ = generate_bsp(
+            lid, f"{name} (D1)", from_level.danger, rules_def, state.entities, rng, depth=1
+        )
+        for ex in lvl.exits:
+            if ex.get("kind") == "up":
+                ex["to_level"] = from_level.id
+                ex["to_pos"] = [fx, fy]
+        state.levels[lid] = lvl
+        _link_exit(from_level, fx, fy, lid, up_pos, "enter", lvl.name)
+        return lid, up_pos[0], up_pos[1]
+
+    if from_level.kind == "dungeon":
+        parts = from_level.id.split(":")
+        d_prefix = f"{parts[0]}:{parts[1]}" if len(parts) >= 2 else "dng:1"
+        next_depth = from_level.depth + 1
+        lid = f"{d_prefix}:{next_depth}"
+        if lid in state.levels:
+            dest = state.levels[lid]
+            up = next((e for e in dest.exits if e.get("kind") == "up"), None)
+            if up is not None:
+                return lid, int(up["pos"][0]), int(up["pos"][1])
+        rng = Rng(derive_seed(state.seed, lid))
+        base_name = from_level.name.split(" (D")[0]
+        full_name = f"{base_name} (D{next_depth})"
+        danger = from_level.danger + 1
+        gen_idx = next_depth % 3
+        if gen_idx == 1:
+            lvl, up_pos, _ = generate_bsp(
+                lid, full_name, danger, rules_def, state.entities, rng, depth=next_depth
+            )
+        elif gen_idx == 2:
+            lvl, up_pos, _ = generate_caves(
+                lid, full_name, danger, rules_def, state.entities, rng, depth=next_depth
+            )
+        else:
+            lvl, up_pos, _ = generate_tunnels(
+                lid, full_name, danger, rules_def, state.entities, rng, depth=next_depth
+            )
+        for ex in lvl.exits:
+            if ex.get("kind") == "up":
+                ex["to_level"] = from_level.id
+                ex["to_pos"] = [fx, fy]
+        state.levels[lid] = lvl
+        _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
+        return lid, up_pos[0], up_pos[1]
+
+    return None
+
+
+def _link_exit(
+    level: Level,
+    x: int,
+    y: int,
+    to_level: str,
+    to_pos: tuple[int, int],
+    kind: str,
+    name: str,
+) -> None:
+    existing = level.exit_at(x, y)
+    if existing is not None:
+        existing["to_level"] = to_level
+        existing["to_pos"] = [to_pos[0], to_pos[1]]
+        existing["kind"] = kind
+        existing["name"] = name
+    else:
+        level.exits.append(
+            {
+                "pos": [x, y],
+                "kind": kind,
+                "to_level": to_level,
+                "to_pos": [to_pos[0], to_pos[1]],
+                "name": name,
+            }
+        )
