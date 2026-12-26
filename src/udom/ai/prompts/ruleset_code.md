@@ -12,11 +12,11 @@ CRITICAL AST-GATE & SECURITY RULES (code is rejected if violated):
 
 REQUIRED `core.py` EXPORTS:
 - `META = {"api_version": 1, "name": "...", "summary": "..."}`
-- `define()` returning keys: `stats`, `life_stat`, `terrain`, `damage_kinds`, `statuses`, `slots`, `races` (3-4), `classes` (3-4), `abilities`, `skills`, `item_categories`, `item_templates` (include starting kit items), `monster_templates` (danger 1..15), `xp_table` (strictly increasing), `piety`.
+- `define()` returning keys: `stats`, `life_stat`, `terrain`, `damage_kinds`, `statuses`, `slots`, `races` (3-4), `classes` (3-4), `abilities`, `skills`, `item_categories`, `item_templates` (12-16 items including every starting kit item), `monster_templates` (10-12 monsters spanning danger 1..15), `xp_table` (strictly increasing), `piety`.
 - Must include standard terrain ids: `floor`, `wall`, `cave_floor`, `cave_wall`, `door_closed`, `door_open`, `stairs_down`, `stairs_up`, `altar`, `water`, `lava`, `grass`, `forest`, `hills`, `mountain`, `swamp`, `sand`, `road`, `town_gate`, `dungeon_entrance`.
 - Pure functions: `create_character(race_id, class_id, rng)`, `derive(e)`, `speed(e)`, `melee(ctx)`, `ranged(ctx)`, `ability(ctx)`, `use_item(ctx)`, `on_turn(ctx)`, `on_kill(ctx)`, `level_up(ctx)`, `is_dead(e)`, `skill_check(ctx)`, `terrain_enter(ctx)`, `price(ctx)`.
 - Every race/class MUST start alive (`not is_dead`). Danger-1 monster MUST NOT one-shot a fresh hero.
-- Provide 5-8 initial `laws` (`id` lowercase `[a-z0-9_]+`, `py` defining `LAW` dict with `id`, `title`, `text`, `mechanics`, `god`, `great`, `hooks` and implementing each hooked function).
+- Keep functions concise and readable (no verbose prose inside code). Provide 5 initial `laws` (`id` lowercase `[a-z0-9_]+`, `py` defining `LAW` dict with `id`, `title`, `text`, `mechanics`, `god`, `great`, `hooks` and implementing each hooked function).
 
 Few-shot law example:
 ```python

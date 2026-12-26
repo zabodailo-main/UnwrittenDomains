@@ -26,9 +26,9 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M4.2 budget manager + meter | ✅ | `BudgetManager`, token tracking, persisted state, HUD meter (`tests/ai/test_budget.py`) |
 | M4.3 Genesis wizard UI | ✅ | 8 seed themes, free text, surprise me, tone & length (`tests/ui/test_genesis_wizard.py`) |
 | M4.4 Genesis schemas + prompts | ✅ | 4 JSON schemas + 5 markdown prompt templates (`tests/ai/test_schemas_prompts.py`) |
-| M4.5 pipeline + repair + trial | ⬜ | |
-| M4.6 char creation + backstory | ⬜ | |
-| M4.7 Codex UI + CLI Genesis | ⬜ | |
+| M4.5 pipeline + repair + trial | ✅ | Pipeline/repair/fallback verified offline; live `world_concept` 23.4 s ok, live `ruleset_code` timed out at 92 s (`neon-high`) & 152 s (`neon-medium`) |
+| M4.6 char creation + backstory | ✅ | AI backstory + seeded story threads + offline fallback (`tests/gen/test_backstory.py`) |
+| M4.7 Codex UI + CLI Genesis | ✅ | Tabbed Codex (`K`: Laws/Gods/Races/Classes) + live/offline CLI Genesis (`tests/ui/test_codex_ui.py`) |
 
 ## Completed milestone: M3
 
@@ -97,3 +97,5 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | 2026-12-26 | Sandboxed `GameEngine` turn latency (61 turns, `bwrap`) | p50 0.537 ms, p95 0.924 ms, max 3.448 ms (budget < 20 ms) |
 | 2026-12-26 | 1,000 sandboxed duels (single `bwrap` process, Steam Deck) | 9.49 s (budget < 60 s) |
 | 2026-12-26 | Stock `udom --sim` Explorer D5 survival (n=10/class) | archer 10% (D3.4), fighter 0% (D3.8), priest 0% (D3.4), wizard 20% (D3.7) |
+| 2026-12-26 | Live Genesis `world_concept` (`gemini-4-neon-high`) | 23.4 s, 15,578 tokens, valid schema |
+| 2026-12-26 | Live Genesis `ruleset_code` (monolithic) | Timed out at 92.2 s (`neon-high`) and 152.3 s (`neon-medium`) — see M4.5 note |
