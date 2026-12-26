@@ -12,6 +12,7 @@ from udom.engine.entities import Entity, EntityStore
 from udom.rules import api as udom_api
 from udom.rules.api import VALUE_HOOKS, Ctx, Rng, Snapshot
 from udom.rules.gate import check_ruleset_dir
+from udom.rules.manifest import MANIFEST_NAME, verify_manifest
 from udom.sandbox.bwrap import BwrapConfig, BwrapLauncher
 
 
@@ -219,8 +220,14 @@ class RulesClient:
         *,
         config: BwrapConfig | None = None,
         skip_gate: bool = False,
+        require_manifest: bool = False,
     ) -> None:
         self.rules_dir = Path(rules_dir).resolve()
+        if require_manifest or (self.rules_dir / MANIFEST_NAME).is_file():
+            mres = verify_manifest(self.rules_dir)
+            if not mres.ok:
+                details = "; ".join(mres.errors[:5])
+                raise PermissionError(f"Ruleset manifest verification failed: {details}")
         if not skip_gate:
             gate = check_ruleset_dir(self.rules_dir)
             if not gate.ok:
