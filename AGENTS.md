@@ -1,0 +1,32 @@
+# AGENTS.md — instructions for coding agents
+
+You are building **Unwritten Domains** (package and command `udom`), a terminal roguelike in the spirit of ADOM. AI writes the world, its laws and its plot during play.
+
+## Read first
+1. `docs/DEVELOPMENT_PLAN.md`: milestones, tasks, acceptance criteria, Definition of Done.
+2. `docs/PROGRESS.md`: where we are. Continue the first unfinished task of the current milestone.
+3. The docs specific to that milestone: `ARCHITECTURE.md`, `RULES_API.md`, `AI_PIPELINE.md`, `BALANCE.md`, `STORY_AND_GODS.md`, `DECISIONS.md`.
+
+## Working rules
+- **Milestone gates are hard stops.** When all tasks of a milestone are done:
+  - write `docs/demos/Mx.md`
+  - update `PROGRESS.md`
+  - tag `mX-done`
+  - **stop and ask the human for review**
+
+  Do not start the next milestone without approval.
+- Work task by task, with one focused commit per task (`M1.3: ops applier with validation`). Do not push unless the human asks.
+- Python ≥ 3.12, src layout, type hints everywhere, `ruff` clean, `pytest` green. Use the project venv (`.venv`). SteamOS has no system pip and a read-only root, so never try to install system packages.
+- Runtime dependencies are **stdlib only** unless DECISIONS.md says otherwise. Dev dependencies: pytest, hypothesis, ruff.
+- Tests must **not** need network or a live `agy`. Use `ReplayBackend` with fixtures in `tests/fixtures/ai_responses/`.
+- Determinism: all randomness goes through `udom.engine.rng`. No `random`, no `time` in game logic.
+
+## Security rules (non-negotiable)
+- **Never execute AI-generated code outside the bwrap sandbox.** Only the trusted stock ruleset (`udom/rules/stock/`) may run in-process.
+- Never weaken the AST gate or the sandbox flags to make a test pass. Fix the ruleset or the test instead.
+- Never pass `--dangerously-skip-permissions` to `agy`. Run agy generation calls from an empty scratch directory.
+- If bwrap is unavailable, fail closed (see M2.8).
+
+## When unsure
+- Don't guess facts about tools, flags or APIs. Check them with `--help`, read the source, or write a spike, and record the findings in `docs/spikes/`.
+- If the plan is ambiguous or conflicts with reality, pick the simplest option that fits the pillars, record it in `DECISIONS.md`, and mention it at the next gate.

@@ -1,0 +1,36 @@
+# Progress
+
+Update this file at the end of every task: set the status and add notes, measurements and deviations. Deviations also go in DECISIONS.md.
+
+Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️ skipped
+
+| Milestone | Status | Tag | Notes |
+|---|---|---|---|
+| M0 Skeleton and spikes | ⬜ | | Planning docs committed 2026-12-26 |
+| M1 Offline roguelike | ⬜ | | |
+| M2 Rules Kernel and sandbox | ⬜ | | |
+| M3 Balance simulator | ⬜ | | |
+| M4 Genesis | ⬜ | | |
+| M5 AI maps and content | ⬜ | | |
+| M6 Story engine | ⬜ | | |
+| M7 GM adjudication | ⬜ | | |
+| M8 Gods and prayer | ⬜ | | |
+| M9 Legacy | ⬜ | | |
+| M10 Polish and Steam Deck | ⬜ | | |
+
+## Current milestone: M0
+
+| Task | Status | Notes |
+|---|---|---|
+| M0.1 pyproject + venv | ⬜ | |
+| M0.2 Makefile | ⬜ | |
+| M0.3 package skeleton | ⬜ | |
+| M0.4 AIProvider + ReplayBackend | ⬜ | |
+| M0.5 spike: agy print mode | ⬜ | |
+| M0.6 spike: bwrap | ⬜ | |
+| M0.7 docs + PROGRESS | 🟨 | Planning docs in place |
+
+## Measurements
+
+| Date | What | Value |
+|---|---|---|

@@ -1,0 +1,161 @@
+# Architecture
+
+## 1. Overview
+
+```mermaid
+flowchart TD
+    UI["ui: curses Screen, views, keymap"] --> GAME["engine.game: turn loop"]
+    GAME --> STATE["engine.state: entities, levels, overworld"]
+    GAME --> OPS["engine.ops: apply effect ops"]
+    GAME --> RC["rules.client: RulesClient"]
+    RC <-->|NDJSON| W["sandbox.worker in bwrap"]
+    W --> RS["rules/vN: core.py + laws/*.py"]
+    GAME --> CHR["story.chronicle"]
+    CHR --> SUM["story.summarizer"] --> SST["story.state"]
+    SST --> DIR["story.director"] --> Q["gen.queue (background)"]
+    Q --> AI["ai.provider: cli / sdk / replay"]
+    AI --> PIPE["gen.pipeline: validate, repair, tune"]
+    PIPE --> BAL["balance.sim (sandboxed batch)"]
+    PIPE -->|accepted| STATE
+    PIPE -->|rejected| FB["gen.fallback"] --> STATE
+    GAME --> GM["gm.adjudicator"] --> AI
+    GAME --> PR["gods.prayer"] --> AI
+    PR --> PIPE
+```
+
+**Threading model.**
+- The UI and game loop run on the main thread and are synchronous and deterministic.
+- AI calls and simulations run in a background `asyncio` loop on a worker thread, which owns the subprocesses.
+- Results come back through a thread-safe queue that the game drains between turns.
+- Game state is mutated **only** on the main thread.
+
+**Determinism.**
+- Given the same seed, the same AI response cache and the same inputs, a run replays identically.
+- All randomness comes from `engine.rng`, through named sub-streams: `combat`, `ai_level`, `loot`, `gen_fallback`, and so on.
+- Rules receive a per-call seed derived from the engine's stream.
+
+## 2. Package layout
+
+```text
+UnwrittenDomains/
+├── AGENTS.md                 # instructions for coding agents (always read first)
+├── README.md
+├── pyproject.toml            # package "udom", entry point udom = udom.cli:main
+├── Makefile
+├── docs/                     # this plan; spikes/; demos/
+├── tools/                    # spike_agy.py, spike_sandbox.py, replay.py, simreport.py
+├── tests/                    # mirrors src/udom; fixtures/ (maps, rulesets, ai_responses)
+└── src/udom/
+    ├── __init__.py           # __version__
+    ├── __main__.py
+    ├── cli.py                # argument parsing, new/continue, --offline, --seed, --sim
+    ├── config.py             # settings (XDG paths, models per role, budgets, timeouts)
+    ├── engine/
+    │   ├── rng.py            # seeded PCG/xoshiro-style RNG with named substreams (pure Python)
+    │   ├── entities.py       # Entity dataclass, EntityStore
+    │   ├── level.py          # Level: tiles, features, memory; Overworld: chunk grid
+    │   ├── fov.py            # symmetric shadowcasting
+    │   ├── scheduler.py      # energy-based turn order
+    │   ├── actions.py        # player and monster actions → rule calls → ops
+    │   ├── ops.py            # closed op set + applier/validator
+    │   ├── monster_ai.py     # tag-driven behaviors
+    │   ├── game.py           # main loop, event bus, background-result draining
+    │   └── save.py           # save/load (JSON + rules dirs), state hash
+    ├── ui/
+    │   ├── screen.py         # Screen protocol + BufferScreen (tests)
+    │   ├── curses_screen.py
+    │   ├── keymap.py         # data-driven keymap (JSON), ADOM-like defaults
+    │   └── views/            # map, status, log, inventory, look, codex, chronicle, genesis, mists, death, legends
+    ├── rules/
+    │   ├── api.py            # THE ONLY importable module for rulesets (ops constructors, Rng, helpers)
+    │   ├── gate.py           # AST gate
+    │   ├── manifest.py       # versioned ruleset manifests and hashes
+    │   ├── client.py         # RulesClient (sandboxed) + InProcessRules (stock only)
+    │   ├── contract.py       # contract test suite
+    │   └── stock/            # "The Old Law": core.py, laws/*.py
+    ├── sandbox/
+    │   ├── protocol.py       # NDJSON request/response types
+    │   ├── worker.py         # entry point inside bwrap
+    │   └── bwrap.py          # command builder, rlimits, lifecycle, timeouts
+    ├── ai/
+    │   ├── provider.py       # AIProvider protocol, Request/Response, roles
+    │   ├── cli_backend.py    # agy print mode
+    │   ├── sdk_backend.py    # google-antigravity SDK (optional, later)
+    │   ├── replay_backend.py
+    │   ├── cache.py          # request-hash → response, stored in the save
+    │   ├── budget.py
+    │   ├── schemas/          # JSON Schemas per request type
+    │   └── prompts/          # prompt templates (markdown with placeholders)
+    ├── gen/
+    │   ├── pipeline.py       # validate → repair → power check → tune → accept/fallback
+    │   ├── queue.py          # frontier generation queue
+    │   ├── validators/       # map.py, entity.py, ruleset.py, patch.py
+    │   ├── repair.py
+    │   └── fallback/         # bsp.py, caves.py, tunnels.py, town.py, overworld.py, names.py, text.py
+    ├── story/
+    │   ├── chronicle.py
+    │   ├── state.py
+    │   ├── summarizer.py
+    │   ├── director.py
+    │   ├── quests.py
+    │   └── arc.py
+    ├── gm/
+    │   ├── context.py
+    │   ├── adjudicator.py
+    │   └── dialogue.py
+    ├── gods/
+    │   ├── pantheon.py
+    │   ├── piety.py
+    │   ├── prayer.py
+    │   └── codex.py
+    ├── balance/
+    │   ├── headless.py       # UI-less engine runner (runs inside sandbox)
+    │   ├── bots/             # brute.py, caster.py, skirmisher.py, survivor.py, explorer.py
+    │   ├── metrics.py
+    │   ├── bands.json
+    │   ├── tuner.py
+    │   └── jobs.py           # background job runner with CPU budget
+    └── legacy/
+        ├── legends.py
+        └── bones.py
+```
+
+## 3. Core data model (engine-owned)
+
+```text
+Entity
+  id: int                 kind: "actor" | "item" | "feature"
+  name: str               glyph: str (1 char)        color: str (named palette)
+  pos: (level_id, x, y) | None (in inventory)
+  template_id: str        tags: set[str]
+  stats: dict[str, float]      # keys defined by ruleset define()["stats"]
+  statuses: dict[str, {turns_left, data}]
+  state: dict[str, JSON]       # free-form, ruleset-owned, JSON-serializable
+  inventory: list[id]     equipment: dict[slot_id, id]
+  faction: str | None     ai: str | None (behavior id)
+  energy: int
+
+Level
+  id, kind ("overworld_chunk" | "dungeon" | "town" | "special"), name, danger: int
+  width, height, terrain: list[str] (terrain ids per tile, row-major), memory: bitset
+  features, exits: list[{pos, to_level, to_pos, kind}]
+  origin: "ai" | "fallback" | "repaired", gen_request_id
+
+Overworld
+  chunk_size (default 64×32), chunks: dict[(cx, cy), level_id], frontier: set[(cx, cy)]
+```
+
+## 4. Save format (`~/.local/share/udom/saves/<run_id>/`)
+
+| File | Content |
+|---|---|
+| `run.json` | run id, seed, created, engine version, API version, current rules version, budget state |
+| `state.json` | entities, levels, overworld, scheduler, RNG states |
+| `chronicle.jsonl` | append-only events |
+| `story_state.json` | threads, factions, NPC memory, pinned facts, arc |
+| `rules/v{N}/` | `manifest.json`, `core.py`, `laws/*.py`, `define.cache.json`, sim reports |
+| `ai_cache/` | `<request_hash>.json` with request, response, model, latency, accepted flag |
+| `queue.json` | pending generation requests |
+
+- Permadeath: the run directory moves to `graveyard/` (kept for the Legends export and debugging), and play from it is refused.
+- XDG paths: `$XDG_DATA_HOME` (default `~/.local/share/udom`) and `$XDG_CONFIG_HOME` (default `~/.config/udom/settings.json`).

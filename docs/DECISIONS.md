@@ -1,0 +1,34 @@
+# Decision log
+
+Format: `D-<nr> — <title>` · status (accepted / default-pending-confirmation / superseded) · date.
+
+## Accepted (from the planning interview, 2026-12-26)
+
+- **D-01 — Name.** Unwritten Domains. Directory `UnwrittenDomains` (CamelCase, no spaces). The Python package and command are `udom`, because PEP 8 package names are lowercase. Tagline: *"No map. No lore. Only what you live."*
+- **D-02 — Stack.** Python with stdlib `curses`, and stdlib-only runtime dependencies where possible. Development uses pytest, hypothesis and ruff in `.venv`. SteamOS has no system pip, so `python3 -m venv` is used (checked: it works and includes pip 26.1.2).
+- **D-03 — AI generates everything.** That includes raw map layouts. The engine validates, repairs and renders.
+- **D-04 — Turn resolution.** The engine resolves standard turns and combat. agy acts as GM for unusual actions only, through structured outcomes. The engine rolls all dice.
+- **D-05 — Ruleset generated at genesis**, core stats included, as **Python code**. This carries a known security risk, mitigated by D-06.
+- **D-06 — Sandboxing is mandatory.** bwrap (0.12.0 installed at `/usr/bin/bwrap`) is the security boundary. The AST gate is defense in depth. Fail closed.
+- **D-07 — Core and laws are separate.** `core.py` is fixed after genesis. Laws are hook modules, so "one law per prayer" can be enforced structurally.
+- **D-08 — Prayer patches** are bounded: one law per prayer, with costs, through the full pipeline.
+- **D-09 — Balance** comes from Monte Carlo simulation, a power budget and a numeric tuner. No rubber-banding.
+- **D-10 — Races and classes** are generated per world from the World Laws.
+- **D-11 — Latency.** Background frontier pre-generation, a mists screen, then fallback.
+- **D-12 — Offline fallback.** The stock ruleset "The Old Law", procedural generators and templates.
+- **D-13 — Permadeath.** Legends carry over into future worlds.
+- **D-14 — Ending.** An emergent arc with a convergence-triggered climax and an epilogue.
+- **D-15 — World structure.** ADOM-style: an overworld of chunks, plus locations generated when discovered.
+- **D-16 — Input.** Keyboard first. Steam Deck controller support in M10.
+- **D-17 — AI cost.** Per-run role budgets, with models per role (see AI_PIPELINE §2).
+- **D-18 — Process.** agy agents implement milestone by milestone. A human review gate closes each milestone.
+- **D-19 — Location.** `~/projects/UnwrittenDomains`, a git repo with branch `main`.
+
+## Defaults pending confirmation
+
+These were open questions. Sensible defaults are chosen so work can proceed. Change them here.
+
+- **D-20 — Content limits.** Dark fantasy, roughly a "Teen/16+" ceiling: violence, death, horror, cults and moral ambiguity are allowed. No sexual content, no real-world hate or extremist content, no real people. The tone slider at genesis ranges from *whimsical* through *heroic* to *grim*, and every setting stays within this ceiling. Enforced through prompt instructions plus a text post-filter for flagged terms.
+- **D-21 — Target run length.** A victorious run takes **6–10 hours**. That's shorter than ADOM, which keeps AI cost and story coherence manageable. Configurable as short (3–5 h) or long (12+ h), which mainly scales the number of threads and the danger-level progression.
+- **D-22 — Genesis theme input.** Both options: a menu of 8 seed themes (e.g. *Drowned Kingdom*, *Clockwork Theocracy*, *Ashen Steppe*, *Fungal Underdark*, *Frozen Necropolis*, *Sky-Archipelago*, *Dying Sun*, *Feral Gods*), free text, and *Surprise me*.
+- **D-23 — Display.** Minimum 80×25. Overworld chunk size 64×32, dungeon level 80×21 (ADOM-like). Colors use 8/16-color curses, with 256 colors used if available.
