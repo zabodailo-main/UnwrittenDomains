@@ -257,10 +257,27 @@ def handle_overworld_edge(
     dy: int,
     rules_def: dict[str, Any],
 ) -> bool:
-    """Transition the player onto the adjacent overworld chunk when stepping past an edge."""
+    """Transition onto the adjacent overworld chunk, or leave a town across its border."""
     if actor.pos is None:
         return False
     cur: Level = state.levels[actor.pos[0]]
+    if cur.kind == "town":
+        leave_ex = next(
+            (
+                e
+                for e in cur.exits
+                if e.get("kind") == "leave" and e.get("to_level") in state.levels
+            ),
+            None,
+        )
+        if leave_ex is None:
+            return False
+        dest_lvl = leave_ex["to_level"]
+        tx, ty = leave_ex["to_pos"]
+        actor.pos = (dest_lvl, int(tx), int(ty))
+        state.current_level_id = dest_lvl
+        state.add_message(f"You leave {cur.name} for {state.levels[dest_lvl].name}.")
+        return True
     if cur.kind != "overworld_chunk" or cur.chunk_coord is None:
         return False
     cx, cy = cur.chunk_coord

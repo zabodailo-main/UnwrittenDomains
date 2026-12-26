@@ -121,3 +121,32 @@ def test_enter_exit_town_and_multilevel_dungeon() -> None:
     hero.pos = (d1_id, up1["pos"][0], up1["pos"][1])
     assert ascend_or_leave(state, hero.id, rules).transitioned
     assert hero.pos == (ow.id, dx, dy)
+
+
+def test_leave_town_via_border_and_ascend() -> None:
+    state, rules = _make_world()
+    hero = state.player()
+    ow = state.levels["ow:0,0"]
+    town_ex = next(e for e in ow.exits if e.get("loc_kind") == "town")
+    tx, ty = town_ex["pos"]
+
+    # Enter town, move to south border, walk off edge -> back on overworld.
+    hero.pos = (ow.id, tx, ty)
+    assert descend_or_enter(
+        state, hero.id, rules, level_provider=provide_location_level
+    ).transitioned
+    town = state.levels[state.current_level_id]
+    assert town.kind == "town"
+    hero.pos = (town.id, town.width // 2, town.height - 1)
+    assert move_or_bump(
+        state, hero.id, 0, 1, rules, edge_transition=handle_overworld_edge
+    ).transitioned
+    assert hero.pos == (ow.id, tx, ty)
+
+    # Re-enter town, stand on south border, press '<' -> back on overworld.
+    assert descend_or_enter(
+        state, hero.id, rules, level_provider=provide_location_level
+    ).transitioned
+    hero.pos = (town.id, town.width // 2, town.height - 1)
+    assert ascend_or_leave(state, hero.id, rules).transitioned
+    assert hero.pos == (ow.id, tx, ty)

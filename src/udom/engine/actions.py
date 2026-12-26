@@ -610,6 +610,12 @@ def ascend_or_leave(
     level: Level = state.levels[actor.pos[0]]
     x, y = actor.pos[1], actor.pos[2]
     ex = level.exit_at(x, y)
+    if (
+        ex is None
+        and level.kind == "town"
+        and (x == 0 or y == 0 or x == level.width - 1 or y == level.height - 1)
+    ):
+        ex = next((e for e in level.exits if e.get("kind") == "leave"), None)
     if ex is None or ex.get("kind") not in ("up", "leave"):
         state.add_message("There is no way up here.")
         return ActionResult(False, 0, "no exit")
