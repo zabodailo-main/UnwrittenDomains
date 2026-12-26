@@ -1,0 +1,57 @@
+{
+  "type": "object",
+  "properties": {
+    "thread_deltas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "tension_delta": {"type": "number"},
+          "status": {"type": "string"},
+          "note": {"type": "string"}
+        },
+        "required": ["id", "tension_delta"],
+        "additionalProperties": false
+      }
+    },
+    "new_pinned_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "text": {"type": "string"}
+        },
+        "required": ["id", "text"],
+        "additionalProperties": false
+      }
+    },
+    "faction_deltas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "delta": {"type": "integer"}
+        },
+        "required": ["id", "delta"],
+        "additionalProperties": false
+      }
+    },
+    "npc_memory_deltas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "npc_id": {"type": "string"},
+          "memory": {"type": "string"}
+        },
+        "required": ["npc_id", "memory"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["thread_deltas", "new_pinned_facts", "faction_deltas", "npc_memory_deltas"],
+  "additionalProperties": false
+}
