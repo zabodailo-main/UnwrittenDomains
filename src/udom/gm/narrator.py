@@ -220,15 +220,17 @@ def render_commentary_strip(
         if top + i >= screen.height or top + i < 0:
             break
         if i < len(lines):
-            lead = prefix if i == 0 else " " * len(prefix)
-            screen.put(
-                left,
-                top + i,
-                f"{lead}{lines[i]}"[:max_w],
-                "yellow" if i == 0 else "white",
-                bold=(i == 0),
-                dim=(i > 0),
-            )
+            if i == 0:
+                screen.put(left, top + i, prefix, "yellow", bold=True)
+                screen.put(
+                    left + len(prefix),
+                    top + i,
+                    lines[i][: max(0, max_w - len(prefix))],
+                    "yellow",
+                )
+            else:
+                pad = " " * len(prefix)
+                screen.put(left, top + i, f"{pad}{lines[i]}"[:max_w], "yellow")
 
 
 class GMNarrator:

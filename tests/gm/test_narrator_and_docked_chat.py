@@ -159,3 +159,8 @@ def test_sanitize_ai_prose_unwraps_fenced_json_commentary() -> None:
     assert "Frost-rimmed iron chimes softly" in rendered
     assert "```" not in rendered
     assert "gm_commentary" not in rendered
+    # Both lines of the commentary strip must stay yellow (never flip to white).
+    assert scr._cells[20][0].color == "yellow"
+    assert scr._cells[20][0].bold is True
+    assert scr._cells[21][4].color == "yellow"
+    assert scr._cells[21][4].dim is False
