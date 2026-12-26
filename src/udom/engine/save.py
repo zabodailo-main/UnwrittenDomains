@@ -190,11 +190,11 @@ def load_game(run_dir: Path | str, *, graveyard_root: Path | None = None) -> Gam
 
 
 def list_saves(saves_dir: Path | None = None) -> list[dict[str, Any]]:
-    """Return metadata dicts for all live saved runs, sorted by turn descending."""
+    """Return metadata dicts for all live saved runs, most recently saved first."""
     base = default_saves_dir() if saves_dir is None else Path(saves_dir)
     if not base.is_dir():
         return []
-    out: list[dict[str, Any]] = []
+    found: list[tuple[int, dict[str, Any]]] = []
     for entry in sorted(base.iterdir()):
         if not entry.is_dir():
             continue
@@ -203,14 +203,15 @@ def list_saves(saves_dir: Path | None = None) -> list[dict[str, Any]]:
             continue
         try:
             meta = json.loads(run_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            saved_ns = run_file.stat().st_mtime_ns
+        except (OSError, ValueError):
             continue
         if not meta.get("alive", True):
             continue
         meta["path"] = str(entry)
-        out.append(meta)
-    out.sort(key=lambda m: int(m.get("turn", 0)), reverse=True)
-    return out
+        found.append((saved_ns, meta))
+    found.sort(key=lambda pair: pair[0], reverse=True)
+    return [meta for _, meta in found]
 
 
 def archive_dead_run(

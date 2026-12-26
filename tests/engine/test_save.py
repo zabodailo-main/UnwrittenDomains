@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -55,3 +56,14 @@ def test_permadeath_archives_and_refuses_load(tmp_path: Path) -> None:
 
     with pytest.raises(PermadeathError):
         load_game(archived, graveyard_root=graveyard)
+
+
+def test_list_saves_puts_most_recently_saved_run_first(tmp_path: Path) -> None:
+    rules = InProcessRules()
+    older = new_game(rules, seed=1)
+    older.turn = 500
+    newer = new_game(rules, seed=2)
+    for state, saved_at in ((older, 1_000), (newer, 2_000)):
+        run_dir = save_game(state, saves_dir=tmp_path)
+        os.utime(run_dir / "run.json", (saved_at, saved_at))
+    assert [m["run_id"] for m in list_saves(tmp_path)] == ["run_2", "run_1"]
