@@ -23,7 +23,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Task | Status | Notes |
 |---|---|---|
 | M0.1 pyproject + venv | ✅ | `udom 0.0.1` editable in `.venv` (pytest 9.2.0, hypothesis 6.179.0, ruff 0.17.8) |
-| M0.2 Makefile | ⬜ | |
+| M0.2 Makefile | ✅ | `Makefile` + stdlib `tools/dev.py` mirror (`make` absent on SteamOS; see D-24) |
 | M0.3 package skeleton | ⬜ | |
 | M0.4 AIProvider + ReplayBackend | ⬜ | |
 | M0.5 spike: agy print mode | ⬜ | |

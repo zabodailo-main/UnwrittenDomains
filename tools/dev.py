@@ -1,0 +1,78 @@
+"""Stdlib task runner mirroring Makefile targets (for hosts without GNU make)."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+VENV = ROOT / ".venv"
+VENV_PY = VENV / "bin" / "python"
+VENV_PIP = VENV / "bin" / "pip"
+VENV_UDOM = VENV / "bin" / "udom"
+VENV_PYTEST = VENV / "bin" / "pytest"
+VENV_RUFF = VENV / "bin" / "ruff"
+
+
+def _run(cmd: list[str]) -> int:
+    completed = subprocess.run(cmd, cwd=ROOT)
+    return completed.returncode
+
+
+def run_target(target: str, extra: list[str]) -> int:
+    """Execute one named development target."""
+    if target == "setup":
+        if not VENV.is_dir():
+            rc = _run([sys.executable, "-m", "venv", str(VENV)])
+            if rc != 0:
+                return rc
+        return _run([str(VENV_PIP), "install", "-e", ".[dev]", *extra])
+    if target == "play":
+        return _run([str(VENV_UDOM), *extra])
+    if target == "test":
+        return _run([str(VENV_PYTEST), *extra])
+    if target == "lint":
+        return _run([str(VENV_RUFF), "check", "src", "tests", "tools", *extra])
+    if target == "fmt":
+        rc = _run([str(VENV_RUFF), "format", "src", "tests", "tools", *extra])
+        if rc != 0:
+            return rc
+        return _run([str(VENV_RUFF), "check", "--fix", "src", "tests", "tools"])
+    if target == "sim":
+        return _run([str(VENV_UDOM), "--sim", *extra])
+    if target == "spike-agy":
+        return _run([str(VENV_PY), "tools/spike_agy.py", *extra])
+    if target == "spike-sandbox":
+        return _run([str(VENV_PY), "tools/spike_sandbox.py", *extra])
+    raise ValueError(f"Unknown target: {target}")
+
+
+TARGETS = (
+    "setup",
+    "play",
+    "test",
+    "lint",
+    "fmt",
+    "sim",
+    "spike-agy",
+    "spike-sandbox",
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for ``python3 tools/dev.py <target> [args...]``."""
+    parser = argparse.ArgumentParser(
+        prog="dev.py",
+        description="Run Unwritten Domains dev tasks (mirrors Makefile).",
+    )
+    parser.add_argument("target", choices=TARGETS, help="Task target to run.")
+    parser.add_argument("args", nargs=argparse.REMAINDER, help="Extra arguments forwarded.")
+    ns = parser.parse_args(argv)
+    extra = ns.args[1:] if ns.args and ns.args[0] == "--" else ns.args
+    return run_target(ns.target, extra)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
