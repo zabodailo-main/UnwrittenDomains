@@ -38,7 +38,15 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     danger = f" D:{level.danger}" if level is not None and level.danger > 0 else ""
     statuses = ",".join(sorted(player.statuses.keys()))
     status_tag = f" [{statuses}]" if statuses else ""
-    meta_line = f"{place}{danger}  T:{state.turn}  [{state.world_name}]{status_tag}"
+    if state.offline_mode:
+        div_tag = " [Old Law]"
+    elif state.budget:
+        from udom.ai.budget import BudgetManager
+
+        div_tag = f" {BudgetManager.from_dict(state.budget).divine_attention_bar()}"
+    else:
+        div_tag = ""
+    meta_line = f"{place}{danger}  T:{state.turn}  [{state.world_name}]{div_tag}{status_tag}"
     return stat_line, meta_line
 
 

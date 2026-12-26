@@ -92,6 +92,8 @@ class GameState:
     next_dungeon_id: int = 1
     next_town_id: int = 1
     near_death_warned: bool = False
+    budget: dict[str, Any] = field(default_factory=dict)
+    offline_mode: bool = True
 
     def add_message(self, text: str, importance: str = "normal") -> None:
         """Append a message to the log and unread queue."""

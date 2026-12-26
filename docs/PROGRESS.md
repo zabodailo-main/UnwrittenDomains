@@ -23,7 +23,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Task | Status | Notes |
 |---|---|---|
 | M4.1 CliBackend + cache | ✅ | Locked-down `agy` flags, deny settings, retries, fallback model switch, `CachedAIProvider` |
-| M4.2 budget manager + meter | ⬜ | |
+| M4.2 budget manager + meter | ✅ | `BudgetManager`, token tracking, persisted state, HUD meter (`tests/ai/test_budget.py`) |
 | M4.3 Genesis wizard UI | ⬜ | |
 | M4.4 Genesis schemas + prompts | ⬜ | |
 | M4.5 pipeline + repair + trial | ⬜ | |

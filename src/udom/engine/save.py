@@ -50,6 +50,8 @@ def serialize_state(state: GameState) -> dict[str, Any]:
         "next_dungeon_id": state.next_dungeon_id,
         "next_town_id": state.next_town_id,
         "near_death_warned": state.near_death_warned,
+        "budget": dict(state.budget),
+        "offline_mode": state.offline_mode,
     }
 
 
@@ -81,6 +83,8 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         next_dungeon_id=int(data.get("next_dungeon_id", 1)),
         next_town_id=int(data.get("next_town_id", 1)),
         near_death_warned=bool(data.get("near_death_warned", False)),
+        budget=dict(data.get("budget", {})),
+        offline_mode=bool(data.get("offline_mode", True)),
     )
 
 
