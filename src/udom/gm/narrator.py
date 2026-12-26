@@ -21,7 +21,18 @@ if TYPE_CHECKING:
 PERIODIC_INTERVAL_TURNS = 10
 LOW_HP_COOLDOWN_TURNS = 6
 AI_COOLDOWN_TURNS = 6
+VICTORY_AI_COOLDOWN_TURNS = 2
 COMMENT_TTL_TURNS = 6
+
+_NOTABLE_FEATURES: frozenset[str] = frozenset(
+    {"altar", "stairs_down", "stairs_up", "dungeon_entrance", "town_gate", "lava"}
+)
+
+_VICTORY_LINES: tuple[str, ...] = (
+    "Well struck—{name} falls silent at your feet!",
+    "Clean victory! {name} is laid low.",
+    "The dust settles—you bested {name}.",
+)
 
 _ENEMY_SENSES: dict[str, tuple[str, str, str]] = {
     "undead": (
@@ -124,6 +135,157 @@ def _actor_sense_key(tags: set[str] | tuple[str, ...]) -> str:
     return "default"
 
 
+def _direction_word(dx: int, dy: int) -> str:
+    """Return a compass direction string from player delta ``(dx, dy)``."""
+    ns = "north" if dy < 0 else ("south" if dy > 0 else "")
+    ew = "west" if dx < 0 else ("east" if dx > 0 else "")
+    return f"{ns}{ew}" or "here"
+
+
+def _latest_slain_name(state: GameState) -> str:
+    """Extract the most recently slain victim name from the Chronicle."""
+    for ev in reversed(state.chronicle):
+        if str(ev.get("type", "")) != "kill":
+            continue
+        summary = str(ev.get("summary", ""))
+        if " slew " in summary:
+            return summary.split(" slew ", 1)[1].rstrip(".").strip() or "your foe"
+    return "your foe"
+
+
+def scan_visible_situation(state: GameState, rules_def: dict[str, Any]) -> dict[str, Any]:
+    """Summarize player vitals plus only currently visible actors, items, and features."""
+    lvl = state.current_level()
+    player = state.player()
+    life_stat = str(rules_def.get("life_stat", "hp"))
+    hp = int(round(float(player.stats.get(life_stat, 1.0))))
+    hp_max = max(1, int(round(float(player.stats.get(f"{life_stat}_max", hp)))))
+    pp = int(round(float(player.stats.get("pp", 0.0))))
+    pp_max = max(0, int(round(float(player.stats.get("pp_max", 0.0)))))
+    pending_lvl = (
+        int(player.state.get("pending_stat_pts", 0) or 0) > 0
+        or int(player.state.get("pending_skill_pts", 0) or 0) > 0
+    )
+
+    out: dict[str, Any] = {
+        "hp": hp,
+        "hp_max": hp_max,
+        "hp_pct": round(100.0 * hp / hp_max, 1),
+        "pp": pp,
+        "pp_max": pp_max,
+        "pp_pct": round(100.0 * pp / pp_max, 1) if pp_max > 0 else 100.0,
+        "pending_lvl_pts": pending_lvl,
+        "hostiles": [],
+        "npcs": [],
+        "items": [],
+        "features": {},
+    }
+    if player.pos is None:
+        return out
+
+    px, py = player.pos[1], player.pos[2]
+    hostiles: list[tuple[int, dict[str, Any]]] = []
+    npcs: list[tuple[int, dict[str, Any]]] = []
+    for actor in state.entities.actors_on(lvl.id):
+        if actor.id == player.id or actor.pos is None:
+            continue
+        ax, ay = actor.pos[1], actor.pos[2]
+        if (ax, ay) not in lvl.visible:
+            continue
+        dist = max(abs(ax - px), abs(ay - py))
+        entry = {"name": actor.name, "dir": _direction_word(ax - px, ay - py), "dist": dist}
+        if actor.faction == "peaceful" or "npc" in actor.tags:
+            npcs.append((dist, entry))
+        else:
+            hostiles.append((dist, entry))
+    hostiles.sort(key=lambda t: t[0])
+    npcs.sort(key=lambda t: t[0])
+    out["hostiles"] = [e for _, e in hostiles]
+    out["npcs"] = [e for _, e in npcs]
+
+    items: list[tuple[int, dict[str, Any]]] = []
+    for item in state.entities.items_on(lvl.id):
+        if item.pos is None:
+            continue
+        ix, iy = item.pos[1], item.pos[2]
+        if (ix, iy) not in lvl.visible:
+            continue
+        dist = max(abs(ix - px), abs(iy - py))
+        items.append(
+            (dist, {"name": item.name, "dir": _direction_word(ix - px, iy - py), "dist": dist})
+        )
+    items.sort(key=lambda t: t[0])
+    out["items"] = [e for _, e in items]
+
+    nearest_feat: dict[str, tuple[int, dict[str, Any]]] = {}
+    for vx, vy in lvl.visible:
+        if not lvl.in_bounds(vx, vy):
+            continue
+        tid = str(lvl.terrain[lvl.index(vx, vy)])
+        if tid not in _NOTABLE_FEATURES:
+            continue
+        dist = max(abs(vx - px), abs(vy - py))
+        prev = nearest_feat.get(tid)
+        if prev is None or dist < prev[0]:
+            nearest_feat[tid] = (dist, {"dir": _direction_word(vx - px, vy - py), "dist": dist})
+    out["features"] = {tid: info for tid, (_, info) in nearest_feat.items()}
+    return out
+
+
+def build_tactical_advice(situation: dict[str, Any]) -> str:
+    """Return one concise tactical tip grounded strictly in visible map info and vitals."""
+    hostiles = situation.get("hostiles") or ()
+    items = situation.get("items") or ()
+    features = situation.get("features") or {}
+    hp_pct = float(situation.get("hp_pct", 100.0))
+    pp = int(situation.get("pp", 0))
+    pp_max = int(situation.get("pp_max", 0))
+    pp_pct = float(situation.get("pp_pct", 100.0))
+
+    if hostiles:
+        foe = hostiles[0]
+        return f"Watch out—{foe['name']} still lurks to the {foe['dir']}."
+
+    if hp_pct <= 35.0:
+        if "stairs_up" in features:
+            return (
+                f"Your health is low—heal up or retreat to the stairs "
+                f"{features['stairs_up']['dir']}."
+            )
+        return "Your health is low—tend your wounds before pushing deeper."
+
+    if pp_max > 0 and pp_pct <= 20.0:
+        if items:
+            it = items[0]
+            return (
+                f"Spirit is low ({pp}/{pp_max} PP)—conserve spells, "
+                f"and grab {it['name']} to the {it['dir']}."
+            )
+        return f"Spirit is nearly spent ({pp}/{pp_max} PP)—recover before pushing deeper."
+
+    if items:
+        it = items[0]
+        extra = f" (+{len(items) - 1} more)" if len(items) > 1 else ""
+        return f"Claim the {it['name']}{extra} to the {it['dir']} before moving on."
+
+    if "altar" in features:
+        return (
+            f"An altar stands to the {features['altar']['dir']}—"
+            "worth a prayer if your piety allows."
+        )
+
+    if situation.get("pending_lvl_pts"):
+        return "You have unspent level-up points—press @ before the next clash."
+
+    if hp_pct >= 65.0 and "stairs_down" in features:
+        return f"Stairs descend to the {features['stairs_down']['dir']} when you're ready."
+    if hp_pct < 60.0 and "stairs_up" in features:
+        return f"Stairs lead back up to the {features['stairs_up']['dir']} if you need to regroup."
+    if "lava" in features:
+        return f"Mind your footing—lava glows to the {features['lava']['dir']}."
+    return ""
+
+
 def build_sensory_commentary(
     state: GameState,
     trigger_kind: str,
@@ -131,12 +293,19 @@ def build_sensory_commentary(
     actors: list[Any] | tuple[Any, ...] = (),
     level_name: str = "",
     level_kind: str = "",
+    slain_name: str = "",
+    situation: dict[str, Any] | None = None,
 ) -> str:
-    """Build a short deterministic GM observation including sound, smell, and feelings."""
+    """Build a short deterministic GM observation with sight, sound, smell, feelings, or tips."""
     rng = state.rng.stream("narrator")
     lvl = state.current_level()
     lname = level_name or lvl.name
     lkind = level_kind or lvl.kind
+    advice = build_tactical_advice(situation) if situation else ""
+
+    if trigger_kind == "victory":
+        head = rng.choice(_VICTORY_LINES).format(name=slain_name or "your foe")
+        return f"{head} {advice}".strip()
 
     if trigger_kind == "enemy_spotted" and actors:
         foe = actors[0]
@@ -150,17 +319,19 @@ def build_sensory_commentary(
         return f"{npc.name} appears nearby — {sound}, {smell}; {feeling}."
 
     if trigger_kind == "low_hp":
-        return (
+        base = (
             "Your own pulse thuds deafeningly in your ears amid the copper tang of blood; "
             "every step begs for caution or shelter."
         )
+        return f"{base} {advice}".strip()
 
     if trigger_kind == "level_enter":
         sound, smell, feeling = _LEVEL_SENSES.get(lkind, _LEVEL_SENSES["overworld_chunk"])
         return f"Entering {lname}: {sound}, {smell}; {feeling}."
 
     sound, smell, feeling = rng.choice(_AMBIENT_SENSES)
-    return f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
+    base = f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
+    return f"{base} {advice}".strip()
 
 
 _FENCE_RE = re.compile(r"^```[a-zA-Z0-9_-]*\s*(.*?)\s*```$", re.DOTALL)
@@ -351,6 +522,7 @@ class GMNarrator:
         self.last_comment_turn: int = -999
         self.last_ai_turn: int = -999
         self.last_low_hp_turn: int = -999
+        self.last_kills: int | None = None
         self.subject_ids: list[int] = []
         self._seq = 0
         self._lock = threading.Lock()
@@ -385,6 +557,8 @@ class GMNarrator:
         provider: AIProvider,
         budget: BudgetManager | None,
         model: str,
+        *,
+        situation: dict[str, Any] | None = None,
     ) -> None:
         with self._lock:
             if self._ai_busy:
@@ -395,13 +569,28 @@ class GMNarrator:
 
         lvl = state.current_level()
         tone = str(state.world_concept.get("tone", "grim"))
-        ctx_compact = {
+        ctx_compact: dict[str, Any] = {
             "level": lvl.name,
             "kind": lvl.kind,
             "danger": lvl.danger,
             "turn": state.turn,
             "recent": state.messages[-1].text if state.messages else "",
         }
+        if situation is not None:
+            ctx_compact["hp"] = f"{situation['hp']}/{situation['hp_max']}"
+            if situation["pp_max"] > 0:
+                ctx_compact["pp"] = f"{situation['pp']}/{situation['pp_max']}"
+            if situation["hostiles"]:
+                ctx_compact["visible_hostiles"] = situation["hostiles"][:3]
+            if situation["items"]:
+                ctx_compact["visible_items"] = situation["items"][:3]
+            if situation["features"]:
+                ctx_compact["visible_features"] = situation["features"]
+            if situation["pending_lvl_pts"]:
+                ctx_compact["pending_lvl_pts"] = True
+            hint = build_tactical_advice(situation)
+            if hint:
+                ctx_compact["advice_hint"] = hint
         prompt = render_prompt(
             "gm_commentary",
             world_name=state.world_name,
@@ -427,7 +616,7 @@ class GMNarrator:
                 if resp.error is None and isinstance(resp.data, dict):
                     line = sanitize_ai_prose(str(resp.data.get("commentary", "")))
                     if line and seq == self._seq:
-                        state.gm_commentary = line[:200]
+                        state.gm_commentary = line[:260]
             except Exception:
                 pass
             finally:
@@ -469,14 +658,25 @@ class GMNarrator:
         life_stat = str(rdef.get("life_stat", "hp"))
         hp = float(player.stats.get(life_stat, 1.0))
         hp_max = max(1.0, float(player.stats.get(f"{life_stat}_max", hp)))
+        cur_kills = int(player.state.get("kills", 0) or 0)
+        if self.last_kills is None:
+            self.last_kills = cur_kills
+        just_killed = cur_kills > self.last_kills
+        self.last_kills = cur_kills
+        situation = scan_visible_situation(state, rdef)
 
         trigger_kind: str | None = None
         trigger_desc = ""
+        slain_name = ""
         actors: list[Any] = []
         if new_enemies:
             trigger_kind = "enemy_spotted"
             actors = new_enemies
             trigger_desc = f"Hostile spotted: {new_enemies[0].name}"
+        elif just_killed:
+            trigger_kind = "victory"
+            slain_name = _latest_slain_name(state)
+            trigger_desc = f"Victory: defeated {slain_name}"
         elif new_npcs:
             trigger_kind = "npc_spotted"
             actors = new_npcs
@@ -511,15 +711,25 @@ class GMNarrator:
             actors=actors,
             level_name=lvl.name,
             level_kind=lvl.kind,
+            slain_name=slain_name,
+            situation=situation,
         )
         state.gm_commentary = text
 
+        ai_cooldown = VICTORY_AI_COOLDOWN_TURNS if trigger_kind == "victory" else AI_COOLDOWN_TURNS
         can_ai = (
             provider is not None
             and not state.offline_mode
             and (budget is None or budget.can_spend("flavor"))
-            and (state.turn - self.last_ai_turn) >= AI_COOLDOWN_TURNS
+            and (state.turn - self.last_ai_turn) >= ai_cooldown
         )
         if can_ai and provider is not None:
-            self._spawn_ai_upgrade(state, trigger_desc, provider, budget, model)
+            self._spawn_ai_upgrade(
+                state,
+                trigger_desc,
+                provider,
+                budget,
+                model,
+                situation=situation,
+            )
         return text

@@ -285,3 +285,79 @@ def test_stale_commentary_expires_when_subject_dies_or_ages() -> None:
     state.turn += COMMENT_TTL_TURNS
     narrator.observe(state, rules)
     assert state.gm_commentary == ""
+
+
+def test_narrator_congratulates_victory_and_advises_on_visible_map() -> None:
+    from udom.gm.narrator import COMMENT_TTL_TURNS
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=95, offline_mode=True)
+    lvl = state.current_level()
+    player = state.player()
+    px, py = player.pos[1], player.pos[2]
+    player.state["kills"] = 5  # pre-existing kills on save load must NOT trigger victory
+    player.stats["hp"] = 41.0
+    player.stats["hp_max"] = 79.0
+    player.stats["pp"] = 10.0
+    player.stats["pp_max"] = 72.0
+
+    # Place a visible item to the north and an invisible item outside FOV.
+    state.entities.create(
+        "item", "Healing Potion", "!", "red", pos=(lvl.id, px, py - 2), tags={"potion"}
+    )
+    state.entities.create(
+        "item", "Secret Relic", "*", "yellow", pos=(lvl.id, 1, 1), tags={"relic"}
+    )
+    update_fov(state, rules.define())
+    lvl.visible.add((px, py - 2))
+    lvl.visible.discard((1, 1))
+
+    narrator = GMNarrator()
+    c0 = narrator.observe(state, rules)
+    assert c0 is not None
+    assert "Secret Relic" not in c0
+    assert "bested" not in c0.lower() and "victory" not in c0.lower()
+
+    # Simulate killing Ember Imp -> congratulations + low PP + visible north item, no fog leak.
+    player.state["kills"] = 6
+    state.chronicle.append(
+        {"turn": state.turn, "type": "kill", "summary": "Wanderer slew Ember Imp."}
+    )
+    state.turn += 1
+    c1 = narrator.observe(state, rules)
+    assert c1 is not None
+    assert "Ember Imp" in c1
+    assert "10/72" in c1
+    assert "Healing Potion" in c1
+    assert "north" in c1
+    assert "Secret Relic" not in c1
+
+    # When another visible hostile remains, advice warns about that hostile + direction first.
+    state.entities.create(
+        "actor",
+        "Cave Goblin",
+        "g",
+        "green",
+        pos=(lvl.id, px + 2, py),
+        tags={"humanoid"},
+        faction="hostile",
+    )
+    lvl.visible.add((px + 2, py))
+    narrator.seen_actors[lvl.id].update(
+        e.id for e in state.entities.actors_on(lvl.id) if e.name == "Cave Goblin"
+    )
+    player.state["kills"] = 7
+    state.chronicle.append(
+        {"turn": state.turn, "type": "kill", "summary": "Wanderer slew Ash Hound."}
+    )
+    state.turn += 1
+    c2 = narrator.observe(state, rules)
+    assert c2 is not None
+    assert "Ash Hound" in c2
+    assert "Cave Goblin" in c2
+    assert "east" in c2
+
+    # Victory commentary expires after COMMENT_TTL_TURNS.
+    state.turn += COMMENT_TTL_TURNS
+    narrator.observe(state, rules)
+    assert state.gm_commentary == ""
