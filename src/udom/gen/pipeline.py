@@ -201,7 +201,9 @@ async def run_genesis(
     law_ids: list[str] = []
     staging = out_dir.parent / f".{out_dir.name}.staging"
 
-    if mode == "layered":
+    if mode == "stock":
+        _emit("ruleset_start", detail="Using The Old Law (sandbox unavailable)...")
+    elif mode == "layered":
         _emit("ruleset_start", detail="Seeding base laws and forging custom edicts...")
         fallback_reskinned_stock(staging, version=1, created_by="stock_fallback")
         seen_ids = set(stock_law_ids)

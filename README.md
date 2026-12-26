@@ -6,7 +6,7 @@ A terminal roguelike in the spirit of ADOM. There is no pre-made world. At start
 
 ## Install & Run
 
-Requires **Python ≥ 3.12** (Linux / SteamOS). `bwrap` is required for live AI-generated rulesets (offline play works without `bwrap` or `agy`).
+Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). `bwrap` (Linux) is required for AI-authored Python rulesets and altar law patches; on macOS (or Linux without `bwrap`), live `agy` runs in **AI World + Stock Rules** mode (AI worldbuilding, story, maps, dialogue, and GM chat stay live while trusted stock rules run in-process).
 
 ```sh
 python3 tools/dev.py setup   # create .venv and install editable package + dev tools
@@ -56,7 +56,7 @@ See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings a
 
 ## Offline vs Live AI
 - **Offline mode (`--offline`)** runs completely deterministically with zero network calls using The Old Law stock ruleset, curated offline prayer boons, keyword-based GM skill checks, and fallback map/dialogue generators.
-- **Live AI mode** uses `agy -p` with explicit deny permissions (`--settings`) and enforces AST static gating, SHA-256 manifests, and `bwrap` namespace isolation (fail-closed) on every generated ruleset and prayer law patch.
+- **Live AI mode** uses `agy -p` with explicit deny permissions (`--settings`) and enforces AST static gating, SHA-256 manifests, and `bwrap` namespace isolation (fail-closed) on every generated Python ruleset and prayer law patch. When `bwrap` is unavailable (e.g., on macOS) and `agy` is installed, a new run automatically uses **AI World + Stock Rules** mode so all AI narrative, world concept, pantheon, map, dialogue, and GM chat features work natively alongside the trusted stock ruleset.
 
 ## Verification
 ```sh

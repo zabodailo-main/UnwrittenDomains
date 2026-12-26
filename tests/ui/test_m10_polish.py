@@ -148,3 +148,92 @@ def test_cli_version_and_legends(
     with pytest.raises(SystemExit) as exc:
         cli_main(["--version"])
     assert exc.value.code == 0
+
+
+def test_cli_live_ai_stock_rules_mode_when_bwrap_unavailable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from udom import cli as cli_mod
+    from udom.ai.provider import AIRequest, AIResponse
+    from udom.gen.pipeline import DEFAULT_PANTHEON, GenesisResult
+    from udom.rules.client import InProcessRules
+    from udom.ui.screen import BufferScreen
+    from udom.ui.views.genesis import GenesisConfig
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setattr(cli_mod, "is_bwrap_available", lambda: (False, "darwin: no bwrap"))
+    monkeypatch.setattr(cli_mod, "is_agy_available", lambda: True)
+
+    class _FakeCliBackend:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def cancel(self) -> None:
+            pass
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            return AIResponse(data={}, raw="{}", model="fake", latency_s=0.01)
+
+    captured: dict[str, object] = {}
+
+    async def _fake_run_genesis(provider, budget, gcfg, out_rules_dir, **kwargs):
+        captured["mode"] = kwargs.get("mode")
+        return GenesisResult(
+            world_concept={
+                "name": "Salt & Spire",
+                "premise": "Submerged towers chime in salt.",
+                "tone": "grim",
+                "cosmology": "Tides bind oaths.",
+                "seed_conflicts": ["Salt vs Iron"],
+                "aesthetic": {"palette": ["cyan"], "motif": "salt"},
+            },
+            rules_dir=out_rules_dir,
+            pantheon=list(DEFAULT_PANTHEON),
+            used_fallback=True,
+            repair_attempts=0,
+        )
+
+    async def _fake_backstory(*args, **kwargs):
+        return {
+            "backstory": "Cast ashore by an iron tide.",
+            "starting_situation": "Crossroads.",
+            "thread_seeds": [],
+            "starting_location_concept": "Reach",
+        }
+
+    class _FakeEngine:
+        def __init__(self, state, rules, screen, **kwargs) -> None:
+            captured["state"] = state
+            captured["rules"] = rules
+            captured["ai_provider"] = kwargs.get("ai_provider")
+
+        def run(self):
+            return captured["state"]
+
+    monkeypatch.setattr(cli_mod, "CliBackend", _FakeCliBackend)
+    monkeypatch.setattr(cli_mod, "CursesScreen", lambda _stdscr: BufferScreen(100, 30, keys=[" "]))
+    monkeypatch.setattr(
+        cli_mod, "run_genesis_wizard", lambda _s, default_seed=1: GenesisConfig(theme="Drowned")
+    )
+    monkeypatch.setattr(cli_mod, "run_genesis", _fake_run_genesis)
+    monkeypatch.setattr(cli_mod, "generate_backstory", _fake_backstory)
+    monkeypatch.setattr(
+        cli_mod, "run_character_creation", lambda _s, _r: ("human", "fighter", "Kay")
+    )
+    monkeypatch.setattr(
+        cli_mod,
+        "run_with_genesis_screen",
+        lambda _s, _g, coro_fn, **kw: __import__("asyncio").run(coro_fn(kw["progress"])),
+    )
+    monkeypatch.setattr(cli_mod, "GameEngine", _FakeEngine)
+
+    rc = cli_mod._curses_main(None, cli_mod.build_parser().parse_args(["--new", "--seed", "7"]))
+    assert rc == 0
+    assert captured["mode"] == "stock"
+    assert isinstance(captured["rules"], InProcessRules)
+    state = captured["state"]
+    assert state.offline_mode is False
+    assert state.rules_dir is None
+    assert state.world_name == "Salt & Spire"
+    assert captured["ai_provider"] is not None

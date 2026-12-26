@@ -10,7 +10,7 @@ from udom.engine.game import GameEngine, new_game
 from udom.gen.validators.patch import MAX_ACTIVE_LAWS, validate_law_patch
 from udom.gods.pantheon import altar_god_for_pos, convert_altar, desecrate_altar
 from udom.gods.piety import PietyTracker
-from udom.gods.prayer import REFUSAL_MESSAGE, pray_at_altar
+from udom.gods.prayer import REFUSAL_MESSAGE, pray_at_altar, pray_stock_blessing
 from udom.rules.client import STOCK_DIR, InProcessRules, RulesClient
 from udom.rules.manifest import verify_manifest
 from udom.sandbox.bwrap import is_bwrap_available
@@ -229,3 +229,36 @@ def test_keymap_pray_binding() -> None:
     engine = GameEngine(state, rules, _FakeScreen([]), keymap=km)
     assert engine.handle_player_key("P") == 0
     assert any("altar" in m.text.lower() for m in state.messages)
+
+
+def test_pray_stock_blessing_and_engine_without_bwrap(monkeypatch: pytest.MonkeyPatch) -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=21, pantheon=_sample_pantheon(), offline_mode=False)
+    state.piety["solis"] = 20
+    player = state.player()
+    player.stats["hp"] = 5.0
+    player.stats["pp"] = 1.0
+    pt = PietyTracker(rules.define())
+
+    res = pray_stock_blessing(state, "solis", "Heal my wounds", rules, tracker=pt)
+    assert res.accepted
+    assert res.new_rules_dir is None
+    assert state.rules_dir is None
+    assert player.stats["hp"] > 5.0
+    assert player.stats["pp"] > 1.0
+    assert state.piety["solis"] < 20
+    assert state.piety["nox"] < 0
+    assert any(ev["type"] == "pray" for ev in state.chronicle)
+
+    # Engine._run_pray falls back to pray_stock_blessing when bwrap is missing.
+    monkeypatch.setattr("udom.sandbox.bwrap.is_bwrap_available", lambda: (False, "no bwrap"))
+    lvl = state.current_level()
+    px, py = player.pos[1], player.pos[2]
+    lvl.terrain[lvl.index(px, py)] = "altar"
+    state.turn += pt.default_cooldown + 1
+    player.stats["hp"] = 5.0
+    screen = _FakeScreen(["b", "l", "e", "s", "s", "ENTER"])
+    engine = GameEngine(state, rules, screen, keymap=Keymap(DEFAULT_KEYMAP))
+    assert engine.handle_player_key("P") > 0
+    assert player.stats["hp"] > 5.0
+    assert state.rules_dir is None

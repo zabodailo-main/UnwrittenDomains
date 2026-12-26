@@ -104,7 +104,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         if state is None:
             seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
             bwrap_ok, _ = is_bwrap_available()
-            use_live_ai = not args.offline and bwrap_ok and is_agy_available()
+            use_live_ai = not args.offline and is_agy_available()
             run_id = f"run_{seed}"
 
             if use_live_ai:
@@ -150,9 +150,13 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         progress.update(
                             used_fallback=used_fb,
                             detail=(
-                                "Falling back to The Old Law."
-                                if used_fb
-                                else "World laws sealed."
+                                "Using The Old Law ruleset."
+                                if not bwrap_ok
+                                else (
+                                    "Falling back to The Old Law."
+                                    if used_fb
+                                    else "World laws sealed."
+                                )
                             ),
                         )
                     elif event == "pantheon_start":
@@ -169,6 +173,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                             detail="The pantheon stirs.",
                         )
 
+                genesis_mode = "layered" if bwrap_ok else "stock"
                 gen = run_with_genesis_screen(
                     screen,
                     gcfg,
@@ -177,16 +182,21 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         budget,
                         gcfg,
                         rules_v1,
-                        mode="layered",
+                        mode=genesis_mode,
                         on_progress=_on_genesis_progress,
                         should_skip=prog.is_skip_requested,
                     ),
                     progress=progress,
                     on_skip=backend.cancel,
                 )
-                rules, warning = load_rules(
-                    gen.rules_dir, is_stock=gen.used_fallback, require_manifest=True
-                )
+                if bwrap_ok:
+                    rules, warning = load_rules(
+                        gen.rules_dir, is_stock=gen.used_fallback, require_manifest=True
+                    )
+                    state_rules_dir: str | None = str(gen.rules_dir)
+                else:
+                    rules, warning = load_rules(is_stock=True)
+                    state_rules_dir = None
                 race_id, class_id, name = run_character_creation(screen, rules.define())
                 rdef = rules.define()
                 r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
@@ -230,9 +240,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     backstory_data=backstory_data,
                     offline_mode=False,
                     budget=budget.to_dict(),
-                    rules_dir=str(gen.rules_dir),
+                    rules_dir=state_rules_dir,
                 )
-                if gen.used_fallback:
+                if bwrap_ok and gen.used_fallback:
                     state.add_message(
                         "Genesis fell back to The Old Law (see Chronicle/Codex).", "important"
                     )
@@ -273,7 +283,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             screen.get_key()
 
         keymap = Keymap(DECK_KEYMAP) if args.deck else Keymap.load()
-        screen.set_theme(str(settings.get("theme", "default")))
+        set_theme = getattr(screen, "set_theme", None)
+        if callable(set_theme):
+            set_theme(str(settings.get("theme", "default")))
         engine = GameEngine(
             state,
             rules,

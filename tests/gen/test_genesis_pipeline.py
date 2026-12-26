@@ -174,3 +174,30 @@ def test_genesis_exhausted_repairs_and_budget_fall_back_to_stock(tmp_path: Path)
     assert empty_provider.prompts == []
     assert verify_manifest(res2.rules_dir).ok
     _ = Any
+
+
+def test_genesis_stock_mode_runs_ai_world_and_pantheon_without_codegen(tmp_path: Path) -> None:
+    provider = _ScriptedProvider(
+        [
+            AIResponse(data=_CONCEPT, raw="", model="m", latency_s=0.1),
+            AIResponse(data=_PANTHEON, raw="", model="m", latency_s=0.1),
+        ]
+    )
+    events: list[str] = []
+    res = asyncio.run(
+        run_genesis(
+            provider,
+            BudgetManager(),
+            GenesisConfig(theme="Drowned Spires"),
+            tmp_path / "v1_stock",
+            mode="stock",
+            on_progress=lambda ev, _p: events.append(ev),
+        )
+    )
+    assert res.world_concept["name"] == "Salt & Spire"
+    assert len(res.pantheon) == 5
+    assert res.used_fallback is True
+    assert res.errors == []
+    # Only 2 AI prompts (world_concept + pantheon) — zero Python ruleset generation calls.
+    assert len(provider.prompts) == 2
+    assert "ruleset_start" in events and "ruleset_done" in events

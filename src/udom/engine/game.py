@@ -709,7 +709,8 @@ class GameEngine:
         from pathlib import Path
 
         from udom.config import data_dir
-        from udom.gods.prayer import pray_at_altar
+        from udom.gods.prayer import pray_at_altar, pray_stock_blessing
+        from udom.sandbox.bwrap import is_bwrap_available
 
         player = self.state.player()
         if player.pos is None:
@@ -725,6 +726,16 @@ class GameEngine:
         prayer_text = self._prompt_line(f"Offer a prayer to {god['name'] if god else god_id}:")
         if not prayer_text:
             return 0
+        bwrap_ok, _ = is_bwrap_available()
+        if not bwrap_ok and self.state.rules_dir is None:
+            pray_stock_blessing(
+                self.state,
+                god_id,
+                prayer_text,
+                self.rules,
+                tracker=self.piety_tracker,
+            )
+            return ACTION_COST
         src_dir = Path(self.state.rules_dir) if self.state.rules_dir else STOCK_DIR
         versions_root = data_dir() / "runs" / self.state.run_id / "rules"
         res = pray_at_altar(

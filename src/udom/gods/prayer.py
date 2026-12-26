@@ -11,11 +11,13 @@ from typing import TYPE_CHECKING, Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.ops import apply_ops
 from udom.gen.validators.patch import validate_law_patch
 from udom.gm.adjudicator import _call_provider
 from udom.gods.codex import CodexEntry
 from udom.gods.pantheon import get_god, rival_gods
 from udom.gods.piety import PietyTracker
+from udom.rules.api import ops as api_ops
 from udom.rules.client import RulesInterface
 from udom.rules.contract import run_contract_on_dir
 from udom.rules.gate import check_ruleset_dir
@@ -352,3 +354,51 @@ def pray_at_altar(
         law_id=guard.sanitized_id,
         used_ai=used_ai,
     )
+
+
+def pray_stock_blessing(
+    state: GameState,
+    god_id: str,
+    prayer_text: str,
+    rules: RulesInterface,
+    *,
+    tracker: PietyTracker | None = None,
+) -> PrayerResult:
+    """Grant a stock-safe altar blessing without modifying Python rules files.
+
+    Used on hosts without ``bwrap`` (such as macOS) so altar prayers still work
+    in AI World + Stock Rules mode without executing generated Python code.
+    """
+    rdef = rules.define()
+    pt = tracker or PietyTracker(rdef)
+    ok, reason = pt.can_pray(state, god_id)
+    if not ok:
+        state.add_message(reason)
+        return PrayerResult(False, reason, errors=[reason])
+
+    boon = select_offline_boon(prayer_text, god_id)
+    piety_cost = max(0, int(boon.get("piety_cost", 10) or 10))
+    pt.adjust(state, god_id, -piety_cost)
+    for rid in rival_gods(state.pantheon, god_id):
+        pt.adjust(state, rid, -4)
+    pt.mark_prayed(god_id, state.turn, halved=False)
+
+    life_stat = str(rdef.get("life_stat", "hp"))
+    player = state.player()
+    bless_ops = [api_ops.heal(player.id, 12, life_stat)]
+    if "pp" in player.stats:
+        bless_ops.append(api_ops.heal(player.id, 10, "pp"))
+    apply_ops(state, bless_ops, rdef)
+
+    god = get_god(state.pantheon, god_id) or {"id": god_id, "name": god_id}
+    reply = str(boon.get("god_reply") or "A quiet grace restores your strength.")
+    state.add_message(f"{reply} (Vitality & Spirit restored.)", importance="high")
+    append_event(
+        state,
+        "pray",
+        f"Prayed to {god.get('name', god_id)}: {prayer_text.strip()[:100]}",
+        actors=[f"e:{state.player_id}", f"god:{god_id}"],
+        weight=0.85,
+        tags=["pray", god_id],
+    )
+    return PrayerResult(True, reply, law_id=str(boon.get("law_id", "")))
