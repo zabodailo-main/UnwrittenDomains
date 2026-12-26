@@ -23,7 +23,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Task | Status | Notes |
 |---|---|---|
 | M1.1 engine core | ✅ | `config`, `Rng`/`RngManager`, `EntityStore`, `scheduler`, `GameState` + Hypothesis tests |
-| M1.2 map model + FOV | ⬜ | |
+| M1.2 map model + FOV | ✅ | `Level`, `Overworld`, symmetric shadowcasting FOV (zero diagonal leak) |
 | M1.3 ops applier | ⬜ | |
 | M1.4 actions | ⬜ | |
 | M1.5 stock ruleset + contract | ⬜ | |
