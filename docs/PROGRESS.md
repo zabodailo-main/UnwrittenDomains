@@ -32,7 +32,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | M1.8 monster AI | ✅ | `chase`, `flee_low_hp`, `ranged_kite`, `pack`, `wander`, `peaceful` (`tests/engine/test_monster_ai.py`) |
 | M1.9 UI + keymap | ✅ | `Screen`/`BufferScreen`/`CursesScreen`, JSON keymap, views, `GameEngine` loop (`tests/ui/test_ui.py`) |
 | M1.10 save/load + permadeath | ✅ | Atomic save/load, SHA-256 `state_hash` round-trip, graveyard archival (`tests/engine/test_save.py`) |
-| M1.11 chronicle v0 | ⬜ | |
+| M1.11 chronicle v0 | ✅ | `ChronicleEvent`, JSONL helpers, death screen highlights (`tests/story/test_chronicle.py`) |
 
 ## Completed milestone: M0
 

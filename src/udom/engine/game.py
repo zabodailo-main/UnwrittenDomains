@@ -34,6 +34,7 @@ from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.story.chronicle import append_event
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
 from udom.ui.views.chronicle import render_chronicle
@@ -176,16 +177,13 @@ def new_game(
     state.add_message(
         f"Welcome to Unwritten Domains, {player_name}. A town lies west, a dungeon east."
     )
-    state.chronicle.append(
-        {
-            "turn": 0,
-            "type": "discover",
-            "actors": [f"e:{hero.id}"],
-            "place": chunk.id,
-            "summary": f"{player_name} ({race_id} {class_id}) stepped into the unwritten world.",
-            "weight": 0.6,
-            "tags": ["start"],
-        }
+    append_event(
+        state,
+        "discover",
+        f"{player_name} ({race_id} {class_id}) stepped into the unwritten world.",
+        actors=[f"e:{hero.id}"],
+        weight=0.6,
+        tags=["start"],
     )
     return state
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from udom.story.chronicle import top_highlights
 from udom.ui.screen import Screen
 
 if TYPE_CHECKING:
@@ -27,11 +28,7 @@ def render_death(screen: Screen, state: GameState) -> None:
     screen.put(2, 6, f"World: {state.world_name} (seed {state.seed})", "grey")
 
     screen.put(2, 8, "Deeds remembered:", "yellow", bold=True)
-    top_events = sorted(
-        state.chronicle,
-        key=lambda e: (float(e.get("weight", 0.0)), int(e.get("turn", 0))),
-        reverse=True,
-    )
+    top_events = top_highlights(state.chronicle, limit=max(1, screen.height - 12))
     max_rows = max(1, screen.height - 12)
     if not top_events:
         screen.put(4, 10, "(A brief tale, soon forgotten.)", "grey")

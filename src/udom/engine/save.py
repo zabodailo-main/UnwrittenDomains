@@ -18,6 +18,7 @@ from udom.engine.game import GameMessage, GameState
 from udom.engine.level import Level, Overworld
 from udom.engine.rng import RngManager
 from udom.rules.api import API_VERSION
+from udom.story.chronicle import to_jsonl as chronicle_to_jsonl
 
 
 class PermadeathError(RuntimeError):
@@ -130,12 +131,7 @@ def _write_run_dir(run_dir: Path, state: GameState) -> Path:
         run_dir / "state.json",
         json.dumps(serialize_state(state), sort_keys=True, ensure_ascii=False) + "\n",
     )
-    chronicle_lines = "\n".join(
-        json.dumps(ev, sort_keys=True, ensure_ascii=False) for ev in state.chronicle
-    )
-    if chronicle_lines:
-        chronicle_lines += "\n"
-    _atomic_write(run_dir / "chronicle.jsonl", chronicle_lines)
+    _atomic_write(run_dir / "chronicle.jsonl", chronicle_to_jsonl(state.chronicle))
     return run_dir
 
 

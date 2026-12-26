@@ -12,6 +12,7 @@ from udom.engine.level import Level
 from udom.engine.ops import apply_ops
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -78,16 +79,13 @@ def _record_chronicle(
     weight: float = 0.3,
     tags: list[str] | None = None,
 ) -> None:
-    state.chronicle.append(
-        {
-            "turn": state.turn,
-            "type": event_type,
-            "actors": list(actors or ()),
-            "place": state.current_level_id,
-            "summary": summary[:200],
-            "weight": max(0.0, min(1.0, float(weight))),
-            "tags": list(tags or ()),
-        }
+    append_event(
+        state,
+        event_type,
+        summary,
+        actors=actors or (),
+        weight=weight,
+        tags=tags or (),
     )
 
 
