@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from udom.rules.content import stat_name
 
 if TYPE_CHECKING:
+    from udom.engine.entities import Entity, EntityStore
     from udom.engine.game import GameState
 
 SLOT_LABELS: dict[str, str] = {
@@ -402,3 +403,35 @@ def format_equip_stat_changes(
         f"Stats unchanged (Dmg: {a_min}-{a_max}, Hit: {a_hit}, "
         f"Def: {a_def}, Arm: {a_arm})"
     )
+
+
+def _alike(a: Entity, b: Entity) -> bool:
+    """Tell whether two items differ in nothing but their id."""
+    return all(
+        getattr(a, f) == getattr(b, f)
+        for f in ("name", "glyph", "color", "template_id", "tags", "stats", "statuses", "state")
+    )
+
+
+def pile_up(items: Iterable[Entity]) -> list[list[Entity]]:
+    """Group identical items, in the order in which the first of each comes."""
+    piles: list[list[Entity]] = []
+    for item in items:
+        pile = next((p for p in piles if _alike(p[0], item)), None)
+        if pile is None:
+            piles.append([item])
+        else:
+            pile.append(item)
+    return piles
+
+
+def pack_piles(owner: Entity, store: EntityStore) -> tuple[list[list[Entity]], list[list[Entity]]]:
+    """Return what ``owner`` wears, one item per pile, and the piles of everything else."""
+    items = [item for iid in owner.inventory if (item := store.get(iid)) is not None]
+    slots = {iid: slot for slot, iid in owner.equipment.items()}
+    order = list(SLOT_LABELS)
+    worn = sorted(
+        (item for item in items if item.id in slots),
+        key=lambda i: order.index(slots[i.id]) if slots[i.id] in order else len(order),
+    )
+    return [[item] for item in worn], pile_up(i for i in items if i.id not in slots)

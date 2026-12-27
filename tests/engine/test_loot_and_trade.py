@@ -19,6 +19,7 @@ from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.autopilot import Autopilot, Order
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
+from udom.ui.views.inventory import pack_sections
 
 RULES = InProcessRules()
 RDEF = RULES.define()
@@ -221,7 +222,8 @@ def test_walking_into_a_merchant_opens_the_trade_screen(size: tuple[int, int]) -
     merchant, hero = _merchant(state), state.player()
     dx, dy = _beside(state, merchant)
     hero.stats["gold"] = 500.0
-    wares = state.entities.require(merchant.inventory[1])
+    piles = [pile for _, _, part in pack_sections(state, merchant, RDEF) for pile in part]
+    wares = piles[1][0]
     shots: list[str] = []
 
     class _Screen(BufferScreen):
@@ -252,3 +254,13 @@ def test_a_unique_item_is_only_sold_on_the_second_enter() -> None:
     screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ENTER", "ESC"])
     GameEngine(state, RULES, screen).handle_player_key(key)
     assert crown.id not in state.player().inventory
+
+
+def test_selling_from_a_pile_sells_one() -> None:
+    state = new_game(RULES, seed=5)
+    dx, dy = _beside(state, _merchant(state))
+    helms = [_item(state, "iron_helm").id for _ in range(2)]
+    state.player().inventory[:] = helms
+    screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ESC"])
+    assert GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy]) > 0
+    assert state.player().inventory == helms[1:]

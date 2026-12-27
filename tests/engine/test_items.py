@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from udom.engine.actions import drop, equip, look_at, pickup, unequip
 from udom.engine.game import new_game
@@ -12,7 +13,7 @@ from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import build_tactical_advice, scan_visible_situation
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
-from udom.ui.views.inventory import render_inventory
+from udom.ui.views.inventory import pick_item, render_inventory
 
 
 def test_format_item_stats_covers_all_categories() -> None:
@@ -37,6 +38,73 @@ def test_format_item_stats_covers_all_categories() -> None:
     custom = {"name": "Star Shard", "stats": {"crit_bonus": 2, "value": 50}}
     assert "crit_bonus +2" in format_item_stats(custom, rules_def=rdef)
     assert "50 Au" in format_item_stats(custom, rules_def=rdef, include_value=True)
+
+
+def test_inventory_stats_line_up_after_long_names() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=21, race_id="human", class_id="fighter")
+    player = state.player()
+    state.entities.require(player.inventory[-1]).name = "Leviathan Bone-Dart of Deep"
+
+    # The long name is scrolled out of view in the last case and still sets the column.
+    for h, cursor in ((25, None), (7, 0)):
+        scr = BufferScreen(120, h)
+        render_inventory(scr, state, rules_def=rdef, cursor=cursor)
+        rows = [r for r in map(scr.row_text, range(h)) if " Au)" in r]
+        assert len(rows) > 1
+        assert ("Leviathan" in scr.render_text()) is (h == 25)
+        lead = len("a) ! Leviathan Bone-Dart of Deep")
+        starts = {r.index("  (", r.index(") ") + 4) for r in rows}
+        assert starts == {rows[0].index("a) ") + lead}
+
+
+def test_inventory_has_sections_and_groups_identical_items() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=21, race_id="human", class_id="fighter")
+    player = state.player()
+    by_name = {state.entities.require(i).name: state.entities.require(i) for i in player.inventory}
+
+    def _more(name: str, **changes: Any) -> int:
+        old = by_name[name]
+        new = state.entities.create(
+            "item", old.name, old.glyph, old.color, template_id=old.template_id,
+            tags=set(old.tags), stats=dict(old.stats), state=changes,
+        )
+        player.inventory.append(new.id)
+        return new.id
+
+    sword = state.entities.require(player.equipment["main_hand"])
+    food = next(i for i in by_name.values() if i.glyph == "%")
+    spare = _more(sword.name)
+    _more(food.name)
+    odd = _more(food.name, desc="Bitten once")
+
+    scr = BufferScreen(100, 30)
+    ids = render_inventory(scr, state, rules_def=rdef)
+    text = scr.render_text()
+    heads = ["Equipped", "Weapons", "Food and drink", "Potions and scrolls"]
+    assert sorted(heads, key=text.index) == heads
+    assert "Apparel" not in text
+    assert f"{food.name} x2" in text and " each)" in text
+    # A worn item never joins a pile, and an item that differs has its own row.
+    assert f"{sword.name} x2" not in text
+    assert ids.index(sword.id) < ids.index(spare) < ids.index(food.id) < ids.index(odd)
+    assert len(ids) == len(player.inventory) - 1
+
+    # The letter shown in a row picks the item of that row, also when the list scrolls.
+    for iid in ids:
+        key = chr(ord("a") + ids.index(iid))
+        assert pick_item(BufferScreen(60, 6, keys=[key]), state, rdef)[0] == iid
+        small = BufferScreen(60, 6)
+        render_inventory(small, state, rules_def=rdef, cursor=ids.index(iid))
+        assert f"{key}) " in small.render_text()
+
+    # Dropping from a pile takes one of it.
+    assert drop(state, player.id, food.id).ok
+    render_inventory(scr, state, rules_def=rdef)
+    assert f"{food.name} x2" not in scr.render_text() and food.name in scr.render_text()
 
 
 def test_inventory_and_action_messages_show_item_stats() -> None:

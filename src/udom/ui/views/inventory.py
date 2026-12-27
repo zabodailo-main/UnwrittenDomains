@@ -11,6 +11,7 @@ from udom.engine.items import (
     format_equip_stat_changes,
     format_item_stats,
     item_slot,
+    pack_piles,
 )
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import current_frame, render_art
@@ -88,6 +89,47 @@ def _kind(item: Entity, rules_def: dict[str, Any]) -> str:
     return {"!": "potion", "?": "scroll", "%": "food"}.get(item.glyph, "treasure")
 
 
+# Sections of the pack: heading, color and the kinds of items in it.
+_SECTIONS: tuple[tuple[str, str, frozenset[str]], ...] = (
+    ("Weapons", "red", frozenset({"weapon", "bow", "missile"})),
+    (
+        "Apparel",
+        "cyan",
+        frozenset({"shield", "armor", "head", "feet", "ring", "amulet"}),
+    ),
+    ("Food and drink", "green", frozenset({"food", "drink"})),
+    ("Potions and scrolls", "magenta", frozenset({"potion", "scroll"})),
+)
+_OTHER = ("Other", "yellow")
+
+
+def _section(item: Entity, rules_def: dict[str, Any]) -> tuple[str, str]:
+    kind = _kind(item, rules_def)
+    return next(((name, color) for name, color, kinds in _SECTIONS if kind in kinds), _OTHER)
+
+
+def item_color(item: Entity, rules_def: dict[str, Any], tick: int = 0) -> str:
+    """Return the color of an item's section. Unique items shimmer."""
+    return _SHIMMER[tick % 4] if item.state.get("unique") else _section(item, rules_def)[1]
+
+
+def pack_sections(
+    state: GameState, owner: Entity, rules_def: dict[str, Any]
+) -> list[tuple[str, str, list[list[Entity]]]]:
+    """Return heading, color and piles of what ``owner`` wears and of each part of the pack."""
+    worn, pack = pack_piles(owner, state.entities)
+    sections = [("Equipped", "white", worn)]
+    for name, color in [*((name, color) for name, color, _ in _SECTIONS), _OTHER]:
+        sections.append((name, color, [p for p in pack if _section(p[0], rules_def)[0] == name]))
+    return [section for section in sections if section[2]]
+
+
+def pack_ids(state: GameState, rules_def: dict[str, Any]) -> list[int]:
+    """Return one item id per inventory row, in the order of the rows."""
+    sections = pack_sections(state, state.player(), rules_def)
+    return [pile[0].id for _, _, piles in sections for pile in piles]
+
+
 def render_inventory(
     screen: Screen,
     state: GameState,
@@ -99,7 +141,9 @@ def render_inventory(
     tick: int = 0,
     water: str = "",
 ) -> list[int]:
-    """Render inventory items with stats and letter hotkeys. Returns ordered item IDs.
+    """Render what is worn, then the pack by section, with identical items on one row.
+
+    Returns one item id per row.
 
     ``water`` adds a first row for drinking. The cursor is on it at -1.
     """
@@ -108,8 +152,9 @@ def render_inventory(
         screen, title, tick=tick, motif="tome", accent="yellow", footer=prompt
     )
 
-    equipped_by_id = {iid: slot for slot, iid in player.equipment.items()}
-    item_ids = list(player.inventory)
+    rdef = rules_def or {}
+    sections = pack_sections(state, player, rdef)
+    piles = [pile for _, _, part in sections for pile in part]
     top, height = box.top, box.height
     if water:
         here = cursor == WATER_ROW
@@ -117,70 +162,51 @@ def render_inventory(
         if here:
             screen.put(box.left - 1, top, ">*"[tick % 2], "yellow", bold=True)
         top, height = top + 1, height - 1
-    if not item_ids:
+    if not piles:
         screen.put(box.left, top, "(Your pack is empty.)", "grey")
-    else:
-        max_w = box.width
-        first = max(0, (cursor or 0) - height + 1)
-        visible_items: list[tuple[int, int, Any]] = []
-        for idx, iid in enumerate(item_ids[first : first + height], first):
-            item = state.entities.get(iid)
-            if item is not None:
-                visible_items.append((idx, iid, item))
-        pad = (
-            min(
-                22,
-                max(
-                    len(
-                        f"{chr(ord('a') + idx) if idx < 26 else str(idx)}) "
-                        f"{item.glyph} {item.name}"
-                    )
-                    for idx, _, item in visible_items
-                ),
+
+    leads = []
+    for idx, pile in enumerate(piles):
+        letter = chr(ord("a") + idx) if idx < 26 else str(idx)
+        count = f" x{len(pile)}" if len(pile) > 1 else ""
+        leads.append(f"{letter}) {pile[0].glyph} {pile[0].name}{count}")
+    pad = max(map(len, leads), default=0)
+    # Headings are ``(text, color)`` and items are their index in ``piles``.
+    lines: list[tuple[str, str] | int] = []
+    airy = len(piles) + 2 * len(sections) - 1 <= height
+    done = 0
+    for name, tint, part in sections:
+        if lines and airy:
+            lines.append(("", tint))
+        lines.append((name, tint))
+        lines.extend(range(done, done + len(part)))
+        done += len(part)
+    at = lines.index(max(0, cursor or 0)) if piles else 0
+    first = max(0, at - height + 1)
+    for y, entry in enumerate(lines[first : first + height], top):
+        if isinstance(entry, tuple):
+            screen.put(box.left, y, entry[0][: box.width], entry[1], bold=True)
+            continue
+        item, lead = piles[entry][0], leads[entry]
+
+        def _stats(slot: bool, value: bool, item: Entity = item) -> str:
+            return format_item_stats(
+                item, rules_def=rules_def, include_slot=slot, include_value=value
             )
-            if visible_items
-            else 22
-        )
-        for idx, iid, item in visible_items:
-            letter = chr(ord("a") + idx) if idx < 26 else str(idx)
-            eq_slot = equipped_by_id.get(iid)
-            eq_tag = f" [equipped: {eq_slot}]" if eq_slot else ""
-            lead = f"{letter}) {item.glyph} {item.name}"
-            full_stats = format_item_stats(
-                item, rules_def=rules_def, include_slot=True, include_value=True
-            )
-            short_stats = format_item_stats(
-                item, rules_def=rules_def, include_slot=True, include_value=False
-            )
-            stats_part = f"  ({full_stats})" if full_stats else ""
-            line = f"{lead:<{pad}}{stats_part}{eq_tag}"
-            if len(line) > max_w and short_stats:
-                stats_part = f"  ({short_stats})"
-                line = f"{lead:<{pad}}{stats_part}{eq_tag}"
-            if len(line) > max_w and short_stats:
-                eq_short = " [eq]" if eq_slot else ""
-                line = f"{lead:<{pad}}  ({short_stats}){eq_short}"
-            if len(line) > max_w and short_stats:
-                eq_short = " [eq]" if eq_slot else ""
-                line = f"{lead} ({short_stats}){eq_short}"
-            if len(line) > max_w:
-                eq_short = " [eq]" if eq_slot else ""
-                bare = format_item_stats(
-                    item, rules_def=rules_def, include_slot=False, include_value=False
-                )
-                if bare and len(f"{lead} ({bare}){eq_short}") <= max_w:
-                    line = f"{lead} ({bare}){eq_short}"
-                else:
-                    line = f"{lead}{eq_short}"[:max_w]
-            y = top + idx - first
-            here = idx == cursor
-            color = _SHIMMER[tick % 4] if item.state.get("unique") else item.color
-            screen.put(box.left, y, line, color, bold=here)
-            if here:
-                screen.put(box.left - 1, y, ">*"[tick % 2], "yellow", bold=True)
+
+        full, short, bare = _stats(True, True), _stats(True, False), _stats(False, False)
+        if len(piles[entry]) > 1 and full != short:
+            full += " each"
+        choices = [f"{lead:<{pad}}  ({text})" for text in (full, short) if text]
+        choices += [f"{lead} ({text})" for text in (short, bare) if text]
+        line = next((c for c in choices if len(c) <= box.width), lead[: box.width])
+        here = entry == cursor
+        screen.put(box.left, y, line, item_color(item, rdef, tick), bold=here)
+        if here:
+            screen.put(box.left - 1, y, ">*"[tick % 2], "yellow", bold=True)
 
     screen.refresh()
-    return item_ids
+    return [pile[0].id for pile in piles]
 
 
 def pick_item(
@@ -198,7 +224,7 @@ def pick_item(
 
     With ``water``, the first row offers a drink, and choosing it returns ``WATER_ROW``.
     """
-    ids = state.player().inventory
+    ids = pack_ids(state, rules_def)
     prompt = f"[letter/ENTER] {verb}  [UP/DOWN] move  [ESC] close" if ids else "[any key] close"
     if water:
         prompt = f"[D] drink  {prompt}" if ids else "[D/ENTER] drink  [any key] close"
@@ -362,7 +388,7 @@ def run_item_detail(
     Returns ``(key, item_id, tick)``. The key is ``e``, ``q``, ``t`` or ``d``, or ``""`` to
     go back.
     """
-    ids = state.player().inventory
+    ids = pack_ids(state, rules.define())
     moves = {"RIGHT": 1, "DOWN": 1, "LEFT": -1, "UP": -1, "SCROLL_DOWN": 1, "SCROLL_UP": -1}
     animated = bool(getattr(screen, "supports_animation", False))
     while True:

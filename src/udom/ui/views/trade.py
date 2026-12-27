@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import textwrap
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
 from udom.engine.items import format_item_stats
@@ -12,7 +12,7 @@ from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
-from udom.ui.views.inventory import _detail_lines
+from udom.ui.views.inventory import _detail_lines, item_color, pack_sections
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -22,9 +22,13 @@ _WIDE = 70  # From this width on, everything about the chosen item is shown besi
 _HEAD_ROWS = 4
 
 
-def _goods(state: GameState, merchant: Entity, selling: bool) -> list[Entity]:
-    ids = state.player().inventory if selling else merchant.inventory
-    return [item for iid in ids if (item := state.entities.get(iid)) is not None]
+def _goods(
+    state: GameState, merchant: Entity, selling: bool, rdef: dict[str, Any]
+) -> list[list[Entity]]:
+    """Return piles of identical goods. What the hero wears can't be sold and comes last."""
+    sections = pack_sections(state, state.player() if selling else merchant, rdef)
+    sections.sort(key=lambda section: section[0] == "Equipped")
+    return [pile for _, _, piles in sections for pile in piles]
 
 
 def render_trade(
@@ -63,7 +67,7 @@ def render_trade(
     screen.put(mark, box.top + 2, "[", "yellow", bold=True)
     screen.put(mark + (5 if selling else 4), box.top + 2, "]", "yellow", bold=True)
 
-    goods = _goods(state, merchant, selling)
+    goods = _goods(state, merchant, selling, rdef)
     wide = box.width >= _WIDE
     list_w = box.width // 2 if wide else box.width
     # The last row is for the merchant's words, and on narrow screens one more for the stats.
@@ -73,23 +77,26 @@ def render_trade(
         text = "You have nothing to sell." if selling else "Everything is sold."
         screen.put(box.left, top, text[:list_w], "grey")
     first = max(0, cursor - rows + 1)
-    for idx, item in enumerate(goods[first : first + rows], first):
+    for idx, pile in enumerate(goods[first : first + rows], first):
+        item = pile[0]
         price = (sell_price if selling else buy_price)(state, item, rules)
         worn = " [worn]" if item.id in player.equipment.values() else ""
         letter = f"{chr(ord('a') + idx)})" if idx < 26 else "  "
         cost = f"{price:>5}" if price else "    -"
-        name = f"{letter} {item.glyph} {item.name}{worn}"[: list_w - len(cost) - 2]
+        tail = f" x{len(pile)}" if len(pile) > 1 else worn
+        room = list_w - len(cost) - 2 - len(tail)
+        name = f"{letter} {item.glyph} {item.name}"[:room] + tail
         here = idx == cursor
         y = top + idx - first
         dear = bool(worn) if selling else price > purse
-        screen.put(box.left, y, name, "grey" if dear else item.color, bold=here)
+        screen.put(box.left, y, name, "grey" if dear else item_color(item, rdef, tick), bold=here)
         screen.put(box.left + list_w - len(cost) - 1, y, cost, "grey" if dear else "yellow")
         if here:
             screen.put(box.left - 1, y, ">*"[tick % 2], "yellow", bold=True)
 
     bottom = box.top + box.height - 1
     if goods:
-        item = goods[cursor]
+        item = goods[cursor][0]
         if wide:
             x = box.left + list_w + 2
             width = box.left + box.width - x
@@ -108,11 +115,12 @@ def run_trade(
     screen: Screen, state: GameState, merchant: Entity, rules: RulesInterface
 ) -> bool:
     """Trade until the player leaves. Returns whether anything changed hands."""
+    rdef = rules.define()
     selling, cursor, tick, traded = False, 0, 0, False
     said = f"{merchant.name} shows you what is for sale."
     asked: int | None = None
     while True:
-        goods = _goods(state, merchant, selling)
+        goods = _goods(state, merchant, selling, rdef)
         cursor = max(0, min(cursor, len(goods) - 1))
 
         def _draw(t: int, selling: bool = selling, at: int = cursor, said: str = said) -> None:
@@ -132,15 +140,15 @@ def run_trade(
         elif len(key) == 1 and "a" <= key <= "z" and ord(key) - ord("a") < len(goods):
             cursor = ord(key) - ord("a")
         elif key == "ENTER" and goods:
-            item = goods[cursor]
+            item = goods[cursor][0]
             worn = item.id in state.player().equipment.values()
             if selling and item.state.get("unique") and not worn and asked != item.id:
                 asked = item.id
                 said = "There is no other like it. Press ENTER again to sell it."
                 continue
-            before = len(goods)
+            before = sum(map(len, goods))
             said = (sell if selling else buy)(state, merchant, item.id, rules)
-            traded = traded or len(_goods(state, merchant, selling)) != before
+            traded = traded or sum(map(len, _goods(state, merchant, selling, rdef))) != before
         else:
             continue
         if key != "ENTER":

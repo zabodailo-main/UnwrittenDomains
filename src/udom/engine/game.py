@@ -74,7 +74,7 @@ from udom.ui.views.gm_chat import (
     resolve_vim_window_cmd,
     run_gm_chat,
 )
-from udom.ui.views.inventory import WATER_ROW, flash_item, pick_item, run_item_detail
+from udom.ui.views.inventory import WATER_ROW, flash_item, pack_ids, pick_item, run_item_detail
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
@@ -679,7 +679,7 @@ class GameEngine:
             )
             if key:
                 return self._act_on_item(_DETAIL_KEYS[key], iid)
-            cursor = self.state.player().inventory.index(iid)
+            cursor = pack_ids(self.state, rdef).index(iid)
 
     def _act_on_item(self, action: str, iid: int) -> int:
         state, player = self.state, self.state.player()

@@ -120,7 +120,7 @@ Prices depend on charisma, including worn items, and on trade skills such as per
 
 ### Item pages
 
-In the inventory, move with the arrows and press `ENTER`, or press the item's letter. The page shows the item's picture, its stats and what changes if you put it on. From there you can equip, use, throw or drop it. An item without a picture gets one drawn in the background, unless automatic pictures are off.
+The inventory lists what you wear first, then your pack in colored sections: weapons, apparel, food and drink, potions and scrolls, and the rest. Identical items share a row with their number (`x2`), and an action takes one of them. Move with the arrows and press `ENTER`, or press the item's letter. The page shows the item's picture, its stats and what changes if you put it on. From there you can equip, use, throw or drop it. An item without a picture gets one drawn in the background, unless automatic pictures are off.
 
 ### Illustrations
 
