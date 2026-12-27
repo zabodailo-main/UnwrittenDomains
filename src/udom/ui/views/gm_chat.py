@@ -66,6 +66,8 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/close",
     "/help",
     "/library",
+    "/web",
+    "/import",
 )
 _CHAT_FOCUSED_EXTRAS: tuple[str, ...] = (
     "[C-u/d] scroll",
@@ -1123,6 +1125,16 @@ def run_gm_chat(
                 illustrator.request(
                     state, rules.define(), subject or scene_subject(state), fresh=fresh
                 )
+                scroll = 0
+                continue
+
+            if low_cmd in ("/web", "/import"):
+                _append_chat(state, "user", msg, kind="chat")
+                rest = msg[len(low_cmd) :].strip()
+                if low_cmd == "/web":
+                    illustrator.make_web_prompt(state, rules.define(), rest)
+                else:
+                    illustrator.import_web_sheet(state, rules.define(), rest)
                 scroll = 0
                 continue
 

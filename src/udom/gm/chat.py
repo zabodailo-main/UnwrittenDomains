@@ -498,6 +498,7 @@ def handle_chat_command(
             "  /comment | /pin [on|off] | /close | /compact | /clear\n"
             "  /library [sync | share on|off]\n"
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off]\n"
+            "  /web [subj] makes a prompt for drawing on the web | /import [file] adds the result\n"
             "  /context | /model [id] | /think [on|off] | /lore | /god [on|off]\n"
             "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"
             "  Autopilot: \"explore the dark areas\", \"pick that axe north-west\", "

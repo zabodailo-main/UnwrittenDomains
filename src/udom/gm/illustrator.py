@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import threading
@@ -10,7 +11,7 @@ import time
 import zlib
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from itertools import cycle
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -30,6 +31,8 @@ from udom.gm.picture_library import (
     write_json,
 )
 from udom.gm.picture_sync import PictureSync
+from udom.gm.picture_web import WebSheets, copy_text, downloads_dir, new_downloads, typed_path
+from udom.rules.content import stat_name
 from udom.ui.art import pillow_available, slice_sheet
 
 if TYPE_CHECKING:
@@ -436,6 +439,92 @@ def _looks(gallery: dict[str, Any], key: str) -> list[str]:
     return out
 
 
+def money_subject(subject: str, rules_def: dict[str, Any]) -> str:
+    """Return one subject for any amount of the world's money, or an empty string.
+
+    Otherwise "2 gold" and "10 gold" would each cost a drawing.
+    """
+    money = stat_name(rules_def, "gold")
+    name, _, about = (part.strip() for part in subject.partition(":"))
+    if not re.fullmatch(rf"(?:\d+ )?{re.escape(subject_key(money))}", subject_key(name)):
+        return ""
+    if about in ("", "item"):
+        about = "a small pile of coins or notes, the money of this world"
+    return f"{money.title()}: {about}"
+
+
+def _money_designs(gallery: dict[str, Any], key: str) -> list[str]:
+    """Return the gallery keys of all pictures of this money, whatever amount they were made for."""
+    amount = re.compile(rf"\d+ {re.escape(key)}(?:~\d+)?")
+    keys = [*(k for k in _looks(gallery, key) if k in gallery), *filter(amount.fullmatch, gallery)]
+    out: list[str] = []
+    for k in keys:
+        if all(gallery[k] != gallery[o] for o in out):
+            out.append(k)
+    return out
+
+
+def _cut(data: bytes, grid: int, cells: Sequence[Cell], *, regroup: bool = False) -> list[Any]:
+    """Slice a sheet. ``regroup`` lets frames that don't fit their first cell move together."""
+    animations: dict[int, list[int]] = {}
+    for i, cell in enumerate(cells):
+        if cell.first is not None:
+            animations.setdefault(cell.first, [cell.first]).append(i)
+    groups = list(animations.values())
+    pictures = slice_sheet(data, grid, groups)
+    if not regroup:
+        return pictures
+    rest = [[i for i in group[1:] if pictures[i] is not None] for group in groups]
+    if all(len(r) < 2 for r in rest):
+        return pictures
+    fitting = [[i for i in g if i not in r] for g, r in zip(groups, rest, strict=True)]
+    return slice_sheet(data, grid, [*fitting, *(r for r in rest if r)])
+
+
+def _main_and_looks(
+    cells: Sequence[Cell], pictures: Sequence[Any]
+) -> tuple[dict[str, Any], list[tuple[str, Any]]]:
+    """Split a sheet's usable pictures into one per subject, and further designs."""
+    thumbs: dict[str, Any] = {}
+    looks: list[tuple[str, Any]] = []
+    wanted = {c.key for c in cells if not c.look}
+    for cell, thumb in zip(cells, pictures, strict=False):
+        if thumb is None:
+            continue
+        # If a subject's own cell came out unusable, its next design takes the place.
+        if cell.key in wanted and cell.key not in thumbs:
+            thumbs[cell.key] = thumb
+        else:
+            looks.append((cell.key, thumb))
+    return thumbs, looks
+
+
+def _sheet_prompt(
+    prompt_id: str, cells: Sequence[Cell], world_name: str, concept: dict[str, Any], grid: int
+) -> str:
+    lines = [f"{i}. {c.text}" for i, c in enumerate(cells, 1)]
+    if len(cells) < grid * grid:
+        lines.append(f"Leave all cells after {len(cells)} empty and black.")
+    mood = str(concept.get("premise") or concept.get("tone") or "")
+    sheet = render_prompt(
+        "illustration_sheet",
+        grid=grid,
+        cells=grid * grid,
+        setting=" ".join(f"{world_name}. {mood}".split())[:200],
+        subjects="\n".join(lines),
+    )
+    return render_prompt(prompt_id, sheet=sheet.strip())
+
+
+def _is_square(data: bytes) -> bool:
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as image:
+        return 0.9 <= image.width / image.height <= 1.1
+
+
 _OFFLINE_REASON = "Illustrations need live AI, and this game is running offline."
 
 
@@ -474,6 +563,7 @@ class Illustrator:
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
         self._result: dict[str, Any] = {}
+        self._web_plan: dict[str, Any] | None = None  # Set while a web sheet is imported.
         self._subject = ""
         self._library_keys: frozenset[str] = frozenset()
         self._started = 0.0
@@ -554,7 +644,8 @@ class Illustrator:
         if until:
             return (
                 "Google's picture quota is used up, and AI credits don't cover pictures. "
-                f"Drawing is paused until {_clock(until)}. Pictures you already have still work."
+                f"Drawing is paused until {_clock(until)}. Pictures you already have still work. "
+                "/web makes a prompt for drawing on the web instead."
             )
         return ""
 
@@ -597,7 +688,9 @@ class Illustrator:
         Without ``explain``, a picture that cannot be had is skipped silently.
         """
         self._rules_def = rules_def
-        subject = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+        asked = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+        money = money_subject(asked, rules_def)
+        subject = money or asked
         key = subject_key(subject)
         if not key:
             return
@@ -605,16 +698,15 @@ class Illustrator:
         if fresh and self._library.is_full(key):
             self._show_full(state, subject)
             return
-        if key in gallery and not fresh:
-            looks = _looks(gallery, key)
-            turn = self._times_shown.get(key, 0) % len(looks)
-            self._times_shown[key] = turn + 1
+        looks = _money_designs(gallery, key) if money else _looks(gallery, key)
+        if looks and looks[0] in gallery and not fresh:
+            thumb, turn = self._next_design(gallery, key, looks)
             note = f" (design {turn + 1} of {len(looks)})" if turn else ""
-            self._show(state, subject, gallery[looks[turn]], note=note)
+            self._show(state, asked, thumb, note=note)
             return
         coming = self.pending and key in self._library_keys
         loose = bool(self.unavailable_reason(state))
-        if not fresh and not coming and self._show_borrowed(state, subject, loose=loose):
+        if not fresh and not coming and self._show_borrowed(state, asked, loose=loose):
             return
         if self._library.is_full(key):
             self._show_full(state, subject)
@@ -630,7 +722,7 @@ class Illustrator:
             return
         reason = self.unavailable_reason(state)
         if reason:
-            if fresh or not self._show_borrowed(state, subject, loose=True):
+            if fresh or not self._show_borrowed(state, asked, loose=True):
                 if explain:
                     _append_chat(state, "gm", reason, kind="system")
             return
@@ -640,6 +732,14 @@ class Illustrator:
         _append_chat(
             state, "gm", f"Drawing {name}... about 45 seconds. You can keep playing.", kind="system"
         )
+
+    def _next_design(
+        self, gallery: dict[str, Any], key: str, looks: Sequence[str]
+    ) -> tuple[dict[str, Any], int]:
+        """Return the next of a subject's designs and its position."""
+        turn = self._times_shown.get(key, 0) % len(looks)
+        self._times_shown[key] = turn + 1
+        return gallery[looks[turn]], turn
 
     def _replace_or_show_grave(
         self,
@@ -748,15 +848,23 @@ class Illustrator:
         for key, subject in matches:
             if key in excluded or key in recent_art_keys:
                 continue
-            if key in gallery:
+            money = money_subject(subject, rules_def)
+            designs = _money_designs(gallery, subject_key(money)) if money else []
+            if key in gallery or designs:
                 if len(shown) < max_shown:
-                    self._show(state, subject, gallery[key], mark_unseen=False)
+                    thumb = (
+                        self._next_design(gallery, subject_key(money), designs)[0]
+                        if designs
+                        else gallery[key]
+                    )
+                    self._show(state, subject, thumb, mark_unseen=False)
                     shown.append(key)
                     recent_art_keys.add(key)
                 continue
             if self.pending and key in self._library_keys:
                 continue
-            can_draw = self._can_draw(state, key)
+            drawing = money or subject
+            can_draw = self._can_draw(state, drawing)
             waiting = self.pending and not state.offline_mode
             if len(shown) < max_shown and self._show_borrowed(
                 state, subject, loose=not can_draw and not waiting, mark_unseen=False
@@ -765,8 +873,8 @@ class Illustrator:
                 recent_art_keys.add(key)
                 continue
             if allow_draw and not started_draw and can_draw:
-                self._auto_attempted.add(key)
-                self._start_for(state, rules_def, subject, silent=True)
+                self._auto_attempted.add(subject_key(drawing))
+                self._start_for(state, rules_def, drawing, silent=True)
                 started_draw = True
         return shown
 
@@ -803,11 +911,7 @@ class Illustrator:
         self, state: GameState, rules_def: dict[str, Any], subject: str, *, silent: bool = False
     ) -> list[str]:
         """Start a sheet with ``subject`` first. Returns the keys that get a main picture."""
-        drawn = set(self._load_gallery(state))
-        subject, *others = pick_subjects(state, rules_def, subject, drawn)
-        subjects = [subject, *(s for s in others if not self._library.is_full(s))]
-        known = pick_subjects(state, rules_def, subject, set())[1:]
-        cells = plan_sheet(subjects, rules_def, known=known, count=self._library.count)
+        cells = self._plan(state, rules_def, subject)
         self._subject = subject
         self._library_keys = frozenset()
         self._silent_auto = silent
@@ -816,21 +920,168 @@ class Illustrator:
         self._start(cells, state.world_name, state.world_concept)
         return [c.key for c in cells if not c.look]
 
+    def _plan(self, state: GameState, rules_def: dict[str, Any], subject: str) -> list[Cell]:
+        """Plan a sheet with ``subject`` first, or only with the world's content if it is empty."""
+        drawn = set(self._load_gallery(state))
+        _, *others = pick_subjects(state, rules_def, subject, drawn)
+        others = [s for s in others if not self._library.is_full(s)]
+        known = pick_subjects(state, rules_def, subject, set())[1:]
+        return plan_sheet(
+            [subject, *others] if subject else others,
+            rules_def,
+            known=known,
+            requested=bool(subject),
+            count=self._library.count,
+        )
+
+    def _web_sheets(self, state: GameState) -> WebSheets:
+        path = self._gallery_path(state)
+        return WebSheets(path.parent, path.stem)
+
+    def make_web_prompt(self, state: GameState, rules_def: dict[str, Any], subject: str) -> None:
+        """Save a prompt that the player can paste into an image tool on the web."""
+        self._rules_def = rules_def
+        subject = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+        subject = money_subject(subject, rules_def) or subject
+        name = subject.split(":", 1)[0]
+        cells = []
+        if not subject or not self._library.is_full(subject):
+            cells = self._plan(state, rules_def, subject)
+        if not cells:
+            what = name or "Everything in this world"
+            text = f"{what} already has {MAX_PER_NAME} pictures, and no more are kept."
+            _append_chat(state, "gm", text, kind="system")
+            return
+        prompt = _sheet_prompt(
+            "illustration_web", cells, state.world_name, state.world_concept, SHEET_GRID
+        )
+        web = self._web_sheets(state)
+        plan = {"seed": state.seed, "subject": subject, "cells": [asdict(c) for c in cells]}
+        if not web.save(prompt, plan):
+            text = f"The prompt could not be saved in {web.prompt_path.parent}."
+        else:
+            copied = "is on your clipboard and" if copy_text(prompt) else "is"
+            text = (
+                f"The prompt for {name or 'your world'} {copied} in {web.prompt_path}. "
+                "Paste it into an image tool on the web, such as gemini.google.com, "
+                "download the picture and type /import."
+            )
+        _append_chat(state, "gm", text, kind="system")
+
+    def import_web_sheet(self, state: GameState, rules_def: dict[str, Any], file: str) -> None:
+        """Start adding a picture made from the last web prompt. Without ``file``, find it."""
+        self._rules_def = rules_def
+        plan = self._web_sheets(state).plan(state.seed)
+        files: list[Path] = []
+        text = ""
+        if not pillow_available():
+            text = "Pictures need the Pillow package. Quit and run 'make setup' to add it."
+        elif self.pending:
+            text = "A drawing is still running. Try /import again when it is done."
+        elif plan is None:
+            text = "No prompt was made for this world yet. /web <subject> makes one."
+        elif file:
+            files = [typed_path(file)]
+        else:
+            try:
+                files = new_downloads(float(plan["created"]))
+            except OSError:
+                text = f"{downloads_dir()} could not be read. Try /import <file>."
+            else:
+                if not files:
+                    text = (
+                        f"No picture was added to {downloads_dir()} since the last /web prompt. "
+                        "Download it, or type /import <file>."
+                    )
+        if text or plan is None:
+            _append_chat(state, "gm", text, kind="system")
+            return
+        cells = [Cell(**c) for c in plan["cells"]]
+        self._web_plan = plan
+        self._texts = {c.key: c.text for c in cells if not c.look}
+        self._library_keys = frozenset()
+        self._started = time.monotonic()
+        self._result = {}
+        self._thread = threading.Thread(
+            target=self._read_web_sheet,
+            args=(files, cells, frozenset(plan["imported"])),
+            name="udom-import",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def _read_web_sheet(
+        self, files: list[Path], cells: list[Cell], imported: frozenset[str]
+    ) -> None:
+        """Cut up the first of ``files`` that is a new sheet."""
+        error = ""
+        subjects = sum(c.first is None for c in cells)
+        for path in files:
+            try:
+                data = path.read_bytes()
+                digest = hashlib.sha256(data).hexdigest()
+                if digest in imported:
+                    error = error or f"{path.name} was already added."
+                    continue
+                pictures = _cut(data, SHEET_GRID, cells, regroup=True) if _is_square(data) else []
+            except OSError as exc:
+                error = error or f"{path.name} could not be read ({exc.strerror or 'no image'})."
+                continue
+            except Exception:
+                pictures = []
+            usable = {
+                i if c.first is None else c.first
+                for i, (c, p) in enumerate(zip(cells, pictures, strict=False))
+                if p is not None
+            }
+            # Another picture from the downloads must not end up under these names.
+            if 2 * len(usable) < subjects:
+                size = f"{SHEET_GRID}x{SHEET_GRID}"
+                error = error or f"{path.name} is not a clean {size} sheet, so nothing was added."
+                continue
+            thumbs, looks = _main_and_looks(cells, pictures)
+            self._result.update(thumbs=thumbs, looks=looks, file=path.name, digest=digest)
+            return
+        self._result["error"] = error
+
+    def _collect_web_sheet(
+        self, state: GameState, plan: dict[str, Any], result: dict[str, Any]
+    ) -> bool:
+        if "digest" not in result:
+            text = str(result.get("error") or "The picture could not be added.")
+            _append_chat(state, "gm", text, kind="system")
+            return False
+        room: dict[str, int] = {}
+
+        def _fits(key: str) -> bool:
+            room[key] = room.get(key, MAX_PER_NAME - self._library.count(key)) - 1
+            return room[key] >= 0
+
+        thumbs = {k: t for k, t in result["thumbs"].items() if _fits(k)}
+        looks = [(k, t) for k, t in result["looks"] if _fits(k)]
+        gallery = self._load_gallery(state)
+        self._add_pictures(state, gallery, thumbs, looks)
+        self._save_gallery(state, gallery)
+        self._web_sheets(state).mark_imported(plan, result["digest"])
+        if self.sync is not None and self.sync.share:
+            self.sync.start()
+        added = [*thumbs.values(), *(t for _, t in looks)]
+        moving = sum(int(t.get("steps") or 1) > 1 for t in added)
+        text = f"Added {len(added)} pictures from {result['file']}, {moving} of them moving."
+        _append_chat(state, "gm", text, kind="system")
+        subject = str(plan.get("subject", ""))
+        thumb = thumbs.get(subject_key(subject))
+        if thumb is None:
+            return False
+        self._show(state, subject, thumb)
+        self._times_shown[subject_key(subject)] = 1
+        return True
+
     def _start(
         self, cells: list[Cell], world_name: str, concept: dict[str, Any], grid: int = SHEET_GRID
     ) -> None:
-        lines = [f"{i}. {c.text}" for i, c in enumerate(cells, 1)]
-        if len(cells) < grid * grid:
-            lines.append(f"Leave all cells after {len(cells)} empty and black.")
         self._texts = {c.key: c.text for c in cells if not c.look}
-        mood = str(concept.get("premise") or concept.get("tone") or "")
-        prompt = render_prompt(
-            "illustration",
-            grid=grid,
-            cells=grid * grid,
-            setting=" ".join(f"{world_name}. {mood}".split())[:200],
-            subjects="\n".join(lines),
-        )
+        prompt = _sheet_prompt("illustration", cells, world_name, concept, grid)
         self._started = time.monotonic()
         self._quiet = False
         self._result = {}
@@ -850,22 +1101,7 @@ class Illustrator:
             if image.data is None:
                 self._result["error"] = image.error or "no image"
                 return
-            animations: dict[int, list[int]] = {}
-            for i, cell in enumerate(cells):
-                if cell.first is not None:
-                    animations.setdefault(cell.first, [cell.first]).append(i)
-            pictures = slice_sheet(image.data, grid, list(animations.values()))
-            thumbs: dict[str, Any] = {}
-            looks: list[tuple[str, Any]] = []
-            wanted = {c.key for c in cells if not c.look}
-            for cell, thumb in zip(cells, pictures, strict=False):
-                if thumb is None:
-                    continue
-                # If a subject's own cell came out unusable, its next design takes the place.
-                if cell.key in wanted and cell.key not in thumbs:
-                    thumbs[cell.key] = thumb
-                else:
-                    looks.append((cell.key, thumb))
+            thumbs, looks = _main_and_looks(cells, _cut(image.data, grid, cells))
             self._result.update(thumbs=thumbs, looks=looks)
         except Exception as exc:
             self._result["error"] = str(exc) or type(exc).__name__
@@ -882,6 +1118,9 @@ class Illustrator:
             return False
         self._thread = None
         result, self._result = self._result, {}
+        if self._web_plan is not None:
+            plan, self._web_plan = self._web_plan, None
+            return self._collect_web_sheet(state, plan, result)
         if self._budget is not None:
             self._budget.record("illustration", result.get("usage"))
             state.budget = self._budget.to_dict()
