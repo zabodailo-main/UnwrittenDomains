@@ -11,6 +11,10 @@ from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
 if TYPE_CHECKING:
     from udom.engine.game import GameState
 
+_LIT_BOLD_TERRAIN: frozenset[str] = frozenset(
+    {"wall", "cave_wall", "door_closed", "door_open", "stairs_down", "stairs_up", "altar"}
+)
+
 
 def render_map(
     screen: Screen,
@@ -56,12 +60,13 @@ def render_map(
             td = tdefs.get(tid, {"glyph": "?", "color": "white"})
             glyph = resolve_terrain_glyph(tid, str(td.get("glyph", "?")), glyph_mode)
             col, fbold = map_color_for_theme(str(td.get("color", "white")), theme)
+            tile_bold = vis and (fbold or tid in _LIT_BOLD_TERRAIN)
             screen.put(
                 left + sx,
                 top + sy,
                 glyph,
                 col,
-                bold=fbold,
+                bold=tile_bold,
                 dim=not vis,
             )
 

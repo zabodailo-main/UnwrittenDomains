@@ -23,6 +23,21 @@ _COLOR_MAP = {
     "grey": curses.COLOR_WHITE,
 }
 
+# 256-color shades so visible vs remembered (fog-of-war) tiles stay clearly distinct
+# even on terminals where A_DIM is ignored or renders identically to non-bold white.
+_GREY_256 = "x252"
+_DIM_256_COLORS: dict[str, str] = {
+    "white": "x242",
+    "grey": "x240",
+    "yellow": "x94",
+    "brown": "x94",
+    "green": "x65",
+    "cyan": "x66",
+    "blue": "x24",
+    "red": "x95",
+    "magenta": "x96",
+}
+
 # ncurses waits 1000 ms by default to tell a lone ESC from an escape sequence.
 _ESC_DELAY_MS = 50
 
@@ -114,14 +129,21 @@ class CursesScreen:
 
     def _attr(self, color: str, bold: bool, dim: bool) -> int:
         mapped_color, force_bold = map_color_for_theme(color, self.theme)
-        pair_id = self._pair_for(mapped_color)
+        has_256 = bool(self._pairs) and curses.COLORS >= 256
+        if dim:
+            if has_256 and mapped_color in _DIM_256_COLORS:
+                pair_id = self._pair_for(_DIM_256_COLORS[mapped_color])
+                return curses.color_pair(pair_id) if pair_id else 0
+            pair_id = self._pair_for(mapped_color)
+            attr = curses.color_pair(pair_id) if pair_id else 0
+            return attr | curses.A_DIM
+        if mapped_color == "grey":
+            pair_id = self._pair_for(_GREY_256 if has_256 else "white")
+        else:
+            pair_id = self._pair_for(mapped_color)
         attr = curses.color_pair(pair_id) if pair_id else 0
-        if mapped_color == "grey" and not dim:
-            attr |= curses.A_DIM
         if bold or force_bold:
             attr |= curses.A_BOLD
-        if dim:
-            attr |= curses.A_DIM
         return attr
 
     def put(

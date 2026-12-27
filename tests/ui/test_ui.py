@@ -80,3 +80,68 @@ def test_status_shows_xp_against_next_level_threshold() -> None:
     player.stats["level"] = float(len(rdef["xp_table"]))
     stat_line, _ = format_status_lines(state, rdef)
     assert "XP:7 " in stat_line + " "
+
+
+def test_map_fov_distinguishes_lit_and_remembered_tiles() -> None:
+    from udom.ui.views.map import render_map
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=11)
+    lvl = state.current_level()
+    player = state.player()
+    px, py = player.pos[1], player.pos[2]
+    # Place a visible wall & floor, and a remembered (non-visible) wall & floor.
+    lvl.terrain[lvl.index(px + 1, py)] = "wall"
+    lvl.terrain[lvl.index(px + 2, py)] = "floor"
+    lvl.terrain[lvl.index(px + 3, py)] = "wall"
+    lvl.terrain[lvl.index(px + 4, py)] = "floor"
+    lvl.visible = {(px, py), (px + 1, py), (px + 2, py)}
+    lvl.memory = {lvl.index(px + x, py) for x in range(5)}
+
+    scr = BufferScreen(80, 25)
+    cam_x, cam_y = render_map(scr, state, rules.define(), top=0, view_height=25, view_width=80)
+    lit_wall = scr._cells[py - cam_y][px + 1 - cam_x]
+    lit_floor = scr._cells[py - cam_y][px + 2 - cam_x]
+    mem_wall = scr._cells[py - cam_y][px + 3 - cam_x]
+    mem_floor = scr._cells[py - cam_y][px + 4 - cam_x]
+
+    assert lit_wall.dim is False and lit_wall.bold is True
+    assert lit_floor.dim is False
+    assert mem_wall.dim is True and mem_wall.bold is False
+    assert mem_floor.dim is True and mem_floor.bold is False
+
+
+def test_curses_attr_distinguishes_visible_and_dim_grey_white(monkeypatch) -> None:
+    import curses
+
+    from udom.ui import curses_screen as cs
+
+    for num_colors in (256, 8):
+        pairs: dict[int, tuple[int, int]] = {}
+        monkeypatch.setattr(cs.curses, "COLORS", num_colors, raising=False)
+        monkeypatch.setattr(cs.curses, "COLOR_PAIRS", 256, raising=False)
+        monkeypatch.setattr(cs.curses, "has_colors", lambda: False)
+        def _record_pair(
+            p: int, fg: int, bg: int, _pairs: dict[int, tuple[int, int]] = pairs
+        ) -> None:
+            _pairs[p] = (fg, bg)
+
+        monkeypatch.setattr(cs.curses, "init_pair", _record_pair)
+        monkeypatch.setattr(cs.curses, "color_pair", lambda p: p << 8)
+        monkeypatch.setattr(cs.curses, "set_escdelay", lambda _ms: None)
+        monkeypatch.setattr(cs.curses, "curs_set", lambda _v: 0)
+
+        class _DummyStdscr:
+            def keypad(self, _flag: bool) -> None:
+                pass
+
+        scr = cs.CursesScreen(_DummyStdscr())
+        scr._add_pair("white", curses.COLOR_WHITE)
+        scr._add_pair("grey", curses.COLOR_WHITE)
+
+        assert scr._attr("grey", False, False) != scr._attr("grey", False, True)
+        assert scr._attr("white", False, False) != scr._attr("white", False, True)
+        assert (scr._attr("white", False, True) & curses.A_BOLD) == 0
+        if num_colors == 256:
+            assert (scr._attr("grey", False, True) & curses.A_DIM) == 0
+            assert (scr._attr("white", False, True) & curses.A_DIM) == 0
