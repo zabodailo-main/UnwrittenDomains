@@ -58,7 +58,10 @@ _SPECIAL_KEYS = {
 }
 
 _MOUSE_WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
-_MOUSE_WHEEL_DOWN = getattr(curses, "BUTTON5_PRESSED", 0)
+# macOS ncurses 6.0 has no button 5: it reports wheel-down as a mouse-position event.
+_MOUSE_WHEEL_DOWN = getattr(
+    curses, "BUTTON5_PRESSED", getattr(curses, "REPORT_MOUSE_POSITION", 0)
+)
 
 
 class CursesScreen:

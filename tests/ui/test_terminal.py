@@ -36,6 +36,7 @@ class Terminal:
             start_new_session=True,
         )
         os.close(child_fd)
+        self.sgr_mouse = False
 
     def expect(self, text: str, timeout: float = 15.0) -> float:
         """Read until ``text`` is drawn and return the seconds it took."""
@@ -51,6 +52,7 @@ class Terminal:
                     break
                 seen += chunk
                 self.seen = seen
+                self.sgr_mouse |= b"1006" in seen
                 if text.encode() in seen:
                     return time.monotonic() - start
         raise AssertionError(f"{text!r} not drawn; got {seen[-1500:]!r}")
@@ -68,6 +70,18 @@ class Terminal:
 
     def send(self, keys: str) -> None:
         os.write(self.fd, keys.encode())
+
+    def mouse(self, *buttons: int) -> None:
+        """Press buttons (64/65 are the wheel) using the encoding the game asked for."""
+        for button in buttons:
+            if self.sgr_mouse:
+                self.send(f"\x1b[<{button};10;10M")
+                if button < 64:
+                    self.send(f"\x1b[<{button};10;10m")
+            else:
+                self.send(f"\x1b[M{chr(32 + button)}**")
+                if button < 64:
+                    self.send("\x1b[M#**")
 
     def start_run(self) -> None:
         self.expect("Choose your Race")
@@ -196,17 +210,15 @@ def test_mouse_scroll_never_moves_player_and_scrolls_chat(
     term = launch(*NEW_GAME)
     term.start_run()
     # Wheel up/down and clicks on the map must never move the player or consume a turn.
-    term.send(
-        "\x1b[<64;10;10M\x1b[<64;10;10M\x1b[<65;10;10M\x1b[<65;10;10M"
-        "\x1b[<0;10;10M\x1b[<0;10;10m\x1b[<2;10;10M\x1b[<2;10;10m"
-    )
+    term.mouse(64, 64, 65, 65, 0, 2)
     term.send("/")
     term.expect("> _")
     term.send("/help\r")
     term.expect("Scroll GM Chat")
-    term.send("\x1b[<64;10;10M")
+    term.mouse(64)
     term.expect("[+")
-    term.send("\x1b[<65;10;10M")
+    term.mouse(65)
+    term.expect("Quit: 'Q")  # the last line, hidden while scrolled up
     term.send("\x1b")
     term.expect("Welcome")
     term.send("S")
