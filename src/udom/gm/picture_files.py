@@ -171,7 +171,7 @@ _BEASTS = [*_LIVING, *(f for table in _OTHER_CREATURES.values() for f in table),
 _SORTS = {
     **dict.fromkeys(_BEASTS, "beast"),
     **dict.fromkeys((*_FIGURES, *_PEOPLE), "figure"),
-    **dict.fromkeys((*_ITEMS, "ammunition", "food", "treasure", "weapons"), "item"),
+    **dict.fromkeys((*_ITEMS, "ammunition", "food", "jewelry", "treasure", "weapons"), "item"),
     **dict.fromkeys((*_PLACES, "places"), "place"),
 }
 _TYPE_FOLDERS = {
@@ -184,6 +184,7 @@ _TYPE_FOLDERS = {
     "footwear": "boots",
     "food": "food",
     "treasure": "treasure",
+    "jewelry": "jewelry",
 }
 _COLORS = frozenset("red green blue yellow brown white grey cyan magenta".split())
 _FILLER = _COLORS | frozenset(
