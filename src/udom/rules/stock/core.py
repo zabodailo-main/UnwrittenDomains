@@ -111,6 +111,8 @@ def _make_items() -> list[dict]:
         _it('scroll_ward', 'Scroll of Iron Skin', '?', 'white', 'scroll', None, ['consumable', 'scroll'], {'grant_status_blessed': 10, 'value': 40}),
         _it('ration', 'Dry Ration', '%', 'brown', 'food', None, ['consumable', 'food'], {'heal_hp': 6, 'value': 8}),
         _it('bread_loaf', 'Hard Bread', '%', 'yellow', 'food', None, ['consumable', 'food'], {'heal_hp': 4, 'value': 5}),
+        _it('water_flask', 'Flask of Water', '!', 'blue', 'drink', None, ['consumable', 'drink'], {'value': 5}),
+        _it('spiced_cider', 'Spiced Cider', '!', 'yellow', 'drink', None, ['consumable', 'drink'], {'heal_hp': 4, 'value': 7}),
         _it('gold_pouch', 'Coin Pouch', '$', 'yellow', 'treasure', None, ['consumable', 'gold'], {'gold_amount': 25, 'value': 25}),
     ]
 

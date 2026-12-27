@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.level import Level
 from udom.ui.screen import Screen
 from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
+from udom.ui.views.status import hud_rows
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -31,7 +32,8 @@ def render_map(
     reveal_all: bool = False,
 ) -> tuple[int, int]:
     """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``."""
-    height = view_height if view_height is not None else max(1, screen.height - 4)
+    below = 1 + hud_rows(screen.height)
+    height = view_height if view_height is not None else max(1, screen.height - below)
     width = view_width if view_width is not None else screen.width
     level: Level = state.levels[state.current_level_id]
     player = state.entities.get(state.player_id)

@@ -39,6 +39,7 @@ _ICONS: dict[str, tuple[str, ...]] = {
     "ring": ("   <>", "  /--\\", " /    \\", " \\    /", "  \\__/"),
     "amulet": (" .     .", "  \\   /", "   \\ /", "   /\\", "  <  >", "   \\/"),
     "potion": ("   __", "   ||", "  /  \\", " /~~~~\\", "|      |", " \\____/"),
+    "drink": ("   __", "  _||_", " |~~~~|", " |    |", " |    |", " |____|"),
     "scroll": (" _______", "(_______)", " | ~~~ |", " | ~~  |", " | ~~~ |", "(_______)"),
     "food": ("   _____", "  /  /  \\", " /  /  / \\", "|  /  /   |", " \\_______/"),
     "treasure": ("   ____", "  /____\\", " |  $$  |", " |  $$  |", "  \\____/"),
@@ -55,10 +56,15 @@ _ABOUT: dict[str, str] = {
     "ring": "A ring that helps you for as long as you wear it.",
     "amulet": "Worn around the neck. It helps you for as long as you wear it.",
     "potion": "Drink it once. It also takes the edge off your thirst.",
+    "drink": "Drink it once. It quenches your thirst.",
     "scroll": "Read it once, and its magic is spent.",
     "food": "Eat it once. It fills you up and heals a little.",
     "treasure": "Open it to add it to your purse.",
 }
+
+
+# Stands for the hero's waterskin, or the water beside the hero, in place of an item id.
+WATER_ROW = -1
 
 
 def _template(item: Entity, rules_def: dict[str, Any]) -> dict[str, Any]:
@@ -91,8 +97,12 @@ def render_inventory(
     prompt: str = "[letter] select  [ESC] close",
     cursor: int | None = None,
     tick: int = 0,
+    water: str = "",
 ) -> list[int]:
-    """Render inventory items with stats and letter hotkeys. Returns ordered item IDs."""
+    """Render inventory items with stats and letter hotkeys. Returns ordered item IDs.
+
+    ``water`` adds a first row for drinking. The cursor is on it at -1.
+    """
     player = state.entities.require(state.player_id)
     box = render_fairy_frame(
         screen, title, tick=tick, motif="tome", accent="yellow", footer=prompt
@@ -100,13 +110,20 @@ def render_inventory(
 
     equipped_by_id = {iid: slot for slot, iid in player.equipment.items()}
     item_ids = list(player.inventory)
+    top, height = box.top, box.height
+    if water:
+        here = cursor == WATER_ROW
+        screen.put(box.left, top, f"D) ~ {water}"[: box.width], "cyan", bold=here)
+        if here:
+            screen.put(box.left - 1, top, ">*"[tick % 2], "yellow", bold=True)
+        top, height = top + 1, height - 1
     if not item_ids:
-        screen.put(box.left, box.top, "(Your pack is empty.)", "grey")
+        screen.put(box.left, top, "(Your pack is empty.)", "grey")
     else:
         max_w = box.width
-        first = max(0, (cursor or 0) - box.height + 1)
+        first = max(0, (cursor or 0) - height + 1)
         visible_items: list[tuple[int, int, Any]] = []
-        for idx, iid in enumerate(item_ids[first : first + box.height], first):
+        for idx, iid in enumerate(item_ids[first : first + height], first):
             item = state.entities.get(iid)
             if item is not None:
                 visible_items.append((idx, iid, item))
@@ -155,7 +172,7 @@ def render_inventory(
                     line = f"{lead} ({bare}){eq_short}"
                 else:
                     line = f"{lead}{eq_short}"[:max_w]
-            y = box.top + idx - first
+            y = top + idx - first
             here = idx == cursor
             color = _SHIMMER[tick % 4] if item.state.get("unique") else item.color
             screen.put(box.left, y, line, color, bold=here)
@@ -175,19 +192,31 @@ def pick_item(
     verb: str = "details",
     cursor: int = 0,
     tick: int = 0,
+    water: str = "",
 ) -> tuple[int | None, int]:
-    """Let the player choose an item. Returns ``(item_id, tick)``, or ``None`` to close."""
+    """Let the player choose an item. Returns ``(item_id, tick)``, or ``None`` to close.
+
+    With ``water``, the first row offers a drink, and choosing it returns ``WATER_ROW``.
+    """
     ids = state.player().inventory
     prompt = f"[letter/ENTER] {verb}  [UP/DOWN] move  [ESC] close" if ids else "[any key] close"
+    if water:
+        prompt = f"[D] drink  {prompt}" if ids else "[D/ENTER] drink  [any key] close"
+    first = WATER_ROW if water else 0
+    if water and not ids:
+        cursor = WATER_ROW
     while True:
-        cursor = max(0, min(cursor, len(ids) - 1))
+        cursor = max(first, min(cursor, len(ids) - 1))
         key, tick = wait_animated_key(
             screen,
             lambda t, at=cursor: render_inventory(
-                screen, state, rules_def=rules_def, title=title, prompt=prompt, cursor=at, tick=t
+                screen, state, rules_def=rules_def, title=title, prompt=prompt, cursor=at, tick=t,
+                water=water,
             ),
             start_tick=tick,
         )
+        if water and (key == "D" or (key == "ENTER" and cursor == WATER_ROW)):
+            return WATER_ROW, tick
         if not ids or key in ("ESC", " "):
             return None, tick
         if key in ("DOWN", "SCROLL_DOWN"):

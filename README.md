@@ -91,10 +91,12 @@ Damage from poison, lava and other effects shows the health left too. Press `[M]
 
 ### Food, water and sleep
 
-The status area shows a meter for each. A full one lasts about 1200 turns for food, 900 for water and 1800 for sleep.
+The status area starts with a row of bars: HP, PP, food, water and sleep. A bar turns yellow, then red, as it runs low. A full one lasts about 1200 turns for food, 900 for water and 1800 for sleep.
 
 - **Food:** eat with `q`. Every new dungeon floor and town has some.
-- **Water:** `D` drinks from your waterskin, which holds three drinks. Next to water, `D` quenches your thirst and refills the skin. Every new dungeon floor has a spring, and new towns have a well.
+- **Water:** `q` lists your waterskin first, above the items in your pack. It holds three drinks. `D` drinks from it at once.
+- **Refilling:** stand next to water and press `q` or `D`, or just walk into the water. You drink your fill and the skin is full again. Every new dungeon floor has a spring in a wall, and new towns have a well. With an empty skin, `D` points to the nearest water you have seen.
+- **Drinks:** flasks of water and cider drop from creatures, lie in containers and are sold by merchants. Potions quench only a little thirst.
 - **Sleep:** `Z` sleeps until you are rested and slowly heals you. An enemy, a wound, hunger, thirst or any key wakes you. You can't fall asleep with an enemy in view.
 
 You are warned at 30 and weakened at 10. With no food or water left you lose 1 HP every 4 turns.
@@ -105,7 +107,7 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 
 ### Loot and gold
 
-- About half of the creatures you kill drop an item that suits them: beasts mostly food, the undead gear, the rest anything. Dangerous ones drop better things.
+- About half of the creatures you kill drop an item that suits them: beasts mostly food and drink, the undead mostly gear, the rest anything. Dangerous ones drop better things.
 - Gold falls to the floor too. Walk onto it to collect it. Haggling and finesse skills raise the amount.
 - Every new dungeon floor has one to three containers (`&`) with gold, and often items. Walk onto one to open it. The items end up at your feet.
 - The last floor also has the main chest, next to the boss. It holds the most gold and three good items.

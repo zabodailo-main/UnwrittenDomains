@@ -18,18 +18,27 @@ _VALUE_BASE, _VALUE_STEP = 30, 25
 
 # How often each category of item turns up, by who carried it.
 _ANYTHING = {
-    "food": 25,
-    "potion": 24,
-    "weapon": 16,
-    "armor": 12,
+    "food": 18,
+    "drink": 18,
+    "potion": 20,
+    "weapon": 14,
+    "armor": 11,
     "shield": 5,
     "missile": 7,
     "scroll": 7,
     "ring": 2,
     "amulet": 2,
 }
-_BEAST = {"food": 80, "potion": 8, "missile": 6, "ring": 3, "amulet": 3}
-_GRAVE = {"weapon": 32, "armor": 24, "shield": 10, "scroll": 14, "ring": 10, "amulet": 10}
+_BEAST = {"food": 50, "drink": 30, "potion": 8, "missile": 6, "ring": 3, "amulet": 3}
+_GRAVE = {
+    "drink": 15,
+    "weapon": 27,
+    "armor": 20,
+    "shield": 8,
+    "scroll": 12,
+    "ring": 9,
+    "amulet": 9,
+}
 _BEAST_TAGS = frozenset({"beast", "vermin", "insect", "plant"})
 _GRAVE_TAGS = frozenset({"undead", "construct"})
 

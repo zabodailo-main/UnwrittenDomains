@@ -126,6 +126,9 @@ def need_color(value: float) -> str:
     return ("green", "yellow", "red", "red")[tier(value)]
 
 
+_HINTS_FROM_HEIGHT = 16
+_BAR_MIN, _BAR_MAX = 3, 10
+
 _HUD_GLITTER: tuple[str, ...] = (
     ". * . + ",
     "  + . * ",
@@ -215,6 +218,82 @@ def _build_stat_tokens(
     return out
 
 
+def hud_rows(screen_height: int) -> int:
+    """Return how many rows ``render_status`` takes: short terminals go without key hints."""
+    return 4 if screen_height >= _HINTS_FROM_HEIGHT else 3
+
+
+def render_vitals(
+    screen: Screen, state: GameState, rules_def: dict[str, Any], y: int, max_w: int, tick: int = 0
+) -> None:
+    """Draw one row of bars: life, power, food, water and sleep. They grow with the width."""
+    player = state.player()
+    bars: list[tuple[str, str, float, str, bool, bool]] = []
+    for sid, label, frac in _build_stat_tokens(state, rules_def):
+        if sid in ("hp", "pp") and frac is not None:
+            bars.append((label, label, frac, _vital_color(sid, frac), frac >= 0.99, True))
+    now = levels(player)
+    for need in NEEDS:
+        value = now[need.id]
+        steady = tier(value) < 2 or tick % 2 == 0
+        bars.append(
+            (
+                f"{need.label}:{value:.0f}",
+                f"{need.label[0]}:{value:.0f}",
+                value / 100,
+                need_color(value),
+                False,
+                steady,
+            )
+        )
+
+    def _room(names: list[str]) -> int:
+        return (max_w - sum(map(len, names)) + 1) // len(names) - 2
+
+    labels = [bar[0] for bar in bars]
+    if _room(labels) < _BAR_MIN:
+        labels = [bar[1] for bar in bars]
+    room = _room(labels)
+    bar_w = min(_BAR_MAX, room) if room >= _BAR_MIN else 0
+    x = 0
+    for label, (_, _, frac, color, glitter, bold) in zip(labels, bars, strict=True):
+        x = put_seg(screen, x, y, label, color, bold=bold, max_x=max_w)
+        if bar_w:
+            # Only a meter that is really empty looks empty.
+            shown = max(frac, 1 / bar_w) if frac > 0 else 0.0
+            filled, empty = _mini_bar(shown, bar_w, glitter=glitter, tick=tick)
+            x = put_seg(screen, x + 1, y, filled, color, bold=bold, max_x=max_w)
+            x = put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_w)
+        x += 1
+
+
+def render_stats(
+    screen: Screen, state: GameState, rules_def: dict[str, Any], y: int, max_w: int, tick: int = 0
+) -> None:
+    """Draw the stats that have no bar in the row above, and leave out what doesn't fit."""
+    tokens = [t for t in _build_stat_tokens(state, rules_def) if t[0] not in ("hp", "pp")]
+    spare = max_w - sum(len(label) + 1 for _, label, _ in tokens)
+    x = 0
+    for sid, label, frac in tokens:
+        if x + len(label) > max_w:
+            continue
+        color = "yellow" if sid == "gold" else "white"
+        if frac is not None:
+            color = _vital_color(sid, frac)
+        x = put_seg(screen, x, y, label, color, bold=True, max_x=max_w)
+        if frac is not None and spare > _BAR_MIN:
+            bar_w = min(_BAR_MAX, spare - 1)
+            filled, empty = _mini_bar(frac, bar_w, glitter=frac >= 0.85, tick=tick)
+            x = put_seg(screen, x + 1, y, filled, color, bold=True, max_x=max_w)
+            x = put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_w)
+        x += 1
+
+
+def meta_without_needs(player: Entity, meta_line: str) -> str:
+    """Drop the text form of the meters from the second status line, where bars show them."""
+    return meta_line.replace(f"  {needs_tag(player)}", "", 1)
+
+
 def render_status(
     screen: Screen,
     state: GameState,
@@ -223,73 +302,25 @@ def render_status(
     max_width: int | None = None,
     tick: int = 0,
 ) -> None:
-    """Render the 2 status rows (with colored mini-bars when wide) and key-hint row."""
+    """Render the bars, the other stats, the place, and on tall screens the key hints."""
     stat_line, meta_line = format_status_lines(state, rules_def)
     max_w = max(10, max_width if max_width is not None else screen.width)
-    y0 = max(0, screen.height - 3)
+    rows = hud_rows(screen.height)
+    y0 = max(0, screen.height - rows) + 1
 
-    tokens = _build_stat_tokens(state, rules_def)
-    if not tokens:
+    player = state.entities.get(state.player_id)
+    if player is None:
         screen.put(0, y0, stat_line[:max_w], "white", bold=True)
     else:
-        plain_len = sum(len(lbl) for _, lbl, _ in tokens) + max(0, len(tokens) - 1)
-        bar_ids = {sid for sid, _, frac in tokens if frac is not None}
-        enabled_bars: set[str] = set()
-        bar_w = 0
-        if "hp" in bar_ids and "pp" in bar_ids and "xp" in bar_ids:
-            if plain_len + 3 * 7 <= max_w:
-                bar_w, enabled_bars = 6, {"hp", "pp", "xp"}
-            elif plain_len + 3 * 5 <= max_w:
-                bar_w, enabled_bars = 4, {"hp", "pp", "xp"}
-            elif plain_len + 3 * 4 <= max_w:
-                bar_w, enabled_bars = 3, {"hp", "pp", "xp"}
-            elif plain_len + 2 * 5 <= max_w:
-                bar_w, enabled_bars = 4, {"hp", "pp"}
-        elif bar_ids and plain_len + len(bar_ids) * 5 <= max_w:
-            bar_w, enabled_bars = 4, set(bar_ids)
-
-        cx = 0
-        for idx, (sid, lbl, frac) in enumerate(tokens):
-            if idx > 0:
-                cx = put_seg(screen, cx, y0, " ", "white", max_x=max_w)
-            if sid in ("hp", "pp", "xp") and frac is not None:
-                vcol = _vital_color(sid, frac)
-                cx = put_seg(screen, cx, y0, lbl, vcol, bold=True, max_x=max_w)
-                if sid in enabled_bars and bar_w > 0:
-                    cx = put_seg(screen, cx, y0, " ", vcol, max_x=max_w)
-                    glitter = (sid in ("hp", "pp") and frac >= 0.99) or (
-                        sid == "xp" and frac >= 0.85
-                    )
-                    filled, empty = _mini_bar(frac, bar_w, glitter=glitter, tick=tick)
-                    cx = put_seg(screen, cx, y0, filled, vcol, bold=True, max_x=max_w)
-                    cx = put_seg(screen, cx, y0, empty, "grey", dim=True, max_x=max_w)
-            elif sid == "gold":
-                cx = put_seg(screen, cx, y0, lbl, "yellow", bold=True, max_x=max_w)
-            else:
-                cx = put_seg(screen, cx, y0, lbl, "white", bold=True, max_x=max_w)
+        render_vitals(screen, state, rules_def, y0 - 1, max_w, tick)
+        meta_line = meta_without_needs(player, meta_line)
+        render_stats(screen, state, rules_def, y0, max_w, tick)
 
     # Meta row: preserve exact text while highlighting badges and trailing ASCII glitter.
     if len(meta_line) > max_w:
         # The name of the world is the least urgent part of the line.
         meta_line = meta_line.replace(f"  [{state.world_name}]", "", 1)
     screen.put(0, y0 + 1, meta_line[:max_w], "cyan")
-    player = state.entities.get(state.player_id)
-    if player is not None:
-        nx = meta_line.index(needs_tag(player))
-        now = levels(player)
-        for need, part in zip(NEEDS, needs_tag(player).split(), strict=True):
-            low = tier(now[need.id]) > 0
-            blink = tier(now[need.id]) < 2 or tick % 2 == 0
-            put_seg(
-                screen,
-                nx,
-                y0 + 1,
-                part,
-                need_color(now[need.id]) if low else "cyan",
-                bold=low and blink,
-                max_x=max_w,
-            )
-            nx += len(part) + 1
     if "[GOD]" in meta_line:
         gx = meta_line.index("[GOD]")
         if gx < max_w:
@@ -307,5 +338,6 @@ def render_status(
             col = "yellow" if ch == "*" else ("cyan" if ch == "+" else "grey")
             screen.put(gx + i, y0 + 1, ch, col, bold=(ch == "*"), dim=(ch in ".~"))
 
-    hint = format_hint_bar(_MAIN_SCREEN_HINTS, max_w)
-    screen.put(0, y0 + 2, hint, "grey", dim=True)
+    if rows == 4:
+        hint = format_hint_bar(_MAIN_SCREEN_HINTS, max_w)
+        screen.put(0, y0 + 2, hint, "grey", dim=True)

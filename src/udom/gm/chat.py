@@ -70,7 +70,9 @@ ILLUSTRATION_INSTRUCTION: str = (
 
 UI_CONTROLS_SUMMARY: str = (
     "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
-    "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use: 'q'. Throw: 't'. "
+    "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use, eat, drink: 'q'. Throw: 't'. "
+    "Drink at once: 'D' (from the waterskin; next to water, or by walking into it, the hero drinks "
+    "his fill and refills the skin; new dungeon floors have a spring, towns a well). Sleep: 'Z'. "
     "Trade: walk into a merchant (one stands at every dungeon entrance). "
     "Gold and containers ('&') on the floor: walk onto them. "
     "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "

@@ -19,10 +19,12 @@ if TYPE_CHECKING:
     from udom.engine.level import Level
 
 _RESTOCK_TURNS = 1500
+_ASSORTMENT = 2  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
 _VARIETY_TRIES = 8  # Rolls for something that isn't in the stock yet.
 # How many items of these categories a merchant has.
 _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
     (("food",), 3),
+    (("drink",), 2),
     (("potion",), 4),
     (("weapon",), 3),
     (("armor", "shield"), 4),
@@ -120,6 +122,7 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
                 seen.add(tpl["id"])
                 merchant.inventory.append(_new_item(state, tpl).id)
     merchant.state["stocked"] = state.turn
+    merchant.state["assortment"] = _ASSORTMENT
 
 
 def _new_item(state: GameState, tpl: dict[str, Any]) -> Entity:
@@ -131,8 +134,9 @@ def _new_item(state: GameState, tpl: dict[str, Any]) -> Entity:
 
 
 def greet(state: GameState, merchant: Entity, rules_def: dict[str, Any]) -> None:
-    """Bring in new goods if the last delivery was long ago."""
-    if state.turn - int(merchant.state.get("stocked", 0)) >= _RESTOCK_TURNS:
+    """Bring in new goods if the last delivery was long ago or an older version made it."""
+    waited = state.turn - int(merchant.state.get("stocked", 0))
+    if waited >= _RESTOCK_TURNS or merchant.state.get("assortment") != _ASSORTMENT:
         _restock(state, merchant, state.current_level().danger, rules_def)
         state.add_message(f"{merchant.name} has new goods.")
 

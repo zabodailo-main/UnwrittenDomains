@@ -25,6 +25,7 @@ _SLEEP_GAIN = 0.5
 _SLEEP_HEAL_EVERY = 5
 _HARM_EVERY = 4
 _TOO_AWAKE = 90.0
+_USEFUL_DRINK = 70.0
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ NEEDS: tuple[Need, ...] = (
         "food",
         "Food",
         1200,
-        "You are hungry. Eat something soon.",
+        "You are hungry. Eat something soon (q).",
         "You are starving, and it makes you weak.",
         "You are dying of hunger!",
         "Starved to death",
@@ -54,7 +55,7 @@ NEEDS: tuple[Need, ...] = (
         "water",
         "Water",
         900,
-        "You are thirsty. Drink something soon.",
+        "You are thirsty. Drink something soon (q).",
         "You are parched, and it makes you weak.",
         "You are dying of thirst!",
         "Died of thirst",
@@ -144,19 +145,80 @@ def consume(state: GameState, item: Entity) -> None:
         state.add_message(f"{item.name}: {', '.join(gains)}.")
 
 
+def water_tiles(rules_def: dict[str, Any]) -> dict[str, str]:
+    """Return the names of the terrain the hero can drink from, by id.
+
+    A themed name such as "Quicksilver Canal" doesn't sound drinkable, so it is explained.
+    """
+    names = {
+        t["id"]: str(t.get("name", "Water"))
+        for t in rules_def.get("terrain", ())
+        if "water" in t.get("tags", ())
+    }
+    return {i: n if "water" in n.lower() else f"{n} (water)" for i, n in names.items()}
+
+
+def water_beside(state: GameState, rules_def: dict[str, Any]) -> str:
+    """Return the name of the water next to the hero, or an empty string."""
+    player = state.player()
+    if player.pos is None:
+        return ""
+    _, px, py = player.pos
+    level, wet = state.current_level(), water_tiles(rules_def)
+    around = [(px + dx, py + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    tiles = (level.tile_at(x, y) for x, y in around if level.in_bounds(x, y))
+    return next((wet[t] for t in tiles if t in wet), "")
+
+
+def drink_label(state: GameState, rules_def: dict[str, Any]) -> str:
+    """Describe what ``drink`` would do now, for the list of usable things."""
+    beside, left = water_beside(state, rules_def), sips(state.player())
+    if beside:
+        return f"{beside} beside you: drink and refill your waterskin ({left}/{SKIN_SIPS})"
+    if left:
+        return f"Waterskin: {left}/{SKIN_SIPS} drinks, +{SIP_VALUE:.0f} Water"
+    return "Waterskin: empty, refill it next to water"
+
+
+def _where_to_refill(state: GameState, rules_def: dict[str, Any]) -> str:
+    """Point to the nearest water the hero has seen on this level."""
+    _, px, py = state.player().pos or ("", 0, 0)
+    level, wet = state.current_level(), water_tiles(rules_def)
+    known = [
+        (max(abs(x - px), abs(y - py)), x, y)
+        for y in range(level.height)
+        for x in range(level.width)
+        if level.tile_at(x, y) in wet and level.is_remembered(x, y)
+    ]
+    if not known:
+        return "Refill it next to water: new dungeon floors have a spring in a wall, towns a well."
+    steps, x, y = min(known)
+    # Name a compass point only if it is a real part of the way.
+    north_south = "" if abs(y - py) * 2 < steps else "north" if y < py else "south"
+    east_west = "" if abs(x - px) * 2 < steps else "west" if x < px else "east"
+    name = wet[level.tile_at(x, y)]
+    return f"Refill it at the {name}, about {steps} steps {north_south}{east_west}."
+
+
+def notice_water(state: GameState, rules_def: dict[str, Any]) -> None:
+    """Tell the hero once per visit to the water's edge that it can be drunk."""
+    player = state.player()
+    beside = water_beside(state, rules_def)
+    if not beside:
+        player.state.pop("by_water", None)
+    elif not player.state.get("by_water"):
+        player.state["by_water"] = True
+        if sips(player) < SKIN_SIPS or levels(player)["water"] <= _USEFUL_DRINK:
+            state.add_message(f"{beside} is beside you: q or D to drink and refill your waterskin.")
+
+
 def drink(state: GameState, rules: RulesInterface) -> bool:
     """Drink from water next to the hero and refill the waterskin, or sip from the skin."""
     player = state.player()
     if player.pos is None:
         return False
-    _, px, py = player.pos
-    level = state.current_level()
-    wet = {t["id"] for t in rules.define().get("terrain", ()) if "water" in t.get("tags", ())}
-    near = any(
-        level.in_bounds(px + dx, py + dy) and level.tile_at(px + dx, py + dy) in wet
-        for dx in (-1, 0, 1)
-        for dy in (-1, 0, 1)
-    )
+    rdef = rules.define()
+    near = water_beside(state, rdef)
     thirst = levels(player)["water"]
     left = sips(player)
     if near:
@@ -168,7 +230,7 @@ def drink(state: GameState, rules: RulesInterface) -> bool:
         state.add_message("You drink your fill and top up your waterskin.")
         return True
     if left == 0:
-        state.add_message("Your waterskin is empty. Refill it next to water, in a town or a cave.")
+        state.add_message(f"Your waterskin is empty. {_where_to_refill(state, rdef)}")
         return False
     if thirst > _TOO_AWAKE:
         state.add_message("You aren't thirsty.")

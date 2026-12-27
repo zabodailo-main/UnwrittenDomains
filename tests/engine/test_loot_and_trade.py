@@ -89,6 +89,7 @@ def test_creatures_leave_items_that_suit_them() -> None:
                 state.entities.remove(item.id)
     assert 90 < drops < 180
     assert {"food", "potion", "weapon", "armor"} <= found["goblin_scout"]
+    assert all("drink" in categories for categories in found.values())
     assert "food" in found["cave_rat"] and not found["cave_rat"] & {"weapon", "armor", "shield"}
 
 

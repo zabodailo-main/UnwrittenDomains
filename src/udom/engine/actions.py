@@ -294,6 +294,10 @@ def move_or_bump(
 
     if not level.is_passable(nx, ny, tdefs):
         if actor.id == state.player_id:
+            from udom.engine.needs import drink, water_tiles
+
+            if tid in water_tiles(rdef):
+                return ActionResult(True, 100) if drink(state, rules) else ActionResult(False, 0)
             state.add_message("The way is blocked.")
         return ActionResult(False, 0, "impassable")
 
@@ -315,7 +319,10 @@ def move_or_bump(
         handle_post_effects(state, rules, None, [d[0] for d in res.damaged])
 
     if actor.id == state.player_id:
+        from udom.engine.needs import notice_water
+
         take_from_floor(state, rdef)
+        notice_water(state, rdef)
         items_here = state.entities.at(level.id, nx, ny, kind="item")
         if items_here:
             names = ", ".join(it.name for it in items_here[:3])
@@ -465,6 +472,12 @@ def use_item(
         if actor.id == state.player_id:
             state.add_message(f"You cannot use the {item.name} that way.")
         return ActionResult(False, 0, "not consumable")
+    if actor.id == state.player_id and "drink" in item.tags:
+        from udom.engine.needs import FULL, levels
+
+        if levels(actor)["water"] > FULL - 1:
+            state.add_message(f"You aren't thirsty. You keep the {item.name}.")
+            return ActionResult(False, 0, "not thirsty")
     rdef = rules.define()
     a_snap = snapshot_entity(actor, state.entities)
     targets = ()

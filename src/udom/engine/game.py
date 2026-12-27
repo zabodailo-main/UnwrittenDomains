@@ -39,7 +39,7 @@ from udom.engine.level import (
     provide_location_level,
 )
 from udom.engine.monster_ai import run_monster_turn
-from udom.engine.needs import drink, sleep, tick_needs
+from udom.engine.needs import drink, drink_label, sleep, tick_needs
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
 from udom.engine.skills import init_character_skills, pending_points, skill_effect_ranks
@@ -74,7 +74,7 @@ from udom.ui.views.gm_chat import (
     resolve_vim_window_cmd,
     run_gm_chat,
 )
-from udom.ui.views.inventory import flash_item, pick_item, run_item_detail
+from udom.ui.views.inventory import WATER_ROW, flash_item, pick_item, run_item_detail
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
@@ -83,7 +83,7 @@ from udom.ui.views.map import render_map
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
-from udom.ui.views.status import render_status
+from udom.ui.views.status import hud_rows, render_status
 from udom.ui.views.trade import run_trade
 
 # Autopilot pace: a walk to a known place lasts about three seconds.
@@ -332,8 +332,8 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "d                      : drop item",
         "i                      : inventory (pick an item for its picture & details)",
         "e                      : equip / unequip item",
-        "q                      : use / eat consumable",
-        "D                      : drink from water next to you or your waterskin",
+        "q                      : use: eat, drink (waterskin, water beside you), read, ...",
+        "D                      : drink at once; next to water it also refills the waterskin",
         "Z                      : sleep until rested",
         "t                      : throw / shoot item",
         "z / a                  : use class ability",
@@ -589,11 +589,12 @@ class GameEngine:
             )
             return
         rows = console_rows(self.screen.height)
+        hud = hud_rows(self.screen.height)
         self.screen.clear()
         if rows is not None:
             # Unified Log + Game Master console replaces the old top message bar.
             box_h = console_height(self.screen.height)
-            map_h = max(1, self.screen.height - 3 - box_h)
+            map_h = max(1, self.screen.height - hud - box_h)
             render_map(
                 self.screen,
                 self.state,
@@ -607,7 +608,7 @@ class GameEngine:
             render_console(
                 self.screen,
                 self.state,
-                top=self.screen.height - 3 - box_h,
+                top=self.screen.height - hud - box_h,
                 log_rows=rows[0],
                 gm_rows=rows[1],
                 glyph_mode=glyph_mode,
@@ -615,7 +616,7 @@ class GameEngine:
         else:
             # Very short terminals: legacy single-line message bar + plain GM line.
             strip_rows = 2 if self.screen.height >= 12 else 0
-            map_h = max(1, self.screen.height - (4 + strip_rows))
+            map_h = max(1, self.screen.height - (1 + hud + strip_rows))
             render_message_bar(self.screen, self.state)
             self.state.unread_messages = []
             render_map(
@@ -631,7 +632,7 @@ class GameEngine:
                 render_commentary_strip(
                     self.screen,
                     self.state,
-                    top=self.screen.height - 3 - strip_rows,
+                    top=self.screen.height - hud - strip_rows,
                     rows=strip_rows,
                     framed=False,
                     glyph_mode=glyph_mode,
@@ -732,8 +733,10 @@ class GameEngine:
 
         sleep(self.state, self.rules, _pass_turn, _keep_on)
 
-    def _pick_inventory_item(self, title: str, verb: str) -> int | None:
-        return pick_item(self.screen, self.state, self.rules.define(), title=title, verb=verb)[0]
+    def _pick_inventory_item(self, title: str, verb: str, *, water: bool = False) -> int | None:
+        rdef = self.rules.define()
+        row = drink_label(self.state, rdef) if water else ""
+        return pick_item(self.screen, self.state, rdef, title=title, verb=verb, water=row)[0]
 
     def _pick_target(self, prompt: str) -> tuple[int, int] | None:
         rdef = self.rules.define()
@@ -1175,7 +1178,9 @@ class GameEngine:
         if action == "inventory":
             return self._run_inventory()
         if action in _ITEM_ACTIONS:
-            iid = self._pick_inventory_item(*_ITEM_ACTIONS[action])
+            iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
+            if iid == WATER_ROW:
+                return ACTION_COST if drink(self.state, self.rules) else 0
             return self._act_on_item(action, iid) if iid is not None else 0
         if action == "drink":
             return ACTION_COST if drink(self.state, self.rules) else 0

@@ -145,7 +145,7 @@ _ROLES: dict[str, dict[str, str]] = {
         "stairs_down": "way down to a deeper level",
         "stairs_up": "way up or out",
         "altar": "sacred spot where people address the world's higher powers",
-        "water": "deep liquid, blocks movement",
+        "water": "drinkable water that blocks movement; the name must sound safe to drink",
         "lava": "burning hazard on the ground, hurts anyone who steps in",
         "grass": "open easy ground outdoors, the most common tile",
         "forest": "outdoor cover that blocks sight",
@@ -187,6 +187,8 @@ def _item_role(tpl: dict[str, Any]) -> str:
         return f"small container of money worth {st.get('gold_amount', 0)}"
     if category == "food":
         return f"food, restores {st.get('heal_hp', 0)} health"
+    if category == "drink":
+        return "everyday drink that quenches thirst"
     effects = {
         "heal_hp": f"restores {st.get('heal_hp')} health",
         "heal_pp": f"restores {st.get('heal_pp')} energy",

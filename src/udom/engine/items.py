@@ -36,6 +36,8 @@ _ATTR_LABELS: tuple[tuple[str, str], ...] = (
 # as food, such as the GM's own creations, uses the default.
 FOOD_VALUES: dict[str, float] = {"ration": 50.0, "bread_loaf": 35.0}
 _DEFAULT_FOOD = 35.0
+DRINK_VALUES: dict[str, float] = {"water_flask": 60.0, "spiced_cider": 40.0}
+_DEFAULT_DRINK = 40.0
 _POTION_WATER = 10.0
 
 _HANDLED_KEYS: frozenset[str] = frozenset(
@@ -130,6 +132,8 @@ def food_value(item_or_tpl: Any) -> float:
 def drink_value(item_or_tpl: Any) -> float:
     """Return how much of the water meter drinking the item fills."""
     tid, tags, glyph = _identity(item_or_tpl)
+    if "drink" in tags:
+        return DRINK_VALUES.get(tid, _DEFAULT_DRINK)
     potion = "consumable" in tags and (glyph == "!" or "potion" in tid)
     return _POTION_WATER if potion else 0.0
 
@@ -216,6 +220,8 @@ def format_item_stats(
 
     if food_value(item_or_tpl) > 0:
         parts.append(f"+{_fmt_num(food_value(item_or_tpl))} Food")
+    if drink_value(item_or_tpl) > 0:
+        parts.append(f"+{_fmt_num(drink_value(item_or_tpl))} Water")
 
     money = _money_label(rules_def)
     gold_amt = float(stats.get("gold_amount", 0) or 0)

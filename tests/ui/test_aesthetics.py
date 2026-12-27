@@ -297,7 +297,7 @@ def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
             if ">" in row:
                 col = row.index(">")
                 assert scr._cells[y][col].color == "green"
-        gm_text_rows = [y for y in range(gm_hdr_y + 1, h - 4) if scr.row_text(y).strip()]
+        gm_text_rows = [y for y in range(gm_hdr_y + 1, h - 5) if scr.row_text(y).strip()]
         assert len(gm_text_rows) >= 2 or w >= 149
         for y in gm_text_rows:
             first_x = next(x for x, ch in enumerate(scr.row_text(y)) if ch != " ")
@@ -381,28 +381,36 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     player.stats["xp"] = 27.0
     player.stats["level"] = 1.0
 
-    # At 80 cols: color-coded stats, no clipped Au:, stat_line[:40] intact.
+    # At 80 cols: a row of bars, and all other stats below it.
+    player.state["needs"] = {"food": 80.0, "water": 25.0, "sleep": 4.0}
     s80 = BufferScreen(80, 25)
     stat_line, _ = format_status_lines(state, rdef)
     render_status(s80, state, rdef, tick=0)
-    row80 = s80.row_text(22)
-    assert stat_line[:40] in row80
+    bars, row80 = s80.row_text(21), s80.row_text(22)
+    assert stat_line[:35] in row80
     assert "Au:" in row80
-    hp80_x = row80.index("HP:")
-    assert s80._cells[22][hp80_x].color == "green"
+    for label, color in (
+        ("HP:30/30 █", "green"),
+        ("PP:10/20 █", "cyan"),
+        ("Food:80 █", "green"),
+        ("Water:25 █", "yellow"),
+        ("Sleep:4 █", "red"),
+    ):
+        if label.startswith("HP"):
+            label = label[:-2]  # A full bar glitters.
+        assert s80._cells[21][bars.index(label)].color == color
 
     # At 149 cols: colored mini-bars + dynamic HP color thresholds + animated glitter.
     for hp_val, expected_col in ((30.0, "green"), (14.0, "yellow"), (5.0, "red")):
         player.stats["hp"] = hp_val
         s = BufferScreen(149, 39)
         render_status(s, state, rdef, tick=0)
-        row = s.row_text(36)
-        assert "█" in row or "░" in row
-        assert s._cells[36][row.index("HP:")].color == expected_col
-        assert s._cells[36][row.index("PP:")].color == "cyan"
-        assert s._cells[36][row.index("XP:")].color == "x230"
+        row = s.row_text(35)
+        assert s._cells[35][row.index("HP:")].color == expected_col
+        assert s._cells[35][row.index("PP:")].color == "cyan"
+        assert s._cells[36][s.row_text(36).index("XP:")].color == "x230"
 
-    # At 90 cols (side-pane width), all three 3-block bars (including ivory XP) fit.
+    # At 90 cols (side-pane width), the ivory XP bar fits too.
     player.stats["hp"] = 24.0
     player.stats["hp_max"] = 79.0
     player.stats["pp"] = 14.0

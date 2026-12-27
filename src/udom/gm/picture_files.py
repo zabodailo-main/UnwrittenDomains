@@ -183,6 +183,7 @@ _TYPE_FOLDERS = {
     "headgear": "helmets",
     "footwear": "boots",
     "food": "food",
+    "drink": "potions",
     "treasure": "treasure",
     "jewelry": "jewelry",
 }

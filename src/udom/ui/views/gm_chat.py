@@ -36,7 +36,15 @@ from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.frame import wait_animated_key
 from udom.ui.views.log import render_message_bar
 from udom.ui.views.map import render_map
-from udom.ui.views.status import format_hint_bar, format_status_lines, render_status
+from udom.ui.views.status import (
+    format_hint_bar,
+    format_status_lines,
+    hud_rows,
+    meta_without_needs,
+    render_stats,
+    render_status,
+    render_vitals,
+)
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -509,7 +517,7 @@ def render_gm_chat(
         rows = console_rows(mh, include_gm=False)
         if rows is not None:
             box_h = console_height(mh, include_gm=False)
-            map_view_h = max(1, mh - 3 - box_h)
+            map_view_h = max(1, mh - hud_rows(mh) - box_h)
             render_map(
                 screen,
                 state,
@@ -525,7 +533,7 @@ def render_gm_chat(
             render_console(
                 screen,
                 state,
-                top=mh - 3 - box_h,
+                top=mh - hud_rows(mh) - box_h,
                 left=mx,
                 width=mw,
                 log_rows=rows[0],
@@ -541,7 +549,7 @@ def render_gm_chat(
                 rdef,
                 top=my + 1,
                 left=mx,
-                view_height=max(1, mh - 4),
+                view_height=max(1, mh - 1 - hud_rows(mh)),
                 view_width=mw,
                 glyph_mode=glyph_mode,
                 theme=theme,
@@ -555,7 +563,8 @@ def render_gm_chat(
         render_message_bar(screen, state, max_width=mw)
         if not focused and mh >= 6:
             state.unread_messages = []
-            map_view_h = max(1, mh - 3)
+            bars = mh >= 9
+            map_view_h = max(1, mh - 3 - bars)
             render_map(
                 screen,
                 state,
@@ -569,7 +578,12 @@ def render_gm_chat(
                 reveal_all=state.god_mode,
             )
             stat_line, meta_line = format_status_lines(state, rdef)
-            screen.put(mx, mh - 2, stat_line[:mw], "white", bold=True)
+            if bars:
+                render_vitals(screen, state, rdef, mh - 3, mw, hud_tick)
+                render_stats(screen, state, rdef, mh - 2, mw, hud_tick)
+                meta_line = meta_without_needs(state.player(), meta_line)
+            else:
+                screen.put(mx, mh - 2, stat_line[:mw], "white", bold=True)
             screen.put(mx, mh - 1, meta_line[:mw], "cyan")
         else:
             map_view_h = max(1, mh - 1)

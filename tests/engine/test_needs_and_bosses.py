@@ -6,17 +6,27 @@ from pathlib import Path
 
 import pytest
 
-from udom.engine.actions import handle_post_effects, use_item
+from udom.engine.actions import handle_post_effects, move_or_bump, use_item
 from udom.engine.bosses import boss_of, last_floor
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.items import FOOD_VALUES
 from udom.engine.level import provide_location_level
-from udom.engine.needs import NEEDS, SKIN_SIPS, drink, levels, sips, sleep, tick_needs
+from udom.engine.needs import (
+    NEEDS,
+    SKIN_SIPS,
+    drink,
+    levels,
+    sips,
+    sleep,
+    tick_needs,
+    water_beside,
+)
 from udom.engine.ops import apply_ops
 from udom.engine.save import load_game, save_game
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.rules.client import InProcessRules
+from udom.rules.content import apply_content
 from udom.ui.screen import BufferScreen
 
 RULES = InProcessRules()
@@ -102,6 +112,66 @@ def test_waterskin_runs_out_and_refills_next_to_water() -> None:
     level.set_tile(x + 1, y, water)
     assert drink(state, RULES)
     assert levels(player)["water"] == 100 and sips(player) == SKIN_SIPS
+
+
+def _on_dry_floor() -> GameState:
+    state = new_game(RULES, seed=3)
+    _, x, y = state.player().pos
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            state.current_level().set_tile(x + dx, y + dy, "floor")
+    return state
+
+
+@pytest.mark.parametrize(
+    ("keys", "pack"), [(["D"], True), (["UP", "ENTER"], True), (["ENTER"], False)]
+)
+def test_the_use_list_offers_the_waterskin(keys: list[str], pack: bool) -> None:
+    state = _on_dry_floor()
+    player = state.player()
+    if not pack:
+        player.inventory.clear()
+        player.equipment.clear()
+    carried = list(player.inventory)
+    _set(state, water=20)
+    engine = GameEngine(state, RULES, BufferScreen(80, 25, keys=keys))
+    assert engine.handle_player_key("q") > 0
+    assert levels(player)["water"] == 55 and sips(player) == SKIN_SIPS - 1
+    assert player.inventory == carried
+
+
+def test_walking_into_water_drinks_and_an_empty_skin_points_to_it() -> None:
+    state = _on_dry_floor()
+    player, level = state.player(), state.current_level()
+    _, x, y = player.pos
+    level.set_tile(x + 2, y, "water")
+    level.mark_visible({(x + 2, y)})
+    player.state["waterskin"] = 0
+    _set(state, water=20)
+    assert not drink(state, RULES)
+    assert "about 2 steps east" in _text(state)
+    assert move_or_bump(state, player.id, 1, 0, RULES).ok
+    assert "is beside you: q or D" in _text(state)
+    assert move_or_bump(state, player.id, 1, 0, RULES).ok
+    assert player.pos == (level.id, x + 1, y)
+    assert levels(player)["water"] == 100 and sips(player) == SKIN_SIPS
+    assert not move_or_bump(state, player.id, 1, 0, RULES).ok
+    themed = apply_content(RDEF, {"terrain": {"water": {"name": "Quicksilver Canal"}}})
+    assert water_beside(state, themed) == "Quicksilver Canal (water)"
+
+
+def test_a_flask_quenches_thirst_and_is_not_wasted() -> None:
+    state = _on_dry_floor()
+    player = state.player()
+    tpl = next(t for t in RDEF["item_templates"] if t["id"] == "water_flask")
+    flask = spawn_entity_from_template(state.entities, "item", tpl, "", 0, 0)
+    flask.pos = None
+    player.inventory.append(flask.id)
+    _set(state)
+    assert not use_item(state, player.id, flask.id, RULES).ok and flask.id in player.inventory
+    _set(state, water=20)
+    assert use_item(state, player.id, flask.id, RULES).ok
+    assert levels(player)["water"] == 80
 
 
 def test_sleep_restores_and_a_wound_ends_it() -> None:
