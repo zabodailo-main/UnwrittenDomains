@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from typing import Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
@@ -467,3 +469,77 @@ def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     send_chat_message(state, "What should I watch out for?", rules, provider=provider)
     assert len(seen_prompts) == 1
     assert "Cold echoes roll through the vaulted hall." not in seen_prompts[0]
+
+
+def _themed_walk(provider: Any = None) -> tuple[Any, Any, GMNarrator, Any]:
+    """Return a run in a world with one set of senses, and a function that walks 10 turns."""
+    rules = InProcessRules()
+    senses = ["a mainspring creaking", "cold verdigris dust", "every tick tells you to run"]
+    places = {"senses": dict.fromkeys(("town", "dungeon", "wild"), senses)}
+    themed = {**rules.define(), "places": places}
+    rules.define = lambda: themed  # type: ignore[method-assign]
+    state = new_game(rules, seed=45, offline_mode=provider is None)
+    update_fov(state, rules.define())
+    narrator = GMNarrator()
+
+    def walk() -> str | None:
+        state.turn += PERIODIC_INTERVAL_TURNS
+        return narrator.observe(state, rules, provider=provider, stream_to_chat=True)
+
+    return state, rules, narrator, walk
+
+
+def test_ambient_line_is_not_repeated() -> None:
+    state, rules, _, walk = _themed_walk()
+    for _ in range(12):
+        walk()
+    texts = [m["text"] for m in state.gm_chat_history if m["kind"] == "narrator"]
+    assert sum("mainspring" in t for t in texts) == 1
+    assert len(texts) == len(set(texts))
+
+    # A restarted game still knows what was said, even without the chat.
+    state.gm_chat_history.clear()
+    state.turn += PERIODIC_INTERVAL_TURNS
+    again = GMNarrator().observe(state, rules, stream_to_chat=True)
+    assert again is None or "Entering" in again
+    assert "mainspring" not in (again or "")
+
+
+def test_slow_ai_lines_survive_a_fast_walk() -> None:
+    answer = threading.Event()
+    prompts: list[str] = []
+
+    class _Slow:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            prompts.append(req.prompt)
+            answer.wait(5)
+            return AIResponse(
+                data={"commentary": f"Fresh line {len(prompts)}."},
+                raw="{}", model="m", latency_s=0.1, usage={},
+            )
+
+    def finish() -> None:
+        answer.set()
+        deadline = time.monotonic() + 5
+        while narrator._ai_busy and time.monotonic() < deadline:
+            time.sleep(0.01)
+        answer.clear()
+
+    state, _, narrator, walk = _themed_walk(_Slow())
+    # The first line has text of its own, which the answer replaces although it is late.
+    for _ in range(4):
+        walk()
+    finish()
+    texts = [m["text"] for m in state.gm_chat_history if m["kind"] == "narrator"]
+    assert texts[0] == "Fresh line 1."
+
+    # Nothing new to say, so the chat waits for the answer.
+    for _ in range(3):
+        walk()
+    before = len(state.gm_chat_history)
+    finish()
+    walk()
+    assert [m["text"] for m in state.gm_chat_history[before:]] == ["Fresh line 2."]
+    assert state.gm_commentary == "Fresh line 2."
+    assert "Fresh line 1." in prompts[1]
+    finish()

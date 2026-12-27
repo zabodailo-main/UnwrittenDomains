@@ -6,6 +6,7 @@ import json
 import re
 import textwrap
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.budget import BudgetManager
@@ -135,6 +136,9 @@ def _actor_sense_key(tags: set[str] | tuple[str, ...]) -> str:
         if key in tag_set:
             return key
     return "default"
+
+
+_COMPASS_RE = re.compile(r"\b(?:(?:north|south)(?:east|west)?|east|west|here)\b")
 
 
 def _direction_word(dx: int, dy: int) -> str:
@@ -317,8 +321,13 @@ def build_sensory_commentary(
     slain_name: str = "",
     situation: dict[str, Any] | None = None,
     senses: dict[str, Any] | None = None,
+    is_new: Callable[[str], bool] = lambda text: True,
 ) -> str:
-    """Build a short deterministic GM observation with sight, sound, smell, feelings, or tips."""
+    """Build a short deterministic GM observation with sight, sound, smell, feelings, or tips.
+
+    Descriptions for which ``is_new`` is false are left out. Returns an empty string if that
+    leaves an ambient moment with nothing to say.
+    """
     rng = state.rng.stream("narrator")
     lvl = state.current_level()
     lname = level_name or lvl.name
@@ -335,11 +344,15 @@ def build_sensory_commentary(
         foe = actors[0]
         sound, smell, feeling = themed.get("foe") or _ENEMY_SENSES[_actor_sense_key(foe.tags)]
         extra = f" (+{len(actors) - 1} more)" if len(actors) > 1 else ""
+        if not is_new(sound):
+            return f"{foe.name}{extra} enters sight."
         return f"{foe.name}{extra} enters sight — {sound}, {smell}; {feeling}."
 
     if trigger_kind == "npc_spotted" and actors:
         npc = actors[0]
         sound, smell, feeling = themed.get("person") or rng.choice(_NPC_SENSES)
+        if not is_new(sound):
+            return f"{npc.name} appears nearby."
         return f"{npc.name} appears nearby — {sound}, {smell}; {feeling}."
 
     if trigger_kind == "low_hp":
@@ -353,10 +366,19 @@ def build_sensory_commentary(
         sound, smell, feeling = place_senses or _LEVEL_SENSES.get(
             lkind, _LEVEL_SENSES["overworld_chunk"]
         )
+        if not is_new(sound):
+            return f"Entering {lname}. {advice}".strip()
         return f"Entering {lname}: {sound}, {smell}; {feeling}."
 
-    sound, smell, feeling = place_senses or rng.choice(_AMBIENT_SENSES)
-    base = f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
+    base = ""
+    fresh = [t for t in ([place_senses] if place_senses else _AMBIENT_SENSES) if is_new(t[0])]
+    if fresh:
+        sound, smell, feeling = rng.choice(fresh)
+        base = f"In {lname}, {sound}. {smell.capitalize()}, and {feeling}."
+    # The way to a thing changes with every step, which does not make the tip a new one.
+    # The same tip on another floor is about something else.
+    if advice and not is_new(f"{lvl.id}: {_COMPASS_RE.split(advice)[0]}"):
+        advice = ""
     return f"{base} {advice}".strip()
 
 
@@ -466,8 +488,6 @@ def render_commentary_strip(
     """Render the GM commentary box with a clean, lightweight, functional border."""
     max_w = max(16, width if width is not None else screen.width)
     text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
-    if not text:
-        text = "Quiet settles around you as the world waits for your next step."
 
     if framed and rows >= 4:
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -553,6 +573,34 @@ class GMNarrator:
         self._seq = 0
         self._lock = threading.Lock()
         self._ai_busy = False
+        # An AI line for a moment that had no text of its own, until the game thread takes it.
+        self._late: tuple[int, str] | None = None
+
+    @staticmethod
+    def _is_new(state: GameState, text: str) -> bool:
+        """Return whether ``text`` was never told in this run, and remember it as told."""
+        key = text.lower()
+        told = state.player().state.setdefault("gm_told", [])
+        # Runs saved by older versions have only the chat to tell.
+        if key in told or any(
+            m.get("kind") == "narrator" and key in str(m.get("text", "")).lower()
+            for m in state.gm_chat_history
+        ):
+            return False
+        told.append(key)
+        return True
+
+    def _take_late(self, state: GameState, stream_to_chat: bool) -> str | None:
+        """Show an AI line that arrived for a moment without text, unless something happened."""
+        with self._lock:
+            late, self._late = self._late, None
+        if late is None or late[0] != self._seq:
+            return None
+        self.last_comment_turn = state.turn
+        state.gm_commentary = late[1]
+        if stream_to_chat:
+            self._push_chat_commentary(state, late[1])
+        return late[1]
 
     def _clear(self, state: GameState) -> None:
         """Drop stale commentary and invalidate any in-flight AI upgrade."""
@@ -618,6 +666,7 @@ class GMNarrator:
             self._ai_busy = True
         self.last_ai_turn = state.turn
         seq = self._seq
+        wordless = not state.gm_commentary
 
         lvl = state.current_level()
         tone = str(state.world_concept.get("tone", "grim"))
@@ -629,6 +678,9 @@ class GMNarrator:
             "turn": state.turn,
             "recent": story[-1].text if story else "",
         }
+        said = [m["text"][:160] for m in state.gm_chat_history if m.get("kind") == "narrator"]
+        if said:
+            ctx_compact["already_said"] = said[-4:]
         if situation is not None:
             ctx_compact["hp"] = f"{situation['hp']}/{situation['hp_max']}"
             if situation["pp_max"] > 0:
@@ -673,11 +725,16 @@ class GMNarrator:
                     line = sanitize_ai_prose(str(resp.data.get("commentary", "")))
                     if line:
                         line = annotate_item_mentions(line, state, rules_def)
-                    if line and seq == self._seq:
+                    if line:
                         trimmed = line[:260]
-                        state.gm_commentary = trimmed
+                        # The entry keeps its place in the chat, so it may be replaced late.
                         if chat_entry is not None:
                             chat_entry["text"] = trimmed
+                        if wordless:
+                            with self._lock:
+                                self._late = (seq, trimmed)
+                        elif seq == self._seq:
+                            state.gm_commentary = trimmed
             except Exception:
                 pass
             finally:
@@ -755,6 +812,10 @@ class GMNarrator:
             trigger_desc = f"Ambient moment in {lvl.name}"
 
         self.last_level_id = lvl.id
+        if trigger_kind is None or trigger_kind == "periodic":
+            late = self._take_late(state, stream_to_chat)
+            if late is not None:
+                return late
         if trigger_kind is None:
             # Retire outdated commentary: subject slain/out of sight, or simply too old.
             if state.gm_commentary and (
@@ -765,8 +826,6 @@ class GMNarrator:
             return None
 
         self.last_comment_turn = state.turn
-        self._seq += 1
-        self.subject_ids = [a.id for a in actors]
         text = build_sensory_commentary(
             state,
             trigger_kind,
@@ -776,9 +835,14 @@ class GMNarrator:
             slain_name=slain_name,
             situation=situation,
             senses=rdef.get("places", {}).get("senses"),
+            is_new=lambda told: self._is_new(state, told),
         )
+        # A moment without text must not outdate an AI line that is still being written.
+        if text:
+            self._seq += 1
+        self.subject_ids = [a.id for a in actors]
         state.gm_commentary = text
-        chat_entry = self._push_chat_commentary(state, text) if stream_to_chat else None
+        chat_entry = self._push_chat_commentary(state, text) if text and stream_to_chat else None
 
         ai_cooldown = VICTORY_AI_COOLDOWN_TURNS if trigger_kind == "victory" else AI_COOLDOWN_TURNS
         can_ai = (
@@ -798,4 +862,4 @@ class GMNarrator:
                 chat_entry=chat_entry,
                 rules_def=rdef,
             )
-        return text
+        return text or None

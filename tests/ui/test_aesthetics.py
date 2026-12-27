@@ -278,6 +278,7 @@ def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
     ]
 
     for w, h in SIZES:
+        state.player().state.pop("gm_told", None)  # Tell the long description each time.
         scr = BufferScreen(w, h)
         GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
         full = scr.render_text()
