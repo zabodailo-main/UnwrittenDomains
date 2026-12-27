@@ -29,6 +29,8 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "look": [";", "x"],
     "character": ["@"],
     "gm_chat": ["/"],
+    "toggle_gm_chat": ["\\"],
+    "window_cmd": ["\x17"],
     "gm_action": ["&"],
     "talk": ["T"],
     "pray": ["P"],

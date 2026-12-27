@@ -11,6 +11,7 @@ from udom.config import (
     OVERWORLD_CHUNK_HEIGHT,
     OVERWORLD_CHUNK_WIDTH,
     load_settings,
+    save_settings,
 )
 from udom.engine.actions import (
     ascend_or_leave,
@@ -38,11 +39,12 @@ from udom.engine.level import (
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
-from udom.engine.skills import init_character_skills, pending_points
+from udom.engine.skills import init_character_skills, pending_points, skill_effect_ranks
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
+from udom.gm.chat import compact_gm_session
 from udom.gm.dialogue import run_dialogue_turn
-from udom.gm.illustrator import Illustrator
-from udom.gm.narrator import GMNarrator, render_commentary_strip
+from udom.gm.illustrator import Illustrator, subject_key
+from udom.gm.narrator import GMNarrator, _latest_slain_name, render_commentary_strip
 from udom.gods.codex import Codex
 from udom.gods.pantheon import altar_god_for_pos
 from udom.gods.piety import PietyTracker
@@ -57,7 +59,13 @@ from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.death import render_death
-from udom.ui.views.gm_chat import run_gm_chat
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.gm_chat import (
+    compute_chat_layout,
+    render_gm_chat,
+    resolve_vim_window_cmd,
+    run_gm_chat,
+)
 from udom.ui.views.inventory import render_inventory
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
@@ -272,74 +280,99 @@ def new_game(
 
 
 def update_fov(
-    state: GameState, rules_def: dict[str, Any], radius: int = DEFAULT_FOV_RADIUS
+    state: GameState, rules_def: dict[str, Any], radius: int | None = None
 ) -> None:
     """Recompute player FOV and update level memory."""
     player = state.entities.get(state.player_id)
     if player is None or player.pos is None:
         return
+    if radius is None:
+        eff = skill_effect_ranks(player.state)
+        radius = min(14, DEFAULT_FOV_RADIUS + eff["sight"] // 3)
     level = state.levels[player.pos[0]]
     vis = compute_fov(level, (player.pos[1], player.pos[2]), radius, terrain_map(rules_def))
     level.mark_visible(vis)
 
 
-def render_help(screen: Screen) -> None:
-    """Display keyboard controls overlay."""
+def render_help(screen: Screen, *, tick: int = 0) -> None:
+    """Display keyboard controls overlay inside an animated fairy frame."""
     lines = [
-        "=== Unwritten Domains — Help ===",
-        "",
-        "  hjkl / arrows / numpad : move / bump-attack / open door",
-        "  y u b n / 7 9 1 3      : diagonal movement",
-        "  . / 5                  : wait one turn",
-        "  , / g                  : pick up item",
-        "  d                      : drop item",
-        "  i                      : view inventory",
-        "  e                      : equip / unequip item",
-        "  q                      : use / eat consumable",
-        "  t                      : throw / shoot item",
-        "  z / a                  : use class ability",
-        "  >                      : descend stairs / enter town or dungeon",
-        "  <                      : ascend stairs / leave location",
-        "  ; / x                  : look mode",
-        "  @                      : character & skills sheet (spend level-up pts)",
-        "  /                      : Game Master AI chat & God Mode",
-        "  &                      : free-text GM action",
-        "  T                      : talk to adjacent NPC",
-        "  P                      : pray at an altar",
-        "  C                      : view Chronicle",
-        "  K                      : view Codex (laws, gods, races, classes)",
-        "  L                      : view Hall of Legends",
-        "  M                      : view Message Log history",
-        "  m / Tab                : Quick Action Menu",
-        "  =                      : Settings & AI Budget dashboard",
-        "  S                      : save and quit",
-        "  Q                      : quit without saving",
-        "  ?                      : this help screen",
+        "hjkl / arrows / numpad : move / bump-attack / open door",
+        "y u b n / 7 9 1 3      : diagonal movement",
+        ". / 5                  : wait one turn",
+        ", / g                  : pick up item",
+        "d                      : drop item",
+        "i                      : view inventory",
+        "e                      : equip / unequip item",
+        "q                      : use / eat consumable",
+        "t                      : throw / shoot item",
+        "z / a                  : use class ability",
+        ">                      : descend stairs / enter town or dungeon",
+        "<                      : ascend stairs / leave location",
+        "; / x                  : look mode",
+        "@                      : character & skills sheet (spend level-up pts)",
+        "/                      : Game Master AI chat & God Mode",
+        "\\                      : pin / keep big GM chat open while playing",
+        "Ctrl+W w/h/j/k/l/c     : Vim window focus switch / close chat",
+        "Ctrl+U/D/B/F/Y/E       : Vim scroll GM chat (also Up/Dn/PgUp/PgDn/Home/End)",
+        "&                      : free-text GM action",
+        "T                      : talk to adjacent NPC",
+        "P                      : pray at an altar",
+        "C                      : view Chronicle",
+        "K                      : view Codex (laws, gods, races, classes)",
+        "L                      : view Hall of Legends",
+        "M                      : view Message Log history",
+        "m / Tab                : Quick Action Menu",
+        "=                      : Settings & AI Budget dashboard",
+        "S                      : save and quit",
+        "Q                      : quit without saving",
+        "?                      : this help screen",
     ]
-    screen.clear()
-    for i, line in enumerate(lines[: screen.height - 2]):
-        color = "yellow" if i == 0 else "white"
-        screen.put(2, i, line[: screen.width - 4], color, bold=(i == 0))
-    screen.put(2, screen.height - 1, "Press any key to return.", "cyan")
+    box = render_fairy_frame(
+        screen,
+        "Unwritten Domains — Help",
+        tick=tick,
+        motif="lantern",
+        accent="yellow",
+        show_crest=(screen.height >= 38),
+        footer="Press any key to return.",
+    )
+    for i, line in enumerate(lines[: box.height]):
+        screen.put(box.left, box.top + i, line[: box.width], "white")
     screen.refresh()
 
 
 def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[str, str, str]:
-    """Simple keyboard-driven race/class/name selection."""
+    """Simple keyboard-driven race/class/name selection inside an animated fairy frame."""
     races = list(rules_def.get("races", ()))
     classes = list(rules_def.get("classes", ()))
+    tick = 0
 
     def _pick(title: str, options: list[dict[str, Any]]) -> str:
-        screen.clear()
-        screen.put(2, 1, f"=== {title} ===", "yellow", bold=True)
-        for idx, opt in enumerate(options):
-            ch = chr(ord("a") + idx)
-            desc = str(opt.get("desc", ""))
-            screen.put(4, 3 + idx, f"{ch}) {opt['name']} — {desc}", "white")
-        screen.put(2, screen.height - 2, "Choose a letter (ENTER for first):", "cyan")
-        screen.refresh()
+        nonlocal tick
         while True:
-            key = screen.get_key()
+            def _draw(t: int) -> None:
+                box = render_fairy_frame(
+                    screen,
+                    title,
+                    tick=t,
+                    motif="portal",
+                    accent="yellow",
+                    show_crest=(screen.height >= 25),
+                    footer="Choose a letter (ENTER for first):",
+                )
+                for idx, opt in enumerate(options[: box.height]):
+                    ch = chr(ord("a") + idx)
+                    desc = str(opt.get("desc", ""))
+                    screen.put(
+                        box.left + 1,
+                        box.top + idx,
+                        f"{ch}) {opt['name']} — {desc}"[: box.width - 1],
+                        "white",
+                    )
+                screen.refresh()
+
+            key, tick = wait_animated_key(screen, _draw, start_tick=tick)
             if key in ("ENTER", " "):
                 return str(options[0]["id"])
             if len(key) == 1 and "a" <= key <= "z":
@@ -391,6 +424,10 @@ class GameEngine:
         self.narrator = GMNarrator()
         self.agy_status = AgyStatusCache()
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
+        self._gm_chat_draft: list[str] = []
+        self._hud_tick = 0
+        self._last_gm_level_id: str = state.current_level_id
+        self._last_grave_kills: int | None = None
 
     def _flavor_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -400,24 +437,118 @@ class GameEngine:
             return str(roles["flavor"].get("model", "gemini-4-hydrogen-low"))
         return "gemini-4-hydrogen-low"
 
+    def _gm_chat_pinned(self) -> bool:
+        return bool(self.settings.get("gm_chat_pinned", False))
+
+    def _toggle_gm_chat_pinned(self) -> None:
+        new_val = not self._gm_chat_pinned()
+        self.settings["gm_chat_pinned"] = new_val
+        save_settings(self.settings)
+        if new_val:
+            if self.state.gm_commentary:
+                self.narrator.seed_commentary_to_chat(self.state)
+            if self.ai_provider is not None and not self.state.offline_mode:
+                self.agy_status.refresh_async()
+            self.state.add_message("GM chat pinned open ([/] focus chat, [\\] hide).")
+        else:
+            self.state.add_message("GM chat unpinned.")
+
+    def _sync_gm_location_context(self) -> None:
+        """Compact the live GM session whenever the player crosses a level/chunk border."""
+        if self.state.current_level_id == self._last_gm_level_id:
+            return
+        self._last_gm_level_id = self.state.current_level_id
+        if self.state.gm_conversation_id is not None or bool(self.state.gm_last_usage):
+            place = self.state.current_level().name
+            compact_gm_session(
+                self.state,
+                clear_history=False,
+                reason=f"Entered {place} — GM context refreshed for this area.",
+                announce=True,
+            )
+
     def render(self) -> None:
         """Render one frame including the GM sensory strip and ``--more--`` paging."""
+        self._hud_tick += 1
+        pinned = self._gm_chat_pinned()
         if self.illustrator.collect(self.state):
-            self.state.add_message("Your illustration is ready. Open the GM chat to see it.")
+            note = (
+                "Your illustration is ready in the GM chat."
+                if pinned
+                else "Your illustration is ready. Open the GM chat to see it."
+            )
+            self.state.add_message(note)
         rdef = self.rules.define()
         update_fov(self.state, rdef)
-        self.narrator.observe(
+        self._sync_gm_location_context()
+        fresh_msgs = list(self.state.unread_messages)
+        new_comment = self.narrator.observe(
             self.state,
             self.rules,
             provider=self.ai_provider,
             budget=self.budget,
             model=self._flavor_model(),
+            stream_to_chat=pinned,
         )
+        exclude_keys: set[str] = set()
+        cur_kills = int(self.state.player().state.get("kills", 0) or 0)
+        if self._last_grave_kills is None:
+            self._last_grave_kills = cur_kills
+        elif cur_kills > self._last_grave_kills:
+            self._last_grave_kills = cur_kills
+            slain_name = _latest_slain_name(self.state)
+            exclude_keys.add(subject_key(slain_name))
+            has_recent_art = any(
+                (m.get("kind") == "art" or "art" in m)
+                and subject_key(str(m.get("text", "")).removeprefix("Illustration: ").strip())
+                == subject_key(slain_name)
+                for m in self.state.gm_chat_history[-8:]
+            )
+            if bool(self.settings.get("auto_illustrate_mentions", True)) and (
+                pinned or has_recent_art
+            ):
+                self.illustrator.illustrate_grave(self.state, rdef, slain_name)
+        if pinned and bool(self.settings.get("auto_illustrate_mentions", True)):
+            mention_text = "\n".join(p for p in (*fresh_msgs, new_comment or "") if p)
+            if mention_text:
+                self.illustrator.illustrate_mentions(
+                    self.state,
+                    rdef,
+                    mention_text,
+                    max_shown=1,
+                    allow_draw=True,
+                    exclude_keys=exclude_keys,
+                )
         theme = str(self.settings.get("theme", "default"))
         glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
+        if pinned:
+            if self.ai_provider is not None and not self.state.offline_mode:
+                self.agy_status.refresh_async()
+            usage_buckets, catalog = self.agy_status.snapshot()
+            in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
+            render_gm_chat(
+                self.screen,
+                self.state,
+                self.rules,
+                input_buf="".join(self._gm_chat_draft),
+                budget=self.budget,
+                model=self._gm_model(),
+                context_tokens=(in_tok if in_tok > 0 else None),
+                glyph_mode=glyph_mode,
+                theme=theme,
+                usage_buckets=usage_buckets,
+                models_catalog=catalog,
+                show_reasoning=bool(self.settings.get("show_reasoning", False)),
+                drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
+                focused=False,
+                pinned=True,
+                hud_tick=self._hud_tick,
+                art_style=str(self.settings.get("art_style", "ascii")),
+            )
+            return
         rows = console_rows(self.screen.height)
         self.screen.clear()
         if rows is not None:
@@ -466,11 +597,17 @@ class GameEngine:
                     framed=False,
                     glyph_mode=glyph_mode,
                 )
-        render_status(self.screen, self.state, rdef)
+        render_status(self.screen, self.state, rdef, tick=self._hud_tick)
         self.screen.refresh()
 
     def _pick_inventory_item(self, title: str, prompt: str) -> int | None:
-        ids = render_inventory(self.screen, self.state, title=title, prompt=prompt)
+        ids = render_inventory(
+            self.screen,
+            self.state,
+            rules_def=self.rules.define(),
+            title=title,
+            prompt=prompt,
+        )
         if not ids:
             self.screen.get_key()
             return None
@@ -494,7 +631,7 @@ class GameEngine:
             self.screen.clear()
             self.screen.put(0, 0, prompt[: self.screen.width], "yellow", bold=True)
             render_map(self.screen, self.state, rdef, cursor=(cx, cy))
-            render_status(self.screen, self.state, rdef)
+            render_status(self.screen, self.state, rdef, tick=self._hud_tick)
             self.screen.refresh()
             key = self.screen.get_key()
             if key == "ESC":
@@ -536,17 +673,23 @@ class GameEngine:
         )
         tab = 0
         offset = 0
+        tick = 0
         while True:
-            render_codex(self.screen, codex, tab_idx=tab, offset=offset)
-            key = self.screen.get_key()
+            key, tick = wait_animated_key(
+                self.screen,
+                lambda t, _tab=tab, _off=offset: render_codex(
+                    self.screen, codex, tab_idx=_tab, offset=_off, tick=t
+                ),
+                start_tick=tick,
+            )
             if key in ("ESC", "q", "K"):
                 return
             if key in ("1", "2", "3", "4"):
                 tab = int(key) - 1
                 offset = 0
-            elif key in ("j", "DOWN"):
+            elif key in ("j", "DOWN", "SCROLL_DOWN"):
                 offset += 1
-            elif key in ("k", "UP") and offset > 0:
+            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_character_sheet(self) -> None:
@@ -555,26 +698,36 @@ class GameEngine:
     def _run_legends(self) -> None:
         legends = load_legends()
         offset = 0
+        tick = 0
         while True:
-            render_legends(self.screen, legends, offset=offset)
-            key = self.screen.get_key()
+            key, tick = wait_animated_key(
+                self.screen,
+                lambda t, _off=offset: render_legends(self.screen, legends, offset=_off, tick=t),
+                start_tick=tick,
+            )
             if key in ("ESC", "ENTER", "q", "L"):
                 return
-            if key in ("j", "DOWN") and offset + 1 < len(legends):
+            if key in ("j", "DOWN", "SCROLL_DOWN") and offset + 1 < len(legends):
                 offset += 1
-            elif key in ("k", "UP") and offset > 0:
+            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_message_log(self) -> None:
         offset = 0
+        tick = 0
         while True:
-            render_message_history(self.screen, self.state, offset=offset)
-            key = self.screen.get_key()
+            key, tick = wait_animated_key(
+                self.screen,
+                lambda t, _off=offset: render_message_history(
+                    self.screen, self.state, offset=_off, tick=t
+                ),
+                start_tick=tick,
+            )
             if key in ("ESC", "ENTER", "q", "M"):
                 return
-            if key in ("j", "DOWN") and offset + 1 < len(self.state.messages):
+            if key in ("j", "DOWN", "SCROLL_DOWN") and offset + 1 < len(self.state.messages):
                 offset += 1
-            elif key in ("k", "UP") and offset > 0:
+            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_settings(self) -> None:
@@ -591,14 +744,18 @@ class GameEngine:
 
     def _run_chronicle(self) -> None:
         offset = 0
+        tick = 0
         while True:
-            render_chronicle(self.screen, self.state, offset)
-            key = self.screen.get_key()
+            key, tick = wait_animated_key(
+                self.screen,
+                lambda t, _off=offset: render_chronicle(self.screen, self.state, _off, tick=t),
+                start_tick=tick,
+            )
             if key in ("ESC", "ENTER", "q", "C"):
                 return
-            if key in ("j", "DOWN") and offset + 1 < len(self.state.chronicle):
+            if key in ("j", "DOWN", "SCROLL_DOWN") and offset + 1 < len(self.state.chronicle):
                 offset += 1
-            elif key in ("k", "UP") and offset > 0:
+            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_ability_menu(self) -> int:
@@ -677,7 +834,25 @@ class GameEngine:
             settings=self.settings,
             status_cache=self.agy_status,
             illustrator=self.illustrator,
+            draft_buf=self._gm_chat_draft,
         )
+
+    def _handle_window_cmd(self) -> None:
+        self.screen.put(
+            max(0, self.screen.width - 18),
+            max(0, self.screen.height - 1),
+            "^W [w/h/j/k/l/c]",
+            "yellow",
+            bold=True,
+        )
+        self.screen.refresh()
+        nxt = self.screen.get_key()
+        mode, _, _ = compute_chat_layout(self.screen.width, self.screen.height)
+        cmd = resolve_vim_window_cmd(nxt, mode=mode, in_chat=False)
+        if cmd == "focus_chat":
+            self._run_gm_chat()
+        elif cmd == "close_chat" and self._gm_chat_pinned():
+            self._toggle_gm_chat_pinned()
 
     def _run_gm_action(self) -> int:
         text = self._prompt_line("Describe your action:")
@@ -806,20 +981,26 @@ class GameEngine:
             res = pickup(self.state, player.id)
             return res.cost if res.ok else 0
         if action == "inventory":
-            render_inventory(self.screen, self.state, prompt="[any key] close")
+            render_inventory(
+                self.screen, self.state, rules_def=rdef, prompt="[any key] close"
+            )
             self.screen.get_key()
             return 0
         if action == "drop":
             iid = self._pick_inventory_item("Drop Item", "[letter] drop  [ESC] cancel")
-            return drop(self.state, player.id, iid).cost if iid is not None else 0
+            return (
+                drop(self.state, player.id, iid, rules=self.rules).cost
+                if iid is not None
+                else 0
+            )
         if action == "equip":
             iid = self._pick_inventory_item("Equip / Unequip", "[letter] toggle  [ESC] cancel")
             if iid is None:
                 return 0
             for slot, eq_id in list(player.equipment.items()):
                 if eq_id == iid:
-                    return unequip(self.state, player.id, slot).cost
-            return equip(self.state, player.id, iid, rdef).cost
+                    return unequip(self.state, player.id, slot, rules=self.rules).cost
+            return equip(self.state, player.id, iid, rdef, rules=self.rules).cost
         if action == "use":
             iid = self._pick_inventory_item("Use Item", "[letter] use  [ESC] cancel")
             if iid is None:
@@ -854,6 +1035,12 @@ class GameEngine:
         if action == "gm_chat":
             self._run_gm_chat()
             return 0
+        if action == "toggle_gm_chat":
+            self._toggle_gm_chat_pinned()
+            return 0
+        if action == "window_cmd":
+            self._handle_window_cmd()
+            return 0
         if action == "gm_action":
             return self._run_gm_action()
         if action == "talk":
@@ -878,8 +1065,13 @@ class GameEngine:
             self._run_settings()
             return 0
         if action == "help":
-            render_help(self.screen)
-            self.screen.get_key()
+            tick = 0
+            while True:
+                key, tick = wait_animated_key(
+                    self.screen, lambda t: render_help(self.screen, tick=t), start_tick=tick
+                )
+                if key not in ("SCROLL_UP", "SCROLL_DOWN"):
+                    break
             return 0
         if action == "save_quit":
             if self.on_save is not None:
@@ -952,9 +1144,16 @@ class GameEngine:
             if self.on_death is not None:
                 self.on_death(self.state)
             money = stat_name(self.rules.define(), "gold").title()
-            render_death(self.screen, self.state, money)
             try:
-                self.screen.get_key()
+                tick = 0
+                while True:
+                    key, tick = wait_animated_key(
+                        self.screen,
+                        lambda t: render_death(self.screen, self.state, money, tick=t),
+                        start_tick=tick,
+                    )
+                    if key not in ("SCROLL_UP", "SCROLL_DOWN"):
+                        break
             except EOFError:
                 pass
         return self.state

@@ -208,3 +208,39 @@ def test_genesis_stock_mode_runs_ai_world_and_pantheon_without_codegen(tmp_path:
     assert res.errors == []
     assert len(provider.prompts) == 2
     assert "ruleset_start" in events and "ruleset_done" in events
+
+
+def test_genesis_surprise_invents_world_before_scene_and_content(tmp_path: Path) -> None:
+    from udom.ui.views.genesis import SURPRISE_THEME
+
+    seen_reqs: list[tuple[str, str]] = []
+
+    class _SurpriseProvider:
+        async def generate(self, req):
+            seen_reqs.append((req.kind, req.prompt))
+            if req.kind == "world_concept":
+                return AIResponse(data=_CONCEPT, raw="", model="m", latency_s=0.1)
+            if req.kind == "pantheon":
+                return AIResponse(data=_PANTHEON, raw="", model="m", latency_s=0.1)
+            return AIResponse(data={}, raw="{}", model="m", latency_s=0.1)
+
+    res = asyncio.run(
+        run_genesis(
+            _SurpriseProvider(),
+            BudgetManager(),
+            GenesisConfig(theme=SURPRISE_THEME, surprise=True),
+            tmp_path / "v1_surprise",
+            mode="stock",
+            themed=True,
+            scene_size=(60, 16),
+        )
+    )
+    assert res.world_concept["name"] == "Salt & Spire"
+    assert seen_reqs[0][0] == "world_concept"
+    assert "SURPRISE ME" in seen_reqs[0][1]
+    assert SURPRISE_THEME not in seen_reqs[0][1]
+
+    scene_prompts = [p for k, p in seen_reqs if k == "loading_scene"]
+    content_prompts = [p for k, p in seen_reqs if k == "genesis_content"]
+    assert scene_prompts and "Salt & Spire" in scene_prompts[0]
+    assert content_prompts and all("Salt & Spire" in p for p in content_prompts)

@@ -116,6 +116,9 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "theme": "default",
         "glyph_mode": "ascii",
         "show_reasoning": False,
+        "gm_chat_pinned": False,
+        "auto_illustrate_mentions": True,
+        "art_style": "ascii",
     }
     if target.is_file():
         try:
@@ -134,6 +137,12 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["glyph_mode"] = str(raw["glyph_mode"])
             if "show_reasoning" in raw:
                 out["show_reasoning"] = bool(raw["show_reasoning"])
+            if "gm_chat_pinned" in raw:
+                out["gm_chat_pinned"] = bool(raw["gm_chat_pinned"])
+            if "auto_illustrate_mentions" in raw:
+                out["auto_illustrate_mentions"] = bool(raw["auto_illustrate_mentions"])
+            if raw.get("art_style") in ("blocks", "ascii"):
+                out["art_style"] = str(raw["art_style"])
             user_roles = raw.get("roles")
             if isinstance(user_roles, dict):
                 for rname, rcfg in user_roles.items():

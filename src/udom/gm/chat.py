@@ -10,6 +10,7 @@ from udom.ai.agy_info import model_context_window, model_display_name, model_quo
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.gm.adjudicator import _call_provider
 from udom.gm.context import pack_gm_context
@@ -20,9 +21,19 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 CONTEXT_WINDOW_TOKENS = 128_000
+AUTO_COMPACT_THRESHOLD = 0.85
 MAX_CHAT_HISTORY = 60
 MAX_LORE_ENTRIES = 40
 MAX_STORED_ILLUSTRATIONS = 5
+_GLOBAL_LORE_KEYWORDS: tuple[str, ...] = (
+    "world",
+    "pantheon",
+    "god",
+    "deity",
+    "cosmology",
+    "old law",
+    "world law",
+)
 
 GOD_ALLOWED_OPS: frozenset[str] = frozenset(
     {
@@ -63,7 +74,11 @@ UI_CONTROLS_SUMMARY: str = (
     "Free-text GM action: '&'. Talk to NPC: 'T'. Pray at altar: 'P'. "
     "Chronicle: 'C'. Codex (laws/gods/races/classes): 'K'. Hall of Legends: 'L'. "
     "Message Log: 'M'. Radial Menu: 'm'/Tab. Settings & AI Budget: '='. "
-    "This GM Chat: '/'. Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
+    "This GM Chat: '/'. Pin/keep GM Chat open: '\\'. "
+    "Vim window focus: Ctrl+W w / h / j / k / l / c. "
+    "Scroll GM Chat (when focused): Ctrl+U/Ctrl+D (half-page), Ctrl+B/Ctrl+F (page), "
+    "Ctrl+Y/Ctrl+E or Up/Down (1 line), PgUp/PgDn, Home/End. "
+    "Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
     "Level-ups trigger automatically on XP threshold (+1 stat & +2 skill pts)."
 )
 
@@ -150,7 +165,7 @@ def pack_chat_context(
         }
         for g in state.pantheon[:8]
     ]
-    ctx["gm_lore"] = list(state.gm_lore[-20:])
+    ctx["gm_lore"] = select_lore_for_context(state, limit=20)
     ctx["derived_stats"] = rules.derive(snapshot_entity(player, state.entities))
     ctx["abilities"] = [
         a["name"] for a in rdef["abilities"] if a["id"] in player.state.get("abilities", ())
@@ -158,7 +173,8 @@ def pack_chat_context(
     ctx["controls_guide"] = UI_CONTROLS_SUMMARY
     if god_mode:
         ctx["known_item_templates"] = {
-            str(t["id"]): str(t["name"]) for t in rdef.get("item_templates", ())
+            str(t["id"]): format_item_label(t, rules_def=rdef)
+            for t in rdef.get("item_templates", ())
         }
         ctx["known_monster_templates"] = {
             str(t["id"]): str(t["name"]) for t in rdef.get("monster_templates", ())
@@ -231,17 +247,80 @@ def reveal_entire_level(state: GameState) -> int:
     return count
 
 
-def _record_lore(state: GameState, topic: str, fact: str) -> bool:
+def _infer_lore_scope(state: GameState, topic: str, fact: str) -> str:
+    low = f"{topic} {fact}".lower()
+    if state.world_name and state.world_name.lower() in low:
+        return "global"
+    for god in state.pantheon:
+        gname = str(god.get("name", "")).strip().lower()
+        if gname and gname in low:
+            return "global"
+    if any(kw in low for kw in _GLOBAL_LORE_KEYWORDS):
+        return "global"
+    return state.current_level_id or "global"
+
+
+def select_lore_for_context(state: GameState, limit: int = 20) -> list[dict[str, str]]:
+    """Return global lore plus lore scoped to the player's current location."""
+    cur_lid = state.current_level_id
+    scoped = [
+        entry
+        for entry in state.gm_lore
+        if entry.get("scope", "global") in ("global", "", cur_lid)
+    ]
+    return scoped[-limit:]
+
+
+def _record_lore(
+    state: GameState,
+    topic: str,
+    fact: str,
+    *,
+    scope: str | None = None,
+) -> bool:
     clean_t = topic.strip()[:48]
     clean_f = fact.strip()[:220]
     if not clean_f:
         return False
     if any(item.get("fact", "").lower() == clean_f.lower() for item in state.gm_lore):
         return False
-    state.gm_lore.append({"topic": clean_t or "World Lore", "fact": clean_f})
+    resolved_scope = scope if scope is not None else _infer_lore_scope(state, clean_t, clean_f)
+    place = ""
+    if resolved_scope != "global" and resolved_scope in state.levels:
+        place = str(state.levels[resolved_scope].name)
+    state.gm_lore.append(
+        {
+            "topic": clean_t or "World Lore",
+            "fact": clean_f,
+            "scope": resolved_scope,
+            "place": place,
+        }
+    )
     if len(state.gm_lore) > MAX_LORE_ENTRIES:
         state.gm_lore = state.gm_lore[-MAX_LORE_ENTRIES:]
     return True
+
+
+def compact_gm_session(
+    state: GameState,
+    *,
+    clear_history: bool = False,
+    reason: str = "",
+    announce: bool = True,
+) -> bool:
+    """Reset the active ``agy`` GM session so context refreshes cleanly for the current area."""
+    had_state = (
+        bool(state.gm_conversation_id)
+        or bool(state.gm_last_usage)
+        or (clear_history and bool(state.gm_chat_history))
+    )
+    state.gm_conversation_id = None
+    state.gm_last_usage = {}
+    if clear_history:
+        state.gm_chat_history.clear()
+    if announce and reason:
+        _append_chat(state, "gm", reason, kind="system")
+    return had_state
 
 
 def _append_chat(
@@ -262,6 +341,7 @@ def _append_chat(
         "role": role,
         "kind": kind,
         "text": cleaned[:1200],
+        "level_id": state.current_level_id,
     }
     if reasoning:
         entry["reasoning"] = reasoning.strip()[:600]
@@ -377,7 +457,13 @@ def _format_lore_list(state: GameState) -> str:
             "No extra GM lore recorded yet. "
             "Ask about any place, god, or mystery to create canon."
         )
-    return "\n".join(f"- [{e.get('topic', 'Lore')}] {e.get('fact', '')}" for e in state.gm_lore)
+    lines: list[str] = []
+    for e in state.gm_lore:
+        topic = str(e.get("topic", "Lore"))
+        place = str(e.get("place", "")).strip()
+        label = f"{topic} @ {place}" if place and e.get("scope", "global") != "global" else topic
+        lines.append(f"- [{label}] {e.get('fact', '')}")
+    return "\n".join(lines)
 
 
 def handle_chat_command(
@@ -403,14 +489,10 @@ def handle_chat_command(
     if cmd == "/help":
         reply = (
             "GM Session Commands:\n"
-            "  /comment              - Ask GM to comment on what is on screen\n"
-            "  /draw [new] [subject] - Draw a subject or the scene (new: redraw)\n"
-            "  /view                 - Show the latest illustration full screen\n"
-            "  /context              - Show context window, tokens, and 5h quota\n"
-            "  /model [id]           - Open model picker or switch model directly\n"
-            "  /reasoning [on|off]   - Toggle model reasoning view (alias: /think)\n"
-            "  /lore                 - Show all persistent lore discovered in this world\n"
-            "  /god [on|off]         - Toggle God Mode (omniscient map + map editing)\n"
+            "  /comment | /pin [on|off] | /close | /compact | /clear\n"
+            "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off]\n"
+            "  /context | /model [id] | /think [on|off] | /lore | /god [on|off]\n"
+            "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"
             "God Mode only:\n"
             "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
             "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"
@@ -441,6 +523,30 @@ def handle_chat_command(
             f"Lore facts: {len(state.gm_lore)} | Chat messages: {len(state.gm_chat_history)}"
         )
         return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
+
+    if cmd in ("/compact", "/new"):
+        compact_gm_session(state, clear_history=False, announce=False)
+        place = state.current_level().name
+        return {
+            "reply": (
+                f"GM session compacted for {place}. "
+                "Context reset; world state, /lore, and visible chat kept."
+            ),
+            "kind": "system",
+            "applied": 0,
+            "notes": [],
+        }
+
+    if cmd == "/clear":
+        compact_gm_session(state, clear_history=True, announce=False)
+        return {
+            "reply": (
+                "GM session and chat history cleared (world state and /lore preserved)."
+            ),
+            "kind": "system",
+            "applied": 0,
+            "notes": [],
+        }
 
     if cmd == "/lore":
         return {"reply": _format_lore_list(state), "kind": "lore", "applied": 0, "notes": []}
@@ -685,10 +791,31 @@ def send_chat_message(
     reasoning_text = ""
     can_call = provider is not None and not state.offline_mode
     if can_call and provider is not None:
+        win = model_context_window(model)
+        prev_in = int((state.gm_last_usage or {}).get("input_tokens", 0) or 0)
+        if state.gm_conversation_id and prev_in >= int(win * AUTO_COMPACT_THRESHOLD):
+            pct = min(100, int(round(prev_in / max(1, win) * 100)))
+            compact_gm_session(
+                state,
+                clear_history=False,
+                reason=(
+                    f"GM context reached {pct}% — started a fresh session for "
+                    f"{state.current_level().name}."
+                ),
+                announce=True,
+            )
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
+        convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
+        cur_lid = state.current_level_id
+        local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]
+        if len(local_msgs) < 3:
+            prior_msgs = [m for m in convo_msgs if m.get("level_id") not in (None, "", cur_lid)]
+            chosen_msgs = [*prior_msgs[-2:], *local_msgs]
+        else:
+            chosen_msgs = local_msgs[-10:]
         hist_lines = [
             f"{m.get('role', 'user').upper()}: {m.get('text', '')}"
-            for m in state.gm_chat_history[-10:]
+            for m in chosen_msgs
         ]
         reasoning_hint = (
             "Also populate `reasoning` with a concise 1-3 sentence summary of your reasoning."
@@ -745,6 +872,8 @@ def send_chat_message(
         if raw_reply.startswith(("```", "{"))
         else raw_reply
     )
+    if reply:
+        reply = annotate_item_mentions(reply, state, rules.define())
     if payload.get("reasoning"):
         reasoning_text = sanitize_ai_prose(str(payload["reasoning"]))
     lore_added = 0

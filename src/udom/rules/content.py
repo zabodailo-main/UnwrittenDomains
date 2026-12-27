@@ -88,14 +88,38 @@ _ROLES: dict[str, dict[str, str]] = {
         "smite": "ability: energy attack that is stronger against unnatural foes",
     },
     "skills": {
-        "athletics": "skill: climbing, forcing doors, raw strength",
-        "stealth": "skill: moving unseen",
-        "endurance": "skill: resisting strain, toxins and harsh places",
-        "lore": "skill: knowledge, old records, how strange devices work",
-        "perception": "skill: noticing hidden things and ambushes",
-        "persuasion": "skill: bargaining and winning people over",
-        "survival": "skill: finding food, reading tracks, sensing danger",
-        "lockpicking": "skill: opening locks and disarming mechanisms",
+        "athletics": (
+            "grounded combat/adventuring skill name (no domestic chores): "
+            "close combat power, melee strikes, climbing, forcing doors"
+        ),
+        "stealth": (
+            "grounded adventuring skill name (no domestic chores): "
+            "evasion, dodging attacks, moving unseen, landing ambushes"
+        ),
+        "endurance": (
+            "grounded adventuring skill name (no domestic chores): "
+            "armor mastery, stamina, resisting toxins, burns, and harsh hazards"
+        ),
+        "lore": (
+            "grounded adventuring skill name (no domestic chores): "
+            "ability mastery, studying runes, relics, devices, and world laws"
+        ),
+        "perception": (
+            "grounded adventuring skill name (no domestic chores): "
+            "sharp sight, accuracy, spotting hidden foes and traps in the dark"
+        ),
+        "persuasion": (
+            "grounded adventuring skill name (no domestic chores): "
+            "bargaining, trade, diplomacy, and winning coin and favor"
+        ),
+        "survival": (
+            "grounded adventuring skill name (no domestic chores): "
+            "field medicine, healing recovery, potions, and resting in the wilds"
+        ),
+        "lockpicking": (
+            "grounded adventuring skill name (no domestic chores): "
+            "speed, ranged precision, locks, mechanisms, and salvaging loot"
+        ),
     },
     "statuses": {
         "poisoned": "condition, one or two words: poisoned or contaminated",

@@ -6,39 +6,54 @@ from collections.abc import Sequence
 
 from udom.legacy.legends import LegendEntry
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame
+from udom.ui.views.status import format_hint_bar
 
 
 def render_legends(
     screen: Screen,
     legends: Sequence[LegendEntry],
     offset: int = 0,
+    *,
+    tick: int = 0,
 ) -> None:
-    """Render scrollable Hall of Legends screen."""
-    screen.clear()
-    screen.put(2, 0, "=== Hall of Legends ===", "yellow", bold=True)
+    """Render scrollable Hall of Legends screen inside an animated fairy frame."""
+    footer = format_hint_bar(
+        ("[ESC/ENTER/q/L] close",)
+        if not legends
+        else ("[j/k/UP/DN] scroll", "[ESC/ENTER/q/L] close"),
+        screen.width,
+    )
+    box = render_fairy_frame(
+        screen,
+        "Hall of Legends",
+        tick=tick,
+        motif="stars",
+        accent="cyan",
+        show_crest=(screen.height >= 28),
+        footer=footer,
+    )
     if not legends:
-        screen.put(2, 2, "No fallen heroes recorded yet.", "grey")
-        screen.put(0, screen.height - 1, "[ESC/L] close", "cyan")
+        screen.put(box.left, box.top, "No fallen heroes recorded yet.", "grey")
         screen.refresh()
         return
 
-    max_rows = max(1, (screen.height - 4) // 2)
+    max_rows = max(1, box.height // 2)
     start = max(0, min(offset, max(0, len(legends) - 1)))
     visible = legends[start : start + max_rows]
-    row = 2
+    row = box.top
     for idx, entry in enumerate(visible, start=start + 1):
         header = (
             f"{idx}. {entry.player_name} ({entry.player_race} {entry.player_class}) "
             f"— {entry.world_name}, {entry.turn} turns"
         )
-        screen.put(2, row, header[: screen.width - 4], "white", bold=True)
+        screen.put(box.left, row, header[: box.width], "white", bold=True)
         detail = f"   Slain by: {entry.cause_of_death}"
         if entry.highlights:
             detail += f" | {entry.highlights[0]}"
-        screen.put(2, row + 1, detail[: screen.width - 4], "grey")
+        screen.put(box.left, row + 1, detail[: box.width], "grey")
         row += 2
 
-    screen.put(0, screen.height - 1, "[j/k] scroll  [ESC/L] close", "cyan")
     screen.refresh()
 
 

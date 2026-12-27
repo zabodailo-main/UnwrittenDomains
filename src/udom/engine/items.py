@@ -1,0 +1,365 @@
+"""Consistent item stat formatting and mention annotation across UI and GM."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+
+from udom.rules.content import stat_name
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
+SLOT_LABELS: dict[str, str] = {
+    "main_hand": "main",
+    "off_hand": "off-hand",
+    "body": "body",
+    "head": "head",
+    "feet": "feet",
+    "neck": "neck",
+    "ring_l": "ring",
+    "ring_r": "ring",
+    "missile": "ranged",
+}
+
+_ATTR_LABELS: tuple[tuple[str, str], ...] = (
+    ("str_bonus", "STR"),
+    ("dex_bonus", "DEX"),
+    ("con_bonus", "CON"),
+    ("int_bonus", "INT"),
+    ("wil_bonus", "WIL"),
+    ("cha_bonus", "CHA"),
+)
+
+_HANDLED_KEYS: frozenset[str] = frozenset(
+    {
+        "dmg_min",
+        "dmg_max",
+        "to_hit",
+        "range",
+        "armor",
+        "heal_hp",
+        "heal_pp",
+        "cure",
+        "grant_status_hasted",
+        "grant_status_blessed",
+        "aoe_dmg",
+        "reveal_radius",
+        "gold_amount",
+        "value",
+        *(k for k, _ in _ATTR_LABELS),
+    }
+)
+
+
+def _money_label(rules_def: Mapping[str, Any] | None) -> str:
+    if rules_def and rules_def.get("themed"):
+        return stat_name(dict(rules_def), "gold")
+    return "Au"
+
+
+def _fmt_num(val: float) -> str:
+    if float(val).is_integer():
+        return str(int(round(val)))
+    return f"{val:g}"
+
+
+def _fmt_signed(val: float) -> str:
+    if float(val).is_integer():
+        return f"{int(round(val)):+d}"
+    return f"{val:+g}"
+
+
+def _template_for(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None
+) -> Mapping[str, Any] | None:
+    if not rules_def:
+        return None
+    if isinstance(item_or_tpl, Mapping):
+        tid = item_or_tpl.get("id") or item_or_tpl.get("template_id")
+    else:
+        tid = getattr(item_or_tpl, "template_id", None)
+    if not tid:
+        return None
+    for tpl in rules_def.get("item_templates", ()):
+        if isinstance(tpl, Mapping) and tpl.get("id") == tid:
+            return tpl
+    return None
+
+
+def item_slot(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> str | None:
+    """Return the equipment slot ID for an item entity or template, or ``None``."""
+    tpl = _template_for(item_or_tpl, rules_def)
+    if tpl is not None and tpl.get("slot"):
+        return str(tpl["slot"])
+    if isinstance(item_or_tpl, Mapping):
+        slot = item_or_tpl.get("slot")
+        return str(slot) if slot else None
+    state = getattr(item_or_tpl, "state", None)
+    if isinstance(state, Mapping) and state.get("slot"):
+        return str(state["slot"])
+    return None
+
+
+def _extract_stats(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> Mapping[str, Any]:
+    if isinstance(item_or_tpl, Mapping):
+        if "stats" in item_or_tpl and isinstance(item_or_tpl["stats"], Mapping):
+            return item_or_tpl["stats"]
+        return item_or_tpl
+    raw = getattr(item_or_tpl, "stats", None)
+    if isinstance(raw, Mapping) and raw:
+        return raw
+    tpl = _template_for(item_or_tpl, rules_def)
+    if tpl is not None and isinstance(tpl.get("stats"), Mapping):
+        return tpl["stats"]
+    return {}
+
+
+def format_item_stats(
+    item_or_tpl: Any,
+    *,
+    slot: str | None = None,
+    rules_def: Mapping[str, Any] | None = None,
+    include_slot: bool = False,
+    include_value: bool = False,
+) -> str:
+    """Format an item's mechanical stats into a concise, human-readable string."""
+    stats = _extract_stats(item_or_tpl, rules_def)
+    parts: list[str] = []
+    resolved_slot = slot if slot is not None else item_slot(item_or_tpl, rules_def)
+    if include_slot and resolved_slot:
+        parts.append(SLOT_LABELS.get(resolved_slot, resolved_slot.replace("_", "-")))
+
+    dmin = float(stats.get("dmg_min", 0) or 0)
+    dmax = float(stats.get("dmg_max", 0) or 0)
+    if dmin > 0 or dmax > 0:
+        parts.append(f"Dmg {_fmt_num(dmin)}-{_fmt_num(max(dmin, dmax))}")
+
+    to_hit = float(stats.get("to_hit", 0) or 0)
+    if to_hit != 0:
+        parts.append(f"{_fmt_signed(to_hit)} Hit")
+
+    rng = float(stats.get("range", 0) or 0)
+    if rng > 0:
+        parts.append(f"Rng {_fmt_num(rng)}")
+
+    armor = float(stats.get("armor", 0) or 0)
+    if armor != 0:
+        parts.append(f"{_fmt_signed(armor)} Arm")
+
+    for key, label in _ATTR_LABELS:
+        val = float(stats.get(key, 0) or 0)
+        if val != 0:
+            parts.append(f"{_fmt_signed(val)} {label}")
+
+    heal_hp = float(stats.get("heal_hp", 0) or 0)
+    if heal_hp > 0:
+        parts.append(f"+{_fmt_num(heal_hp)} HP")
+
+    heal_pp = float(stats.get("heal_pp", 0) or 0)
+    if heal_pp > 0:
+        parts.append(f"+{_fmt_num(heal_pp)} PP")
+
+    if float(stats.get("cure", 0) or 0) > 0:
+        parts.append("Cures poison/bleed")
+
+    haste = float(stats.get("grant_status_hasted", 0) or 0)
+    if haste > 0:
+        parts.append(f"Haste {_fmt_num(haste)}t")
+
+    bless = float(stats.get("grant_status_blessed", 0) or 0)
+    if bless > 0:
+        parts.append(f"Bless {_fmt_num(bless)}t")
+
+    aoe = float(stats.get("aoe_dmg", 0) or 0)
+    if aoe > 0:
+        parts.append(f"{_fmt_num(aoe)} AoE Fire")
+
+    rev = float(stats.get("reveal_radius", 0) or 0)
+    if rev > 0:
+        parts.append(f"Reveal r{_fmt_num(rev)}")
+
+    money = _money_label(rules_def)
+    gold_amt = float(stats.get("gold_amount", 0) or 0)
+    if gold_amt > 0:
+        parts.append(f"+{_fmt_num(gold_amt)} {money}")
+
+    for key in sorted(stats):
+        if key in _HANDLED_KEYS:
+            continue
+        raw_v = stats[key]
+        if isinstance(raw_v, (int, float)) and not isinstance(raw_v, bool) and raw_v != 0:
+            parts.append(f"{key} {float(raw_v):+g}")
+
+    val = float(stats.get("value", 0) or 0)
+    if val > 0 and (include_value or not parts):
+        parts.append(f"{_fmt_num(val)} {money}")
+
+    return ", ".join(parts)
+
+
+def format_item_label(
+    item_or_tpl: Any,
+    *,
+    rules_def: Mapping[str, Any] | None = None,
+    include_slot: bool = False,
+    include_value: bool = False,
+) -> str:
+    """Return ``'<name> (<stats>)'`` when the item has stats, otherwise ``'<name>'``."""
+    name = (
+        str(item_or_tpl.get("name", ""))
+        if isinstance(item_or_tpl, Mapping)
+        else str(getattr(item_or_tpl, "name", ""))
+    )
+    stats_txt = format_item_stats(
+        item_or_tpl,
+        rules_def=rules_def,
+        include_slot=include_slot,
+        include_value=include_value,
+    )
+    return f"{name} ({stats_txt})" if stats_txt else name
+
+
+def item_stats_by_name(
+    state: GameState, rules_def: Mapping[str, Any] | None = None
+) -> dict[str, str]:
+    """Return ``{lowercase_item_name: stats_text}`` from templates and active items."""
+    out: dict[str, str] = {}
+    if rules_def:
+        for tpl in rules_def.get("item_templates", ()):
+            if not isinstance(tpl, Mapping):
+                continue
+            name = str(tpl.get("name", "")).strip()
+            if not name:
+                continue
+            txt = format_item_stats(tpl, rules_def=rules_def)
+            if txt:
+                out[name.lower()] = txt
+    # Live entities (inventory + current level) override template defaults if modified.
+    player = state.entities.get(state.player_id)
+    live_items: list[Any] = list(state.entities.items_on(state.current_level_id))
+    if player is not None:
+        for iid in player.inventory:
+            ent = state.entities.get(iid)
+            if ent is not None:
+                live_items.append(ent)
+    for ent in live_items:
+        name = str(ent.name).strip()
+        if not name:
+            continue
+        txt = format_item_stats(ent, rules_def=rules_def)
+        if txt:
+            out[name.lower()] = txt
+    return out
+
+
+def annotate_item_mentions(
+    text: str,
+    state: GameState,
+    rules_def: Mapping[str, Any] | None = None,
+) -> str:
+    """Append ``(<stats>)`` to the first bare mention of each known item in ``text``."""
+    if not text:
+        return text
+    stats_map = item_stats_by_name(state, rules_def)
+    if not stats_map:
+        return text
+    # Longest names first so "Iron Shield" beats any shorter substring.
+    names = sorted(stats_map.keys(), key=len, reverse=True)
+    pattern = re.compile(
+        r"(?<!\w)(" + "|".join(re.escape(n) for n in names) + r")(?!\w)",
+        re.IGNORECASE,
+    )
+    annotated: set[str] = set()
+
+    def _repl(match: re.Match[str]) -> str:
+        word = match.group(1)
+        low = word.lower()
+        if low in annotated:
+            return word
+        # Never double-annotate when stats or metadata already follow in parentheses.
+        after = text[match.end() : match.end() + 2]
+        if after.startswith(" (") or after.startswith("("):
+            annotated.add(low)
+            return word
+        annotated.add(low)
+        return f"{word} ({stats_map[low]})"
+
+    return pattern.sub(_repl, text)
+
+
+def _effective_attr(snap: Any, attr_id: str) -> float:
+    base = float(snap.stat(attr_id, 10.0))
+    bkey = f"{attr_id}_bonus"
+    bonus = 0.0
+    for item in (getattr(snap, "equipment", None) or {}).values():
+        if isinstance(item, Mapping):
+            st = item.get("stats", {})
+            if isinstance(st, Mapping):
+                bonus += float(st.get(bkey, 0.0) or 0.0)
+    return base + bonus
+
+
+def format_equip_stat_changes(
+    before_snap: Any,
+    after_snap: Any,
+    rules: Any = None,
+) -> str:
+    """Format before->after hero stat recalculations when equipment changes."""
+    if rules is not None:
+        b_drv = rules.derive(before_snap)
+        a_drv = rules.derive(after_snap)
+    else:
+        from udom.rules.stock.core import derive as stock_derive
+
+        b_drv = stock_derive(before_snap)
+        a_drv = stock_derive(after_snap)
+
+    changes: list[str] = []
+    for attr_id, label in (
+        ("str", "STR"),
+        ("dex", "DEX"),
+        ("con", "CON"),
+        ("int", "INT"),
+        ("wil", "WIL"),
+        ("cha", "CHA"),
+    ):
+        bv = _effective_attr(before_snap, attr_id)
+        av = _effective_attr(after_snap, attr_id)
+        if round(bv, 2) != round(av, 2):
+            changes.append(f"{label}: {_fmt_num(bv)}->{_fmt_num(av)}")
+
+    b_min = int(round(float(b_drv.get("dmg_min", 0))))
+    b_max = int(round(float(b_drv.get("dmg_max", 0))))
+    a_min = int(round(float(a_drv.get("dmg_min", 0))))
+    a_max = int(round(float(a_drv.get("dmg_max", 0))))
+    if (b_min, b_max) != (a_min, a_max):
+        changes.append(f"Dmg: {b_min}-{b_max}->{a_min}-{a_max}")
+
+    for key, label in (
+        ("to_hit", "Hit"),
+        ("defense", "Def"),
+        ("armor", "Arm"),
+        ("spell_power", "Spl"),
+        ("speed", "Spd"),
+    ):
+        bv = round(float(b_drv.get(key, 0)), 2)
+        av = round(float(a_drv.get(key, 0)), 2)
+        if bv != av:
+            changes.append(f"{label}: {_fmt_num(bv)}->{_fmt_num(av)}")
+
+    if changes:
+        return ", ".join(changes)
+
+    a_hit = _fmt_num(round(float(a_drv.get("to_hit", 0)), 2))
+    a_def = _fmt_num(round(float(a_drv.get("defense", 0)), 2))
+    a_arm = _fmt_num(round(float(a_drv.get("armor", 0)), 2))
+    return (
+        f"Stats unchanged (Dmg: {a_min}-{a_max}, Hit: {a_hit}, "
+        f"Def: {a_def}, Arm: {a_arm})"
+    )

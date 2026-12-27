@@ -1,20 +1,65 @@
-"""Tests for Genesis wizard UI flows and D-20 content ceiling filter."""
+"""Tests for Genesis wizard UI flows, procedural themes, AI brainstorm, and D-20 filter."""
 
 from __future__ import annotations
 
+from udom.ai.budget import BudgetManager
+from udom.ai.provider import AIRequest, AIResponse
+from udom.engine.rng import Rng
 from udom.ui.screen import BufferScreen
-from udom.ui.views.genesis import SEED_THEMES, check_content_ceiling, run_genesis_wizard
+from udom.ui.views.genesis import (
+    SURPRISE_THEME,
+    check_content_ceiling,
+    roll_seed_themes,
+    run_genesis_wizard,
+)
 from udom.ui.views.story import show_story
 
 
+class _FakeThemeProvider:
+    def __init__(self, themes: list[dict[str, str]]) -> None:
+        self.themes = themes
+        self.requests: list[AIRequest] = []
+
+    async def generate(self, req: AIRequest) -> AIResponse:
+        self.requests.append(req)
+        return AIResponse(
+            data={"themes": self.themes},
+            raw="{}",
+            model="fake",
+            latency_s=0.01,
+            usage={"total_tokens": 120},
+        )
+
+
 def test_wizard_seed_theme_and_tone() -> None:
+    expected = roll_seed_themes(Rng(42), 8)
     scr = BufferScreen(80, 25, keys=["b", "2", "1"])
     cfg = run_genesis_wizard(scr, default_seed=42)
-    assert cfg.theme == SEED_THEMES[1][0]
+    assert cfg.theme == expected[1][0]
     assert cfg.tone == "heroic"
     assert cfg.run_length == "short"
     assert not cfg.surprise
     assert cfg.seed == 42
+
+
+def test_different_seeds_and_reroll_produce_fresh_themes() -> None:
+    roll_a = roll_seed_themes(Rng(1), 8)
+    roll_b = roll_seed_themes(Rng(999), 8)
+    names_a = {n for n, _ in roll_a}
+    names_b = {n for n, _ in roll_b}
+    assert len(names_a) == 8 and len(names_b) == 8
+    assert names_a != names_b
+
+    # Press 'n' to reroll 8 disjoint themes, then pick 'c'.
+    rng = Rng(12)
+    initial = roll_seed_themes(rng, 8)
+    seen = {n.lower() for n, _ in initial}
+    rerolled = roll_seed_themes(rng, 8, exclude=seen)
+    assert not ({n for n, _ in initial} & {n for n, _ in rerolled})
+
+    scr = BufferScreen(80, 25, keys=["n", "c", "1", "1"])
+    cfg = run_genesis_wizard(scr, default_seed=12)
+    assert cfg.theme == rerolled[2][0]
 
 
 def test_wizard_free_text_and_surprise() -> None:
@@ -25,12 +70,50 @@ def test_wizard_free_text_and_surprise() -> None:
     assert cfg.tone == "grim"
     assert cfg.run_length == "standard"
 
+    # Offline surprise rolls a fresh procedural theme outside the initial 8.
+    initial = {n for n, _ in roll_seed_themes(Rng(99), 8)}
     scr2 = BufferScreen(80, 25, keys=["r", "1", "3"])
     cfg2 = run_genesis_wizard(scr2, default_seed=99)
     assert cfg2.surprise is True
     assert cfg2.tone == "whimsical"
     assert cfg2.run_length == "long"
-    assert cfg2.theme in {t[0] for t in SEED_THEMES}
+    assert cfg2.theme not in initial
+
+    # Live-AI surprise passes the unscripted surprise sentinel straight to Genesis.
+    provider = _FakeThemeProvider([])
+    scr3 = BufferScreen(80, 25, keys=["r", "2", "1"])
+    cfg3 = run_genesis_wizard(scr3, default_seed=99, provider=provider)
+    assert cfg3.surprise is True
+    assert cfg3.theme == SURPRISE_THEME
+
+
+def test_ai_brainstorm_generates_filters_and_falls_back_offline() -> None:
+    ai_themes = [
+        {"name": "Chrome Bayou", "desc": "Cyber-gators prowl glowing cypress canals."},
+        {"name": "Explicit Sex Realm", "desc": "Filtered nsfw theme."},
+        {"name": "Paper Citadel", "desc": "Origami empires wage silent ink wars."},
+        {"name": "Tidal Choir", "desc": "Singing whales hold back the boiling sea."},
+        {"name": "Debt Moon", "desc": "Creditors mine oxygen from sleeping craters."},
+    ]
+    provider = _FakeThemeProvider(ai_themes)
+    budget = BudgetManager(caps={"flavor": 10}, offline=False)
+    scr = BufferScreen(80, 25, keys=["i", "b", "1", "1"])
+    cfg = run_genesis_wizard(scr, default_seed=5, provider=provider, budget=budget)
+
+    assert len(provider.requests) == 1
+    req = provider.requests[0]
+    assert req.role == "flavor"
+    assert req.kind == "theme_ideas"
+    assert req.schema_id == "theme_ideas"
+    assert budget.used["flavor"] == 1
+    # Flagged entry was removed, so 'b' selects "Paper Citadel".
+    assert cfg.theme == "Paper Citadel"
+
+    # Offline 'i' falls back cleanly to rolling fresh procedural themes.
+    initial = {n for n, _ in roll_seed_themes(Rng(5), 8)}
+    scr_off = BufferScreen(80, 25, keys=["i", "a", "1", "1"])
+    cfg_off = run_genesis_wizard(scr_off, default_seed=5)
+    assert cfg_off.theme not in initial
 
 
 def test_content_ceiling_filter() -> None:
@@ -40,7 +123,8 @@ def test_content_ceiling_filter() -> None:
 
 
 def test_every_listed_theme_can_be_picked() -> None:
-    for i, (name, *_) in enumerate(SEED_THEMES):
+    expected = roll_seed_themes(Rng(1), 8)
+    for i, (name, *_) in enumerate(expected):
         scr = BufferScreen(80, 25, keys=[chr(ord("a") + i), "1", "1"])
         assert run_genesis_wizard(scr, default_seed=1).theme == name
 

@@ -13,10 +13,148 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 MAX_SKILL_RANK = 10
+MAX_EFFECT_RANK = 12
 STAT_POINTS_PER_LEVEL = 1
 SKILL_POINTS_PER_LEVEL = 2
 
 _NON_TRAINABLE_STATS: frozenset[str] = frozenset({"level", "xp", "gold"})
+
+SKILL_EFFECTS: dict[str, dict[str, str]] = {
+    "combat": {"label": "Close Combat", "tag": "Dmg"},
+    "evasion": {"label": "Evasion & Ambush", "tag": "Def"},
+    "resilience": {"label": "Vitality & Armor", "tag": "Arm"},
+    "arcana": {"label": "Ability Mastery", "tag": "Spl"},
+    "sight": {"label": "Sight & Precision", "tag": "Hit"},
+    "fortune": {"label": "Trade & Fortune", "tag": "Gld"},
+    "recovery": {"label": "Recovery & Healing", "tag": "Hel"},
+    "finesse": {"label": "Speed & Ranged", "tag": "Spd"},
+}
+
+_CORE_SKILL_EFFECTS: dict[str, str] = {
+    "athletics": "combat",
+    "stealth": "evasion",
+    "endurance": "resilience",
+    "lore": "arcana",
+    "perception": "sight",
+    "persuasion": "fortune",
+    "survival": "recovery",
+    "lockpicking": "finesse",
+}
+
+_STAT_DEFAULT_EFFECT: dict[str, str] = {
+    "str": "combat",
+    "dex": "evasion",
+    "con": "resilience",
+    "int": "arcana",
+    "wil": "sight",
+    "cha": "fortune",
+}
+
+_EFFECT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "recovery",
+        ("heal", "mend", "patch", "tonic", "potion", "sooth", "salve", "rest", "surviv", "forag"),
+    ),
+    (
+        "sight",
+        ("sight", "perc", "spot", "track", "scout", "eye", "watch", "aim", "ambush", "detect"),
+    ),
+    (
+        "evasion",
+        ("stealth", "sneak", "acrobat", "dodge", "slip", "evad", "shadow", "hide", "veil", "fleet"),
+    ),
+    (
+        "finesse",
+        ("lock", "pick", "valve", "trap", "disarm", "sleight", "range", "bow", "quick", "speed"),
+    ),
+    (
+        "fortune",
+        ("persua", "bargain", "trade", "diplom", "tact", "silver", "charm", "gold", "loot", "luck"),
+    ),
+    (
+        "resilience",
+        (
+            "endur",
+            "armor",
+            "tough",
+            "temper",
+            "ward",
+            "resist",
+            "vital",
+            "grit",
+            "toxin",
+            "hazard",
+        ),
+    ),
+    (
+        "arcana",
+        (
+            "lore",
+            "arcan",
+            "spell",
+            "magic",
+            "rune",
+            "chant",
+            "ritual",
+            "coax",
+            "craft",
+            "clock",
+            "mech",
+            "device",
+            "glyph",
+        ),
+    ),
+    (
+        "combat",
+        ("athlet", "fight", "blade", "sword", "strike", "brawl", "heav", "force", "smash", "melee"),
+    ),
+)
+
+
+def resolve_skill_effect(skill_def: Mapping[str, Any]) -> str:
+    """Resolve a skill's mechanical hero effect domain."""
+    explicit = str(skill_def.get("effect") or "").strip().lower()
+    if explicit in SKILL_EFFECTS:
+        return explicit
+    raw_id = str(skill_def.get("id") or skill_def.get("name") or "").strip()
+    sid = normalize_skill_id(raw_id) if raw_id else ""
+    if sid in _CORE_SKILL_EFFECTS:
+        return _CORE_SKILL_EFFECTS[sid]
+    blob = " ".join(
+        str(skill_def.get(k) or "") for k in ("id", "name", "desc")
+    ).lower()
+    for effect, words in _EFFECT_KEYWORDS:
+        if any(w in blob for w in words):
+            return effect
+    gov = str(skill_def.get("governing_stat") or "wil").strip().lower()
+    return _STAT_DEFAULT_EFFECT.get(gov, "sight")
+
+
+def skill_effect_ranks(actor_state: Mapping[str, Any] | None) -> dict[str, int]:
+    """Aggregate an actor's trained skill ranks by mechanical effect domain."""
+    totals = {k: 0 for k in SKILL_EFFECTS}
+    if not isinstance(actor_state, Mapping):
+        return totals
+    ranks_raw = actor_state.get("skills")
+    if not isinstance(ranks_raw, Mapping):
+        return totals
+    sdefs_raw = actor_state.get("skill_defs")
+    sdefs = sdefs_raw if isinstance(sdefs_raw, Mapping) else {}
+    for raw_sid, raw_rank in ranks_raw.items():
+        try:
+            rank = max(0, int(raw_rank or 0))
+        except (TypeError, ValueError):
+            continue
+        if rank <= 0:
+            continue
+        sid = normalize_skill_id(str(raw_sid))
+        meta = sdefs.get(sid) or sdefs.get(raw_sid)
+        if isinstance(meta, Mapping):
+            eff = resolve_skill_effect({**meta, "id": sid})
+        else:
+            eff = resolve_skill_effect({"id": sid})
+        totals[eff] = min(MAX_EFFECT_RANK, totals[eff] + rank)
+    return totals
 
 _DEFAULT_SKILL_DESCS: dict[str, str] = {
     "athletics": "Climbing, forcing doors, leaping hazards, and feats of raw strength.",
@@ -65,11 +203,15 @@ def _normalize_skill_def(
     if valid_stat_ids and gov not in valid_stat_ids:
         gov = default_stat_id
     desc = str(raw.get("desc") or "").strip()[:120] or _DEFAULT_SKILL_DESCS.get(sid, "")
+    eff_in = {"id": sid, "name": name, "governing_stat": gov, "desc": desc}
+    if raw.get("effect"):
+        eff_in["effect"] = raw.get("effect")
     return {
         "id": sid,
         "name": name,
         "governing_stat": gov,
         "desc": desc,
+        "effect": resolve_skill_effect(eff_in),
     }
 
 
@@ -338,6 +480,60 @@ def describe_stat_benefit(
     return summary, bullets
 
 
+def _format_effect_impact(effect: str, cur_eff: int, nxt_eff: int) -> str:
+    """Format concrete current -> next-rank hero bonuses for ``effect``."""
+    if effect == "combat":
+        return (
+            f"Melee dmg +{cur_eff // 2}/+{cur_eff} -> +{nxt_eff // 2}/+{nxt_eff}, "
+            f"To-Hit +{cur_eff * 0.4:.1f} -> +{nxt_eff * 0.4:.1f}"
+        )
+    if effect == "evasion":
+        cur_crit = max(16, 20 - cur_eff // 3)
+        nxt_crit = max(16, 20 - nxt_eff // 3)
+        crit_txt = (
+            f"Crit {cur_crit}+ -> {nxt_crit}+"
+            if nxt_crit < cur_crit
+            else f"Crit {cur_crit}+ (19+ at R3, 18+ at R6)"
+        )
+        return f"Defense +{cur_eff * 0.8:.1f} -> +{nxt_eff * 0.8:.1f}; {crit_txt}"
+    if effect == "resilience":
+        return (
+            f"Armor +{cur_eff * 0.5:.1f} -> +{nxt_eff * 0.5:.1f}, "
+            f"Hazard/DoT -{cur_eff // 3} -> -{nxt_eff // 3}, "
+            f"Lvl HP +{cur_eff // 2} -> +{nxt_eff // 2}"
+        )
+    if effect == "arcana":
+        cur_pp = cur_eff // 4
+        nxt_pp = nxt_eff // 4
+        pp_txt = (
+            f"PP cost -{cur_pp} -> -{nxt_pp}"
+            if nxt_pp > cur_pp
+            else f"PP cost -{cur_pp} (-1 at R4, -2 at R8)"
+        )
+        return f"Spell Power +{cur_eff * 1.2:.1f} -> +{nxt_eff * 1.2:.1f}; {pp_txt}"
+    if effect == "sight":
+        return (
+            f"To-Hit +{cur_eff * 0.8:.1f} -> +{nxt_eff * 0.8:.1f}; "
+            f"Vision +{cur_eff // 3} -> +{nxt_eff // 3} tiles (+1 at R3/6/9)"
+        )
+    if effect == "fortune":
+        return (
+            f"Shop -{cur_eff * 4}% -> -{nxt_eff * 4}%, "
+            f"Kill Gold +{cur_eff * 10}% -> +{nxt_eff * 10}%"
+        )
+    if effect == "recovery":
+        cur_h, nxt_h = max(5, 10 - cur_eff // 2), max(5, 10 - nxt_eff // 2)
+        return (
+            f"Heal/Potion +{cur_eff * 10}% -> +{nxt_eff * 10}%; "
+            f"HP regen every {cur_h}t -> {nxt_h}t"
+        )
+    return (
+        f"Speed +{cur_eff * 3} -> +{nxt_eff * 3}, "
+        f"Ranged dmg +{cur_eff // 2} -> +{nxt_eff // 2}, "
+        f"Gold +{cur_eff * 8}% -> +{nxt_eff * 8}%"
+    )
+
+
 def describe_skill_benefit(
     skill_row: Mapping[str, Any],
     player: Entity,
@@ -352,6 +548,10 @@ def describe_skill_benefit(
     next_rank = min(MAX_SKILL_RANK, rank + 1)
     cur_bonus = gov_mod + rank
     next_bonus = gov_mod + next_rank
+    effect = resolve_skill_effect(skill_row)
+    eff_totals = skill_effect_ranks(player.state)
+    cur_eff = eff_totals.get(effect, 0)
+    nxt_eff = min(MAX_EFFECT_RANK, cur_eff + (1 if rank < MAX_SKILL_RANK else 0))
     src_label = {
         "world": "World Skill (unique to this world)",
         "character": "Character Skill (from your hero's origins)",
@@ -362,9 +562,12 @@ def describe_skill_benefit(
     if not meaning:
         meaning = (
             f"Training in {skill_row.get('name', sid)}, governed by {gov.upper()}. "
-            "Adds directly to related d20 checks and free-text GM actions (&)."
+            "Grants passive hero bonuses and improves related d20 checks."
         )
+    impact = _format_effect_impact(effect, cur_eff, nxt_eff)
+    eff_label = SKILL_EFFECTS[effect]["label"]
     bullets = [
+        f"Hero Impact ({eff_label}, total R{cur_eff}): {impact}",
         f"Origin: {src_label}",
         f"Governing attribute: {gov.upper()} ({int(round(gov_val))} -> mod {gov_mod:+d})",
     ]

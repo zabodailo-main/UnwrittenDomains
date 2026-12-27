@@ -113,6 +113,7 @@ def test_message_log_history_and_engine_bindings() -> None:
 def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     cfg_path = tmp_path / "settings.json"
     settings = load_settings(cfg_path)
+    assert settings["art_style"] == "ascii"
     budget = BudgetManager(caps={"gm": 10, "map": 5}, offline=False)
     budget.record("gm", {"total_tokens": 350})
 
@@ -121,10 +122,13 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     render_settings(scr, settings, budget)
     assert any("AI Budget Dashboard" in c for c in scr.cells)
     assert any("350 tokens" in c for c in scr.cells)
+    assert any("Pixel Art" in c and "OFF" in c for c in scr.cells)
 
-    # Toggle theme (default -> high_contrast), glyphs (ascii -> unicode), +5s timeout, save, exit.
+    # Toggle theme (default -> high_contrast), glyphs (ascii -> unicode),
+    # pin chat (False -> True), auto art (True -> False), pixel art (ascii -> blocks),
+    # +5s timeout, save, exit.
     run_settings_view(
-        _FakeScreen(["t", "g", "+", "s", "ESC"]),
+        _FakeScreen(["t", "g", "p", "a", "r", "+", "s", "ESC"]),
         settings,
         budget=budget,
         path=cfg_path,
@@ -132,7 +136,16 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     reloaded = load_settings(cfg_path)
     assert reloaded["theme"] == "high_contrast"
     assert reloaded["glyph_mode"] == "unicode"
+    assert reloaded["gm_chat_pinned"] is True
+    assert reloaded["auto_illustrate_mentions"] is False
+    assert reloaded["art_style"] == "blocks"
     assert reloaded["mists_timeout_s"] == 25.0
+
+    scr_pinned = _FakeScreen()
+    render_settings(scr_pinned, reloaded, budget)
+    assert any("Keep GM Chat" in c and "ON" in c for c in scr_pinned.cells)
+    assert any("Auto Pictures" in c and "OFF" in c for c in scr_pinned.cells)
+    assert any("Pixel Art" in c and "ON" in c for c in scr_pinned.cells)
 
     # Ensure save_settings writes valid JSON.
     saved_path = save_settings(reloaded, path=cfg_path)
@@ -215,7 +228,9 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     monkeypatch.setattr(cli_mod, "CliBackend", _FakeCliBackend)
     monkeypatch.setattr(cli_mod, "CursesScreen", lambda _stdscr: BufferScreen(100, 30, keys=[" "]))
     monkeypatch.setattr(
-        cli_mod, "run_genesis_wizard", lambda _s, default_seed=1: GenesisConfig(theme="Drowned")
+        cli_mod,
+        "run_genesis_wizard",
+        lambda _s, default_seed=1, **_kw: GenesisConfig(theme="Drowned"),
     )
     monkeypatch.setattr(cli_mod, "run_genesis", _fake_run_genesis)
     monkeypatch.setattr(cli_mod, "generate_backstory", _fake_backstory)

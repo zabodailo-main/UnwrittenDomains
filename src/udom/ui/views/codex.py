@@ -7,6 +7,8 @@ import textwrap
 from udom.gods.codex import Codex
 from udom.gods.piety import deed_label
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame
+from udom.ui.views.status import format_hint_bar
 
 TABS: tuple[str, ...] = ("Laws", "Gods", "Races", "Classes")
 
@@ -72,23 +74,33 @@ def _tab_lines(codex: Codex, tab_idx: int, width: int = 78) -> list[str]:
     return lines
 
 
-def render_codex(screen: Screen, codex: Codex, tab_idx: int = 0, offset: int = 0) -> None:
-    """Render one tab of the Codex."""
-    screen.clear()
+def render_codex(
+    screen: Screen,
+    codex: Codex,
+    tab_idx: int = 0,
+    offset: int = 0,
+    *,
+    tick: int = 0,
+) -> None:
+    """Render one tab of the Codex inside an animated fairy frame."""
+    footer = format_hint_bar(("[1-4] tab", "[j/k/UP/DN] scroll", "[ESC/q/K] close"), screen.width)
+    box = render_fairy_frame(
+        screen,
+        "Codex",
+        tick=tick,
+        motif="tome",
+        accent="yellow",
+        show_crest=(screen.height >= 30),
+        footer=footer,
+    )
     header = "  ".join(
         f"[{i + 1} {name}]" if i != tab_idx else f"*{i + 1} {name}*"
         for i, name in enumerate(TABS)
     )
-    screen.put(0, 0, f"=== Codex ===  {header}"[: screen.width], "yellow", bold=True)
-    lines = _tab_lines(codex, tab_idx, max(20, screen.width - 2))
-    max_rows = max(1, screen.height - 3)
+    screen.put(box.left, box.top, header[: box.width], "yellow", bold=True)
+    lines = _tab_lines(codex, tab_idx, max(20, box.width))
+    max_rows = max(1, box.height - 2)
     for row_i, text in enumerate(lines[offset : offset + max_rows]):
         color = "cyan" if text.startswith(("*", "_")) else "white"
-        screen.put(1, 2 + row_i, text[: max(1, screen.width - 2)], color)
-    screen.put(
-        0,
-        screen.height - 1,
-        "[1-4] tab  [j/k] scroll  [ESC/K] close"[: screen.width],
-        "cyan",
-    )
+        screen.put(box.left, box.top + 2 + row_i, text[: box.width], color)
     screen.refresh()

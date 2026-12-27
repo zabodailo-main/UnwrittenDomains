@@ -15,4 +15,4 @@ Return JSON matching the `world_concept` schema with:
 - `cosmology`: 2 concise sentences (<= 45 words) explaining what is extraordinary here (technology, magic, mutation, faith, or something else that fits the theme), what people look up to, and what death means
 - `seed_conflicts`: exactly 3 short concrete tensions (<= 14 words each)
 - `aesthetic`: color palette names (from curses colors: red, green, yellow, blue, magenta, cyan, white, grey) and a concise visual motif.
-- `world_skills`: 3-4 thematic skills unique to this world (`id` snake_case, `name`, `governing_stat` such as `str`/`dex`/`con`/`int`/`wil`/`cha`, concise `desc`).
+- `world_skills`: exactly 2 distinct, practical adventuring skills unique to this world (no domestic chores like tea-making, kettle-patching, or grate-heaving, and no duplicates of core skills). Each has `id` snake_case, `name`, `governing_stat` (`str`/`dex`/`con`/`int`/`wil`/`cha`), `effect` (one of `combat`, `evasion`, `resilience`, `arcana`, `sight`, `fortune`, `recovery`, `finesse`), and concise `desc`.

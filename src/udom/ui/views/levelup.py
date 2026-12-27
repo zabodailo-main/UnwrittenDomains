@@ -5,18 +5,22 @@ from __future__ import annotations
 import textwrap
 from typing import TYPE_CHECKING, Any
 
+from udom.config import DEFAULT_FOV_RADIUS
 from udom.engine.skills import (
     MAX_SKILL_RANK,
+    SKILL_EFFECTS,
     describe_skill_benefit,
     describe_stat_benefit,
     pending_points,
     player_skill_rows,
+    resolve_skill_effect,
     spend_skill_point,
     spend_stat_point,
     trainable_stats,
 )
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.screen import Screen
+from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -129,8 +133,11 @@ def render_levelup_stat_step(
             height=dh,
         )
 
-    hint = "[UP/DN] inspect  [ENTER/a-z] raise attribute  [ESC] decide later"
-    screen.put(0, screen.height - 1, hint[: screen.width], "cyan")
+    hint = format_hint_bar(
+        ("[UP/DN] inspect", "[ENTER/a-z] raise attribute", "[ESC] decide later"),
+        screen.width,
+    )
+    screen.put(0, screen.height - 1, hint, "cyan")
     screen.refresh()
     return stats
 
@@ -150,13 +157,13 @@ def render_levelup_skill_step(
     screen.clear()
     lvl = int(player.stats.get("level", 1))
     screen.put(2, 0, f"=== Level {lvl} — Train a Skill ===", "yellow", bold=True)
-    screen.put(
-        2,
-        1,
+    subtitle = (
         f"Points remaining: {stat_pts} stat, {skill_pts} skill  "
-        "(Each rank adds +1 to d20 skill checks & GM actions)",
-        "cyan",
+        "(Skills boost combat, defense, vision, healing, speed & checks)"
+        if screen.width >= 96
+        else f"Points remaining: {stat_pts} stat, {skill_pts} skill  (Passive bonuses + d20 checks)"
     )
+    screen.put(2, 1, subtitle[: screen.width - 4], "cyan")
 
     mode, list_w, dx, dy, dw, dh = _compute_panel_layout(screen.width, screen.height)
     max_list_rows = max(1, min(26, (screen.height - 5) if mode == "side" else (dy - 4)))
@@ -173,10 +180,11 @@ def render_levelup_skill_step(
         cur_b = gov_mod + rank
         nxt_b = gov_mod + min(MAX_SKILL_RANK, rank + 1)
         marker = ">" if idx == sel else " "
-        src_tag = {"world": "W", "character": "C"}.get(str(sk.get("source", "ruleset")), "R")
+        eff_key = resolve_skill_effect(sk)
+        eff_tag = SKILL_EFFECTS[eff_key]["tag"]
         line = (
             f"{marker} {ch}) {sk['name']:<17} [{rank}/{MAX_SKILL_RANK}] "
-            f"({gov.upper()} {cur_b:+d}->{nxt_b:+d}) [{src_tag}]"
+            f"[{eff_tag}] ({gov.upper()} {cur_b:+d}->{nxt_b:+d})"
         )
         if idx == sel:
             color, bold = "yellow", True
@@ -192,10 +200,11 @@ def render_levelup_skill_step(
 
     if visible:
         chosen = visible[sel]
+        eff_label = SKILL_EFFECTS[resolve_skill_effect(chosen)]["label"]
         meaning, bullets = describe_skill_benefit(chosen, player, rules_def)
         _draw_detail_panel(
             screen,
-            f"{chosen['name']} — Meaning & Benefits",
+            f"{chosen['name']} [{eff_label}] — Meaning & Benefits",
             meaning,
             bullets,
             x=dx,
@@ -204,8 +213,15 @@ def render_levelup_skill_step(
             height=dh,
         )
 
-    hint = "[UP/DN] inspect  [ENTER/a-z] train skill  [ESC] decide later  (W=World C=Char R=Rules)"
-    screen.put(0, screen.height - 1, hint[: screen.width], "cyan")
+    hint = format_hint_bar(
+        (
+            "[UP/DN] inspect",
+            "[ENTER/a-z] train skill",
+            "[ESC] decide later",
+        ),
+        screen.width,
+    )
+    screen.put(0, screen.height - 1, hint, "cyan")
     screen.refresh()
     return visible
 
@@ -268,10 +284,10 @@ def run_levelup_picker(
         key = screen.get_key()
         if key == "ESC":
             return
-        if key in ("DOWN", "j", ">", "PGDN"):
+        if key in ("DOWN", "j", ">", "PGDN", "SCROLL_DOWN"):
             step = page_size if key == "PGDN" else 1
             sel_global = min(len(rows) - 1, sel_global + step)
-        elif key in ("UP", "k", "<", "PGUP"):
+        elif key in ("UP", "k", "<", "PGUP", "SCROLL_UP"):
             step = page_size if key == "PGUP" else 1
             sel_global = max(0, sel_global - step)
         elif key in ("ENTER", " "):
@@ -318,11 +334,15 @@ def render_character_sheet(
     screen.put(2, 2, " ".join(stat_chunks)[: screen.width - 4], "white", bold=True)
 
     # Derived combat numbers on row 3.
+    vis_r = min(14, DEFAULT_FOV_RADIUS + int(derived.get("fov_bonus", 0)))
+    crit_thr = int(derived.get("crit_threshold", 20))
+    crit_txt = f"  Crit:{crit_thr}-20" if crit_thr < 20 else ""
     drv_line = (
         f"Hit:{derived.get('to_hit', 0)}  Def:{derived.get('defense', 0)}  "
         f"Arm:{derived.get('armor', 0)}  "
-        f"Dmg:{derived.get('dmg_min', 0)}-{derived.get('dmg_max', 0)}"
-        f"  Spd:{derived.get('speed', 100)}"
+        f"Dmg:{derived.get('dmg_min', 0)}-{derived.get('dmg_max', 0)}  "
+        f"Spd:{derived.get('speed', 100)}  "
+        f"Spl:{derived.get('spell_power', 0)}  Vis:{vis_r}{crit_txt}"
     )
     screen.put(2, 3, drv_line[: screen.width - 4], "cyan")
 
@@ -335,7 +355,7 @@ def render_character_sheet(
     screen.put(
         2,
         6,
-        f"--- Skills ({len(rows)}) — rank adds +1 per rank to d20 checks & GM actions ---"[
+        f"--- Skills ({len(rows)}) — active passive bonuses & d20 checks ---"[
             : screen.width - 4
         ],
         "yellow",
@@ -348,15 +368,27 @@ def render_character_sheet(
         gov = str(sk["governing_stat"]).lower()
         gov_mod = int((float(player.stats.get(gov, 10.0)) - 10.0) * 0.5)
         bonus = gov_mod + rank
+        eff_tag = SKILL_EFFECTS[resolve_skill_effect(sk)]["tag"]
         desc = f" — {sk['desc']}" if sk.get("desc") else ""
-        line = f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] ({gov.upper()} {bonus:+d}){desc}"
+        line = (
+            f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{eff_tag}] "
+            f"({gov.upper()} {bonus:+d}){desc}"
+        )
         screen.put(2, 7 + idx, line[: screen.width - 4], "white" if rank > 0 else "grey")
 
     if stat_pts > 0 or skill_pts > 0:
-        footer = f"[+] spend {stat_pts} stat / {skill_pts} skill pts  [j/k] scroll  [ESC/@] close"
-        screen.put(0, screen.height - 1, footer[: screen.width], "yellow", bold=True)
+        footer = format_hint_bar(
+            (
+                f"[+] spend {stat_pts} stat / {skill_pts} skill pts",
+                "[j/k/UP/DN] scroll",
+                "[ESC/q/@] close",
+            ),
+            screen.width,
+        )
+        screen.put(0, screen.height - 1, footer, "yellow", bold=True)
     else:
-        screen.put(0, screen.height - 1, "[j/k] scroll  [ESC/@] close", "cyan")
+        footer = format_hint_bar(("[j/k/UP/DN] scroll", "[ESC/q/@] close"), screen.width)
+        screen.put(0, screen.height - 1, footer, "cyan")
     screen.refresh()
 
 
@@ -377,9 +409,9 @@ def run_character_sheet(
             if sp > 0 or kp > 0:
                 run_levelup_picker(screen, state, rules.define())
                 offset = 0
-        elif key in ("j", "DOWN"):
+        elif key in ("j", "DOWN", "SCROLL_DOWN"):
             rows = player_skill_rows(state.player(), rules.define(), state.world_concept)
             if offset + 1 < len(rows):
                 offset += 1
-        elif key in ("k", "UP") and offset > 0:
+        elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
             offset -= 1

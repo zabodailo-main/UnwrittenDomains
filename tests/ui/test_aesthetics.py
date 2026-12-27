@@ -1,0 +1,462 @@
+"""Automated UI aesthetics, layout alignment, color separation, and footer invariants."""
+
+from __future__ import annotations
+
+from udom.ai.budget import BudgetManager
+from udom.config import ROLE_DEFAULTS, load_settings
+from udom.engine.game import GameEngine, new_game, render_help
+from udom.gods.codex import Codex
+from udom.legacy.legends import LegendEntry
+from udom.rules.client import InProcessRules
+from udom.ui.screen import BufferScreen
+from udom.ui.views.chronicle import render_chronicle
+from udom.ui.views.codex import render_codex
+from udom.ui.views.gm_chat import compute_chat_layout, render_gm_chat, run_model_picker
+from udom.ui.views.inventory import render_inventory
+from udom.ui.views.legends import render_legends
+from udom.ui.views.levelup import (
+    render_character_sheet,
+    render_levelup_skill_step,
+    render_levelup_stat_step,
+)
+from udom.ui.views.log import render_message_history
+from udom.ui.views.radial import render_radial_menu
+from udom.ui.views.settings import render_settings
+
+SIZES: tuple[tuple[int, int], ...] = (
+    (80, 25),
+    (106, 30),
+    (130, 35),
+    (149, 39),
+    (180, 45),
+)
+SIDE_SIZES: tuple[tuple[int, int], ...] = (
+    (106, 30),
+    (130, 35),
+    (149, 39),
+    (180, 45),
+)
+EXIT_KEYWORDS: tuple[str, ...] = ("close", "esc", "cancel", "map", "return", "back")
+
+
+def _assert_balanced_delimiters(line: str, context: str) -> None:
+    """Fail if ``[]`` or ``()`` are unbalanced (catches mid-label/mid-title clipping)."""
+    for open_ch, close_ch in (("[", "]"), ("(", ")")):
+        depth = 0
+        for ch in line:
+            if ch == open_ch:
+                depth += 1
+            elif ch == close_ch:
+                depth -= 1
+                assert depth >= 0, f"Unmatched {close_ch!r} in {context}: {line!r}"
+        assert depth == 0, f"Unclosed {open_ch!r} in {context}: {line!r}"
+
+
+def _sample_world() -> tuple[InProcessRules, object, BudgetManager]:
+    rules = InProcessRules()
+    state = new_game(
+        rules,
+        seed=123,
+        offline_mode=False,
+        world_concept={"name": "The Frostbell Ossuary", "tone": "grim"},
+    )
+    state.gm_conversation_id = "bd5caf99"
+    state.gm_last_usage = {"input_tokens": 90_000, "output_tokens": 120}
+    state.add_message("You see here: Oak Staff.")
+    state.add_message("You pick up the Oak Staff.")
+    state.add_message("You equip the Oak Staff (main_hand).")
+    state.chronicle.append(
+        {"turn": 1, "type": "discover", "summary": "Entered The Frostbell Ossuary."}
+    )
+    state.gm_chat_history = [
+        {"turn": i, "role": "gm", "kind": "chat", "text": f"Past reply {i:02d}."}
+        for i in range(1, 51)
+    ]
+    caps = {r: int(cfg["cap"]) for r, cfg in ROLE_DEFAULTS.items()}
+    budget = BudgetManager(caps=caps, offline=False)
+    for r in caps:
+        budget.record(r, {"total_tokens": 1234})
+    player = state.player()
+    player.state["pending_stat_pts"] = 1
+    player.state["pending_skill_pts"] = 2
+    return rules, state, budget
+
+
+def test_all_screen_footers_and_headers_have_balanced_delimiters_and_exit_hints() -> None:
+    rules, state, budget = _sample_world()
+    rdef = rules.define()
+    codex = Codex.from_game(rdef, rules.laws_metadata(), state.pantheon, state.codex_history)
+    settings = load_settings()
+    legends = [
+        LegendEntry(
+            run_id="run_1",
+            seed=123,
+            player_name="Torin",
+            player_race="dwarf",
+            player_class="fighter",
+            world_name="The Frostbell Ossuary",
+            turn=42,
+            cause_of_death="Slain by Barrow Wight",
+            highlights=["Rang the Glacier Bell"],
+        )
+    ]
+
+    for w, h in SIZES:
+        ctx = f"{w}x{h}"
+
+        # Main screen (unpinned).
+        scr = BufferScreen(w, h)
+        GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
+        _assert_balanced_delimiters(scr.row_text(h - 1), f"main {ctx}")
+
+        # Pinned GM chat: focused/unfocused, scrolled/unscrolled.
+        for focused in (True, False):
+            for scroll in (0, 5):
+                s_chat = BufferScreen(w, h)
+                render_gm_chat(
+                    s_chat,
+                    state,
+                    rules,
+                    budget=budget,
+                    model="gemini-4-hydrogen-medium",
+                    focused=focused,
+                    pinned=True,
+                    scroll_offset=scroll,
+                    show_reasoning=True,
+                )
+                _, _, (_, cy, _, ch) = compute_chat_layout(w, h)
+                _assert_balanced_delimiters(
+                    s_chat.row_text(cy), f"gm_chat hdr f={focused} s={scroll} {ctx}"
+                )
+                footer = s_chat.row_text(cy + ch - 1)
+                _assert_balanced_delimiters(footer, f"gm_chat ftr f={focused} s={scroll} {ctx}")
+                if focused:
+                    assert any(k in footer.lower() for k in EXIT_KEYWORDS), (
+                        f"Missing exit hint in focused gm_chat {ctx}: {footer!r}"
+                    )
+
+        # Overlays & modal views.
+        overlays: list[tuple[str, BufferScreen]] = []
+
+        s_set = BufferScreen(w, h)
+        render_settings(s_set, settings, budget)
+        overlays.append(("settings", s_set))
+
+        s_cod = BufferScreen(w, h)
+        render_codex(s_cod, codex)
+        overlays.append(("codex", s_cod))
+
+        s_chr = BufferScreen(w, h)
+        render_chronicle(s_chr, state)
+        overlays.append(("chronicle", s_chr))
+
+        s_log = BufferScreen(w, h)
+        render_message_history(s_log, state)
+        overlays.append(("msg_log", s_log))
+
+        s_leg = BufferScreen(w, h)
+        render_legends(s_leg, legends)
+        overlays.append(("legends", s_leg))
+
+        s_char = BufferScreen(w, h)
+        render_character_sheet(s_char, state, rules)
+        overlays.append(("char_sheet", s_char))
+
+        s_lstat = BufferScreen(w, h)
+        render_levelup_stat_step(s_lstat, state, rdef)
+        overlays.append(("levelup_stat", s_lstat))
+
+        s_lskill = BufferScreen(w, h)
+        render_levelup_skill_step(s_lskill, state, rdef)
+        overlays.append(("levelup_skill", s_lskill))
+
+        s_rad = BufferScreen(w, h)
+        render_radial_menu(s_rad)
+        overlays.append(("radial", s_rad))
+
+        s_inv = BufferScreen(w, h)
+        render_inventory(s_inv, state, prompt="[any key] close")
+        overlays.append(("inventory", s_inv))
+
+        s_hlp = BufferScreen(w, h)
+        render_help(s_hlp)
+        overlays.append(("help", s_hlp))
+
+        s_mdl = BufferScreen(w, h, keys=["ESC"])
+        run_model_picker(
+            s_mdl,
+            [("gemini-4-hydrogen-medium", "Gemini Hydrogen (Medium)")],
+            "gemini-4-hydrogen-medium",
+        )
+        overlays.append(("model_picker", s_mdl))
+
+        for name, o_scr in overlays:
+            ftr = o_scr.row_text(h - 1)
+            _assert_balanced_delimiters(ftr, f"{name} {ctx}")
+            assert any(k in ftr.lower() for k in EXIT_KEYWORDS), (
+                f"Missing exit hint in {name} {ctx}: {ftr!r}"
+            )
+
+    # Settings at 80x25 with all budget roles must keep both save and close hints.
+    s_set80 = BufferScreen(80, 25)
+    render_settings(s_set80, settings, budget)
+    ftr80 = s_set80.row_text(24)
+    assert "[s] save" in ftr80
+    assert "close" in ftr80.lower()
+
+
+def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
+    rules, state, budget = _sample_world()
+
+    for w, h in SIDE_SIZES:
+        mode, (_, _, mw, _), (_, cy, cw, ch) = compute_chat_layout(w, h)
+        assert mode == "side"
+
+        # Focused chat state.
+        s_on = BufferScreen(w, h)
+        render_gm_chat(
+            s_on,
+            state,
+            rules,
+            budget=budget,
+            model="gemini-4-hydrogen-medium",
+            focused=True,
+            pinned=True,
+            scroll_offset=5,
+            show_reasoning=True,
+        )
+        for y in range(h):
+            div = s_on._cells[y][mw]
+            gutter = s_on._cells[y][mw + 1]
+            assert div.ch == "|" and div.color == "cyan" and div.bold is True
+            assert gutter.ch == " ", f"Text bled into gutter at {w}x{h} row {y}"
+        hdr_on = s_on.row_text(cy)[mw + 2 : mw + 2 + cw]
+        assert "[+5]" in hdr_on
+        _assert_balanced_delimiters(hdr_on, f"focused header {w}x{h}")
+        assert "> _" in s_on.row_text(cy + ch - 2)
+        left_on = "\n".join(s_on.row_text(y)[:mw] for y in range(h))
+        assert ".. Game Master" not in left_on
+        assert ".. Log .." in left_on
+        assert "[M] history" in left_on
+
+        # Unfocused chat state (map focused).
+        s_off = BufferScreen(w, h)
+        render_gm_chat(
+            s_off,
+            state,
+            rules,
+            budget=budget,
+            model="gemini-4-hydrogen-medium",
+            focused=False,
+            pinned=True,
+            scroll_offset=5,
+            show_reasoning=True,
+        )
+        for y in range(h):
+            div = s_off._cells[y][mw]
+            gutter = s_off._cells[y][mw + 1]
+            assert div.ch == "|" and div.color == "grey" and div.dim is True
+            assert gutter.ch == " ", f"Text bled into gutter at {w}x{h} row {y}"
+        assert "> _" not in s_off.row_text(cy + ch - 2)
+        in_off = s_off.row_text(cy + ch - 2)[mw + 2 : mw + 2 + cw]
+        ftr_off = s_off.row_text(cy + ch - 1)[mw + 2 : mw + 2 + cw]
+        assert "[MAP FOCUS]" in ftr_off
+        assert "[C-w w]" not in in_off  # no redundant duplicate badge on consecutive rows
+
+
+def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
+    rules, state, _ = _sample_world()
+    state.gm_commentary = (
+        '```json { "gm_commentary": '
+        '"Frost-rimmed iron groans in the dark, smelling of wet copper and pine. '
+        'A sharp chill warns that teeth are waiting beyond the next archway." } ```'
+    )
+    state.gm_chat_history = [
+        {"turn": 1, "role": "user", "kind": "chat", "text": "USER_LINE_CHECK"},
+        {"turn": 1, "role": "gm", "kind": "chat", "text": "REPLY_LINE_CHECK"},
+        {"turn": 2, "role": "gm", "kind": "narrator", "text": "NARRATOR_LINE_CHECK"},
+    ]
+
+    for w, h in SIZES:
+        scr = BufferScreen(w, h)
+        GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
+        full = scr.render_text()
+        assert "```" not in full
+        assert "gm_commentary" not in full
+        assert "----" not in full
+
+        log_hdr_y = next(y for y in range(h) if ".. Log " in scr.row_text(y))
+        gm_hdr_y = next(y for y in range(h) if ".. Game Master " in scr.row_text(y))
+        assert scr._cells[log_hdr_y][0].ch == "." and scr._cells[log_hdr_y][0].dim is True
+        assert scr._cells[gm_hdr_y][0].ch == "." and scr._cells[gm_hdr_y][0].dim is True
+
+        # Every log line stays green; every wrapped GM commentary line stays yellow.
+        for y in range(log_hdr_y + 1, gm_hdr_y):
+            row = scr.row_text(y)
+            if ">" in row:
+                col = row.index(">")
+                assert scr._cells[y][col].color == "green"
+        gm_text_rows = [y for y in range(gm_hdr_y + 1, h - 4) if scr.row_text(y).strip()]
+        assert len(gm_text_rows) >= 2 or w >= 149
+        for y in gm_text_rows:
+            first_x = next(x for x, ch in enumerate(scr.row_text(y)) if ch != " ")
+            assert scr._cells[y][first_x].color == "yellow"
+
+        # GM chat differentiates user (cyan), reply (white), and live narrator (yellow).
+        s_chat = BufferScreen(w, h)
+        render_gm_chat(s_chat, state, rules, model="offline", focused=True, pinned=True)
+        _, _, (cx, _, _, _) = compute_chat_layout(w, h)
+        for needle, expected in (
+            ("USER_LINE_CHECK", "cyan"),
+            ("REPLY_LINE_CHECK", "white"),
+            ("NARRATOR_LINE_CHECK", "yellow"),
+        ):
+            y = next(ry for ry in range(h) if needle in s_chat.row_text(ry))
+            x = s_chat.row_text(y).index(needle)
+            assert x >= cx
+            assert s_chat._cells[y][x].color == expected
+
+
+def test_fairy_frames_animate_without_corrupting_content() -> None:
+    from udom.ui.views.death import render_death
+    from udom.ui.views.frame import wait_animated_key
+
+    rules, state, _ = _sample_world()
+    rdef = rules.define()
+    codex = Codex.from_game(rdef, rules.laws_metadata(), state.pantheon, state.codex_history)
+
+    for w, h in ((80, 25), (149, 39)):
+        for name, draw_fn, marker in (
+            ("death", lambda s, t: render_death(s, state, tick=t), "HERE LIES"),
+            ("codex", lambda s, t: render_codex(s, codex, tick=t), "Codex"),
+            ("chronicle", lambda s, t: render_chronicle(s, state, tick=t), "Chronicle"),
+            ("legends", lambda s, t: render_legends(s, [], tick=t), "Hall of Legends"),
+            ("log", lambda s, t: render_message_history(s, state, tick=t), "Message Log"),
+            ("help", lambda s, t: render_help(s, tick=t), "Help"),
+        ):
+            s0 = BufferScreen(w, h)
+            s1 = BufferScreen(w, h)
+            draw_fn(s0, 0)
+            draw_fn(s1, 1)
+            t0 = s0.render_text()
+            t1 = s1.render_text()
+            assert marker in t0 and marker in t1, f"{name} lost title {w}x{h}"
+            assert t0 != t1, f"{name} did not animate between tick 0 and 1 ({w}x{h})"
+            assert "----" not in t0 and "----" not in t1
+            _assert_balanced_delimiters(s0.row_text(0), f"{name} top {w}x{h}")
+            _assert_balanced_delimiters(s0.row_text(h - 1), f"{name} ftr {w}x{h}")
+
+    # wait_animated_key advances ticks on supports_animation=True until key arrives.
+    class _AnimScreen(BufferScreen):
+        supports_animation = True
+
+        def poll_key(self, timeout_ms: int = 0) -> str | None:
+            return super().poll_key(timeout_ms)
+
+    seen_ticks: list[int] = []
+    anim_scr = _AnimScreen(80, 25)
+    polls = [None, None, "ENTER"]
+
+    def _poll(_ms: int = 0) -> str | None:
+        return polls.pop(0)
+
+    anim_scr.poll_key = _poll  # type: ignore[method-assign]
+    key, end_tick = wait_animated_key(anim_scr, seen_ticks.append, tick_ms=1)
+    assert key == "ENTER"
+    assert end_tick == 2
+    assert seen_ticks == [0, 1, 2]
+
+
+def test_status_hud_colored_mini_bars_and_glitter() -> None:
+    from udom.ui.views.status import format_status_lines, render_status
+
+    rules, state, _ = _sample_world()
+    rdef = rules.define()
+    player = state.player()
+    player.stats["hp"] = 30.0
+    player.stats["hp_max"] = 30.0
+    player.stats["pp"] = 10.0
+    player.stats["pp_max"] = 20.0
+    player.stats["xp"] = 27.0
+    player.stats["level"] = 1.0
+
+    # At 80 cols: color-coded stats, no clipped Au:, stat_line[:40] intact.
+    s80 = BufferScreen(80, 25)
+    stat_line, _ = format_status_lines(state, rdef)
+    render_status(s80, state, rdef, tick=0)
+    row80 = s80.row_text(22)
+    assert stat_line[:40] in row80
+    assert "Au:" in row80
+    hp80_x = row80.index("HP:")
+    assert s80._cells[22][hp80_x].color == "green"
+
+    # At 149 cols: colored mini-bars + dynamic HP color thresholds + animated glitter.
+    for hp_val, expected_col in ((30.0, "green"), (14.0, "yellow"), (5.0, "red")):
+        player.stats["hp"] = hp_val
+        s = BufferScreen(149, 39)
+        render_status(s, state, rdef, tick=0)
+        row = s.row_text(36)
+        assert "█" in row or "░" in row
+        assert s._cells[36][row.index("HP:")].color == expected_col
+        assert s._cells[36][row.index("PP:")].color == "cyan"
+        assert s._cells[36][row.index("XP:")].color == "x230"
+
+    # At 90 cols (side-pane width), all three 3-block bars (including ivory XP) fit.
+    player.stats["hp"] = 24.0
+    player.stats["hp_max"] = 79.0
+    player.stats["pp"] = 14.0
+    player.stats["pp_max"] = 72.0
+    player.stats["xp"] = 1189.0
+    player.stats["level"] = 9.0
+    s90 = BufferScreen(90, 25)
+    render_status(s90, state, rdef, tick=0)
+    row90 = s90.row_text(22)
+    xp_idx = row90.index("XP:1189/1200")
+    assert s90._cells[22][xp_idx].color == "x230"
+    assert any(ch in row90[xp_idx : xp_idx + 18] for ch in "█░▓")
+
+    s_t0 = BufferScreen(149, 39)
+    s_t1 = BufferScreen(149, 39)
+    render_status(s_t0, state, rdef, tick=0)
+    render_status(s_t1, state, rdef, tick=1)
+    assert s_t0.row_text(37) != s_t1.row_text(37)
+    _assert_balanced_delimiters(s_t0.row_text(37), "status meta glitter")
+
+
+def test_genesis_theme_screen_aesthetics_across_sizes() -> None:
+    from udom.engine.rng import Rng
+    from udom.ui.views.genesis import render_genesis_theme_screen, roll_seed_themes
+
+    themes = roll_seed_themes(Rng(123), 8)
+    for w, h in ((80, 25), (106, 30), (140, 40)):
+        for has_ai in (False, True):
+            scr = BufferScreen(w, h)
+            render_genesis_theme_screen(
+                scr,
+                themes,
+                tick=1,
+                has_ai=has_ai,
+                ai_generated=has_ai,
+                status_note="Rolled 8 fresh themes." if not has_ai else "AI imagined 8 new themes.",
+            )
+            ftr = scr.row_text(h - 1)
+            _assert_balanced_delimiters(ftr, f"genesis footer {w}x{h} ai={has_ai}")
+            bottom_y = h - 2
+            content = "\n".join(scr.row_text(y) for y in range(bottom_y))
+            for idx, (name, desc) in enumerate(themes):
+                ch = chr(ord("a") + idx)
+                assert f"{ch}) {name}" in content
+                assert desc in content, f"Description clipped at {w}x{h}: {desc!r}"
+            assert "t) Type your own theme" in content
+            assert "r) Surprise me" in content
+            assert "n) Reroll 8 fresh themes" in content
+            if has_ai:
+                assert "i) Imagine 8 new themes with AI" in content
+                assert "[AI]" in content
+            else:
+                assert "i) Imagine" not in content
+            # Every content line must keep the right dot border intact.
+            for y in range(1, bottom_y):
+                assert scr._cells[y][w - 1].ch in ".:*+"
+            # Bottom rail must not be overwritten by content/status note.
+            assert scr._cells[bottom_y][0].ch in ".*+"

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.items import annotate_item_mentions, format_item_stats
 from udom.gm.adjudicator import _call_provider
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
@@ -217,9 +218,15 @@ def scan_visible_situation(state: GameState, rules_def: dict[str, Any]) -> dict[
         if (ix, iy) not in lvl.visible:
             continue
         dist = max(abs(ix - px), abs(iy - py))
-        items.append(
-            (dist, {"name": item.name, "dir": _direction_word(ix - px, iy - py), "dist": dist})
-        )
+        item_entry: dict[str, Any] = {
+            "name": item.name,
+            "dir": _direction_word(ix - px, iy - py),
+            "dist": dist,
+        }
+        st_txt = format_item_stats(item, rules_def=rules_def)
+        if st_txt:
+            item_entry["stats"] = st_txt
+        items.append((dist, item_entry))
     items.sort(key=lambda t: t[0])
     out["items"] = [e for _, e in items]
 
@@ -265,16 +272,18 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
     if pp_max > 0 and pp_pct <= 20.0:
         if items:
             it = items[0]
+            it_label = f"{it['name']} ({it['stats']})" if it.get("stats") else it["name"]
             return (
                 f"{energy} is low ({pp}/{pp_max} PP)—conserve your abilities, "
-                f"and grab {it['name']} to the {it['dir']}."
+                f"and grab {it_label} to the {it['dir']}."
             )
         return f"{energy} is nearly spent ({pp}/{pp_max} PP)—recover before pushing deeper."
 
     if items:
         it = items[0]
+        it_label = f"{it['name']} ({it['stats']})" if it.get("stats") else it["name"]
         extra = f" (+{len(items) - 1} more)" if len(items) > 1 else ""
-        return f"Claim the {it['name']}{extra} to the {it['dir']} before moving on."
+        return f"Claim the {it_label}{extra} to the {it['dir']} before moving on."
 
     if "altar" in features:
         return (
@@ -551,6 +560,30 @@ class GMNarrator:
         self.subject_ids = []
         state.gm_commentary = ""
 
+    def _push_chat_commentary(self, state: GameState, text: str) -> dict[str, Any] | None:
+        """Append a live narrator entry to GM chat history without creating a circular import."""
+        from udom.gm.chat import _append_chat
+
+        before_len = len(state.gm_chat_history)
+        before_last = state.gm_chat_history[-1] if state.gm_chat_history else None
+        _append_chat(state, "gm", text, kind="narrator")
+        if not state.gm_chat_history:
+            return None
+        after_last = state.gm_chat_history[-1]
+        if len(state.gm_chat_history) == before_len and after_last is before_last:
+            return None
+        return after_last
+
+    def seed_commentary_to_chat(self, state: GameState) -> None:
+        """Copy the current bottom-strip commentary into chat when pinning it open."""
+        text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
+        if not text:
+            return
+        last = state.gm_chat_history[-1] if state.gm_chat_history else None
+        if last is not None and last.get("kind") == "narrator" and last.get("text") == text:
+            return
+        self._push_chat_commentary(state, text)
+
     def _subject_gone(self, state: GameState) -> bool:
         """True if every actor the commentary was about is dead or out of sight."""
         if not self.subject_ids:
@@ -576,6 +609,8 @@ class GMNarrator:
         model: str,
         *,
         situation: dict[str, Any] | None = None,
+        chat_entry: dict[str, Any] | None = None,
+        rules_def: dict[str, Any] | None = None,
     ) -> None:
         with self._lock:
             if self._ai_busy:
@@ -635,8 +670,13 @@ class GMNarrator:
                     state.budget = budget.to_dict()
                 if resp.error is None and isinstance(resp.data, dict):
                     line = sanitize_ai_prose(str(resp.data.get("commentary", "")))
+                    if line:
+                        line = annotate_item_mentions(line, state, rules_def)
                     if line and seq == self._seq:
-                        state.gm_commentary = line[:260]
+                        trimmed = line[:260]
+                        state.gm_commentary = trimmed
+                        if chat_entry is not None:
+                            chat_entry["text"] = trimmed
             except Exception:
                 pass
             finally:
@@ -653,6 +693,7 @@ class GMNarrator:
         provider: AIProvider | None = None,
         budget: BudgetManager | None = None,
         model: str = "gemini-4-hydrogen-low",
+        stream_to_chat: bool = False,
     ) -> str | None:
         """Inspect current FOV/state and update ``state.gm_commentary`` if triggered."""
         lvl = state.current_level()
@@ -736,6 +777,7 @@ class GMNarrator:
             senses=rdef.get("places", {}).get("senses"),
         )
         state.gm_commentary = text
+        chat_entry = self._push_chat_commentary(state, text) if stream_to_chat else None
 
         ai_cooldown = VICTORY_AI_COOLDOWN_TURNS if trigger_kind == "victory" else AI_COOLDOWN_TURNS
         can_ai = (
@@ -752,5 +794,7 @@ class GMNarrator:
                 budget,
                 model,
                 situation=situation,
+                chat_entry=chat_entry,
+                rules_def=rdef,
             )
         return text

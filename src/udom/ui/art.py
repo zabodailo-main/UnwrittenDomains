@@ -4,18 +4,28 @@ from __future__ import annotations
 
 import base64
 import binascii
+import colorsys
 import io
 import math
 from functools import lru_cache
 from typing import Any
 
 ASCII_RAMP = " .:-=+*#%@"
+ART_STYLES: tuple[str, ...] = ("ascii", "blocks")
 THUMB_WIDTH = 80
 THUMB_HEIGHT = 40
+THUMB_PIXEL_HEIGHT = 80
+_MAX_PORTRAIT_COLORS = 12
 
 _MAX_IMAGE_PIXELS = 4096 * 4096
 # JPEG noise in black areas would become visible specks after brightening.
 _BLACK_LEVEL = 18
+# Solid half-blocks fill 100% of a cell, so dim the ASCII-brightened thumbnail
+# while preserving dark hues against xterm-256 grayscale collapse.
+_BLOCK_BLACK_LEVEL = 28
+_BLOCK_GAMMA = 1.55
+_BLOCK_VALUE_SCALE = 0.60
+_BLOCK_SAT_BOOST = 1.35
 _MAX_CUT_FRACTION = 0.1
 _CUBE_LEVELS = (0, 95, 135, 175, 215, 255)
 _BASIC_COLORS: dict[str, tuple[int, int, int]] = {
@@ -144,14 +154,13 @@ def slice_sheet(image_bytes: bytes, grid: int) -> list[dict[str, Any] | None]:
 
 
 def _thumbnail(image: Any) -> dict[str, Any]:
-    """Brighten and shrink an image to a JSON-friendly grid with one pixel per cell."""
+    """Brighten and shrink an image to a JSON-friendly square-pixel grid (up to 80x80)."""
     from PIL import Image, ImageStat
 
     image = _crop_to_subject(image)
-    # Terminal cells are about twice as tall as they are wide.
-    scale = min(THUMB_WIDTH / image.width, THUMB_HEIGHT * 2 / image.height)
+    scale = min(THUMB_WIDTH / image.width, THUMB_PIXEL_HEIGHT / image.height)
     width = max(1, min(THUMB_WIDTH, round(image.width * scale)))
-    height = max(1, min(THUMB_HEIGHT, round(image.height * scale / 2)))
+    height = max(1, min(THUMB_PIXEL_HEIGHT, round(image.height * scale)))
     small = image.resize((width, height), Image.Resampling.BOX)
 
     hue, saturation, value = small.convert("HSV").split()
@@ -167,6 +176,7 @@ def _thumbnail(image: Any) -> dict[str, Any]:
     return {
         "w": width,
         "h": height,
+        "pixel_aspect": 1,
         "rgb": base64.b64encode(small.tobytes()).decode("ascii"),
     }
 
@@ -237,7 +247,147 @@ def _render(rgb_b64: str, width: int, height: int, cols: int, rows: int) -> tupl
     return tuple(out)
 
 
-def render_art(thumb: Any, max_cols: int, max_rows: int) -> tuple[ArtRow, ...]:
+def _tone_block_rgb(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Darken an ASCII-brightened RGB pixel for solid half-block display."""
+    h, s, v = colorsys.rgb_to_hsv(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0)
+    v = (v**_BLOCK_GAMMA) * _BLOCK_VALUE_SCALE
+    s = min(1.0, s * _BLOCK_SAT_BOOST) if s > 0.08 else s
+    r2, g2, b2 = colorsys.hsv_to_rgb(h, s, v)
+    return (round(r2 * 255), round(g2 * 255), round(b2 * 255))
+
+
+def _block_color_distance(src: tuple[int, int, int], cand: tuple[int, int, int]) -> int:
+    """Squared RGB distance that penalizes collapsing chromatic dark pixels to grey."""
+    d = _distance(src, cand)
+    chroma = max(src) - min(src)
+    if cand[0] == cand[1] == cand[2] and chroma >= 24:
+        d += chroma * chroma * 3
+    return d
+
+
+@lru_cache(maxsize=4096)
+def _nearest_block_xterm(rgb: tuple[int, int, int]) -> int:
+    """Return the closest dark-friendly xterm-256 index (16-255) for ``rgb``."""
+    return min(range(16, 256), key=lambda i: _block_color_distance(rgb, _xterm_rgb(i)))
+
+
+def _quantize_palette(
+    pixels: list[tuple[int, int, int]],
+    max_colors: int = _MAX_PORTRAIT_COLORS,
+) -> list[int]:
+    """Select up to ``max_colors`` representative xterm-256 indices from lit RGB pixels."""
+    counts: dict[int, int] = {}
+    for rgb in pixels:
+        if max(rgb) < _BLOCK_BLACK_LEVEL:
+            continue
+        idx = _nearest_block_xterm(rgb)
+        counts[idx] = counts.get(idx, 0) + 1
+    if not counts:
+        return []
+    if len(counts) <= max_colors:
+        return sorted(counts, key=lambda i: counts[i], reverse=True)
+    # Seed with the most frequent color, then pick farthest-weighted colors to keep accents.
+    ranked = sorted(counts, key=lambda i: counts[i], reverse=True)
+    chosen = [ranked[0]]
+    remaining = set(ranked[1:])
+    while len(chosen) < max_colors and remaining:
+        best = max(
+            remaining,
+            key=lambda cand: min(_distance(_xterm_rgb(cand), _xterm_rgb(c)) for c in chosen)
+            * (1.0 + math.log1p(counts[cand]) * 0.25),
+        )
+        chosen.append(best)
+        remaining.remove(best)
+    return chosen
+
+
+@lru_cache(maxsize=32)
+def _render_blocks(
+    rgb_b64: str,
+    width: int,
+    height: int,
+    cols: int,
+    rows: int,
+) -> tuple[ArtRow, ...]:
+    """Render using Unicode half-blocks (``▀``/``▄``/``█``) for 2× vertical pixel detail."""
+    try:
+        rgb = base64.b64decode(rgb_b64, validate=True)
+    except (binascii.Error, ValueError):
+        return ()
+    if len(rgb) != width * height * 3:
+        return ()
+    pix_h = rows * 2
+    grid: list[tuple[int, int, int]] = []
+    for py in range(pix_h):
+        y0 = py * height // pix_h
+        y1 = max(y0 + 1, (py + 1) * height // pix_h)
+        for col in range(cols):
+            x0 = col * width // cols
+            x1 = max(x0 + 1, (col + 1) * width // cols)
+            offsets = [(y * width + x) * 3 for y in range(y0, y1) for x in range(x0, x1)]
+            n = len(offsets)
+            avg = (
+                sum(rgb[o] for o in offsets) // n,
+                sum(rgb[o + 1] for o in offsets) // n,
+                sum(rgb[o + 2] for o in offsets) // n,
+            )
+            if max(avg) < _BLOCK_BLACK_LEVEL:
+                grid.append((0, 0, 0))
+            else:
+                toned = _tone_block_rgb(avg)
+                grid.append(toned if max(toned) >= _BLOCK_BLACK_LEVEL else (0, 0, 0))
+    palette = _quantize_palette(grid)
+    if not palette:
+        return tuple(((" " * cols, "white"),) for _ in range(rows))
+
+    cache: dict[tuple[int, int, int], int | None] = {}
+
+    def _map_pix(rgb_px: tuple[int, int, int]) -> int | None:
+        if max(rgb_px) < _BLOCK_BLACK_LEVEL:
+            return None
+        if rgb_px not in cache:
+            cache[rgb_px] = min(
+                palette, key=lambda idx: _block_color_distance(rgb_px, _xterm_rgb(idx))
+            )
+        return cache[rgb_px]
+
+    mapped = [_map_pix(p) for p in grid]
+    out: list[ArtRow] = []
+    for row in range(rows):
+        runs: list[ArtRun] = []
+        top_off = (row * 2) * cols
+        bot_off = (row * 2 + 1) * cols
+        for col in range(cols):
+            t_idx = mapped[top_off + col]
+            b_idx = mapped[bot_off + col]
+            if t_idx is None and b_idx is None:
+                char, color = " ", "white"
+            elif t_idx == b_idx:
+                char, color = "█", f"x{t_idx}"
+            elif b_idx is None:
+                char, color = "▀", f"x{t_idx}"
+            elif t_idx is None:
+                char, color = "▄", f"x{b_idx}"
+            else:
+                char, color = "▀", f"x{t_idx}:x{b_idx}"
+            if runs and (
+                runs[-1][1] == color
+                or (char == " " and ":" not in runs[-1][1])
+            ):
+                runs[-1] = (runs[-1][0] + char, runs[-1][1])
+            else:
+                runs.append((char, color))
+        out.append(tuple(runs))
+    return tuple(out)
+
+
+def render_art(
+    thumb: Any,
+    max_cols: int,
+    max_rows: int,
+    *,
+    style: str = "ascii",
+) -> tuple[ArtRow, ...]:
     """Render a thumbnail as rows of ``(text, color)`` runs, or ``()`` if it is malformed."""
     if not isinstance(thumb, dict):
         return ()
@@ -246,7 +396,11 @@ def render_art(thumb: Any, max_cols: int, max_rows: int) -> tuple[ArtRow, ...]:
         return ()
     if width < 1 or height < 1 or max_cols < 1 or max_rows < 1:
         return ()
-    scale = min(1.0, max_cols / width, max_rows / height)
-    return _render(
-        rgb, width, height, max(1, int(width * scale)), max(1, int(height * scale))
-    )
+    pixel_aspect = int(thumb.get("pixel_aspect", 2))
+    cell_h = height / 2.0 if pixel_aspect == 1 else float(height)
+    scale = min(1.0, max_cols / width, max_rows / cell_h)
+    cols = max(1, int(width * scale))
+    rows = max(1, int(cell_h * scale))
+    if style == "blocks":
+        return _render_blocks(rgb, width, height, cols, rows)
+    return _render(rgb, width, height, cols, rows)

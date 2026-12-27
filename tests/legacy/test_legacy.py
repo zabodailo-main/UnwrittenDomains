@@ -27,7 +27,16 @@ class _FakeScreen:
     def clear(self) -> None:
         self.lines.clear()
 
-    def put(self, x: int, y: int, text: str, color: str = "white", bold: bool = False) -> None:
+    def put(
+        self,
+        x: int,
+        y: int,
+        text: str,
+        color: str = "white",
+        bold: bool = False,
+        dim: bool = False,
+    ) -> None:
+        _ = dim
         self.lines.append(text)
 
     def refresh(self) -> None:

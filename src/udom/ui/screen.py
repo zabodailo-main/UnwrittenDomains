@@ -40,6 +40,8 @@ class Screen(Protocol):
 class BufferScreen:
     """In-memory text screen with scripted key queue for snapshot and flow tests."""
 
+    supports_animation: bool = False
+
     def __init__(self, width: int = 80, height: int = 25, keys: list[str] | None = None) -> None:
         self._width = width
         self._height = height

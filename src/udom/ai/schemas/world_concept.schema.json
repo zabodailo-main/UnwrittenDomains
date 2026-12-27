@@ -20,13 +20,26 @@
     },
     "world_skills": {
       "type": "array",
-      "maxItems": 4,
+      "maxItems": 3,
       "items": {
         "type": "object",
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
           "governing_stat": {"type": "string"},
+          "effect": {
+            "type": "string",
+            "enum": [
+              "combat",
+              "evasion",
+              "resilience",
+              "arcana",
+              "sight",
+              "fortune",
+              "recovery",
+              "finesse"
+            ]
+          },
           "desc": {"type": "string"}
         },
         "required": ["id", "name", "governing_stat", "desc"],

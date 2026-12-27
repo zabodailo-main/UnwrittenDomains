@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
+from udom.engine.items import format_equip_stat_changes, format_item_label, format_item_stats
 from udom.engine.level import Level
 from udom.engine.ops import apply_ops
 from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL
@@ -329,11 +330,17 @@ def pickup(state: GameState, actor_id: int, item_id: int | None = None) -> Actio
     target.pos = None
     actor.inventory.append(target.id)
     if actor.id == state.player_id:
-        state.add_message(f"You pick up the {target.name}.")
+        state.add_message(f"You pick up the {format_item_label(target)}.")
     return ActionResult(True, 100)
 
 
-def drop(state: GameState, actor_id: int, item_id: int) -> ActionResult:
+def drop(
+    state: GameState,
+    actor_id: int,
+    item_id: int,
+    *,
+    rules: RulesInterface | None = None,
+) -> ActionResult:
     """Drop an item from inventory onto the actor's tile."""
     actor = state.entities.get(actor_id)
     if actor is None or actor.pos is None or item_id not in actor.inventory:
@@ -341,16 +348,33 @@ def drop(state: GameState, actor_id: int, item_id: int) -> ActionResult:
     item = state.entities.get(item_id)
     if item is None:
         return ActionResult(False, 0, "item missing")
+    was_equipped = any(iid == item_id for iid in actor.equipment.values())
+    before = (
+        snapshot_entity(actor, state.entities)
+        if was_equipped and actor.id == state.player_id
+        else None
+    )
     for slot in [s for s, iid in actor.equipment.items() if iid == item_id]:
         del actor.equipment[slot]
     actor.inventory.remove(item_id)
     item.pos = actor.pos
     if actor.id == state.player_id:
-        state.add_message(f"You drop the {item.name}.")
+        msg = f"You drop the {format_item_label(item)}"
+        if before is not None:
+            after = snapshot_entity(actor, state.entities)
+            msg += f" | {format_equip_stat_changes(before, after, rules=rules)}"
+        state.add_message(f"{msg}.")
     return ActionResult(True, 100)
 
 
-def equip(state: GameState, actor_id: int, item_id: int, rules_def: dict[str, Any]) -> ActionResult:
+def equip(
+    state: GameState,
+    actor_id: int,
+    item_id: int,
+    rules_def: dict[str, Any],
+    *,
+    rules: RulesInterface | None = None,
+) -> ActionResult:
     """Equip an inventory item into its template slot."""
     actor = state.entities.get(actor_id)
     if actor is None or item_id not in actor.inventory:
@@ -364,20 +388,34 @@ def equip(state: GameState, actor_id: int, item_id: int, rules_def: dict[str, An
         if actor.id == state.player_id:
             state.add_message(f"You cannot equip the {item.name}.")
         return ActionResult(False, 0, "not equippable")
+    before = snapshot_entity(actor, state.entities) if actor.id == state.player_id else None
     actor.equipment[str(slot)] = item.id
     if actor.id == state.player_id:
-        state.add_message(f"You equip the {item.name} ({slot}).")
+        stats_txt = format_item_stats(item, rules_def=rules_def)
+        detail = f" ({slot}: {stats_txt})" if stats_txt else f" ({slot})"
+        after = snapshot_entity(actor, state.entities)
+        delta_txt = format_equip_stat_changes(before, after, rules=rules)
+        state.add_message(f"You equip the {item.name}{detail} | {delta_txt}.")
     return ActionResult(True, 100)
 
 
-def unequip(state: GameState, actor_id: int, slot: str) -> ActionResult:
+def unequip(
+    state: GameState,
+    actor_id: int,
+    slot: str,
+    *,
+    rules: RulesInterface | None = None,
+) -> ActionResult:
     """Remove whatever is equipped in ``slot`` (it remains in inventory)."""
     actor = state.entities.get(actor_id)
     if actor is None or slot not in actor.equipment:
         return ActionResult(False, 0, "slot empty")
+    before = snapshot_entity(actor, state.entities) if actor.id == state.player_id else None
     item = state.entities.get(actor.equipment.pop(slot))
     if actor.id == state.player_id and item is not None:
-        state.add_message(f"You unequip the {item.name}.")
+        after = snapshot_entity(actor, state.entities)
+        delta_txt = format_equip_stat_changes(before, after, rules=rules)
+        state.add_message(f"You unequip the {format_item_label(item)} | {delta_txt}.")
     return ActionResult(True, 100)
 
 
@@ -667,7 +705,9 @@ def look_at(state: GameState, x: int, y: int, rules_def: dict[str, Any]) -> dict
         hp_max = int(actor.stats.get("hp_max", hp))
         parts.append(f"{actor.name} ({hp}/{hp_max} HP)")
     if items:
-        parts.append("items: " + ", ".join(it.name for it in items))
+        parts.append(
+            "items: " + ", ".join(format_item_label(it, rules_def=rules_def) for it in items)
+        )
     ex = level.exit_at(x, y)
     if ex and ex.get("name"):
         parts.append(f"leads to {ex['name']}")

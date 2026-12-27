@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from udom_api import Ctx, Rng, Snapshot, clamp, ops
 
+from udom.engine.skills import skill_effect_ranks
+
 META = {"api_version": 1, "name": "The Old Law", "summary": "Balanced dark-fantasy baseline."}
 _XP_TABLE = [0, 30, 75, 140, 230, 350, 500, 690, 920, 1200, 1540, 1940, 2400, 2940, 3560, 4270, 5080, 6000, 7040, 8200]
 
@@ -253,25 +255,32 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
 def derive(e: Snapshot) -> dict:
     """Compute pure derived combat numbers for ``e``."""
     gear = _gear_bonuses(e)
+    eff = skill_effect_ranks(e.state)
     eff_str = e.stat("str", 10) + gear["str_b"]
     eff_dex = e.stat("dex", 10) + gear["dex_b"]
     eff_con = e.stat("con", 10) + gear["con_b"]
     eff_int = e.stat("int", 10) + gear["int_b"]
     eff_wil = e.stat("wil", 10) + gear["wil_b"]
 
-    base_armor = e.stat("armor", 0) + gear["armor"]
+    base_armor = e.stat("armor", 0) + gear["armor"] + eff["resilience"] * 0.5
     if e.has_status("blessed"):
         base_armor += 2.0
     if e.has_status("cursed"):
         base_armor = max(0.0, base_armor - 2.0)
 
-    to_hit = eff_dex * 0.8 + e.stat("level", 1) + gear["to_hit"]
+    to_hit = (
+        eff_dex * 0.8
+        + e.stat("level", 1)
+        + gear["to_hit"]
+        + eff["sight"] * 0.8
+        + eff["combat"] * 0.4
+    )
     if e.has_status("blessed"):
         to_hit += 2.0
     if e.has_status("weakened"):
         to_hit -= 2.0
 
-    defense = eff_dex * 0.6 + base_armor * 1.4
+    defense = eff_dex * 0.6 + base_armor * 1.4 + eff["evasion"] * 0.8
     atk_bonus = max(0.0, (eff_str - 8.0) * 0.5)
     dmg_lo = gear["dmg_min"] if gear["dmg_max"] > 0 else max(1.0, e.stat("atk", 2.0) * 0.7)
     dmg_hi = gear["dmg_max"] if gear["dmg_max"] > 0 else max(2.0, e.stat("atk", 3.0) * 1.2)
@@ -280,11 +289,15 @@ def derive(e: Snapshot) -> dict:
         "to_hit": round(to_hit, 2),
         "defense": round(defense, 2),
         "armor": round(base_armor, 2),
-        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5)),
-        "dmg_max": max(2, int(dmg_hi + atk_bonus)),
-        "spell_power": round(eff_int * 0.8 + eff_wil * 0.5 + e.stat("level", 1), 2),
+        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["combat"] // 2),
+        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["combat"]),
+        "spell_power": round(
+            eff_int * 0.8 + eff_wil * 0.5 + e.stat("level", 1) + eff["arcana"] * 1.2, 2
+        ),
         "eff_con": eff_con,
         "speed": speed(e),
+        "crit_threshold": max(16, 20 - eff["evasion"] // 3),
+        "fov_bonus": eff["sight"] // 3,
     }
 
 
@@ -295,6 +308,8 @@ def speed(e: Snapshot) -> int:
         base = 100
     if "player" in e.tags:
         base += int((e.stat("dex", 10.0) - 10.0) * 2.0)
+    if "player" in e.tags or e.state.get("skills"):
+        base += skill_effect_ranks(e.state)["finesse"] * 3
     if e.has_status("hasted"):
         base = int(base * 1.4)
     if e.has_status("stunned"):
@@ -315,11 +330,12 @@ def melee(ctx: Ctx) -> list[dict]:
     if roll == 1 or (roll < 20 and roll < hit_threshold):
         return [ops.message(f"{actor.name} misses {target.name}.")]
     raw = ctx.rng.randint(ad["dmg_min"], max(ad["dmg_min"], ad["dmg_max"]))
-    if roll == 20:
+    is_crit = roll >= int(ad.get("crit_threshold", 20))
+    if is_crit:
         raw = int(raw * 1.5) + 1
     mitigated = max(1, int(raw - td["armor"] * 0.4))
     out = [ops.damage(target.id, mitigated, "physical", actor.id)]
-    if roll == 20:
+    if is_crit:
         out.append(
             ops.message(f"{actor.name} lands a critical blow on {target.name} for {mitigated}!")
         )
@@ -338,16 +354,24 @@ def ranged(ctx: Ctx) -> list[dict]:
     pst = proj.get("stats", {})
     ad = derive(actor)
     td = derive(target)
+    eff = skill_effect_ranks(actor.state)
     lo = max(1, int(pst.get("dmg_min", 2)))
     hi = max(lo, int(pst.get("dmg_max", 5)))
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
+    ranged_bonus = eff["finesse"] // 2
     roll = ctx.rng.roll(1, 20)
     if roll == 1 or (roll < 20 and roll < td["defense"] - ad["to_hit"] + 7.0):
         return [ops.message(f"{actor.name}'s shot misses {target.name}.")]
-    dmg = max(1, int(ctx.rng.randint(lo, hi) + dex_bonus - td["armor"] * 0.3))
+    dmg = max(1, int(ctx.rng.randint(lo, hi) + dex_bonus + ranged_bonus - td["armor"] * 0.3))
+    is_crit = roll >= int(ad.get("crit_threshold", 20))
+    if is_crit:
+        dmg = int(dmg * 1.5) + 1
+        msg = f"{actor.name} lands a critical shot on {target.name} for {dmg}!"
+    else:
+        msg = f"{actor.name} strikes {target.name} from afar for {dmg}."
     return [
         ops.damage(target.id, dmg, "physical", actor.id),
-        ops.message(f"{actor.name} strikes {target.name} from afar for {dmg}."),
+        ops.message(msg),
     ]
 
 
@@ -361,9 +385,12 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     adef = _find_by_id(data["abilities"], aid)
     if adef is None:
         return [ops.message("Unknown ability.")]
+    eff = skill_effect_ranks(actor.state)
     label = adef["name"]
     cost_stat = str(adef["cost"]["stat"])
     cost_amt = float(adef["cost"]["amount"])
+    if cost_stat == "pp" and cost_amt > 1.0:
+        cost_amt = max(1.0, cost_amt - (eff["arcana"] // 4))
     if actor.stat(cost_stat, 0.0) < cost_amt:
         return [ops.message(f"Not enough {cost_stat.upper()} for {label}.")]
 
@@ -381,6 +408,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"{actor.name} uses {label} on {t.name} for {dmg}!"))
     elif aid == "second_wind":
         heal_amt = int(8 + actor.stat("con", 10) * 0.6)
+        heal_amt = int(round(heal_amt * (1.0 + eff["recovery"] * 0.10)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
     elif aid == "piercing_shot":
@@ -405,6 +433,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"{actor.name} unleashes {label}!"))
     elif aid == "mend_wounds":
         heal_amt = int(10 + actor.stat("wil", 10) * 0.8)
+        heal_amt = int(round(heal_amt * (1.0 + eff["recovery"] * 0.10)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.remove_status(actor.id, "bleeding"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
@@ -426,13 +455,14 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if actor is None or item is None:
         return []
     st = item.get("stats", {})
+    eff = skill_effect_ranks(actor.state)
     out: list[dict] = []
     if "heal_hp" in st:
-        amt = int(st["heal_hp"])
+        amt = max(1, int(round(int(st["heal_hp"]) * (1.0 + eff["recovery"] * 0.10))))
         out.append(ops.heal(actor.id, amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} HP)."))
     if "heal_pp" in st:
-        amt = int(st["heal_pp"])
+        amt = max(1, int(round(int(st["heal_pp"]) * (1.0 + eff["recovery"] * 0.10))))
         out.append(ops.heal(actor.id, amt, "pp"))
         out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} PP)."))
     if "cure" in st:
@@ -466,19 +496,23 @@ def on_turn(ctx: Ctx) -> list[dict]:
     actor = ctx.actor
     if actor is None:
         return []
+    eff = skill_effect_ranks(actor.state)
+    dot_red = eff["resilience"] // 3
     out: list[dict] = []
     if actor.has_status("poisoned"):
-        out.append(ops.damage(actor.id, 2, "poison"))
+        out.append(ops.damage(actor.id, max(1, 2 - dot_red), "poison"))
         out.append(ops.message(f"{actor.name} suffers from poison."))
     if actor.has_status("bleeding"):
-        out.append(ops.damage(actor.id, 2, "physical"))
+        out.append(ops.damage(actor.id, max(1, 2 - dot_red), "physical"))
     if actor.has_status("burning"):
-        out.append(ops.damage(actor.id, 3, "fire"))
+        out.append(ops.damage(actor.id, max(1, 3 - dot_red), "fire"))
         out.append(ops.message(f"Flames lick {actor.name}."))
     if "player" in actor.tags:
-        if ctx.turn % 10 == 0 and actor.stat("hp") < actor.stat("hp_max"):
+        hp_iv = max(5, 10 - eff["recovery"] // 2)
+        pp_iv = max(4, 8 - eff["recovery"] // 2)
+        if ctx.turn % hp_iv == 0 and actor.stat("hp") < actor.stat("hp_max"):
             out.append(ops.heal(actor.id, 1, "hp"))
-        if ctx.turn % 8 == 0 and actor.stat("pp") < actor.stat("pp_max"):
+        if ctx.turn % pp_iv == 0 and actor.stat("pp") < actor.stat("pp_max"):
             out.append(ops.heal(actor.id, 1, "pp"))
     if actor.has_tag("regen") and ctx.turn % 4 == 0 and actor.stat("hp") < actor.stat("hp_max"):
         out.append(ops.heal(actor.id, 2, "hp"))
@@ -497,7 +531,10 @@ def on_kill(ctx: Ctx) -> list[dict]:
         ops.message(f"{victim.name} falls! (+{xp_val} XP)", "important"),
     ]
     if "player" in killer.tags:
-        gold = max(0, int(victim.stat("danger", 1.0) * ctx.rng.randint(1, 5)))
+        eff = skill_effect_ranks(killer.state)
+        base_gold = int(victim.stat("danger", 1.0) * ctx.rng.randint(1, 5))
+        gold_mult = 1.0 + eff["fortune"] * 0.10 + eff["finesse"] * 0.08
+        gold = max(0, int(round(base_gold * gold_mult)))
         if gold > 0:
             out.append(ops.mod_stat(killer.id, "gold", gold))
     return out
@@ -508,8 +545,9 @@ def level_up(ctx: Ctx) -> list[dict]:
     actor = ctx.actor
     if actor is None:
         return []
+    eff = skill_effect_ranks(actor.state)
     new_lvl = int(actor.stat("level", 1)) + 1
-    hp_gain = 4 + int(actor.stat("con", 10) * 0.25)
+    hp_gain = 4 + int(actor.stat("con", 10) * 0.25) + eff["resilience"] // 2
     pp_gain = 2 + int(actor.stat("wil", 10) * 0.2)
     return [
         ops.set_stat(actor.id, "level", new_lvl),
@@ -555,9 +593,11 @@ def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if actor is None or tid is None:
         return []
     if tid == "lava":
+        eff = skill_effect_ranks(actor.state)
+        dmg = max(1, 6 - eff["resilience"] // 3)
         hazard = _find_by_id((data or define())["terrain"], tid) or {}
         return [
-            ops.damage(actor.id, 6, "fire"),
+            ops.damage(actor.id, dmg, "fire"),
             ops.add_status(actor.id, "burning", 2, {"dmg": 3}),
             ops.message(f"{hazard.get('name', 'Lava')} burns {actor.name}!", "important"),
         ]
@@ -565,9 +605,10 @@ def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
 
 
 def price(ctx: Ctx) -> int:
-    """Compute item trade price adjusted by actor charisma."""
+    """Compute item trade price adjusted by actor charisma and fortune skills."""
     item = ctx.item or {}
     base = int(item.get("stats", {}).get("value", 10))
     cha = ctx.actor.stat("cha", 10.0) if ctx.actor is not None else 10.0
-    factor = clamp(1.15 - (cha - 10.0) * 0.02, 0.7, 1.5)
+    fortune = skill_effect_ranks(ctx.actor.state)["fortune"] if ctx.actor is not None else 0
+    factor = clamp(1.15 - (cha - 10.0) * 0.02 - fortune * 0.04, 0.55, 1.5)
     return max(1, int(round(base * factor)))

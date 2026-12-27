@@ -10,4 +10,4 @@ Stay within a 16+ content ceiling. Keep to the genre, era, and technology of the
 - `starting_situation`: 1-2 sentences describing why they stand on this road today
 - `thread_seeds`: 2-3 initial story thread seeds (`id`, `title`, `hook`)
 - `starting_location_concept`: brief flavor phrase for the starting region.
-- `starting_skills`: 2 bespoke starting skills shaped by this hero's race, class, backstory, and world (`id` snake_case, `name`, `governing_stat`, concise `desc`, optional `rank` 1-2).
+- `starting_skills`: 1 signature adventuring skill shaped by this hero's race, class, backstory, and world (no domestic chores; must feel useful in dungeon survival/combat/exploration). Fields: `id` snake_case, `name`, `governing_stat`, `effect` (one of `combat`, `evasion`, `resilience`, `arcana`, `sight`, `fortune`, `recovery`, `finesse`), concise `desc`, optional `rank` 1-2.

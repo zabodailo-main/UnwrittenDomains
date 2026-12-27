@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import curses
 import os
+import sys
+from collections import OrderedDict
 from typing import Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
@@ -55,13 +57,19 @@ _SPECIAL_KEYS = {
     curses.KEY_END: "END",
 }
 
+_MOUSE_WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
+_MOUSE_WHEEL_DOWN = getattr(curses, "BUTTON5_PRESSED", 0)
+
 
 class CursesScreen:
     """Wraps a ``curses`` window to satisfy the ``Screen`` protocol."""
 
+    supports_animation: bool = True
+
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
         self._pairs: dict[str, int] = {}
+        self._art_pairs: OrderedDict[tuple[int, int], int] = OrderedDict()
         self._next_pair = 1
         self._background = curses.COLOR_BLACK
         self.theme = theme
@@ -72,6 +80,21 @@ class CursesScreen:
         if "ESCDELAY" not in os.environ:
             curses.set_escdelay(_ESC_DELAY_MS)
         stdscr.keypad(True)
+        self._mouse_enabled = False
+        wheel_mask = _MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN
+        if wheel_mask:
+            try:
+                curses.mouseinterval(0)
+                avail, _ = curses.mousemask(wheel_mask)
+                self._mouse_enabled = bool(avail)
+            except curses.error:
+                pass
+        if not self._mouse_enabled and sys.stdout.isatty():
+            try:
+                sys.stdout.write("\x1b[?1007l")
+                sys.stdout.flush()
+            except OSError:
+                pass
         if curses.has_colors():
             curses.start_color()
             try:
@@ -97,16 +120,48 @@ class CursesScreen:
         self._next_pair += 1
         return True
 
+    def _parse_xterm_spec(self, color: str) -> tuple[int, int] | None:
+        """Parse ``x<fg>`` or ``x<fg>:x<bg>`` into ``(fg, bg)`` curses color indices."""
+        if ":" in color:
+            fg_s, bg_s = color.split(":", 1)
+            if not (
+                fg_s[:1] == "x"
+                and fg_s[1:].isdigit()
+                and bg_s[:1] == "x"
+                and bg_s[1:].isdigit()
+            ):
+                return None
+            return int(fg_s[1:]), int(bg_s[1:])
+        if color[:1] == "x" and color[1:].isdigit():
+            return int(color[1:]), self._background
+        return None
+
     def _pair_for(self, color: str) -> int:
-        """Return the pair for a color name or an ``x<index>`` xterm-256 color."""
-        if color in self._pairs or not (color[:1] == "x" and color[1:].isdigit()):
-            return self._pairs.get(color, 0)
-        index = int(color[1:])
-        if not self._pairs:
+        """Return the pair for a color name, ``x<fg>``, or ``x<fg>:x<bg>`` half-block pixel."""
+        if color in self._pairs:
+            return self._pairs[color]
+        spec = self._parse_xterm_spec(color)
+        if spec is None or not self._pairs:
             return 0
-        if curses.COLORS < 256 or not self._add_pair(color, index):
-            self._pairs[color] = self._pairs.get(basic_color_for_xterm(index), 0)
-        return self._pairs[color]
+        fg, bg = spec
+        if curses.COLORS < 256:
+            return self._pairs.get(basic_color_for_xterm(fg), 0)
+        if spec in self._art_pairs:
+            self._art_pairs.move_to_end(spec)
+            return self._art_pairs[spec]
+        if self._next_pair < min(curses.COLOR_PAIRS, 256):
+            pair_id = self._next_pair
+            self._next_pair += 1
+        elif self._art_pairs:
+            _, pair_id = self._art_pairs.popitem(last=False)
+        else:
+            return 0
+        try:
+            curses.init_pair(pair_id, fg, bg)
+        except curses.error:
+            return self._pairs.get(basic_color_for_xterm(fg), 0)
+        self._art_pairs[spec] = pair_id
+        return pair_id
 
     @property
     def width(self) -> int:
@@ -195,6 +250,16 @@ class CursesScreen:
         if isinstance(ch, int):
             if ch == curses.KEY_RESIZE:
                 self.refresh()
+                return None
+            if ch == curses.KEY_MOUSE:
+                try:
+                    _, _, _, _, bstate = curses.getmouse()
+                except curses.error:
+                    return None
+                if _MOUSE_WHEEL_UP and (bstate & _MOUSE_WHEEL_UP):
+                    return "SCROLL_UP"
+                if _MOUSE_WHEEL_DOWN and (bstate & _MOUSE_WHEEL_DOWN):
+                    return "SCROLL_DOWN"
                 return None
             return _SPECIAL_KEYS.get(ch)
         if ch == "\x1b":

@@ -1,25 +1,49 @@
-"""Full-screen story text, such as the hero's backstory."""
+"""Full-screen story text, such as the hero's backstory, in an animated fairy frame."""
 
 from __future__ import annotations
 
 import textwrap
 
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 
 
 def show_story(screen: Screen, title: str, text: str) -> None:
-    """Show ``text`` wrapped to the screen, one page per key press."""
-    width = max(20, min(100, screen.width - 4))
-    lines = [ln for para in text.splitlines() for ln in textwrap.wrap(para, width) or [""]]
-    per_page = max(1, screen.height - 6)
+    """Show ``text`` wrapped inside an animated fairy frame, paging forward/back."""
+    show_crest = screen.height >= 25
+    inner_w = max(20, min(96, screen.width - 6))
+    per_page = max(1, screen.height - (8 if show_crest else 4))
+    lines = [ln for para in text.splitlines() for ln in textwrap.wrap(para, inner_w) or [""]]
     pages = [lines[i : i + per_page] for i in range(0, len(lines), per_page)] or [[]]
-    for number, page in enumerate(pages, 1):
+
+    idx = 0
+    tick = 0
+    while 0 <= idx < len(pages):
+        page = pages[idx]
+        number = idx + 1
         last = number == len(pages)
-        screen.clear()
-        screen.put(2, 1, f"=== {title} ===", "yellow", bold=True)
-        for row, line in enumerate(page):
-            screen.put(2, 3 + row, line, "white")
-        hint = "Press any key to begin." if last else f"[any key] next page ({number}/{len(pages)})"
-        screen.put(2, screen.height - 2, hint, "cyan")
-        screen.refresh()
-        screen.get_key()
+        hint = (
+            "Press any key to begin."
+            if last
+            else f"[any key] next  [<-/h] prev  ({number}/{len(pages)})"
+        )
+
+        def _draw(t: int, _page: list[str] = page, _hint: str = hint) -> None:
+            box = render_fairy_frame(
+                screen,
+                title,
+                tick=t,
+                motif="tome",
+                accent="yellow",
+                show_crest=show_crest,
+                footer=_hint,
+            )
+            for row, line in enumerate(_page[: box.height]):
+                screen.put(box.left, box.top + row, line[: box.width], "white")
+            screen.refresh()
+
+        key, tick = wait_animated_key(screen, _draw, start_tick=tick)
+        if key in ("LEFT", "h", "k") and idx > 0:
+            idx -= 1
+        else:
+            idx += 1

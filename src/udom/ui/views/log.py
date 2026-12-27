@@ -6,6 +6,8 @@ import textwrap
 from typing import TYPE_CHECKING
 
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame
+from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -61,21 +63,35 @@ def render_message_history(
     screen: Screen,
     state: GameState,
     offset: int = 0,
+    *,
+    tick: int = 0,
 ) -> None:
-    """Render scrollable replay of ``state.messages`` (newest at top)."""
-    screen.clear()
-    screen.put(2, 0, "=== Message Log ===", "yellow", bold=True)
+    """Render scrollable replay of ``state.messages`` inside an animated fairy frame."""
     msgs = list(reversed(state.messages))
+    footer = format_hint_bar(
+        ("[ESC/ENTER/q/M] close",)
+        if not msgs
+        else ("[j/k/UP/DN] scroll", "[ESC/ENTER/q/M] close"),
+        screen.width,
+    )
+    box = render_fairy_frame(
+        screen,
+        "Message Log",
+        tick=tick,
+        motif="lantern",
+        accent="yellow",
+        show_crest=(screen.height >= 30),
+        footer=footer,
+    )
     if not msgs:
-        screen.put(2, 2, "No messages recorded yet.", "grey")
-        screen.put(0, screen.height - 1, "[ESC/M] close", "cyan")
+        screen.put(box.left, box.top, "No messages recorded yet.", "grey")
         screen.refresh()
         return
 
-    page_size = max(1, screen.height - 4)
+    page_size = box.height
     start = max(0, min(offset, max(0, len(msgs) - 1)))
     row = 0
-    width = max(20, screen.width - 4)
+    width = max(20, box.width)
     for msg in msgs[start:]:
         color = "yellow" if msg.importance in ("high", "important") else "white"
         head = f"[{msg.turn:>5}] "
@@ -88,9 +104,8 @@ def render_message_history(
         for line in wrapped:
             if row >= page_size:
                 break
-            screen.put(2, 2 + row, line, color)
+            screen.put(box.left, box.top + row, line[: box.width], color)
             row += 1
         if row >= page_size:
             break
-    screen.put(0, screen.height - 1, "[j/k] scroll  [ESC/M] close", "cyan")
     screen.refresh()

@@ -43,7 +43,8 @@ def test_docked_chat_shows_map_and_chat_at_80x25_and_130x35() -> None:
     assert "Game Master" in txt_wide
     assert "HP:" in txt_wide  # left pane keeps status HUD visible on wide screens
     assert "GM Session" in txt_wide
-    assert "[/] chat" in txt_wide
+    assert "[M] history" in txt_wide  # Log section remains visible
+    assert "[/] chat" not in txt_wide  # bottom GM section removed when big GM chat is open
 
 
 def test_narrator_triggers_for_enemy_npc_level_and_periodic() -> None:
@@ -361,3 +362,108 @@ def test_narrator_congratulates_victory_and_advises_on_visible_map() -> None:
     state.turn += COMMENT_TTL_TURNS
     narrator.observe(state, rules)
     assert state.gm_commentary == ""
+
+
+def test_console_without_gm_renders_log_only() -> None:
+    from udom.ui.views.console import console_height, console_rows, render_console
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=96, offline_mode=True)
+    state.messages.clear()
+    state.unread_messages = []
+    state.add_message("You descend into the dark.")
+    state.gm_commentary = "Should not appear when big chat is open."
+
+    assert console_rows(35, include_gm=False) == (3, 0)
+    assert console_height(35, include_gm=False) == 5
+    scr = BufferScreen(80, 25)
+    render_console(scr, state, top=10, log_rows=3, gm_rows=0)
+    text = scr.render_text()
+    assert "Log" in text
+    assert "[M] history" in text
+    assert "> You descend into the dark." in text
+    assert "Game Master" not in text
+    assert "Should not appear" not in text
+    assert "[/] chat" not in text
+
+
+def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
+    tmp_path, monkeypatch
+) -> None:
+    from udom.gm.chat import send_chat_message
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    seen_prompts: list[str] = []
+
+    class _RecordingFlavorProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            if req.kind == "gm_commentary":
+                return AIResponse(
+                    data={"commentary": "Cold echoes roll through the vaulted hall."},
+                    raw="{}",
+                    model="gemini-4-hydrogen-low",
+                    latency_s=0.01,
+                    usage={"total_tokens": 50},
+                )
+            seen_prompts.append(req.prompt)
+            return AIResponse(
+                data={"reply": "Ask anything."},
+                raw="{}",
+                model="gemini-helium-low",
+                latency_s=0.01,
+                usage={"total_tokens": 50},
+            )
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=97, offline_mode=False)
+    provider = _RecordingFlavorProvider()
+    settings = {"roles": {"gm": {"model": "gemini-helium-low"}}, "gm_chat_pinned": True}
+
+    # Wide layout (130x35): pinned chat open, bottom GM strip removed, narrator streamed in yellow.
+    scr_wide = BufferScreen(130, 35)
+    eng = GameEngine(state, rules, scr_wide, settings=settings, ai_provider=provider)
+    eng.render()
+    deadline = time.monotonic() + 2.0
+    while (
+        "Cold echoes roll through the vaulted hall." not in state.gm_commentary
+        and time.monotonic() < deadline
+    ):
+        time.sleep(0.02)
+    eng.render()
+
+    narrator_entries = [m for m in state.gm_chat_history if m.get("kind") == "narrator"]
+    assert len(narrator_entries) == 1
+    assert narrator_entries[0]["text"] == "Cold echoes roll through the vaulted hall."
+
+    txt_wide = scr_wide.render_text()
+    assert "[PIN]" in txt_wide
+    assert "[MAP FOCUS]" in txt_wide
+    assert "to chat" in txt_wide
+    assert "> _" not in txt_wide
+    assert "[M] history" in txt_wide
+    assert ".. Log .." in txt_wide
+    assert ".. Game Master" not in txt_wide
+    assert "HP:" in txt_wide
+    assert "Cold echoes roll" in txt_wide
+    echo_row = next(y for y in range(35) if "Cold echoes roll" in scr_wide.row_text(y))
+    echo_col = scr_wide.row_text(echo_row).index("GM:")
+    assert scr_wide._cells[echo_row][echo_col].color == "yellow"
+    # Vertical divider is dim grey when map has focus.
+    assert scr_wide._cells[5][int(130 * 0.58)].color == "grey"
+    assert scr_wide._cells[5][int(130 * 0.58)].dim is True
+
+    # Narrow layout (80x25): keeps map, HP status, and pinned chat visible.
+    scr_small = BufferScreen(80, 25)
+    eng_small = GameEngine(state, rules, scr_small, settings=settings)
+    eng_small.render()
+    txt_small = scr_small.render_text()
+    assert "@" in txt_small
+    assert "HP:" in txt_small
+    assert "[PIN]" in txt_small
+    assert "[MAP FOCUS]" in txt_small
+    assert "> _" not in txt_small
+
+    # Narrator entries must NOT pollute Q&A prompt history sent to the AI.
+    send_chat_message(state, "What should I watch out for?", rules, provider=provider)
+    assert len(seen_prompts) == 1
+    assert "Cold echoes roll through the vaulted hall." not in seen_prompts[0]

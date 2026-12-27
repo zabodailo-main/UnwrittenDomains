@@ -445,11 +445,15 @@ def build_genesis_story(
             summary = " ".join(f"({i + 1}) {c}" for i, c in enumerate(conflicts[:3]))
             pages.extend(_split_into_slides("Whispered Conflicts", summary, max_chars=240))
 
+    prologue = (
+        f"{opener} a wholly unwritten world takes shape out of the void. "
+        if config.surprise and not wc
+        else f"{opener} a world takes shape from '{config.theme}'. "
+    )
     pages.append(
         (
             "Prologue",
-            f"{opener} a world takes shape from '{config.theme}'. "
-            "No lore existed until you asked for it; only what you live will endure.",
+            prologue + "No lore existed until you asked for it; only what you live will endure.",
         )
     )
     pages.append(
@@ -496,7 +500,11 @@ def render_genesis_screen(
     """Draw the animated ASCII illustration, evolving story prose, and stage status."""
     snap = progress.snapshot()
     wc = snap.get("world_concept")
-    title_name = str(wc["name"]) if isinstance(wc, dict) and wc.get("name") else config.theme
+    title_name = (
+        str(wc["name"])
+        if isinstance(wc, dict) and wc.get("name")
+        else ("An Unwritten World" if config.surprise else config.theme)
+    )
     color, frames = select_ascii_art(title_name if wc else config.theme)
     art = frames[frame_idx % len(frames)]
     pages = build_genesis_story(config, progress)

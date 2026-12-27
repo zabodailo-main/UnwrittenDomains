@@ -1,13 +1,13 @@
 """Unified bottom console: game event log + Game Master commentary, bare dim rulers.
 
-Layout (ASCII glyph mode)::
+Layout (bare dim grey ``.`` dot rulers)::
 
-    -- Log ------------------------------------------------- [M] history --
+    .. Log ................................................. [M] history ..
      > An arcane bolt sears Barrow Wight for 31!
      > Barrow Wight falls! (+65 XP)
-    -- Game Master ------------------------------------------- [/] chat --
+    .. Game Master ........................................... [/] chat ..
      Cold dust and stale graves; a chill locks at the base of your spine.
-    -----------------------------------------------------------------------
+    .......................................................................
 
 The log section uses its own color (green; fresh lines bold, older lines dim) so it
 never blends with the yellow Game Master prose below the divider.
@@ -31,18 +31,22 @@ MIN_CONSOLE_HEIGHT = 16
 LOG_MESSAGES = 3
 
 
-def console_rows(screen_height: int) -> tuple[int, int] | None:
+def console_rows(screen_height: int, *, include_gm: bool = True) -> tuple[int, int] | None:
     """Return ``(log_rows, gm_rows)`` for the unified console, or ``None`` if too short."""
     if screen_height < MIN_CONSOLE_HEIGHT:
         return None
+    if not include_gm:
+        return LOG_MESSAGES, 0
     return LOG_MESSAGES, (3 if screen_height >= 32 else 2)
 
 
-def console_height(screen_height: int) -> int:
+def console_height(screen_height: int, *, include_gm: bool = True) -> int:
     """Total rows (rules + text rows) used by the console, ``0`` if unavailable."""
-    rows = console_rows(screen_height)
+    rows = console_rows(screen_height, include_gm=include_gm)
     if rows is None:
         return 0
+    if rows[1] <= 0:
+        return rows[0] + 2
     return rows[0] + rows[1] + 3
 
 
@@ -90,7 +94,8 @@ def render_console(
     inner_w = max(8, max_w - 2)
     god = bool(getattr(state, "god_mode", False))
     rule_col = "magenta" if god else RULE_COLOR
-    h = "─" if glyph_mode == "unicode" else "-"
+    h = "."
+    _ = glyph_mode
 
     def _put_row(y: int, text: str, color: str, *, bold: bool = False, dim: bool = False) -> None:
         if text and 0 <= y < screen.height:
@@ -111,6 +116,9 @@ def render_console(
 
     # --- Game Master section ---
     dy = top + 1 + log_rows
+    if gm_rows <= 0:
+        _put_rule(dy, h * max_w)
+        return
     right_hint = "[GOD] [/] chat" if god else "[/] chat"
     _put_rule(dy, _rule(max_w, "Game Master", right_hint, h))
     text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.items import format_item_stats, item_slot
 from udom.engine.skills import player_skill_rows
 from udom.gods.piety import deed_label, is_engine_deed
 from udom.rules.client import RulesInterface
@@ -57,22 +58,27 @@ def pack_gm_context(
             continue
         dist = max(abs(ent.pos[1] - px), abs(ent.pos[2] - py))
         if dist <= radius:
-            adjacent_entities.append(
-                {
-                    "id": ent.id,
-                    "kind": ent.kind,
-                    "name": ent.name,
-                    "template_id": ent.template_id,
-                    "faction": ent.faction,
-                    "tags": sorted(ent.tags),
-                    "x": ent.pos[1],
-                    "y": ent.pos[2],
-                    "distance": dist,
-                    "hp": ent.stats.get(str(rdef.get("life_stat", "hp"))),
-                }
-            )
+            entry: dict[str, Any] = {
+                "id": ent.id,
+                "kind": ent.kind,
+                "name": ent.name,
+                "template_id": ent.template_id,
+                "faction": ent.faction,
+                "tags": sorted(ent.tags),
+                "x": ent.pos[1],
+                "y": ent.pos[2],
+                "distance": dist,
+            }
+            if ent.kind == "item":
+                entry["slot"] = item_slot(ent, rdef)
+                entry["stats"] = {k: float(v) for k, v in ent.stats.items()}
+                entry["stats_text"] = format_item_stats(ent, rules_def=rdef, include_slot=True)
+            else:
+                entry["hp"] = ent.stats.get(str(rdef.get("life_stat", "hp")))
+            adjacent_entities.append(entry)
     adjacent_entities.sort(key=lambda e: (int(e["distance"]), int(e["id"])))
 
+    equipped_by_id = {iid: slot for slot, iid in player.equipment.items()}
     inventory: list[dict[str, Any]] = []
     for iid in player.inventory:
         item = state.entities.get(iid)
@@ -84,6 +90,12 @@ def pack_gm_context(
                 "name": item.name,
                 "template_id": item.template_id,
                 "tags": sorted(item.tags),
+                "slot": item_slot(item, rdef),
+                "equipped_slot": equipped_by_id.get(item.id),
+                "stats": {k: float(v) for k, v in item.stats.items()},
+                "stats_text": format_item_stats(
+                    item, rules_def=rdef, include_slot=True, include_value=True
+                ),
             }
         )
 

@@ -273,3 +273,144 @@ def test_upgrade_screen_shows_explanations_and_benefits() -> None:
     lore_row = next(r for r in legacy_rows if r["id"] == "lore")
     lore_meaning, _ = describe_skill_benefit(lore_row, player, legacy_rules)
     assert "Deciphering ruins" in lore_meaning
+
+
+def test_every_skill_domain_has_real_mechanical_hero_impact() -> None:
+    from udom.engine.game import update_fov
+    from udom.engine.skills import resolve_skill_effect
+    from udom.rules.api import Ctx
+    from udom.rules.client import snapshot_entity
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=55, race_id="human", class_id="wizard")
+    p = state.player()
+    p.state["skills"] = {}
+    p.state["skill_defs"] = {}
+    base_d = rules.derive(snapshot_entity(p, state.entities))
+    base_price = rules.price(
+        Ctx(
+            rng=state.rng.stream("p"),
+            actor=snapshot_entity(p, state.entities),
+            item={"stats": {"value": 100}},
+        )
+    )
+    base_lava = rules.terrain_enter(
+        Ctx(rng=state.rng.stream("l"), actor=snapshot_entity(p, state.entities), terrain_id="lava")
+    )
+    base_lava_dmg = next(op["amount"] for op in base_lava if op["op"] == "damage")
+    base_heal = rules.use_item(
+        Ctx(
+            rng=state.rng.stream("h"),
+            actor=snapshot_entity(p, state.entities),
+            item={"name": "Potion", "stats": {"heal_hp": 10}},
+        )
+    )
+    base_heal_amt = next(op["amount"] for op in base_heal if op["op"] == "heal")
+    base_bolt = rules.ability(
+        Ctx(
+            rng=state.rng.stream("b"),
+            actor=snapshot_entity(p, state.entities),
+            target=snapshot_entity(p, state.entities),
+            ability_id="arcane_bolt",
+        )
+    )
+    base_pp_cost = -next(
+        op["delta"] for op in base_bolt if op["op"] == "mod_stat" and op["stat"] == "pp"
+    )
+
+    # Core skills drive real derived and gameplay numbers.
+    p.state["skills"] = {
+        "athletics": 2,
+        "stealth": 3,
+        "endurance": 3,
+        "lore": 4,
+        "perception": 3,
+        "persuasion": 3,
+        "survival": 4,
+        "lockpicking": 3,
+    }
+    snap = snapshot_entity(p, state.entities)
+    boosted_d = rules.derive(snap)
+    assert boosted_d["dmg_max"] >= base_d["dmg_max"] + 2
+    assert boosted_d["dmg_min"] >= base_d["dmg_min"] + 1
+    assert boosted_d["defense"] > base_d["defense"]
+    assert boosted_d["crit_threshold"] == 19
+    assert boosted_d["armor"] > base_d["armor"]
+    assert boosted_d["spell_power"] > base_d["spell_power"]
+    assert boosted_d["to_hit"] > base_d["to_hit"]
+    assert boosted_d["fov_bonus"] == 1
+    assert boosted_d["speed"] > base_d["speed"]
+
+    # Price discount, lava mitigation, healing boost, PP cost reduction.
+    new_price = rules.price(
+        Ctx(rng=state.rng.stream("p"), actor=snap, item={"stats": {"value": 100}})
+    )
+    assert new_price < base_price
+    lava_ops = rules.terrain_enter(
+        Ctx(rng=state.rng.stream("l"), actor=snap, terrain_id="lava")
+    )
+    assert next(op["amount"] for op in lava_ops if op["op"] == "damage") < base_lava_dmg
+    heal_ops = rules.use_item(
+        Ctx(
+            rng=state.rng.stream("h"),
+            actor=snap,
+            item={"name": "Potion", "stats": {"heal_hp": 10}},
+        )
+    )
+    assert next(op["amount"] for op in heal_ops if op["op"] == "heal") > base_heal_amt
+    bolt_ops = rules.ability(
+        Ctx(
+            rng=state.rng.stream("b"),
+            actor=snap,
+            target=snap,
+            ability_id="arcane_bolt",
+        )
+    )
+    new_pp_cost = -next(
+        op["delta"] for op in bolt_ops if op["op"] == "mod_stat" and op["stat"] == "pp"
+    )
+    assert new_pp_cost < base_pp_cost
+
+    # FOV expands when perception/sight skill reaches rank 3.
+    level = state.levels[state.current_level_id]
+    p.state["skills"] = {}
+    level.visible.clear()
+    update_fov(state, rules.define())
+    vis_base = len(level.visible)
+    p.state["skills"] = {"perception": 3}
+    level.visible.clear()
+    update_fov(state, rules.define())
+    assert len(level.visible) >= vis_base
+
+    # Legacy bespoke skill names from existing saves infer real effects and show Hero Impact.
+    assert (
+        resolve_skill_effect(
+            {"id": "kettle_patching", "name": "Kettle Patching", "governing_stat": "int"}
+        )
+        == "recovery"
+    )
+    assert (
+        resolve_skill_effect(
+            {"id": "spark_sight", "name": "Spark-Sight", "governing_stat": "wil"}
+        )
+        == "sight"
+    )
+    assert (
+        resolve_skill_effect(
+            {"id": "soot_acrobatics", "name": "Soot Acrobatics", "governing_stat": "dex"}
+        )
+        == "evasion"
+    )
+    p.state["skill_defs"] = {
+        "spark_sight": {
+            "id": "spark_sight",
+            "name": "Spark-Sight",
+            "governing_stat": "wil",
+            "desc": "Spotting faint glows and rooftop ambushes.",
+        }
+    }
+    p.state["skills"] = {"spark_sight": 2}
+    rows = player_skill_rows(p, rules.define(), state.world_concept)
+    spark = next(r for r in rows if r["id"] == "spark_sight")
+    _, bullets = describe_skill_benefit(spark, p, rules.define())
+    assert any("Hero Impact" in b and "Vision" in b for b in bullets)

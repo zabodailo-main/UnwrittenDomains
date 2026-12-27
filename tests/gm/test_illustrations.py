@@ -312,3 +312,327 @@ def test_image_call_has_its_own_cancel(tmp_path: Path) -> None:
     event.set()
     thread.join(5)
     assert results and results[0].error == "cancelled"
+
+
+def test_mentioned_creatures_and_items_auto_illustrate_and_dedupe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from udom.gm.illustrator import find_mentioned_subjects
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    state = _state()
+    state.entities.create(
+        kind="actor",
+        name="Goblin Archer",
+        glyph="g",
+        color="green",
+        pos=(state.current_level_id, 2, 2),
+    )
+    state.entities.create(
+        kind="item",
+        name="Healing Potion",
+        glyph="!",
+        color="red",
+        pos=(state.current_level_id, 3, 2),
+    )
+    state.entities.create(
+        kind="actor",
+        name="Goblin",
+        glyph="g",
+        color="green",
+        pos=(state.current_level_id, 4, 2),
+    )
+    custom_def = {
+        "monster_templates": [
+            {"id": "goblin", "name": "Goblin"},
+            {"id": "ga", "name": "Goblin Archer"},
+        ],
+        "item_templates": [
+            {"id": "pot", "name": "Potion"},
+            {"id": "hp", "name": "Healing Potion"},
+        ],
+    }
+    matches = find_mentioned_subjects(
+        f"{state.player().name} spots two Goblin Archers guarding Healing Potions.",
+        state,
+        custom_def,
+    )
+    keys = [k for k, _ in matches]
+    # Longer names win over prefixes, plurals match, player name excluded, order preserved.
+    assert keys == ["goblin archer", "healing potion"]
+
+    # Pre-populate gallery: instant display, unseen=False, 0 AI calls, deduplicated.
+    thumb = slice_sheet(_sheet(1), 1)[0]
+    provider = _Provider(chat={"reply": "Watch out for the Goblin Archer."})
+    art = Illustrator(provider, gallery_dir=tmp_path / "gal")
+    art._gallery = {"goblin archer": thumb, "healing potion": thumb}
+    shown = art.illustrate_mentions(
+        state, custom_def, "Goblin Archer holds a Healing Potion.", max_shown=2
+    )
+    assert shown == ["goblin archer", "healing potion"]
+    assert art.unseen is False
+    assert provider.prompts == []
+    assert art.illustrate_mentions(state, custom_def, "Another Goblin Archer!", max_shown=2) == []
+
+    # Uncached mention triggers one silent background draw, never spams 'Drawing...'.
+    state2 = _state()
+    state2.entities.create(
+        kind="actor", name="Cave Rat", glyph="r", color="grey", pos=(state2.current_level_id, 2, 2)
+    )
+    art2 = Illustrator(provider, gallery_dir=tmp_path / "gal2")
+    art2.illustrate_mentions(state2, RDEF, "A Cave Rat darts past.", max_shown=2)
+    assert art2.pending and art2._silent_auto is True
+    assert "Drawing " not in _chat_text(state2)
+    assert _finish(art2, state2)
+    assert "Illustration: Cave Rat" in _chat_text(state2)
+    assert art2.unseen is False
+
+    # Failed silent draw does NOT spam error text and is not retried.
+    state3 = _state()
+    state3.entities.create(
+        kind="actor", name="Ash Hound", glyph="d", color="red", pos=(state3.current_level_id, 2, 2)
+    )
+    fail_provider = _Provider(ImageResult(None, "timeout"))
+    art3 = Illustrator(fail_provider, gallery_dir=tmp_path / "gal3")
+    art3.illustrate_mentions(state3, custom_def, "Ash Hound growls.", max_shown=1)
+    assert not _finish(art3, state3)
+    assert "drawing failed" not in _chat_text(state3).lower()
+    art3.illustrate_mentions(state3, custom_def, "Ash Hound returns.", max_shown=1)
+    assert not art3.pending and len(fail_provider.prompts) == 1
+
+    class _ChatScreen(BufferScreen):
+        def get_key(self) -> str:
+            return super().get_key() if self._keys else "ESC"
+
+        def poll_key(self, timeout_ms: int = 0) -> str | None:
+            time.sleep(0.01)
+            return None
+
+    # run_gm_chat shows gallery picture automatically; /autoart off disables it.
+    state4 = _state()
+    state4.entities.create(
+        kind="actor",
+        name="Goblin Archer",
+        glyph="g",
+        color="green",
+        pos=(state4.current_level_id, 2, 2),
+    )
+    settings = {"roles": {"gm": {"model": "m"}}, "auto_illustrate_mentions": True}
+    art4 = Illustrator(provider, gallery_dir=tmp_path / "gal4")
+    art4._gallery = {"goblin archer": thumb}
+    screen = _ChatScreen(130, 40, keys=[*"tell me about Goblin Archer", "ENTER"])
+    run_gm_chat(
+        screen, state4, RULES, provider=provider, model="m", illustrator=art4, settings=settings
+    )
+    assert "Illustration: Goblin Archer" in _chat_text(state4)
+
+    state5 = _state()
+    state5.entities.create(
+        kind="actor",
+        name="Goblin Archer",
+        glyph="g",
+        color="green",
+        pos=(state5.current_level_id, 2, 2),
+    )
+    art5 = Illustrator(provider, gallery_dir=tmp_path / "gal5")
+    art5._gallery = {"goblin archer": thumb}
+    scr_off = _ChatScreen(
+        130, 40, keys=[*"/autoart off", "ENTER", *"Goblin Archer", "ENTER"]
+    )
+    run_gm_chat(
+        scr_off, state5, RULES, provider=provider, model="m", illustrator=art5, settings=settings
+    )
+    assert settings["auto_illustrate_mentions"] is False
+    assert "Illustration: Goblin Archer" not in _chat_text(state5)
+
+    # GameEngine.render() with pinned chat auto-shows gallery art for unread pickup messages.
+    state6 = _state()
+    state6.entities.create(
+        kind="item",
+        name="Healing Potion",
+        glyph="!",
+        color="red",
+        pos=(state6.current_level_id, 3, 2),
+    )
+    state6.add_message("You pick up the Healing Potion.")
+    eng_settings = {"gm_chat_pinned": True, "auto_illustrate_mentions": True}
+    eng = GameEngine(state6, RULES, BufferScreen(130, 40), settings=eng_settings)
+    eng.illustrator = Illustrator(provider, gallery_dir=tmp_path / "gal6")
+    eng.illustrator._gallery = {"healing potion": thumb}
+    eng.render()
+    assert "Illustration: Healing Potion" in _chat_text(state6)
+
+
+def test_half_block_pixel_art_doubles_vertical_detail_and_supports_ascii_toggle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    # Vertical split: red top half, blue bottom half on a black border.
+    img = Image.new("RGB", (64, 64), (0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((16, 16, 47, 31), fill=(255, 0, 0))
+    draw.rectangle((16, 32, 47, 47), fill=(0, 0, 255))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+
+    thumb = slice_sheet(buf.getvalue(), 1)[0]
+    assert thumb is not None and thumb["pixel_aspect"] == 1
+
+    # Half-block mode emits solid blocks, toned paired half-block seam '▀' x88:x18,
+    # and never leaks ':x' on spaces.
+    import base64
+
+    from udom.ui.art import _xterm_rgb
+
+    seam_thumb = {
+        "w": 4,
+        "h": 2,
+        "pixel_aspect": 1,
+        "rgb": base64.b64encode(bytes([255, 0, 0] * 4 + [0, 0, 255] * 4)).decode("ascii"),
+    }
+    seam_rows = render_art(seam_thumb, 4, 2, style="blocks")
+    assert seam_rows == ((("▀▀▀▀", "x88:x18"),),)
+
+    # Peak glare is toned down on solid half-blocks.
+    white_thumb = {
+        "w": 4,
+        "h": 2,
+        "pixel_aspect": 1,
+        "rgb": base64.b64encode(bytes([255, 255, 255] * 8)).decode("ascii"),
+    }
+    white_rows = render_art(white_thumb, 4, 2, style="blocks")
+    assert white_rows
+    for row in white_rows:
+        for txt, col in row:
+            assert col.startswith("x") and ":" not in col and "█" in txt
+            r, g, b = _xterm_rgb(int(col[1:]))
+            luma = (r * 299 + g * 587 + b * 114) // 1000
+            assert luma <= 160
+
+    block_rows = render_art(thumb, 40, 20, style="blocks")
+    assert 0 < len(block_rows) <= 20
+    assert all(sum(len(t) for t, _ in row) <= 40 for row in block_rows)
+    flat_blocks = [(t, c) for row in block_rows for t, c in row]
+    assert any("█" in t for t, _ in flat_blocks)
+    assert any(ch in t for t, _ in flat_blocks for ch in "▀▄")
+    assert all(":" not in c for t, c in flat_blocks if t.strip() == "")
+
+    # Default mode is classic ASCII and emits no Unicode block characters.
+    default_rows = render_art(thumb, 40, 20)
+    default_chars = "".join(t for row in default_rows for t, _ in row)
+    assert default_chars and not any(ch in default_chars for ch in "▀▄█")
+
+    # ASCII fallback mode emits no Unicode block characters.
+    ascii_rows = render_art(thumb, 40, 20, style="ascii")
+    ascii_chars = "".join(t for row in ascii_rows for t, _ in row)
+    assert not any(ch in ascii_chars for ch in "▀▄█")
+
+    # Legacy thumbnail (no pixel_aspect key) still renders cleanly in both styles.
+    legacy = {k: v for k, v in thumb.items() if k != "pixel_aspect"}
+    assert render_art(legacy, 40, 20, style="blocks")
+    assert render_art(legacy, 40, 20, style="ascii")
+
+    # /pixelart (and /artstyle alias) toggles and persists in run_gm_chat.
+    state = _state()
+    settings = {"roles": {"gm": {"model": "m"}}}
+    scr = BufferScreen(
+        130,
+        35,
+        keys=[
+            *"/pixelart on",
+            "ENTER",
+            *"/pixelart off",
+            "ENTER",
+            *"/artstyle pixel",
+            "ENTER",
+            "ESC",
+        ],
+    )
+    run_gm_chat(scr, state, RULES, model="offline", settings=settings)
+    assert settings["art_style"] == "blocks"
+    txt = _chat_text(state)
+    assert "Half-block pixel art is now ON." in txt
+    assert "Half-block pixel art is now OFF (classic ASCII)." in txt
+
+
+def test_killing_monster_updates_portrait_to_environment_grave_canvas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from udom.gm.illustrator import GRAVE_GRID, grave_env_info
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    state = _state()
+    state.entities.create(
+        kind="actor",
+        name="Orc Warlord",
+        glyph="o",
+        color="red",
+        pos=(state.current_level_id, 2, 2),
+    )
+    env_key, env_desc, *_ = grave_env_info(state, RDEF)
+    assert env_key and state.current_level().name in env_desc
+
+    # Pre-populate chat with a living Orc Warlord portrait.
+    living_thumb = slice_sheet(_sheet(1), 1)[0]
+    assert living_thumb is not None
+    _append_chat(state, "gm", "Illustration: Orc Warlord", kind="art", art=living_thumb)
+
+    grave_provider = _Provider(ImageResult(_sheet(GRAVE_GRID), usage={"total_tokens": 5000}))
+    eng = GameEngine(
+        state,
+        RULES,
+        BufferScreen(130, 35),
+        settings={"gm_chat_pinned": True, "auto_illustrate_mentions": True},
+    )
+    eng.illustrator = Illustrator(grave_provider, gallery_dir=tmp_path / "graves")
+    eng.render()  # initialize kill baseline
+
+    # Kill Orc Warlord -> in-place update to procedural grave + 4x4 AI canvas starts silently.
+    state.player().state["kills"] = 1
+    state.chronicle.append(
+        {"turn": state.turn, "type": "kill", "summary": "Wanderer slew Orc Warlord."}
+    )
+    state.add_message("Orc Warlord falls! (+90 XP)")
+    eng.render()
+
+    art_entries = [m for m in state.gm_chat_history if "art" in m]
+    assert len(art_entries) == 1
+    assert art_entries[0]["text"] == "Illustration: Grave of Orc Warlord"
+    assert art_entries[0]["art"] != living_thumb
+    assert eng.illustrator.pending and eng.illustrator._silent_auto is True
+    assert "Grave 1:" in grave_provider.prompts[0]
+    assert "Grave 16:" in grave_provider.prompts[0]
+
+    # Finish 4x4 grave canvas -> caches all 16 graves & upgrades the pending entry in-place.
+    deadline = time.monotonic() + 10
+    while eng.illustrator.pending and time.monotonic() < deadline:
+        eng.illustrator.collect(state)
+        time.sleep(0.01)
+    assert not eng.illustrator.pending
+    gallery = eng.illustrator._load_gallery(state)
+    assert len([k for k in gallery if k.startswith(f"grave:{env_key}:")]) == GRAVE_GRID * GRAVE_GRID
+    assert art_entries[0]["art"] in gallery.values()
+
+    # Subsequent kills reuse random non-repeating cached AI graves with 0 extra AI calls.
+    state.player().state["kills"] = 2
+    state.chronicle.append(
+        {"turn": state.turn + 1, "type": "kill", "summary": "Wanderer slew Cave Rat."}
+    )
+    eng.render()
+    assert len(grave_provider.prompts) == 1
+    rat_grave = next(
+        m for m in state.gm_chat_history if m["text"] == "Illustration: Grave of Cave Rat"
+    )
+    first_idx = eng.illustrator._last_grave_idx
+
+    state.player().state["kills"] = 3
+    state.chronicle.append(
+        {"turn": state.turn + 2, "type": "kill", "summary": "Wanderer slew Ash Hound."}
+    )
+    eng.render()
+    assert len(grave_provider.prompts) == 1
+    hound_grave = next(
+        m for m in state.gm_chat_history if m["text"] == "Illustration: Grave of Ash Hound"
+    )
+    assert eng.illustrator._last_grave_idx != first_idx
+    assert hound_grave["art"] in gallery.values() and rat_grave["art"] in gallery.values()

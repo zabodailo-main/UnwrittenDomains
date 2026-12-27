@@ -169,3 +169,47 @@ def test_damaged_config_falls_back_to_defaults(launch: Launch, tmp_path: Path) -
     (config / "keymap.json").write_text("{", encoding="utf-8")
     (config / "settings.json").write_text('{"mists_timeout_s": "soon"}', encoding="utf-8")
     launch(*NEW_GAME).start_run()
+
+
+def test_vim_ctrl_w_switches_focus_between_map_and_pinned_chat(launch: Launch) -> None:
+    term = launch(*NEW_GAME)
+    term.start_run()
+    term.send("\\")
+    term.expect("MAP FOCUS]")
+    term.send("\x17w")
+    term.expect("> _")
+    term.send("/help\r")
+    term.expect("Scroll GM Chat")
+    term.send("\x15")
+    term.expect("[+")
+    term.send("\x04")
+    term.expect("Scroll GM Chat")
+    term.send("\x17k")
+    term.expect("MAP FOCUS]")
+    term.send("Q")
+    assert term.wait() == 0
+
+
+def test_mouse_scroll_never_moves_player_and_scrolls_chat(
+    launch: Launch, tmp_path: Path
+) -> None:
+    term = launch(*NEW_GAME)
+    term.start_run()
+    # Wheel up/down and clicks on the map must never move the player or consume a turn.
+    term.send(
+        "\x1b[<64;10;10M\x1b[<64;10;10M\x1b[<65;10;10M\x1b[<65;10;10M"
+        "\x1b[<0;10;10M\x1b[<0;10;10m\x1b[<2;10;10M\x1b[<2;10;10m"
+    )
+    term.send("/")
+    term.expect("> _")
+    term.send("/help\r")
+    term.expect("Scroll GM Chat")
+    term.send("\x1b[<64;10;10M")
+    term.expect("[+")
+    term.send("\x1b[<65;10;10M")
+    term.send("\x1b")
+    term.expect("Welcome")
+    term.send("S")
+    assert term.wait() == 0
+    run_file = tmp_path / "data" / "udom" / "saves" / "run_7" / "run.json"
+    assert json.loads(run_file.read_text(encoding="utf-8"))["turn"] == 0

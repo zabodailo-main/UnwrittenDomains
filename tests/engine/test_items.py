@@ -1,0 +1,169 @@
+"""Tests for clear item stats across inventory, actions, look, GM context, and mentions."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from udom.engine.actions import drop, equip, look_at, pickup, unequip
+from udom.engine.game import new_game
+from udom.engine.items import annotate_item_mentions, format_item_stats
+from udom.gm.context import pack_gm_context
+from udom.gm.illustrator import Illustrator
+from udom.gm.narrator import build_tactical_advice, scan_visible_situation
+from udom.rules.client import InProcessRules
+from udom.ui.screen import BufferScreen
+from udom.ui.views.inventory import render_inventory
+
+
+def test_format_item_stats_covers_all_categories() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    by_id = {t["id"]: t for t in rdef["item_templates"]}
+
+    assert "Dmg 3-7" in format_item_stats(by_id["short_sword"], rules_def=rdef)
+    assert "+1 Hit" in format_item_stats(by_id["short_sword"], rules_def=rdef)
+    assert "Rng 7" in format_item_stats(by_id["short_bow"], rules_def=rdef)
+    assert "+2 INT" in format_item_stats(by_id["oak_staff"], rules_def=rdef)
+    assert "+2 Arm" in format_item_stats(by_id["wooden_shield"], rules_def=rdef)
+    assert "+14 HP" in format_item_stats(by_id["healing_potion"], rules_def=rdef)
+    assert "+12 PP" in format_item_stats(by_id["spirit_potion"], rules_def=rdef)
+    assert "Cures poison/bleed" in format_item_stats(by_id["antidote"], rules_def=rdef)
+    assert "Haste 12t" in format_item_stats(by_id["haste_potion"], rules_def=rdef)
+    assert "Bless 15t" in format_item_stats(by_id["bless_potion"], rules_def=rdef)
+    assert "12 AoE Fire" in format_item_stats(by_id["scroll_flame"], rules_def=rdef)
+    assert "Reveal r12" in format_item_stats(by_id["scroll_reveal"], rules_def=rdef)
+    assert "+25 Au" in format_item_stats(by_id["gold_pouch"], rules_def=rdef)
+
+    custom = {"name": "Star Shard", "stats": {"crit_bonus": 2, "value": 50}}
+    assert "crit_bonus +2" in format_item_stats(custom, rules_def=rdef)
+    assert "50 Au" in format_item_stats(custom, rules_def=rdef, include_value=True)
+
+
+def test_inventory_and_action_messages_show_item_stats() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=21, race_id="human", class_id="fighter")
+    player = state.player()
+    assert player.pos is not None
+    lid, px, py = player.pos
+
+    # Inventory shows stats cleanly across 80x25 and 120x25 with balanced brackets.
+    for w, h in ((80, 25), (120, 25)):
+        scr = BufferScreen(w, h)
+        render_inventory(scr, state, rules_def=rdef)
+        txt = scr.render_text()
+        assert "Dmg 3-7" in txt
+        assert "+2 Arm" in txt
+        assert "+14 HP" in txt
+        for y in range(2, h - 1):
+            row = scr.row_text(y)
+            # Check text after hotkey "a)" and item glyph (e.g. shield ")") for balanced delimiters.
+            body = row[7:] if len(row) > 7 else ""
+            assert body.count("(") == body.count(")"), f"Unbalanced () at {w}x{h}: {row!r}"
+            assert body.count("[") == body.count("]"), f"Unbalanced [] at {w}x{h}: {row!r}"
+
+    # Unequip, equip, drop (equipped), pickup, and look_at all include clear item stats
+    # plus live before->after stat recalculations.
+    sword_id = player.equipment["main_hand"]
+    shield_id = player.equipment["off_hand"]
+    assert unequip(state, player.id, "main_hand", rules=rules).ok
+    uneq_msg = state.messages[-1].text
+    assert "Dmg 3-7" in uneq_msg
+    assert "Dmg:" in uneq_msg and "->" in uneq_msg
+    assert "Hit:" in uneq_msg and "->" in uneq_msg
+
+    assert equip(state, player.id, sword_id, rdef, rules=rules).ok
+    eq_msg = state.messages[-1].text
+    assert "main_hand: Dmg 3-7, +1 Hit" in eq_msg
+    assert "Dmg:" in eq_msg and "->" in eq_msg
+    assert "Hit:" in eq_msg and "->" in eq_msg
+
+    # Re-equipping the already-equipped item explicitly notes unchanged stats.
+    assert equip(state, player.id, sword_id, rdef, rules=rules).ok
+    assert "Stats unchanged (" in state.messages[-1].text
+
+    # Shield toggle reports Arm and Def recalculation.
+    assert unequip(state, player.id, "off_hand", rules=rules).ok
+    assert "Arm:" in state.messages[-1].text and "Def:" in state.messages[-1].text
+    assert equip(state, player.id, shield_id, rdef, rules=rules).ok
+    assert "Arm:" in state.messages[-1].text and "Def:" in state.messages[-1].text
+
+    # Equipping a stat-bonus item (Oak Staff +2 INT) reports INT and Spl changes.
+    staff = state.entities.create(
+        "item",
+        "Oak Staff",
+        "/",
+        "brown",
+        pos=None,
+        template_id="oak_staff",
+        stats={"dmg_min": 2, "dmg_max": 5, "int_bonus": 2, "value": 28},
+    )
+    player.inventory.append(staff.id)
+    assert equip(state, player.id, staff.id, rdef, rules=rules).ok
+    staff_msg = state.messages[-1].text
+    assert "INT:" in staff_msg and "->" in staff_msg
+    assert "Spl:" in staff_msg and "->" in staff_msg
+
+    # Dropping an equipped item also reports stat recalculation.
+    assert drop(state, player.id, staff.id, rules=rules).ok
+    drop_msg = state.messages[-1].text
+    assert "Dmg 2-5" in drop_msg
+    assert "INT:" in drop_msg and "->" in drop_msg
+
+    state.levels[lid].visible.add((px, py))
+    look = look_at(state, px, py, rdef)
+    assert "Oak Staff (Dmg 2-5, +2 INT)" in look["summary"]
+
+    assert pickup(state, player.id, staff.id).ok
+    assert "Dmg 2-5" in state.messages[-1].text
+
+
+def test_gm_context_narrator_and_mentions_annotate_item_stats(tmp_path: Path) -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=33, race_id="human", class_id="fighter")
+    player = state.player()
+    assert player.pos is not None
+    lid, px, py = player.pos
+
+    ground = state.entities.create(
+        "item",
+        "Wooden Shield",
+        ")",
+        "brown",
+        pos=(lid, px + 1, py),
+        template_id="wooden_shield",
+        stats={"armor": 2, "value": 25},
+    )
+    state.levels[lid].visible.add((px + 1, py))
+
+    # GM context carries stats & stats_text for both inventory and ground items.
+    ctx = pack_gm_context(state, rules, radius=4)
+    inv_sword = next(i for i in ctx["inventory"] if i["name"] == "Short Sword")
+    assert "Dmg 3-7" in inv_sword["stats_text"]
+    assert inv_sword["stats"]["dmg_max"] == 7.0
+    adj_shield = next(e for e in ctx["adjacent_entities"] if e["id"] == ground.id)
+    assert "+2 Arm" in adj_shield["stats_text"]
+
+    # Narrator tactical advice includes item stats.
+    sit = scan_visible_situation(state, rdef)
+    tip = build_tactical_advice(sit)
+    assert "Wooden Shield (+2 Arm)" in tip
+
+    # annotate_item_mentions adds stats once and never double-annotates.
+    once = annotate_item_mentions(
+        "Grab the Wooden Shield and another Wooden Shield.", state, rdef
+    )
+    assert once == "Grab the Wooden Shield (+2 Arm) and another Wooden Shield."
+    already = "Use Healing Potion (+14 HP) now."
+    assert annotate_item_mentions(already, state, rdef) == already
+
+    # Illustrator appends item stats in captions and still deduplicates mentions.
+    thumb = {"w": 2, "h": 2, "pixel_aspect": 1, "rgb": "AAAAAAAAAAAAAAAA"}
+    ill = Illustrator(gallery_dir=tmp_path / "gal")
+    ill._gallery = {"wooden shield": thumb}
+    ill.illustrate_mentions(state, rdef, "You spot a Wooden Shield.")
+    ill.illustrate_mentions(state, rdef, "You grab the Wooden Shield.")
+    art_entries = [m for m in state.gm_chat_history if m.get("kind") == "art"]
+    assert len(art_entries) == 1
+    assert art_entries[0]["text"] == "Illustration: Wooden Shield (+2 Arm)"

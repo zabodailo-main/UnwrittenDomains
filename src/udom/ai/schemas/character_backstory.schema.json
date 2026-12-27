@@ -19,13 +19,26 @@
     "starting_location_concept": {"type": "string"},
     "starting_skills": {
       "type": "array",
-      "maxItems": 3,
+      "maxItems": 2,
       "items": {
         "type": "object",
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
           "governing_stat": {"type": "string"},
+          "effect": {
+            "type": "string",
+            "enum": [
+              "combat",
+              "evasion",
+              "resilience",
+              "arcana",
+              "sight",
+              "fortune",
+              "recovery",
+              "finesse"
+            ]
+          },
           "desc": {"type": "string"},
           "rank": {"type": "integer"}
         },

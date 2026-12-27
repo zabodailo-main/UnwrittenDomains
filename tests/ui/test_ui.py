@@ -145,3 +145,91 @@ def test_curses_attr_distinguishes_visible_and_dim_grey_white(monkeypatch) -> No
         if num_colors == 256:
             assert (scr._attr("grey", False, True) & curses.A_DIM) == 0
             assert (scr._attr("white", False, True) & curses.A_DIM) == 0
+
+
+def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
+    from udom.ui.views.gm_chat import _format_focused_chat_footer, render_gm_chat
+    from udom.ui.views.status import format_hint_bar, render_status
+
+    items = ("[hjkl] move", "[@] char", "[/] gm", "[i] inv", "[K] codex")
+    narrow = format_hint_bar(items, 28)
+    assert narrow == "[hjkl] move  [@] char"
+    assert "[/]" not in narrow or narrow.endswith("[/] gm")
+    assert format_hint_bar(items, 5) == "[hjkl"
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=21)
+    rdef = rules.define()
+
+    scr80 = BufferScreen(80, 25)
+    render_status(scr80, state, rdef)
+    bar80 = scr80.row_text(24).rstrip()
+    assert "[hjkl] move" in bar80
+    assert "[C] chron" in bar80
+    assert "[S] save" in bar80
+    assert len(bar80) <= 80
+
+    scr150 = BufferScreen(150, 25)
+    render_status(scr150, state, rdef)
+    bar150 = scr150.row_text(24).rstrip()
+    for token in ("[\\] pin", "[C-w] win", "[g] get", "[e] equip", "[q] use", "[z] abil"):
+        assert token in bar150
+
+    scr_chat = BufferScreen(160, 35)
+    render_gm_chat(scr_chat, state, rules, model="offline", focused=True, pinned=True)
+    chat_footer = scr_chat.row_text(34)
+    for token in ("[ENTER] send", "/pin", "/draw", "/model", "/think", "/god", "C-w w"):
+        assert token in chat_footer
+
+    compact59 = _format_focused_chat_footer(59)
+    assert len(compact59) <= 59
+    for token in ("/pin", "/draw", "/model", "/think", "/god"):
+        assert token in compact59
+
+    wide100 = _format_focused_chat_footer(100)
+    assert len(wide100) <= 100
+    for token in ("/compact", "/clear", "/view", "/context", "/lore"):
+        assert token in wide100
+
+    wide115 = _format_focused_chat_footer(115)
+    assert len(wide115) <= 115
+    assert "/help" in wide115
+
+
+def test_curses_screen_supports_fg_bg_pairs_and_lru_eviction(monkeypatch) -> None:
+    import curses
+
+    from udom.ui import curses_screen as cs
+
+    recorded: dict[int, tuple[int, int]] = {}
+    monkeypatch.setattr(cs.curses, "COLORS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "COLOR_PAIRS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "has_colors", lambda: False)
+    monkeypatch.setattr(cs.curses, "init_pair", lambda p, fg, bg: recorded.__setitem__(p, (fg, bg)))
+    monkeypatch.setattr(cs.curses, "color_pair", lambda p: p << 8)
+    monkeypatch.setattr(cs.curses, "set_escdelay", lambda _ms: None)
+    monkeypatch.setattr(cs.curses, "curs_set", lambda _v: 0)
+
+    class _DummyStdscr:
+        def keypad(self, _flag: bool) -> None:
+            pass
+
+    scr = cs.CursesScreen(_DummyStdscr())
+    scr._add_pair("white", curses.COLOR_WHITE)
+    scr._add_pair("yellow", curses.COLOR_YELLOW)
+    white_pair = scr._pairs["white"]
+    yellow_pair = scr._pairs["yellow"]
+
+    seam = scr._pair_for("x196:x21")
+    assert seam > 0 and recorded[seam] == (196, 21)
+    assert scr._pair_for("x196:x21") == seam
+
+    # Allocating > 256 art pairs must evict LRU art pairs without exceeding COLOR_PAIRS
+    # or clobbering static UI pairs.
+    for idx in range(300):
+        pid = scr._pair_for(f"x{16 + (idx % 200)}:x{16 + (idx // 2) % 200}")
+        assert 1 <= pid < 256
+    assert scr._pairs["white"] == white_pair
+    assert scr._pairs["yellow"] == yellow_pair
+    assert recorded[white_pair][0] == curses.COLOR_WHITE
+    assert recorded[yellow_pair][0] == curses.COLOR_YELLOW

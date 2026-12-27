@@ -27,6 +27,7 @@ from udom.engine.save import (
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
 from udom.gm.chat import reveal_entire_level
 from udom.gm.illustrator import Illustrator
+from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
@@ -148,7 +149,15 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     backend,
                     saves_dir() / run_id / "ai_cache",
                 )
-                gcfg = run_genesis_wizard(screen, default_seed=seed)
+                past_names = [str(s.get("world_name", "")) for s in saves if s.get("world_name")]
+                past_names.extend(e.world_name for e in load_legends() if e.world_name)
+                gcfg = run_genesis_wizard(
+                    screen,
+                    default_seed=seed,
+                    provider=provider,
+                    budget=budget,
+                    avoid=past_names,
+                )
                 rules_v1 = saves_dir() / run_id / "rules" / "v1"
                 progress = GenesisProgress(stage="concept", stage_num=1, total_stages=4)
 

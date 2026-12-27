@@ -13,6 +13,7 @@ from typing import Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.rng import Rng
 from udom.gen.validators.ruleset import (
     RulesetValidationResult,
     fallback_reskinned_stock,
@@ -34,7 +35,12 @@ from udom.rules.content import (
 )
 from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
-from udom.ui.views.genesis import GenesisConfig, check_content_ceiling
+from udom.ui.views.genesis import (
+    SURPRISE_THEME,
+    GenesisConfig,
+    check_content_ceiling,
+    roll_seed_themes,
+)
 from udom.ui.views.loading_scene import parse_scene
 
 DEFAULT_PANTHEON: list[dict[str, Any]] = [
@@ -125,9 +131,13 @@ class GenesisResult:
 
 
 def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
+    theme = config.theme
+    if config.surprise and theme == SURPRISE_THEME:
+        rolled = roll_seed_themes(Rng(config.seed), 1)
+        theme = rolled[0][0] if rolled else "Unwritten Frontier"
     return {
-        "name": config.theme,
-        "premise": f"An unwritten land shaped by {config.theme.lower()}.",
+        "name": theme,
+        "premise": f"An unwritten land shaped by {theme.lower()}.",
         "tone": config.tone,
         "cosmology": "A few deep laws govern this world until someone dares to change them.",
         "seed_conflicts": [
@@ -135,7 +145,7 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
             "People who leave the settlements rarely return.",
             "Something sealed underground is waking up.",
         ],
-        "aesthetic": {"palette": ["white", "cyan", "yellow", "red"], "motif": config.theme},
+        "aesthetic": {"palette": ["white", "cyan", "yellow", "red"], "motif": theme},
         "world_skills": [
             {
                 "id": "wayfinding",
@@ -316,7 +326,7 @@ async def run_genesis(
         return bool(should_skip is not None and should_skip())
 
     scene_task: asyncio.Task[None] | None = None
-    if scene_size is not None and not _skipped():
+    if scene_size is not None and not _skipped() and not config.surprise:
         scene_task = asyncio.create_task(
             _generate_scene(provider, budget, config.theme, scene_size, _emit)
         )
@@ -325,19 +335,32 @@ async def run_genesis(
     world_concept = default_world_concept(config)
     _emit("concept_start", detail="Envisioning theme and cosmology...")
     if not _skipped() and budget.can_spend("genesis"):
+        prompt_theme = (
+            "SURPRISE ME — invent a wholly original, unexpected world concept from scratch "
+            "(any genre, era, cosmology, or tone; avoid generic medieval fantasy clichés)."
+            if config.surprise
+            else config.theme
+        )
         prompt = render_prompt(
             "world_concept",
-            theme=config.theme,
+            theme=prompt_theme,
             tone=config.tone,
             run_length=config.run_length,
             seed=config.seed,
         )
+        req_ctx: dict[str, Any] = {
+            "theme": prompt_theme,
+            "tone": config.tone,
+            "seed": config.seed,
+        }
+        if config.surprise:
+            req_ctx["surprise"] = True
         req = AIRequest(
             role="genesis",
             kind="world_concept",
             schema_id="world_concept",
             prompt=prompt,
-            context={"theme": config.theme, "tone": config.tone, "seed": config.seed},
+            context=req_ctx,
             max_latency_s=75.0,
         )
         resp = await provider.generate(req)
@@ -352,6 +375,12 @@ async def run_genesis(
             errors.append(f"world_concept: {resp.error}")
     _emit("concept_done", world_concept=world_concept)
 
+    effective_theme = str(world_concept.get("name") or config.theme)
+    if scene_task is None and scene_size is not None and not _skipped():
+        scene_task = asyncio.create_task(
+            _generate_scene(provider, budget, effective_theme, scene_size, _emit)
+        )
+
     wc_json = json.dumps(world_concept, indent=2)
 
     # The four content calls only need the concept, so they run while laws and gods are made.
@@ -361,7 +390,7 @@ async def run_genesis(
 
     async def _content_part(part: str) -> dict[str, Any]:
         found = await _generate_content_part(
-            provider, budget, part, base, config.theme, wc_json, errors, _skipped
+            provider, budget, part, base, effective_theme, wc_json, errors, _skipped
         )
         parts_done.append(part)
         _emit("content_part", done=len(parts_done), total=len(CONTENT_PARTS))
