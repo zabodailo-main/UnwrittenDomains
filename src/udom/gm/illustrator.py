@@ -7,7 +7,11 @@ import json
 import re
 import threading
 import time
-from collections.abc import Sequence
+import zlib
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from itertools import cycle
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,15 +20,33 @@ from udom.ai.prompts import render_prompt
 from udom.config import ROLE_DEFAULTS, data_dir
 from udom.engine.items import item_stats_by_name
 from udom.gm.chat import _append_chat
-from udom.gm.picture_library import PictureLibrary, catalog, subject_key, write_json
+from udom.gm.picture_files import MAX_PER_NAME
+from udom.gm.picture_library import (
+    PictureLibrary,
+    catalog,
+    describe_world,
+    read_json,
+    subject_key,
+    write_json,
+)
+from udom.gm.picture_sync import PictureSync
 from udom.ui.art import pillow_available, slice_sheet
 
 if TYPE_CHECKING:
+    from udom.engine.entities import Entity
     from udom.engine.game import GameState
 
 # agy drew 100 of 100 sprites correctly at 10x10 for the price of one (docs/spikes/agy.md).
 SHEET_GRID = 10
 GRAVE_GRID = 4
+# A picture costs a whole sheet, so its sheet also holds other designs of it, all of them moving.
+LOOKS = 4
+FRAMES = 4
+_MOTIONS = {
+    "creature": ("breathing in, body slightly raised", "limbs moved a little", "eyes half closed"),
+    "item": ("a glint of light on its top", "the glint at its middle", "the glint at its bottom"),
+    "other": ("its lights and loose parts moved a little", "moved a little more", "moving back"),
+}
 MAX_SUBJECT_CHARS = 300
 _MIN_PAUSE_S = 60.0
 _MAX_PAUSE_S = 8 * 86400.0
@@ -147,6 +169,10 @@ def pick_grave_subjects(state: GameState, rules_def: dict[str, Any]) -> list[str
     """Return 16 varied environment-matched grave descriptions for one 4x4 canvas."""
     _, env_desc, _, _, _ = grave_env_info(state, rules_def)
     return [f"Grave {i}: {tpl} in {env_desc}" for i, tpl in enumerate(_GRAVE_TEMPLATES, 1)]
+
+
+def _grave_name(index: int) -> str:
+    return " ".join(_GRAVE_TEMPLATES[index].split()[:5])
 
 
 def _procedural_grave_thumb(
@@ -332,6 +358,84 @@ def pick_subjects(
     return [subject, *rest][: SHEET_GRID**2]
 
 
+@dataclass(frozen=True)
+class Cell:
+    """One cell of a sheet. A ``look`` is another design of a subject that has its own cell."""
+
+    key: str
+    text: str
+    look: bool = False
+    first: int | None = None  # For an animation frame, the index of the cell it belongs to.
+
+
+def plan_sheet(
+    subjects: Sequence[str],
+    rules_def: dict[str, Any],
+    *,
+    known: Sequence[str] = (),
+    requested: bool = True,
+    count: Callable[[str], int] = lambda _: 0,
+) -> list[Cell]:
+    """Use every cell of a sheet, because a full one costs the same as a single picture.
+
+    A requested first subject gets ``LOOKS`` moving designs, and each other subject one still
+    picture. Creatures move if there is room. Whatever is left becomes more moving designs of
+    ``known``, which lists the world's content by importance. ``count`` tells how many pictures
+    a subject has. No subject gets more than ``MAX_PER_NAME``, so cells may be left empty.
+    """
+    kinds = catalog(rules_def)
+    # Each entry is [subject, is another design, number of cells].
+    plan: list[list[Any]] = []
+    if requested:
+        looks = max(1, min(LOOKS, MAX_PER_NAME - count(subjects[0])))
+        plan = [[subjects[0], n > 0, FRAMES] for n in range(looks)]
+        subjects = subjects[1:]
+    room = SHEET_GRID**2 - sum(p[2] for p in plan)
+    rest: list[list[Any]] = [[s, False, 1] for s in subjects[:room]]
+    room -= len(rest)
+    for entry in rest:
+        if room >= FRAMES - 1 and kinds.get(subject_key(entry[0]), {}).get("group") == "creature":
+            entry[2] = FRAMES
+            room -= FRAMES - 1
+    plan += rest
+    again = [s for s in known if subject_key(s) in kinds] or [str(p[0]) for p in plan[:1]]
+    planned = Counter(subject_key(str(p[0])) for p in plan)
+    left = {s: MAX_PER_NAME - count(s) - planned[subject_key(s)] for s in again}
+    for subject in cycle(again):
+        if room <= 0 or not any(n > 0 for n in left.values()):
+            break
+        if left[subject] > 0:
+            left[subject] -= 1
+            plan.append([subject, True, min(FRAMES, room)])
+            room -= FRAMES
+
+    cells: list[Cell] = []
+    for subject, look, size in plan:
+        key, first = subject_key(subject), len(cells)
+        name, _, about = (part.strip() for part in subject.partition(":"))
+        text = f"{name}, a clearly different design: {about or name}" if look else subject
+        cells.append(Cell(key, text, look))
+        motions = _MOTIONS[kinds.get(key, {}).get("group", "other")]
+        cells += [
+            Cell(
+                key,
+                f"{name}, frame {n} of {size}: cell {first + 1} again, {motion}",
+                look=True,
+                first=first,
+            )
+            for n, motion in enumerate(motions[: size - 1], 2)
+        ]
+    return cells
+
+
+def _looks(gallery: dict[str, Any], key: str) -> list[str]:
+    """Return the gallery keys of all designs of ``key``, the main one first."""
+    out = [key]
+    while f"{key}~{len(out)}" in gallery:
+        out.append(f"{key}~{len(out)}")
+    return out
+
+
 _OFFLINE_REASON = "Illustrations need live AI, and this game is running offline."
 
 
@@ -360,10 +464,12 @@ class Illustrator:
             budget.caps.setdefault("illustration", int(ROLE_DEFAULTS["illustration"]["cap"]))
         self._gallery_dir = gallery_dir
         self._gallery: dict[str, Any] | None = None
-        self._about: dict[str, Any] = {}
+        self._ids: dict[str, str] = {}
+        self._texts: dict[str, str] = {}
         self._borrowed: dict[str, list[Any]] = {}
         self._file_in_use = False
         self._library = PictureLibrary(gallery_dir or data_dir() / "gallery")
+        self.sync: PictureSync | None = None
         self._notice = ""
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
@@ -373,7 +479,9 @@ class Illustrator:
         self._started = 0.0
         self.unseen = False
         self._auto_attempted: set[str] = set()
+        self._times_shown: dict[str, int] = {}
         self._silent_auto = False
+        self._quiet = False
         self._grave_attempted: set[str] = set()
         self._pause_until: float | None = None
         self._pending_grave_env = ""
@@ -402,7 +510,38 @@ class Illustrator:
 
     def library_summary(self) -> str:
         # A new instance also counts the pictures drawn since this game started.
-        return PictureLibrary(self._gallery_dir or data_dir() / "gallery").summary()
+        summary = PictureLibrary(self._gallery_dir or data_dir() / "gallery").summary()
+        return f"{summary}\n{self.sync_summary()}"
+
+    def sync_summary(self) -> str:
+        if self.sync is None:
+            return "Sharing between machines is off: offline, or the game was not started from git."
+        if self.sync.share:
+            return f"Shared pictures: download and upload are on ({self.sync.status})."
+        return (
+            f"Shared pictures: download is on ({self.sync.status}), upload is off. "
+            "/library share on also uploads yours."
+        )
+
+    def _can_draw(self, state: GameState, subject: str) -> bool:
+        """Return whether a picture of ``subject`` may be drawn without being asked for."""
+        return (
+            not self.pending
+            and subject_key(subject) not in self._auto_attempted
+            and not self.unavailable_reason(state)
+            and not self._library.is_full(subject)
+        )
+
+    def _show_full(self, state: GameState, subject: str) -> None:
+        """Show the next one of all pictures with this name, because no more are drawn."""
+        key = subject_key(subject)
+        named = self._library.named(key)
+        turn = self._times_shown.get(key, 0) % len(named)
+        self._times_shown[key] = turn + 1
+        thumb = self._library.thumb(named[turn].id)
+        if thumb is not None:
+            note = f" (picture {turn + 1} of {len(named)}, no more are drawn)"
+            self._show(state, subject, thumb, note=note)
 
     def _blocked_reason(self) -> str:
         if not callable(self._generate):
@@ -454,8 +593,8 @@ class Illustrator:
     ) -> None:
         """Show ``subject`` from the gallery or library, or start drawing it.
 
-        ``fresh`` always draws. Without ``explain``, a picture that cannot be had is skipped
-        silently.
+        Asking again shows the subject's next design. ``fresh`` always draws.
+        Without ``explain``, a picture that cannot be had is skipped silently.
         """
         self._rules_def = rules_def
         subject = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
@@ -463,15 +602,27 @@ class Illustrator:
         if not key:
             return
         gallery = self._load_gallery(state)
+        if fresh and self._library.is_full(key):
+            self._show_full(state, subject)
+            return
         if key in gallery and not fresh:
-            self._show(state, subject, gallery[key])
+            looks = _looks(gallery, key)
+            turn = self._times_shown.get(key, 0) % len(looks)
+            self._times_shown[key] = turn + 1
+            note = f" (design {turn + 1} of {len(looks)})" if turn else ""
+            self._show(state, subject, gallery[looks[turn]], note=note)
             return
         coming = self.pending and key in self._library_keys
-        if not fresh and not coming and self._show_borrowed(state, subject):
+        loose = bool(self.unavailable_reason(state))
+        if not fresh and not coming and self._show_borrowed(state, subject, loose=loose):
+            return
+        if self._library.is_full(key):
+            self._show_full(state, subject)
             return
         if self.pending:
             if key in self._library_keys:
                 self._subject = subject
+                self._quiet = False
                 text = "Your world's pictures are still being drawn. This one will appear soon."
             else:
                 text = "One drawing at a time, please wait."
@@ -484,13 +635,7 @@ class Illustrator:
                     _append_chat(state, "gm", reason, kind="system")
             return
 
-        subjects = pick_subjects(state, rules_def, subject, set(gallery))
-        self._subject = subject
-        self._library_keys = frozenset()
-        self._silent_auto = False
-        self._pending_grave_env = ""
-        self._pending_grave_entry = None
-        self._start(subjects, state.world_name, state.world_concept)
+        self._start_for(state, rules_def, subject)
         name = subject.split(":", 1)[0]
         _append_chat(
             state, "gm", f"Drawing {name}... about 45 seconds. You can keep playing.", kind="system"
@@ -535,8 +680,10 @@ class Illustrator:
         cached = [gallery[k] for k in sorted(gallery) if k.startswith(prefix)]
         if not cached:
             cached = self._library_graves(state, prefix)
-        if not cached and self.unavailable_reason(state):
-            cached = self._library_graves(state, f"grave:{env_key.split('_', 1)[0]}_")
+        if not cached and (self.unavailable_reason(state) or self._library.is_full(_grave_name(0))):
+            cached = self._library_graves(
+                state, f"grave:{env_key.split('_', 1)[0]}_"
+            ) or self._library_graves(state, "grave:")
         rng = state.rng.stream("graves")
         if cached:
             candidates = (
@@ -561,18 +708,14 @@ class Illustrator:
         ):
             self._grave_attempted.add(env_key)
             subjects = pick_grave_subjects(state, rules_def)
-            keys = [f"{prefix}{i}" for i in range(len(subjects))]
+            cells = [Cell(f"{prefix}{i}", text) for i, text in enumerate(subjects)]
             self._subject = f"Grave of {clean_name}"
             self._library_keys = frozenset()
             self._silent_auto = True
             self._pending_grave_env = env_key
             self._pending_grave_entry = entry
             self._start(
-                subjects,
-                state.world_name,
-                {**state.world_concept, "premise": env_desc},
-                keys=keys,
-                grid=GRAVE_GRID,
+                cells, state.world_name, {**state.world_concept, "premise": env_desc}, GRAVE_GRID
             )
         return True
 
@@ -613,22 +756,17 @@ class Illustrator:
                 continue
             if self.pending and key in self._library_keys:
                 continue
-            can_draw = key not in self._auto_attempted and not self.unavailable_reason(state)
+            can_draw = self._can_draw(state, key)
+            waiting = self.pending and not state.offline_mode
             if len(shown) < max_shown and self._show_borrowed(
-                state, subject, loose=not can_draw and not self.pending, mark_unseen=False
+                state, subject, loose=not can_draw and not waiting, mark_unseen=False
             ):
                 shown.append(key)
                 recent_art_keys.add(key)
                 continue
-            if allow_draw and not started_draw and not self.pending and can_draw:
+            if allow_draw and not started_draw and can_draw:
                 self._auto_attempted.add(key)
-                subjects = pick_subjects(state, rules_def, subject, set(gallery))
-                self._subject = subject
-                self._library_keys = frozenset()
-                self._silent_auto = True
-                self._pending_grave_env = ""
-                self._pending_grave_entry = None
-                self._start(subjects, state.world_name, state.world_concept)
+                self._start_for(state, rules_def, subject, silent=True)
                 started_draw = True
         return shown
 
@@ -650,45 +788,61 @@ class Illustrator:
                 "This world reuses pictures from earlier games. /draw new <subject> draws one."
             )
             return False
-        subjects = library_subjects(rules_def, pantheon)
+        subjects = [
+            s for s in library_subjects(rules_def, pantheon) if not self._library.is_full(s)
+        ]
         self._subject = ""
         self._library_keys = frozenset(map(subject_key, subjects))
-        self._start(subjects, str(world_concept.get("name", "")), world_concept)
+        cells = plan_sheet(
+            subjects, rules_def, known=subjects, requested=False, count=self._library.count
+        )
+        self._start(cells, str(world_concept.get("name", "")), world_concept)
         return True
 
+    def _start_for(
+        self, state: GameState, rules_def: dict[str, Any], subject: str, *, silent: bool = False
+    ) -> list[str]:
+        """Start a sheet with ``subject`` first. Returns the keys that get a main picture."""
+        drawn = set(self._load_gallery(state))
+        subject, *others = pick_subjects(state, rules_def, subject, drawn)
+        subjects = [subject, *(s for s in others if not self._library.is_full(s))]
+        known = pick_subjects(state, rules_def, subject, set())[1:]
+        cells = plan_sheet(subjects, rules_def, known=known, count=self._library.count)
+        self._subject = subject
+        self._library_keys = frozenset()
+        self._silent_auto = silent
+        self._pending_grave_env = ""
+        self._pending_grave_entry = None
+        self._start(cells, state.world_name, state.world_concept)
+        return [c.key for c in cells if not c.look]
+
     def _start(
-        self,
-        subjects: list[str],
-        world_name: str,
-        concept: dict[str, Any],
-        *,
-        keys: list[str] | None = None,
-        grid: int | None = None,
+        self, cells: list[Cell], world_name: str, concept: dict[str, Any], grid: int = SHEET_GRID
     ) -> None:
-        sheet_grid = grid or next(n for n in range(1, SHEET_GRID + 1) if n * n >= len(subjects))
-        lines = [f"{i}. {s}" for i, s in enumerate(subjects, 1)]
-        total_cells = sheet_grid * sheet_grid
-        lines += [f"{i}. (leave empty)" for i in range(len(subjects) + 1, total_cells + 1)]
+        lines = [f"{i}. {c.text}" for i, c in enumerate(cells, 1)]
+        if len(cells) < grid * grid:
+            lines.append(f"Leave all cells after {len(cells)} empty and black.")
+        self._texts = {c.key: c.text for c in cells if not c.look}
         mood = str(concept.get("premise") or concept.get("tone") or "")
         prompt = render_prompt(
             "illustration",
-            grid=sheet_grid,
-            cells=sheet_grid * sheet_grid,
+            grid=grid,
+            cells=grid * grid,
             setting=" ".join(f"{world_name}. {mood}".split())[:200],
             subjects="\n".join(lines),
         )
         self._started = time.monotonic()
+        self._quiet = False
         self._result = {}
-        key_list = keys if keys is not None else [subject_key(s) for s in subjects]
         self._thread = threading.Thread(
             target=self._work,
-            args=(prompt, key_list, sheet_grid),
+            args=(prompt, cells, grid),
             name="udom-illustrator",
             daemon=True,
         )
         self._thread.start()
 
-    def _work(self, prompt: str, keys: list[str], grid: int) -> None:
+    def _work(self, prompt: str, cells: list[Cell], grid: int) -> None:
         try:
             image = self._generate(prompt, cancel_event=self._cancel)
             self._result["usage"] = image.usage
@@ -696,15 +850,31 @@ class Illustrator:
             if image.data is None:
                 self._result["error"] = image.error or "no image"
                 return
-            cells = slice_sheet(image.data, grid)
-            self._result["thumbs"] = {
-                key: cell for key, cell in zip(keys, cells, strict=False) if cell is not None
-            }
+            animations: dict[int, list[int]] = {}
+            for i, cell in enumerate(cells):
+                if cell.first is not None:
+                    animations.setdefault(cell.first, [cell.first]).append(i)
+            pictures = slice_sheet(image.data, grid, list(animations.values()))
+            thumbs: dict[str, Any] = {}
+            looks: list[tuple[str, Any]] = []
+            wanted = {c.key for c in cells if not c.look}
+            for cell, thumb in zip(cells, pictures, strict=False):
+                if thumb is None:
+                    continue
+                # If a subject's own cell came out unusable, its next design takes the place.
+                if cell.key in wanted and cell.key not in thumbs:
+                    thumbs[cell.key] = thumb
+                else:
+                    looks.append((cell.key, thumb))
+            self._result.update(thumbs=thumbs, looks=looks)
         except Exception as exc:
             self._result["error"] = str(exc) or type(exc).__name__
 
     def collect(self, state: GameState) -> bool:
         """Store a finished sheet. Returns ``True`` if it put a requested picture in the chat."""
+        quiet = self._quiet
+        if self.sync is not None and self.sync.take_changed():
+            self._library = PictureLibrary(self._gallery_dir or data_dir() / "gallery")
         if self._notice:
             _append_chat(state, "gm", self._notice, kind="system")
             self._notice = ""
@@ -727,15 +897,20 @@ class Illustrator:
             self._pending_grave_entry = None
             self._silent_auto = False
             _append_chat(state, "gm", self._blocked_reason(), kind="system")
-            return bool(waiting) and self._show_borrowed(
+            return bool(waiting) and not quiet and self._show_borrowed(
                 state, waiting, loose=True, mark_unseen=not silent
             )
         thumbs = result.get("thumbs", {})
+        looks = result.get("looks", [])
         gallery = self._load_gallery(state)
-        if thumbs:
-            self._add_pictures(gallery, thumbs)
+        if thumbs or looks:
+            self._add_pictures(state, gallery, thumbs, looks)
             self._save_gallery(state, gallery)
+            if self.sync is not None and self.sync.share:
+                self.sync.start()
         self._library_keys = frozenset()
+        if quiet:
+            return False
         if self._pending_grave_env:
             grave_entry = self._pending_grave_entry
             self._pending_grave_env = ""
@@ -749,7 +924,8 @@ class Illustrator:
             return False
         if not self._subject:
             if thumbs:
-                text = f"The GM's picture library is ready: {len(thumbs)} pictures of this world."
+                count = len(thumbs) + len(looks)
+                text = f"The GM's picture library is ready: {count} pictures of this world."
             else:
                 text = "The picture library could not be drawn. The GM can still draw on request."
             _append_chat(state, "gm", text, kind="system")
@@ -768,6 +944,7 @@ class Illustrator:
                 state, self._subject, loose=True, mark_unseen=not silent_auto
             )
         self._show(state, self._subject, thumb, mark_unseen=not silent_auto)
+        self._times_shown[subject_key(self._subject)] = 1
         return True
 
     def cancel(self) -> None:
@@ -784,6 +961,7 @@ class Illustrator:
         *,
         mark_unseen: bool = True,
         source: str = "",
+        note: str = "",
     ) -> None:
         name = subject.split(":", 1)[0].strip()
         stats_map = item_stats_by_name(state, self._rules_def)
@@ -792,7 +970,7 @@ class Illustrator:
         if source:
             same = subject_key(source) == subject_key(name)
             caption += " (library)" if same else f" (library: {source})"
-        _append_chat(state, "gm", caption, kind="art", art=thumb)
+        _append_chat(state, "gm", caption + note, kind="art", art=thumb)
         if mark_unseen:
             self.unseen = True
 
@@ -809,84 +987,172 @@ class Illustrator:
         mark_unseen: bool = True,
     ) -> bool:
         """Show a fitting picture from an earlier world. ``loose`` accepts another color."""
+        found = self._find_borrowed(state, subject, loose=loose)
+        if found is None:
+            return False
+        self._show(state, subject, found[0], mark_unseen=mark_unseen, source=found[1])
+        return True
+
+    def _find_borrowed(
+        self, state: GameState, subject: str, *, loose: bool = False
+    ) -> tuple[dict[str, Any], str] | None:
+        """Return a fitting picture from an earlier world and its name there."""
         key = subject_key(subject)
         gallery = self._load_gallery(state)
         known = self._borrowed.get(key)
-        if known is not None and (known[3] or loose):
-            thumb = self._library.thumb((known[0], known[1]))
+        # A poor match is looked up again, because the library may have a better one by now.
+        if known is not None and known[2] and not loose:
+            thumb = self._library.thumb(known[0])
             if thumb is not None:
-                self._show(state, subject, thumb, mark_unseen=mark_unseen, source=known[2])
-                return True
-        want = catalog(self._rules_def or {}).get(key)
+                return thumb, str(known[1])
+        want = describe_world(self._rules_def or {}, state.pantheon).get(key)
         search: dict[str, Any] = {
-            "used": {(b[0], b[1]) for k, b in self._borrowed.items() if k != key},
-            "skip_file": self._gallery_path(state).name,
+            "used": {
+                ref
+                for k, b in self._borrowed.items()
+                if k != key
+                for ref in self._library.looks(b[0])
+            },
             "salt": state.run_id,
         }
-        found = self._library.find(subject, want, **search)
+        found = self._library.find(subject, want, skip=set(self._ids.values()), **search)
         good = found is not None
-        if found is None and loose:
-            found = self._library.find(subject, want, loose=True, **search)
-        thumb = self._library.thumb(found.ref) if found is not None else None
+        if loose:
+            # The closest picture may be another one: a grey rat is nearer to a brown rat than
+            # a brown goat is, but only the goat has the type and color that spare a drawing.
+            best = self._library.find(subject, want, loose=True, **search)
+            good = good and best == found
+            found = best
+        thumb = self._library.thumb(found.id) if found is not None else None
         if found is None or thumb is None:
-            return False
+            return None
         source = found.name if found.name != found.key else found.name.title()
-        self._borrowed[key] = [found.file, found.key, source, good]
-        self._save_gallery(state, gallery)
-        self._show(state, subject, thumb, mark_unseen=mark_unseen, source=source)
-        return True
+        entry = [found.id, source, good]
+        if known != entry:
+            self._borrowed[key] = entry
+            self._save_gallery(state, gallery)
+        return thumb, source
+
+    def picture_for(
+        self, state: GameState, rules_def: dict[str, Any], item: Entity, *, draw: bool = True
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Return an item's picture and a short note about it, without using the chat.
+
+        Two items of one kind may show different designs, but each item keeps its own.
+        If nothing fits and ``draw`` is set, a sheet is drawn in the background, once per item.
+        Call ``collect`` to receive it.
+        """
+        self._rules_def = rules_def
+        gallery = self._load_gallery(state)
+        templates = rules_def.get("item_templates", ())
+        tpl = next((t for t in templates if t["id"] == item.template_id), None)
+        kind = _template_subject(tpl) if tpl is not None else f"{item.name}: item"
+        key, kind_key = subject_key(item.name), subject_key(kind)
+        own = key != kind_key
+        if key in gallery:
+            return gallery[key] if own else self._item_look(gallery, key, item), ""
+        subject = kind
+        if own:
+            what = str(tpl["name"]).lower() if tpl is not None else "item"
+            subject = f"{item.name}: legendary glowing {what}"
+        coming = self.pending and key in self._library_keys
+        can_draw = draw and self._can_draw(state, key)
+        if own and not coming and self._library.count(key):
+            named = self._find_borrowed(state, subject)
+            if named is not None:
+                return named[0], f"Picture: {named[1]} (library)"
+        # A one-of-a-kind item deserves its own picture before it borrows its kind's.
+        found = None if own and (can_draw or coming) else self._find_borrowed(state, kind)
+        if found is None and can_draw:
+            self._auto_attempted.add(key)
+            drawn = self._start_for(state, rules_def, subject, silent=True)
+            self._library_keys = frozenset(drawn)
+            self._quiet = coming = True
+        note = "Drawing its picture..." if coming else ""
+        if kind_key in gallery:
+            return self._item_look(gallery, kind_key, item), note
+        if found is None:
+            found = self._find_borrowed(state, kind, loose=True)
+        if found is None:
+            return None, note
+        return found[0], note or f"Picture: {found[1]} (library)"
+
+    @staticmethod
+    def _item_look(gallery: dict[str, Any], key: str, item: Entity) -> Any:
+        looks = _looks(gallery, key)
+        return gallery[max(looks, key=lambda k: zlib.crc32(f"{item.id}|{k}".encode()))]
 
     def _library_covers(self, rules_def: dict[str, Any]) -> bool:
         wanted = catalog(rules_def)
-        used: set[tuple[str, str]] = set()
+        used: set[str] = set()
+        covered = 0
         for key, want in wanted.items():
             found = self._library.find(key, want, used=used)
             if found is not None:
-                used.add(found.ref)
-        return bool(wanted) and len(used) >= _ENOUGH_IN_LIBRARY * len(wanted)
+                covered += 1
+                used |= self._library.looks(found.id)
+        return bool(wanted) and covered >= _ENOUGH_IN_LIBRARY * len(wanted)
 
     def _library_graves(self, state: GameState, prefix: str) -> list[dict[str, Any]]:
-        found = self._library.graves(prefix, skip_file=self._gallery_path(state).name)
-        thumbs = (self._library.thumb(p.ref) for p in found[: GRAVE_GRID**2])
+        found = self._library.graves(prefix, skip=set(self._ids.values()))
+        thumbs = (self._library.thumb(ref) for ref in found[: GRAVE_GRID**2])
         return [t for t in thumbs if t is not None]
 
-    def _add_pictures(self, gallery: dict[str, Any], thumbs: dict[str, Any]) -> None:
-        """Add new pictures and keep the ones they replace under a numbered key."""
-        known = catalog(self._rules_def or {})
+    def _add_pictures(
+        self,
+        state: GameState,
+        gallery: dict[str, Any],
+        thumbs: dict[str, Any],
+        looks: list[tuple[str, Any]],
+    ) -> None:
+        """Add new pictures. Replaced ones and other designs are kept under a numbered key."""
+        known = describe_world(self._rules_def or {}, state.pantheon)
+
+        def _add(key: str, thumb: Any) -> None:
+            base = key.split("~", 1)[0]
+            name, _, desc = self._texts.get(base, base).partition(":")
+            about = known.get(base) or {"name": name.strip(), "desc": desc.strip()}
+            if base.startswith("grave:"):
+                about = {"name": _grave_name(int(base.rsplit(":", 1)[1])), "desc": desc.strip()}
+            gallery[key] = thumb
+            saved = self._library.add(thumb, {**about, "key": base, "world": state.run_id})
+            if saved:
+                self._ids[key] = saved
+
         for key, thumb in thumbs.items():
             if key in gallery:
-                n = next(n for n in range(1, len(gallery) + 2) if f"{key}~{n}" not in gallery)
-                gallery[f"{key}~{n}"] = gallery[key]
-                if key in self._about:
-                    self._about[f"{key}~{n}"] = self._about[key]
-            gallery[key] = thumb
-            if key in known:
-                self._about[key] = known[key]
+                moved = f"{key}~{len(_looks(gallery, key))}"
+                gallery[moved] = gallery[key]
+                if key in self._ids:
+                    self._ids[moved] = self._ids.pop(key)
+            _add(key, thumb)
             self._borrowed.pop(key, None)
+            self._times_shown.pop(key, None)
+        for key, thumb in looks:
+            if key in gallery:
+                key = f"{key}~{len(_looks(gallery, key))}"
+            _add(key, thumb)
 
     def _load_gallery(self, state: GameState) -> dict[str, Any]:
         if self._gallery is None:
+            self._library.pictures()  # Also turns galleries of older versions into files.
             path = self._gallery_path(state)
-            try:
-                raw = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                raw = {}
-            same_run = isinstance(raw, dict) and raw.get("seed") == state.seed
-            pictures = raw.get("pictures") if same_run else None
-            self._gallery = pictures if isinstance(pictures, dict) else {}
+            raw = read_json(path)
+            pictures = raw.get("pictures") if raw.get("seed") == state.seed else None
             self._file_in_use = path.exists() and not isinstance(pictures, dict)
-            if same_run:
-                about, borrowed = raw.get("about"), raw.get("borrowed")
-                if isinstance(about, dict):
-                    self._about = about
-                if isinstance(borrowed, dict):
-                    self._borrowed = {
-                        k: v for k, v in borrowed.items() if isinstance(v, list) and len(v) == 4
-                    }
-            known = catalog(self._rules_def or {})
-            for key in self._gallery:
-                if key in known:
-                    self._about.setdefault(key, known[key])
+            self._gallery = {}
+            for key, stored in (pictures if isinstance(pictures, dict) else {}).items():
+                # A picture that could not be saved as a file is in here itself.
+                thumb = self._library.thumb(stored) if isinstance(stored, str) else stored
+                if isinstance(stored, str):
+                    self._ids[key] = stored
+                if thumb is not None:
+                    self._gallery[key] = thumb
+            borrowed = raw.get("borrowed")
+            if not self._file_in_use and isinstance(borrowed, dict):
+                self._borrowed = {
+                    k: v for k, v in borrowed.items() if isinstance(v, list) and len(v) == 3
+                }
         return self._gallery
 
     def _save_gallery(self, state: GameState, gallery: dict[str, Any]) -> None:
@@ -903,8 +1169,7 @@ class Illustrator:
             path,
             {
                 "seed": state.seed,
-                "pictures": gallery,
-                "about": self._about,
+                "pictures": {**gallery, **self._ids},
                 "borrowed": self._borrowed,
             },
         )

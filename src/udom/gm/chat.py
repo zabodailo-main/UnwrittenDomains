@@ -13,6 +13,7 @@ from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.gm.adjudicator import _call_provider
+from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
 from udom.rules.client import RulesInterface, snapshot_entity
@@ -70,6 +71,8 @@ ILLUSTRATION_INSTRUCTION: str = (
 UI_CONTROLS_SUMMARY: str = (
     "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
     "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use: 'q'. Throw: 't'. "
+    "Trade: walk into a merchant (one stands at every dungeon entrance). "
+    "Gold and containers ('&') on the floor: walk onto them. "
     "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
     "Look: ';'/'x'. Character & Skills Sheet / level-up points: '@'. "
     "Free-text GM action: '&'. Talk to NPC: 'T'. Pray at altar: 'P'. "
@@ -155,7 +158,7 @@ def pack_chat_context(
     ctx["ascii_map"] = render_ascii_snapshot(state, rdef, god_mode=god_mode, radius=8)
     ctx["recent_messages"] = [
         {"turn": m.turn, "text": m.text, "importance": m.importance}
-        for m in state.messages[-12:]
+        for m in state.story_messages()[-12:]
     ]
     ctx["world_concept"] = dict(state.world_concept)
     ctx["pantheon"] = [
@@ -490,10 +493,13 @@ def handle_chat_command(
     if cmd == "/help":
         reply = (
             "GM Session Commands:\n"
-            "  /comment | /pin [on|off] | /close | /compact | /clear | /library\n"
+            "  /comment | /pin [on|off] | /close | /compact | /clear\n"
+            "  /library [sync | share on|off]\n"
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off]\n"
             "  /context | /model [id] | /think [on|off] | /lore | /god [on|off]\n"
             "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"
+            "  Autopilot: \"explore the dark areas\", \"pick that axe north-west\", "
+            "\"continue\" (any key stops)\n"
             "God Mode only:\n"
             "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
             "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"
@@ -743,7 +749,8 @@ def _offline_reply(
         and (state.god_mode or (e.pos[1], e.pos[2]) in level.visible)
     ]
     near_txt = ", ".join(nearby[:5]) if nearby else "no other souls in sight"
-    last_msg = state.messages[-1].text if state.messages else "silence"
+    story = state.story_messages()
+    last_msg = story[-1].text if story else "silence"
     return {
         "reply": (
             f"You stand in {level.name} (danger {level.danger}, turn {state.turn}) of "
@@ -765,10 +772,12 @@ def send_chat_message(
     model: str = "gemini-helium-low",
     show_reasoning: bool = False,
     can_illustrate: bool = False,
+    can_walk: bool = False,
 ) -> dict[str, Any]:
     """Process one user turn in the Game Master session chat.
 
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
+    Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
     """
     cleaned = user_text.strip()
     if not cleaned:
@@ -806,6 +815,8 @@ def send_chat_message(
                 announce=True,
             )
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
+        if can_walk:
+            ctx["in_sight"] = in_sight(state, rules.define())
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
         cur_lid = state.current_level_id
         local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]
@@ -833,6 +844,7 @@ def send_chat_message(
             illustration_instruction=(
                 ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
             ),
+            autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
         )
         req = AIRequest(
             role="gm",
@@ -920,4 +932,5 @@ def send_chat_message(
         "applied": applied,
         "notes": notes,
         "illustration": illustration.strip() if isinstance(illustration, str) else "",
+        "autopilot": payload.get("autopilot") if can_walk else None,
     }

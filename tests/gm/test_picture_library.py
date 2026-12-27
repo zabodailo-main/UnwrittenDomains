@@ -6,6 +6,8 @@ import base64
 import json
 import threading
 import time
+import zlib
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -14,10 +16,11 @@ import pytest
 from udom.ai.cli_backend import ImageResult
 from udom.engine.game import GameState, new_game
 from udom.gm import illustrator as illustrator_mod
-from udom.gm.illustrator import Illustrator, grave_env_info
+from udom.gm.illustrator import Illustrator, grave_env_info, plan_sheet
+from udom.gm.picture_files import MAX_PER_NAME, folder_for, subject_key
 from udom.gm.picture_library import PictureLibrary, catalog
 from udom.rules.client import InProcessRules
-from udom.ui.art import dominant_colors
+from udom.ui.art import art_id, dominant_colors
 from udom.ui.screen import BufferScreen
 from udom.ui.views.gm_chat import run_gm_chat
 
@@ -35,12 +38,22 @@ def _thumb(color: str, size: int = 8) -> dict[str, Any]:
     return {"w": size, "h": size, "pixel_aspect": 1, "rgb": base64.b64encode(raw).decode()}
 
 
+def _unique(name: str, color: str) -> dict[str, Any]:
+    thumb = _thumb(color)
+    mark = zlib.crc32(name.encode()).to_bytes(4, "big")[1:]
+    raw = mark + base64.b64decode(thumb["rgb"])[3:]
+    return {**thumb, "rgb": base64.b64encode(raw).decode()}
+
+
 def _world(folder: Path, run: str, pictures: dict[str, tuple[str, str, str]]) -> Path:
-    """Write a past game's gallery from ``{name: (group, type, color)}``."""
+    """Write a past game's gallery, in the format of older versions.
+
+    ``pictures`` is ``{name: (group, type, color)}``. The size makes every picture unique.
+    """
     path = folder / f"{run}.json"
     data = {
         "seed": 1,
-        "pictures": {k: _thumb(c) for k, (_, _, c) in pictures.items()},
+        "pictures": {k: _unique(k, c) for k, (_, _, c) in pictures.items()},
         "about": {
             k: {"name": k.title(), "group": g, "type": t, "tags": []}
             for k, (g, t, _) in pictures.items()
@@ -84,7 +97,7 @@ def test_colors_are_named_like_the_templates() -> None:
 
 
 def test_same_type_and_color_is_reused_instead_of_drawn(tmp_path: Path) -> None:
-    source = _world(
+    _world(
         tmp_path,
         "run_old",
         {
@@ -94,13 +107,12 @@ def test_same_type_and_color_is_reused_instead_of_drawn(tmp_path: Path) -> None:
             "tar boots": ("item", "footwear", "brown"),
         },
     )
-    before = source.read_bytes()
     provider, state = _Provider(), _state()
     art = Illustrator(provider, gallery_dir=tmp_path)
     art.request(state, RDEF, "Cave Rat: a brown rat")
     assert _last(state) == "Illustration: Cave Rat (library: Rust Hog)"
     assert art.illustrate_mentions(state, RDEF, "You see Travel Boots.") == ["travel boots"]
-    assert provider.prompts == [] and source.read_bytes() == before
+    assert provider.prompts == []
 
     # The choice survives a restart, even when the library has grown since.
     _world(tmp_path, "run_new", {"mud ox": ("creature", "beast", "brown")})
@@ -159,7 +171,7 @@ def test_a_world_covered_by_the_library_needs_no_sheet(tmp_path: Path) -> None:
 
 def test_no_picture_is_ever_overwritten(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        illustrator_mod, "slice_sheet", lambda data, grid: [_thumb("red" if data else "blue")]
+        illustrator_mod, "slice_sheet", lambda data, *_: [_thumb("red" if data else "blue")]
     )
     state, provider = _state(), _Provider(ImageResult(b"1"))
     path = tmp_path / f"{state.run_id}.json"
@@ -173,9 +185,11 @@ def test_no_picture_is_ever_overwritten(tmp_path: Path, monkeypatch: pytest.Monk
     art.request(state, RDEF, "Cave Rat", fresh=True)
     assert _finish(art, state)
 
+    ids = {c: art_id(_thumb(c)) for c in ("red", "blue", "white")}
     saved = json.loads(path.read_text(encoding="utf-8"))["pictures"]
-    assert saved == {"cave rat~1": _thumb("red"), "cave rat": _thumb("blue")}
-    assert json.loads(path.with_stem(f"{path.stem}_1").read_text(encoding="utf-8")) == foreign
+    assert saved == {"cave rat~1": ids["red"], "cave rat": ids["blue"]}
+    other = json.loads(path.with_stem(f"{path.stem}_1").read_text(encoding="utf-8"))
+    assert other["pictures"] == {"moon": ids["white"]}
     found = {(p.name, p.type) for p in PictureLibrary(tmp_path).pictures()}
     assert found == {("Cave Rat", "beast"), ("moon", "")}
 
@@ -196,7 +210,9 @@ def test_old_galleries_get_their_types_from_the_saved_world(tmp_path: Path) -> N
     for _ in range(2):  # The second pass reads the index.
         (pic,) = PictureLibrary(gallery).pictures()
         assert (pic.group, pic.type, pic.colors) == ("creature", "machine", {"grey"})
-        assert PictureLibrary(gallery).thumb(pic.ref) == _thumb("grey")
+        assert pic.path == "machines/tin_warden-grey_0.webp"
+        assert art_id(PictureLibrary(gallery).thumb(pic.id)) == art_id(_thumb("grey"))
+    assert json.loads(file.read_text())["pictures"] == {"tin warden": pic.id}
 
 
 def test_graves_come_from_the_library_too(tmp_path: Path) -> None:
@@ -205,7 +221,7 @@ def test_graves_come_from_the_library_too(tmp_path: Path) -> None:
     _world(tmp_path, "run_old", {f"grave:{env_key}:0": ("other", "", "red")})
     art = Illustrator(provider, gallery_dir=tmp_path)
     assert art.illustrate_grave(state, RDEF, "Cave Rat")
-    assert state.gm_chat_history[-1]["art"] == _thumb("red")
+    assert dominant_colors(state.gm_chat_history[-1]["art"]) == ["red"]
     assert not art.pending and provider.prompts == []
 
 
@@ -226,3 +242,112 @@ def test_library_command_counts_by_type_and_color(tmp_path: Path) -> None:
     text = _last(state)
     for part in ("2 pictures from 1 game", "Creatures by type: beast 1", "Items by color: cyan 1"):
         assert part in text
+
+
+@pytest.mark.parametrize(
+    ("about", "folder"),
+    [
+        ({"name": "Dark Elf"}, "elves"),
+        ({"name": "Elf Spearman"}, "elves"),
+        ({"name": "Goblin Knife"}, "knives"),
+        ({"name": "Goblin Archer", "group": "creature", "type": "person"}, "goblins"),
+        ({"name": "Sword of the Goblin King", "group": "item", "type": "weapon"}, "swords"),
+        ({"name": "Midnight Gavel", "group": "item", "type": "weapon"}, "hammers"),
+        ({"name": "Clockwork Hound", "group": "creature", "type": "machine"}, "machines"),
+        ({"name": "Lantern Drifter", "group": "creature", "type": "spirit", "desc": "a wisp"},
+         "wisps"),
+        ({"name": "Odd Thing", "group": "item", "type": "weapon"}, "weapons"),
+        ({"name": "Odd Thing"}, "other"),
+        ({"name": "Tinker", "key": "tinker, turn 9"}, "moments"),
+    ],
+)
+def test_folder_follows_what_the_name_means(about: dict[str, Any], folder: str) -> None:
+    assert folder_for(about) == folder
+
+
+def test_same_name_gets_the_next_number_and_ten_are_enough(tmp_path: Path) -> None:
+    library = PictureLibrary(tmp_path)
+    about = {"name": "Dark Elf", "key": "dark elf", "desc": "a hooded elf with a silver bow"}
+    for n in range(MAX_PER_NAME):
+        assert not library.is_full("Dark Elf")
+        library.add(_unique(str(n), "blue" if n else "red"), about)
+    library.add(_unique("0", "red"), about)  # The same picture again.
+    library.add(_unique("x", "red"), {**about, "name": "Dark Elf King"})
+    names = {p.path for p in PictureLibrary(tmp_path).named("dark elf")}
+    assert names == {"elves/dark_elf-red-hooded-silver-bow_0.webp"} | {
+        f"elves/dark_elf-blue-hooded-silver-bow_{n}.webp" for n in range(1, 10)
+    }
+
+    provider, state = _Provider(), _state()
+    art = Illustrator(provider, gallery_dir=tmp_path)
+    shown = []
+    for _ in range(MAX_PER_NAME):
+        art.request(state, RDEF, "Dark Elf", fresh=True)
+        shown.append(art_id(state.gm_chat_history[-1]["art"]))
+    assert len(set(shown)) == MAX_PER_NAME and provider.prompts == []
+    assert "no more are drawn" in _last(state)
+
+
+def test_sheets_never_exceed_the_limit_of_a_name() -> None:
+    known = ["Cave Rat: a rat", "Ash Hound: a dog"]
+    have = {"cave rat": 9, "ash hound": 7}
+    cells = plan_sheet(["Cave Rat: a rat"], RDEF, known=known, count=lambda s: have[subject_key(s)])
+    pictures = Counter(c.key for c in cells if c.first is None)
+    assert pictures == {"cave rat": 1, "ash hound": 3}
+
+
+def test_simple_words_find_a_picture(tmp_path: Path) -> None:
+    library = PictureLibrary(tmp_path)
+    about = {"name": "Silent Spearman", "key": "silent spearman", "desc": "a dark elf"}
+    spearman = library.add(_unique("a", "blue"), about)
+    for subject in ("dark elf", "a blue elf", "elves", "elf spearman"):
+        found = library.find(subject, None)
+        assert found is not None and found.id == spearman
+    assert library.find("red elf", None) is None
+
+
+def test_offline_always_shows_the_closest_picture(tmp_path: Path) -> None:
+    _world(
+        tmp_path,
+        "run_old",
+        {
+            "frost wolf": ("creature", "beast", "blue"),
+            "mud ox": ("creature", "beast", "brown"),
+            "brass lamp": ("item", "treasure", "yellow"),
+            "old mill": ("other", "", "brown"),
+        },
+    )
+    art, state = Illustrator(None, gallery_dir=tmp_path), _state(offline=True)
+    for subject, best in (
+        ("Pale Wolf", "Frost Wolf"),  # The same animal beats the color.
+        ("Cave Rat", "Mud Ox"),
+        ("Ash Hound", "Mud Ox"),  # The best one, although it is in use already.
+        ("Iron Warden", "library"),  # Nothing is alike, so any creature.
+        ("Iron Helm", "Brass Lamp"),
+        ("a strange obelisk", "Old Mill"),
+    ):
+        art.request(state, RDEF, subject)
+        assert "art" in state.gm_chat_history[-1] and best in _last(state)
+
+
+def test_the_closest_picture_is_of_the_same_kind(tmp_path: Path) -> None:
+    library = PictureLibrary(tmp_path)
+    beast = {"group": "creature", "type": "beast"}
+    for i, about in enumerate(
+        (
+            {**beast, "name": "Pendulum Ram"},
+            {"name": "Vault Bailiff", "group": "creature", "type": "humanoid"},
+            {"name": "Spare Tooth", "group": "other", "type": "place", "desc": "a dark wedge"},
+        )
+    ):
+        library.add(_unique(str(i), "brown"), {**about, "key": about["name"].lower()})
+    rat = library.add(
+        _unique("rat", "blue"), {**beast, "name": "Ratchet-Rat", "key": "ratchet-rat"}
+    )
+    want = {**beast, "name": "Cave Rat", "desc": "", "tags": [], "color": "brown"}
+    art, state = Illustrator(None, gallery_dir=tmp_path), _state(offline=True)
+    found = library.find("Cave Rat", want, loose=True)
+    assert found is not None and found.id == rat
+    for subject in ("goblin", "dark elf"):
+        art.request(state, RDEF, subject)
+        assert "Vault Bailiff" in _last(state)

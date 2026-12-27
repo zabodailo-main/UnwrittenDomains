@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.bosses import boss_of
 from udom.engine.items import format_item_stats, item_slot
+from udom.engine.needs import SKIN_SIPS, sips
+from udom.engine.needs import levels as needs_levels
 from udom.engine.skills import player_skill_rows
 from udom.gods.piety import deed_label, is_engine_deed
 from udom.rules.client import RulesInterface
@@ -129,6 +132,7 @@ def pack_gm_context(
         for ev in state.chronicle[-chronicle_limit:]
     ]
 
+    boss = boss_of(state, level.id)
     status_names = {s["id"]: str(s["name"]) for s in rdef.get("statuses", ())}
     return {
         "world_name": state.world_name,
@@ -136,6 +140,7 @@ def pack_gm_context(
         "turn": state.turn,
         "level_id": level.id,
         "danger": int(getattr(level, "danger", 1)),
+        "boss": boss.name if boss is not None else None,
         "player": {
             "id": player.id,
             "name": player.name,
@@ -143,6 +148,8 @@ def pack_gm_context(
             "class": state.player_class,
             "pos": [px, py],
             "stats": {k: float(v) for k, v in player.stats.items()},
+            "needs": {k: round(v) for k, v in needs_levels(player).items()},
+            "waterskin": f"{sips(player)}/{SKIN_SIPS} drinks",
             "statuses": [status_names.get(s, s) for s in sorted(player.statuses)],
             "skills": [
                 {

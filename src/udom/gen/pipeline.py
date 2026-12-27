@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -276,7 +276,7 @@ async def _generate_scene(
     width, height = size
     saved = parse_scene(load_scene(theme, size), width, height)
     if saved is not None:
-        emit("scene_done", scene=saved)
+        emit("scene_done", scene=saved, reused=True)
         return
     if not budget.can_spend("loading_art"):
         return
@@ -297,6 +297,24 @@ async def _generate_scene(
         if scene is not None:
             save_scene(theme, size, resp.data)
             emit("scene_done", scene=scene)
+            return
+    emit("problem", text=f"loading picture: {resp.error or 'unusable drawing'}")
+
+
+class _ErrorLog(list[str]):
+    """Collected errors that are also reported live as ``problem`` events."""
+
+    def __init__(self, emit: Callable[..., None]) -> None:
+        super().__init__()
+        self._emit = emit
+
+    def append(self, item: str) -> None:
+        super().append(item)
+        self._emit("problem", text=item)
+
+    def extend(self, items: Iterable[str]) -> None:
+        for item in items:
+            self.append(item)
 
 
 async def run_genesis(
@@ -321,12 +339,13 @@ async def run_genesis(
     screen is drawn alongside and reported as a ``scene_done`` event.
     """
     validator = validate_fn or validate_generated_ruleset
-    errors: list[str] = []
     out_dir = Path(out_rules_dir)
 
     def _emit(event: str, **payload: Any) -> None:
         if on_progress is not None:
             on_progress(event, payload)
+
+    errors: list[str] = _ErrorLog(_emit)
 
     def _skipped() -> bool:
         return bool(should_skip is not None and should_skip())
@@ -399,7 +418,13 @@ async def run_genesis(
             provider, budget, part, base, effective_theme, wc_json, errors, _skipped
         )
         parts_done.append(part)
-        _emit("content_part", done=len(parts_done), total=len(CONTENT_PARTS))
+        _emit(
+            "content_part",
+            part=part,
+            named=sum(len(looks) for looks in found.values()),
+            done=len(parts_done),
+            total=len(CONTENT_PARTS),
+        )
         return found
 
     if themed and not _skipped():
@@ -482,6 +507,7 @@ async def run_genesis(
             write_law_json(staging / "laws", law_obj)
             seen_ids.add(lid)
             custom_added += 1
+            _emit("law_done", title=law_obj["title"])
 
         if custom_added > 0:
             manifest = build_manifest(staging, version=1, parent=None, created_by="genesis")
@@ -634,7 +660,7 @@ async def run_genesis(
         pantheon=pantheon,
         used_fallback=used_fallback,
         repair_attempts=repair_attempts,
-        errors=errors,
+        errors=list(errors),
         stock_parts=stock_parts,
     )
 

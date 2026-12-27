@@ -317,6 +317,45 @@ def speed(e: Snapshot) -> int:
     return int(clamp(base, 40, 220))
 
 
+def _hit_math(roll: int, to_hit: float, needed: float) -> str:
+    """Spell out an attack roll for the log."""
+    text = f"d20 {roll}{to_hit:+.1f}={roll + to_hit:.1f} vs {needed:.1f}"
+    if roll in (1, 20):
+        text += f" (a {roll} always {'hits' if roll == 20 else 'misses'})"
+    return text
+
+
+def _damage_range(e: Snapshot, derived: dict) -> str:
+    """Spell out where a melee damage range comes from: the weapon, then strength and skill."""
+    gear = _gear_bonuses(e)
+    armed = gear["dmg_max"] > 0
+    lo = int(gear["dmg_min"] if armed else max(1.0, e.stat("atk", 2.0) * 0.7))
+    hi = int(gear["dmg_max"] if armed else max(2.0, e.stat("atk", 3.0) * 1.2))
+    more_lo, more_hi = derived["dmg_min"] - lo, derived["dmg_max"] - hi
+    bonus = f"+{more_lo}" if more_lo == more_hi else f"+{more_lo}..{more_hi}"
+    return f"{lo}-{hi} {bonus}"
+
+
+def _roll_block(rng: Rng, armor: float) -> tuple[int, str]:
+    """Roll what armor takes off a blow: half its average is certain, the rest is dice.
+
+    The average is ``armor`` rounded up, which is what armor blocked before it had dice.
+    """
+    average = int(-(-armor // 1))
+    if average <= 0:
+        return average, " no armor" if average == 0 else f" +{-average} bad armor"
+    sure = average // 2
+    dice = 2 * (average - sure)
+    blocked = rng.randint(0, dice) + sure
+    return blocked, f" -{blocked} armor (0-{dice}{f' +{sure}' if sure else ''})"
+
+
+def _after_armor(raw: int, blocked: int) -> tuple[int, str]:
+    """Return the damage that gets through, at least 1, and its math."""
+    left = raw - blocked
+    return max(1, left), f" ={max(1, left)}{' (minimum)' if left < 1 else ''}"
+
+
 def melee(ctx: Ctx) -> list[dict]:
     """Resolve a melee strike from ``ctx.actor`` against ``ctx.target``."""
     actor = ctx.actor
@@ -327,21 +366,26 @@ def melee(ctx: Ctx) -> list[dict]:
     td = derive(target)
     roll = ctx.rng.roll(1, 20)
     hit_threshold = td["defense"] - ad["to_hit"] + 6.0
+    hit_math = _hit_math(roll, ad["to_hit"], td["defense"] + 6.0)
     if roll == 1 or (roll < 20 and roll < hit_threshold):
-        return [ops.message(f"{actor.name} misses {target.name}.")]
+        return [
+            ops.message(f"{actor.name} misses {target.name}."),
+            ops.message(hit_math, "math"),
+        ]
     raw = ctx.rng.randint(ad["dmg_min"], max(ad["dmg_min"], ad["dmg_max"]))
     is_crit = roll >= int(ad.get("crit_threshold", 20))
+    math = f"{hit_math} | {raw} dmg ({_damage_range(actor, ad)})"
     if is_crit:
         raw = int(raw * 1.5) + 1
-    mitigated = max(1, int(raw - td["armor"] * 0.4))
-    out = [ops.damage(target.id, mitigated, "physical", actor.id)]
+        math += f" x1.5+1 crit ={raw}"
+    blocked, block_math = _roll_block(ctx.rng, td["armor"] * 0.4)
+    mitigated, left_math = _after_armor(raw, blocked)
+    math += block_math + left_math
     if is_crit:
-        out.append(
-            ops.message(f"{actor.name} lands a critical blow on {target.name} for {mitigated}!")
-        )
+        msg = f"{actor.name} lands a critical blow on {target.name} for {mitigated}!"
     else:
-        out.append(ops.message(f"{actor.name} hits {target.name} for {mitigated}."))
-    return out
+        msg = f"{actor.name} hits {target.name} for {mitigated}."
+    return [ops.message(msg), ops.damage(target.id, mitigated, "physical", actor.id, math)]
 
 
 def ranged(ctx: Ctx) -> list[dict]:
@@ -360,19 +404,26 @@ def ranged(ctx: Ctx) -> list[dict]:
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
     ranged_bonus = eff["finesse"] // 2
     roll = ctx.rng.roll(1, 20)
+    hit_math = _hit_math(roll, ad["to_hit"], td["defense"] + 7.0)
     if roll == 1 or (roll < 20 and roll < td["defense"] - ad["to_hit"] + 7.0):
-        return [ops.message(f"{actor.name}'s shot misses {target.name}.")]
-    dmg = max(1, int(ctx.rng.randint(lo, hi) + dex_bonus + ranged_bonus - td["armor"] * 0.3))
+        return [
+            ops.message(f"{actor.name}'s shot misses {target.name}."),
+            ops.message(hit_math, "math"),
+        ]
+    rolled = ctx.rng.randint(lo, hi)
+    raw = rolled + dex_bonus + ranged_bonus
+    blocked, block_math = _roll_block(ctx.rng, td["armor"] * 0.3)
+    dmg, left_math = _after_armor(raw, blocked)
+    math = f"{hit_math} | {rolled} dmg ({lo}-{hi}) +{dex_bonus + ranged_bonus}"
+    math += block_math + left_math
     is_crit = roll >= int(ad.get("crit_threshold", 20))
     if is_crit:
         dmg = int(dmg * 1.5) + 1
+        math += f" x1.5+1 crit ={dmg}"
         msg = f"{actor.name} lands a critical shot on {target.name} for {dmg}!"
     else:
         msg = f"{actor.name} strikes {target.name} from afar for {dmg}."
-    return [
-        ops.damage(target.id, dmg, "physical", actor.id),
-        ops.message(msg),
-    ]
+    return [ops.message(msg), ops.damage(target.id, dmg, "physical", actor.id, math)]
 
 
 def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
@@ -403,9 +454,11 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
             return [ops.message("No target adjacent.")]
         t = targets[0]
         ad = derive(actor)
-        dmg = int(ctx.rng.randint(ad["dmg_min"], ad["dmg_max"]) * 1.6) + 2
-        out.append(ops.damage(t.id, max(1, dmg), "physical", actor.id))
+        rolled = ctx.rng.randint(ad["dmg_min"], ad["dmg_max"])
+        dmg = int(rolled * 1.6) + 2
+        math = f"always hits | {rolled} dmg ({_damage_range(actor, ad)}) x1.6+2 ={dmg}, no armor"
         out.append(ops.message(f"{actor.name} uses {label} on {t.name} for {dmg}!"))
+        out.append(ops.damage(t.id, max(1, dmg), "physical", actor.id, math))
     elif aid == "second_wind":
         heal_amt = int(8 + actor.stat("con", 10) * 0.6)
         heal_amt = int(round(heal_amt * (1.0 + eff["recovery"] * 0.10)))
@@ -415,22 +468,31 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
-        dmg = max(2, int(6 + actor.stat("dex", 10) * 0.7 + ctx.rng.randint(0, 4)))
-        out.append(ops.damage(t.id, dmg, "physical", actor.id))
+        base = 6 + actor.stat("dex", 10) * 0.7
+        rolled = ctx.rng.randint(0, 4)
+        dmg = max(2, int(base + rolled))
+        math = f"always hits | {rolled} dmg (0-4) +{base:.1f} ={dmg}, no armor"
         out.append(ops.message(f"{actor.name}'s {label} hits {t.name} for {dmg}!"))
+        out.append(ops.damage(t.id, dmg, "physical", actor.id, math))
     elif aid == "arcane_bolt":
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
-        dmg = max(3, int(5 + sp * 0.75 + ctx.rng.randint(1, 5)))
-        out.append(ops.damage(t.id, dmg, "arcane", actor.id))
+        base = 5 + sp * 0.75
+        rolled = ctx.rng.randint(1, 5)
+        dmg = max(3, int(base + rolled))
+        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spell power ={dmg}, no armor"
         out.append(ops.message(f"{actor.name}'s {label} sears {t.name} for {dmg}!"))
+        out.append(ops.damage(t.id, dmg, "arcane", actor.id, math))
     elif aid == "cinder_burst":
-        for t in targets:
-            dmg = max(3, int(4 + sp * 0.8 + ctx.rng.randint(1, 6)))
-            out.append(ops.damage(t.id, dmg, "fire", actor.id))
-            out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
+        base = 4 + sp * 0.8
         out.append(ops.message(f"{actor.name} unleashes {label}!"))
+        for t in targets:
+            rolled = ctx.rng.randint(1, 6)
+            dmg = max(3, int(base + rolled))
+            math = f"{t.name}: {rolled} dmg (1-6) +{base:.1f} spell power ={dmg}, no armor"
+            out.append(ops.damage(t.id, dmg, "fire", actor.id, math))
+            out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
     elif aid == "mend_wounds":
         heal_amt = int(10 + actor.stat("wil", 10) * 0.8)
         heal_amt = int(round(heal_amt * (1.0 + eff["recovery"] * 0.10)))
@@ -442,9 +504,13 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
             return [ops.message("No target in sight.")]
         t = targets[0]
         mult = 1.4 if any(t.has_tag(x) for x in ("undead", "demon", "smite_weak")) else 1.0
-        dmg = max(3, int((6 + sp * 0.7 + ctx.rng.randint(1, 5)) * mult))
-        out.append(ops.damage(t.id, dmg, "holy", actor.id))
+        base = 6 + sp * 0.7
+        rolled = ctx.rng.randint(1, 5)
+        dmg = max(3, int((base + rolled) * mult))
+        weak = f" x{mult:g} weakness" if mult > 1 else ""
+        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spell power{weak} ={dmg}, no armor"
         out.append(ops.message(f"{actor.name}'s {label} strikes {t.name} for {dmg}!"))
+        out.append(ops.damage(t.id, dmg, "holy", actor.id, math))
     return out
 
 
@@ -485,9 +551,9 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"{actor.name} learns the layout of the area."))
     if "aoe_dmg" in st:
         dmg = int(st["aoe_dmg"])
+        out.append(ops.message(f"{item['name']} erupts in flames!"))
         for t in ctx.targets:
             out.append(ops.damage(t.id, dmg, "fire", actor.id))
-        out.append(ops.message(f"{item['name']} erupts in flames!"))
     return out
 
 
@@ -500,13 +566,13 @@ def on_turn(ctx: Ctx) -> list[dict]:
     dot_red = eff["resilience"] // 3
     out: list[dict] = []
     if actor.has_status("poisoned"):
-        out.append(ops.damage(actor.id, max(1, 2 - dot_red), "poison"))
         out.append(ops.message(f"{actor.name} suffers from poison."))
+        out.append(ops.damage(actor.id, max(1, 2 - dot_red), "poison"))
     if actor.has_status("bleeding"):
         out.append(ops.damage(actor.id, max(1, 2 - dot_red), "physical"))
     if actor.has_status("burning"):
-        out.append(ops.damage(actor.id, max(1, 3 - dot_red), "fire"))
         out.append(ops.message(f"Flames lick {actor.name}."))
+        out.append(ops.damage(actor.id, max(1, 3 - dot_red), "fire"))
     if "player" in actor.tags:
         hp_iv = max(5, 10 - eff["recovery"] // 2)
         pp_iv = max(4, 8 - eff["recovery"] // 2)
@@ -597,9 +663,9 @@ def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
         dmg = max(1, 6 - eff["resilience"] // 3)
         hazard = _find_by_id((data or define())["terrain"], tid) or {}
         return [
+            ops.message(f"{hazard.get('name', 'Lava')} burns {actor.name}!", "important"),
             ops.damage(actor.id, dmg, "fire"),
             ops.add_status(actor.id, "burning", 2, {"dmg": 3}),
-            ops.message(f"{hazard.get('name', 'Lava')} burns {actor.name}!", "important"),
         ]
     return []
 
@@ -608,7 +674,12 @@ def price(ctx: Ctx) -> int:
     """Compute item trade price adjusted by actor charisma and fortune skills."""
     item = ctx.item or {}
     base = int(item.get("stats", {}).get("value", 10))
-    cha = ctx.actor.stat("cha", 10.0) if ctx.actor is not None else 10.0
+    cha = 10.0
+    if ctx.actor is not None:
+        worn = ctx.actor.equipment.values()
+        cha = ctx.actor.stat("cha", 10.0) + sum(
+            float(i.get("stats", {}).get("cha_bonus", 0.0)) for i in worn
+        )
     fortune = skill_effect_ranks(ctx.actor.state)["fortune"] if ctx.actor is not None else 0
     factor = clamp(1.15 - (cha - 10.0) * 0.02 - fortune * 0.04, 0.55, 1.5)
     return max(1, int(round(base * factor)))

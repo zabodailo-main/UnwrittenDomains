@@ -244,3 +244,19 @@ def test_genesis_surprise_invents_world_before_scene_and_content(tmp_path: Path)
     content_prompts = [p for k, p in seen_reqs if k == "genesis_content"]
     assert scene_prompts and "Salt & Spire" in scene_prompts[0]
     assert content_prompts and all("Salt & Spire" in p for p in content_prompts)
+
+
+def test_genesis_reports_problems_while_it_runs(tmp_path: Path) -> None:
+    events: list[tuple[str, dict[str, Any]]] = []
+    asyncio.run(
+        run_genesis(
+            _ScriptedProvider([]),
+            BudgetManager(),
+            GenesisConfig(theme="Ashen Steppe"),
+            tmp_path / "v1",
+            on_progress=lambda kind, data: events.append((kind, data)),
+        )
+    )
+    texts = [data["text"] for kind, data in events if kind == "problem"]
+    assert any("empty_script" in text for text in texts)
+    assert events[-1][0] != "problem"

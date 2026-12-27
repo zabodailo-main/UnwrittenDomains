@@ -236,14 +236,17 @@ class _Ops:
         amount: float,
         kind: str = "physical",
         source: int | None = None,
+        math: str = "",
     ) -> dict[str, Any]:
-        return {
+        """Take life from ``target``. ``math`` tells the log how ``amount`` came about."""
+        op = {
             "op": "damage",
             "target": int(target),
             "amount": float(amount),
             "kind": str(kind),
             "source": int(source) if source is not None else None,
         }
+        return {**op, "math": str(math)[:200]} if math else op
 
     @staticmethod
     def heal(target: int, amount: float, stat: str | None = None) -> dict[str, Any]:

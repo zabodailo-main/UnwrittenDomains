@@ -6,6 +6,7 @@ import textwrap
 from typing import TYPE_CHECKING, Any
 
 from udom.config import DEFAULT_FOV_RADIUS
+from udom.engine.needs import NEEDS, SKIN_SIPS, levels, sips, tier
 from udom.engine.skills import (
     MAX_SKILL_RANK,
     SKILL_EFFECTS,
@@ -20,7 +21,8 @@ from udom.engine.skills import (
 )
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.screen import Screen
-from udom.ui.views.status import format_hint_bar
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.status import format_hint_bar, need_color, put_seg
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -305,6 +307,8 @@ def render_character_sheet(
     state: GameState,
     rules: RulesInterface,
     offset: int = 0,
+    *,
+    tick: int = 0,
 ) -> None:
     """Render the hero's attributes, derived stats, abilities, and dynamic skillset."""
     rdef = rules.define()
@@ -319,12 +323,11 @@ def render_character_sheet(
     xp_table = list(rdef.get("xp_table", ()))
     next_xp = f"{xp}/{xp_table[lvl]}" if lvl < len(xp_table) else f"{xp} (MAX)"
 
-    screen.clear()
     title = (
-        f"=== {player.name} — {state.player_race.title()} {state.player_class.title()} "
-        f"(Lv {lvl}, XP {next_xp}) ==="
+        f"{player.name} — {state.player_race.title()} {state.player_class.title()} "
+        f"(Lv {lvl}, XP {next_xp})"
     )
-    screen.put(2, 0, title[: screen.width - 4], "yellow", bold=True)
+    box = render_fairy_frame(screen, title, tick=tick, motif="stars", accent="yellow")
 
     # Core trainable stats on row 2.
     stat_chunks = [
@@ -352,16 +355,38 @@ def render_character_sheet(
     abilities = ", ".join(ability_names.get(a, str(a)) for a in known) or "(none)"
     screen.put(2, 4, f"Abilities: {abilities}"[: screen.width - 4], "grey")
 
+    # Food, water and sleep as bars, then everything worn.
+    x = 2
+    now = levels(player)
+    for need in NEEDS:
+        value = now[need.id]
+        full = round(value * 8 / 100)
+        color = need_color(value)
+        glow = "▓" if tick % 2 and tier(value) >= 2 else "█"
+        for text, col in (
+            (f"{need.label} {value:.0f} ", "white"),
+            (glow * full, color),
+            ("░" * (8 - full), "grey"),
+        ):
+            x = put_seg(screen, x, 5, text, col, max_x=screen.width - 2)
+        x += 2
+    put_seg(screen, x, 5, f"Skin {sips(player)}/{SKIN_SIPS}", "blue", max_x=screen.width - 2)
+    worn = [e.name for e in map(state.entities.get, player.equipment.values()) if e is not None]
+    lines = textwrap.wrap("Wearing: " + (", ".join(worn) or "nothing"), box.width)[:2]
+    for i, line in enumerate(lines):
+        screen.put(2, 6 + i, line, "white")
+    top = 7 + len(lines)
+
     screen.put(
         2,
-        6,
+        top,
         f"--- Skills ({len(rows)}) — active passive bonuses & d20 checks ---"[
             : screen.width - 4
         ],
         "yellow",
         bold=True,
     )
-    page_size = max(1, screen.height - 9)
+    page_size = max(1, screen.height - top - 3)
     start = max(0, min(offset, max(0, len(rows) - 1)))
     for idx, sk in enumerate(rows[start : start + page_size]):
         rank = int(sk["rank"])
@@ -374,7 +399,7 @@ def render_character_sheet(
             f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{eff_tag}] "
             f"({gov.upper()} {bonus:+d}){desc}"
         )
-        screen.put(2, 7 + idx, line[: screen.width - 4], "white" if rank > 0 else "grey")
+        screen.put(2, top + 1 + idx, line[: screen.width - 4], "white" if rank > 0 else "grey")
 
     if stat_pts > 0 or skill_pts > 0:
         footer = format_hint_bar(
@@ -399,9 +424,13 @@ def run_character_sheet(
 ) -> None:
     """Interactive Character & Skills Sheet loop with shortcut to spend pending points."""
     offset = 0
+    tick = 0
     while True:
-        render_character_sheet(screen, state, rules, offset=offset)
-        key = screen.get_key()
+        key, tick = wait_animated_key(
+            screen,
+            lambda t, at=offset: render_character_sheet(screen, state, rules, at, tick=t),
+            start_tick=tick,
+        )
         if key in ("ESC", "q", "@"):
             return
         if key in ("+", "ENTER"):

@@ -152,9 +152,11 @@ Overworld
 | `story_state.json` | threads, factions, NPC memory, pinned facts, arc |
 | `rules/v{N}/` | `manifest.json`, optional `content.json`, `laws/law_*.json`. Versions created by prayer are stored in `~/.local/share/udom/runs/<run_id>/rules/` |
 | `ai_cache/` | `<request_hash>.json` with request, response, model, latency, accepted flag |
-| `agy_sessions/` | transcripts and pictures of the run's `agy` calls, plus `index.json` (D-30) |
+| `agy_sessions/` | transcripts of the run's `agy` calls, plus `index.json` (D-30) |
 | `queue.json` | pending generation requests |
 
 - Permadeath: the run directory moves to `graveyard/` (kept for the Legends export and debugging), and play from it is refused.
 - Pictures of all runs stay in `gallery/` in the data folder, also after death (D-34).
+- `gallery/library/<folder>/<name>-<color>-<traits>_<n>.webp` holds one picture per file, with its description in the EXIF data. `run_<seed>.json` only lists which pictures a run uses, by an ID made from the pixels, so files can be renamed (D-43).
+- `gm/picture_sync.py` merges that folder with the `pictures` branch in a background thread. It only adds files, and uploads only if `share_pictures` is on (D-44).
 - XDG paths: `$XDG_DATA_HOME` (default `~/.local/share/udom`) and `$XDG_CONFIG_HOME` (default `~/.config/udom/settings.json`).

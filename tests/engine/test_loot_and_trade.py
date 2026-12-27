@@ -1,0 +1,253 @@
+"""Tests for what creatures and containers leave, and for merchants at dungeon entrances."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from udom.engine.actions import handle_post_effects, move_or_bump, pickup
+from udom.engine.bosses import boss_of
+from udom.engine.entities import Entity
+from udom.engine.game import GameEngine, GameState, new_game
+from udom.engine.level import provide_location_level
+from udom.engine.loot import is_container
+from udom.engine.save import load_game, save_game
+from udom.engine.trade import buy, buy_price, ensure_merchants, is_merchant, sell, sell_price
+from udom.gen.fallback._common import spawn_entity_from_template
+from udom.gm.autopilot import Autopilot, Order
+from udom.rules.client import InProcessRules
+from udom.ui.screen import BufferScreen
+
+RULES = InProcessRules()
+RDEF = RULES.define()
+_STEP_KEYS = {(0, 1): "j", (0, -1): "k", (1, 0): "l", (-1, 0): "h"}
+
+
+def _merchant(state: GameState) -> Entity:
+    return next(e for e in state.entities.actors_on(state.current_level_id) if is_merchant(e))
+
+
+def _gold(state: GameState) -> int:
+    return int(state.player().stats["gold"])
+
+
+def _item(state: GameState, template_id: str) -> Entity:
+    tpl = next(t for t in RDEF["item_templates"] if t["id"] == template_id)
+    item = spawn_entity_from_template(state.entities, "item", tpl, "", 0, 0)
+    item.pos = None
+    return item
+
+
+def _beside(state: GameState, target: Entity) -> tuple[int, int]:
+    """Put the hero next to ``target`` and return the step towards it."""
+    assert target.pos is not None
+    level, x, y = target.pos
+    tdefs = {t["id"]: t for t in RDEF["terrain"]}
+    for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+        free = state.levels[level].is_passable(x - dx, y - dy, tdefs)
+        if free and state.entities.actor_at(level, x - dx, y - dy) is None:
+            state.player().pos = (level, x - dx, y - dy)
+            state.current_level_id = level
+            return dx, dy
+    raise AssertionError("no free tile")
+
+
+def _kill(state: GameState, template_id: str) -> list[Entity]:
+    """Kill a creature east of the hero and return what lies there."""
+    level, x, y = state.player().pos or ("", 0, 0)
+    tpl = next(t for t in RDEF["monster_templates"] if t["id"] == template_id)
+    foe = spawn_entity_from_template(state.entities, "actor", tpl, level, x + 1, y)
+    foe.stats["hp"] = 0.0
+    handle_post_effects(state, RULES, state.player_id, [foe.id])
+    return state.entities.at(level, x + 1, y, kind="item")
+
+
+def test_kills_leave_gold_on_the_floor_and_walking_onto_it_collects_it() -> None:
+    state = new_game(RULES, seed=5)
+    before = _gold(state)
+    pile = next(i for i in _kill(state, "orc_raider") if i.stats.get("gold_amount"))
+    assert _gold(state) == before
+    assert move_or_bump(state, state.player_id, 1, 0, RULES).ok
+    assert _gold(state) == before + pile.stats["gold_amount"]
+    assert pile.id not in state.entities
+
+
+def test_creatures_leave_items_that_suit_them() -> None:
+    state = new_game(RULES, seed=5)
+    by_id = {t["id"]: t for t in RDEF["item_templates"]}
+    found: dict[str, set[str]] = {"cave_rat": set(), "goblin_scout": set()}
+    drops = 0
+    for kind, categories in found.items():
+        for _ in range(150):
+            for item in _kill(state, kind):
+                if item.template_id:
+                    drops += 1
+                    assert item.stats["value"] <= 55
+                    categories.add(by_id[item.template_id]["category"])
+                state.entities.remove(item.id)
+    assert 90 < drops < 180
+    assert {"food", "potion", "weapon", "armor"} <= found["goblin_scout"]
+    assert "food" in found["cave_rat"] and not found["cave_rat"] & {"weapon", "armor", "shield"}
+
+
+@pytest.mark.parametrize("seed", [3, 11])
+def test_every_floor_has_containers_and_the_last_has_the_main_chest(seed: int) -> None:
+    state = new_game(RULES, seed=seed)
+    world = state.current_level()
+    here = provide_location_level(state, world, {"pos": [1, 1], "loc_kind": "dungeon"}, RDEF)
+    richest = 0
+    while here is not None:
+        level = state.levels[here[0]]
+        boxes = [i for i in state.entities.items_on(level.id) if is_container(i)]
+        assert boxes
+        last = boss_of(state, level.id)
+        assert [bool(b.state["main"]) for b in boxes].count(True) == (1 if last else 0)
+        for box in boxes:
+            step = _beside(state, box)
+            pos, before = box.pos, _gold(state)
+            assert move_or_bump(state, state.player_id, *step, RULES).ok
+            assert box.id not in state.entities
+            got = _gold(state) - before
+            assert got > 0
+            if box.state["main"]:
+                assert last is not None and last.pos is not None and pos is not None
+                assert max(abs(pos[1] - last.pos[1]), abs(pos[2] - last.pos[2])) <= 2
+                assert got > richest and len(state.entities.at(*pos, kind="item")) >= 3
+            richest = max(richest, got)
+        down = next((e for e in level.exits if e.get("kind") == "down"), None)
+        here = provide_location_level(state, level, down, RDEF) if down else None
+
+
+def test_a_container_cannot_be_picked_up_and_the_autopilot_opens_it() -> None:
+    state = new_game(RULES, seed=5)
+    level, x, y = state.player().pos or ("", 0, 0)
+    here, ahead = (
+        state.entities.create(
+            "item", "Crate", "&", "brown", pos=(level, tx, y), tags={"container"}
+        )
+        for tx in (x, x + 1)
+    )
+    assert not pickup(state, state.player_id).ok
+    assert here.id in state.entities
+    pilot = Autopilot()
+    pilot.start(state, RDEF, Order("pickup", "fetching Crate", entity_id=ahead.id))
+    assert pilot.act(state, RULES)
+    assert ahead.id not in state.entities
+    assert "We got the Crate" in pilot.notice(state, RDEF)
+
+
+def test_a_merchant_stands_at_every_dungeon_entrance_and_old_saves_get_one(tmp_path: Path) -> None:
+    state = new_game(RULES, seed=5)
+    merchant = _merchant(state)
+    entrance = next(e for e in state.current_level().exits if e["loc_kind"] == "dungeon")
+    assert merchant.pos is not None
+    ex, ey = entrance["pos"]
+    assert max(abs(merchant.pos[1] - ex), abs(merchant.pos[2] - ey)) == 1
+    assert state.current_level().tile_at(merchant.pos[1], merchant.pos[2]) != "road"
+
+    state.entities.remove(merchant.id)
+    del entrance["merchant"]
+    loaded = load_game(save_game(state, tmp_path))
+    GameEngine(loaded, RULES, BufferScreen(80, 25))
+    assert _merchant(loaded).inventory
+    ensure_merchants(loaded, loaded.current_level(), RDEF)
+    count = sum(is_merchant(e) for e in loaded.entities.actors_on(loaded.current_level_id))
+    assert count == 1
+
+
+@pytest.mark.parametrize("skill", ["persuasion", "haggling"])
+def test_charisma_and_haggling_improve_both_prices(skill: str) -> None:
+    state = new_game(RULES, seed=5)
+    hero = state.player()
+    sword = _item(state, "long_sword")
+
+    def _prices(cha: int, rank: int) -> tuple[int, int]:
+        hero.stats["cha"] = float(cha)
+        hero.state["skills"] = {skill: rank}
+        return buy_price(state, sword, RULES), sell_price(state, sword, RULES)
+
+    poor, charming, haggler = _prices(8, 0), _prices(16, 0), _prices(8, 4)
+    for better in (charming, haggler):
+        assert better[0] < poor[0] and better[1] > poor[1]
+    # Buying to sell again never pays, whoever trades.
+    for item in (sword, _item(state, "sling_stone"), _item(state, "plate_armor")):
+        for cha in (1, 10, 40):
+            for rank in (0, 10):
+                hero.stats["cha"], hero.state["skills"] = float(cha), {skill: rank}
+                assert sell_price(state, item, RULES) < buy_price(state, item, RULES)
+
+
+def test_worn_charisma_counts() -> None:
+    state = new_game(RULES, seed=5)
+    ring = _item(state, "ring_might")
+    sword = _item(state, "long_sword")
+    before = buy_price(state, sword, RULES), sell_price(state, sword, RULES)
+    ring.stats["cha_bonus"] = 6.0
+    state.player().inventory.append(ring.id)
+    state.player().equipment["ring_l"] = ring.id
+    after = buy_price(state, sword, RULES), sell_price(state, sword, RULES)
+    assert after[0] < before[0] and after[1] > before[1]
+
+
+def test_buying_and_selling_moves_goods_and_gold() -> None:
+    state = new_game(RULES, seed=5)
+    merchant, hero = _merchant(state), state.player()
+    sword = _item(state, "long_sword")
+    merchant.inventory.append(sword.id)
+    hero.stats["gold"] = 0.0
+    assert "more" in buy(state, merchant, sword.id, RULES)
+    assert sword.id in merchant.inventory
+
+    hero.stats["gold"] = 500.0
+    cost = buy_price(state, sword, RULES)
+    buy(state, merchant, sword.id, RULES)
+    assert _gold(state) == 500 - cost and sword.id in hero.inventory
+
+    hero.equipment["main_hand"] = sword.id
+    assert "Take it off" in sell(state, merchant, sword.id, RULES)
+    del hero.equipment["main_hand"]
+    paid = sell_price(state, sword, RULES)
+    sell(state, merchant, sword.id, RULES)
+    assert _gold(state) == 500 - cost + paid
+    assert sword.id in merchant.inventory and sword.id not in hero.inventory
+
+
+@pytest.mark.parametrize("size", [(80, 25), (50, 18)])
+def test_walking_into_a_merchant_opens_the_trade_screen(size: tuple[int, int]) -> None:
+    state = new_game(RULES, seed=5)
+    merchant, hero = _merchant(state), state.player()
+    dx, dy = _beside(state, merchant)
+    hero.stats["gold"] = 500.0
+    wares = state.entities.require(merchant.inventory[1])
+    shots: list[str] = []
+
+    class _Screen(BufferScreen):
+        def get_key(self) -> Any:
+            shots.append(self.render_text())
+            return super().get_key()
+
+    screen = _Screen(*size, keys=["b", "ENTER", "\t", "ESC"])
+    engine = GameEngine(state, RULES, screen)
+    key = _STEP_KEYS[dx, dy]
+    assert engine.handle_player_key(key) > 0
+    assert wares.id in hero.inventory and _gold(state) < 500
+    assert "Your purse: 500" in shots[0] and "Charisma" in shots[0]
+    assert "You buy" in shots[2]
+    assert wares.name[:12] in shots[3]
+
+
+def test_a_unique_item_is_only_sold_on_the_second_enter() -> None:
+    state = new_game(RULES, seed=5)
+    dx, dy = _beside(state, _merchant(state))
+    crown = _item(state, "iron_helm")
+    crown.state["unique"] = True
+    state.player().inventory[:] = [crown.id]
+    key = _STEP_KEYS[dx, dy]
+    screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ESC"])
+    GameEngine(state, RULES, screen).handle_player_key(key)
+    assert crown.id in state.player().inventory
+    screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ENTER", "ESC"])
+    GameEngine(state, RULES, screen).handle_player_key(key)
+    assert crown.id not in state.player().inventory

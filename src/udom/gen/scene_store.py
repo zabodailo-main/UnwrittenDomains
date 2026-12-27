@@ -9,14 +9,19 @@ from pathlib import Path
 from typing import Any
 
 from udom.config import data_dir
+from udom.gm.picture_files import SCENES
+from udom.gm.picture_library import LIBRARY
+
+
+def _folder() -> Path:
+    return data_dir() / "gallery" / LIBRARY / SCENES
 
 
 def _path(theme: str, size: tuple[int, int]) -> Path:
     name = " ".join(theme.lower().split())
     slug = re.sub(r"[^a-z0-9]+", "-", name)[:40].strip("-")
     digest = hashlib.sha256(name.encode()).hexdigest()[:8]
-    folder = data_dir() / "gallery" / "scenes"
-    return folder / f"{slug}-{digest}-{size[0]}x{size[1]}.json"
+    return _folder() / f"{slug}-{digest}-{size[0]}x{size[1]}.json"
 
 
 def load_scene(theme: str, size: tuple[int, int]) -> Any:

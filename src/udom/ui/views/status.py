@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.entities import Entity
 from udom.engine.level import Level
+from udom.engine.needs import NEEDS, levels, tier
 from udom.ui.screen import Screen
 
 if TYPE_CHECKING:
@@ -25,6 +27,8 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[g] get",
     "[e] equip",
     "[q] use",
+    "[D] drink",
+    "[Z] sleep",
     "[z] abil",
     "[;] look",
     "[>/<] stairs",
@@ -106,10 +110,20 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     else:
         div_tag = ""
     meta_line = (
-        f"{place}{danger}  T:{state.turn}  [{state.world_name}]"
+        f"{place}{danger}  T:{state.turn}  {needs_tag(player)}  [{state.world_name}]"
         f"{div_tag}{god_tag}{lvl_tag}{status_tag}"
     )
     return stat_line, meta_line
+
+
+def needs_tag(player: Entity) -> str:
+    """Return the food, water and sleep meters as ``F:80 W:55 S:90``."""
+    now = levels(player)
+    return " ".join(f"{n.label[0]}:{now[n.id]:.0f}" for n in NEEDS)
+
+
+def need_color(value: float) -> str:
+    return ("green", "yellow", "red", "red")[tier(value)]
 
 
 _HUD_GLITTER: tuple[str, ...] = (
@@ -146,7 +160,7 @@ def _mini_bar(
     return filled, "░" * (width - filled_n)
 
 
-def _put_seg(
+def put_seg(
     screen: Screen,
     x: int,
     y: int,
@@ -237,25 +251,45 @@ def render_status(
         cx = 0
         for idx, (sid, lbl, frac) in enumerate(tokens):
             if idx > 0:
-                cx = _put_seg(screen, cx, y0, " ", "white", max_x=max_w)
+                cx = put_seg(screen, cx, y0, " ", "white", max_x=max_w)
             if sid in ("hp", "pp", "xp") and frac is not None:
                 vcol = _vital_color(sid, frac)
-                cx = _put_seg(screen, cx, y0, lbl, vcol, bold=True, max_x=max_w)
+                cx = put_seg(screen, cx, y0, lbl, vcol, bold=True, max_x=max_w)
                 if sid in enabled_bars and bar_w > 0:
-                    cx = _put_seg(screen, cx, y0, " ", vcol, max_x=max_w)
+                    cx = put_seg(screen, cx, y0, " ", vcol, max_x=max_w)
                     glitter = (sid in ("hp", "pp") and frac >= 0.99) or (
                         sid == "xp" and frac >= 0.85
                     )
                     filled, empty = _mini_bar(frac, bar_w, glitter=glitter, tick=tick)
-                    cx = _put_seg(screen, cx, y0, filled, vcol, bold=True, max_x=max_w)
-                    cx = _put_seg(screen, cx, y0, empty, "grey", dim=True, max_x=max_w)
+                    cx = put_seg(screen, cx, y0, filled, vcol, bold=True, max_x=max_w)
+                    cx = put_seg(screen, cx, y0, empty, "grey", dim=True, max_x=max_w)
             elif sid == "gold":
-                cx = _put_seg(screen, cx, y0, lbl, "yellow", bold=True, max_x=max_w)
+                cx = put_seg(screen, cx, y0, lbl, "yellow", bold=True, max_x=max_w)
             else:
-                cx = _put_seg(screen, cx, y0, lbl, "white", bold=True, max_x=max_w)
+                cx = put_seg(screen, cx, y0, lbl, "white", bold=True, max_x=max_w)
 
     # Meta row: preserve exact text while highlighting badges and trailing ASCII glitter.
+    if len(meta_line) > max_w:
+        # The name of the world is the least urgent part of the line.
+        meta_line = meta_line.replace(f"  [{state.world_name}]", "", 1)
     screen.put(0, y0 + 1, meta_line[:max_w], "cyan")
+    player = state.entities.get(state.player_id)
+    if player is not None:
+        nx = meta_line.index(needs_tag(player))
+        now = levels(player)
+        for need, part in zip(NEEDS, needs_tag(player).split(), strict=True):
+            low = tier(now[need.id]) > 0
+            blink = tier(now[need.id]) < 2 or tick % 2 == 0
+            put_seg(
+                screen,
+                nx,
+                y0 + 1,
+                part,
+                need_color(now[need.id]) if low else "cyan",
+                bold=low and blink,
+                max_x=max_w,
+            )
+            nx += len(part) + 1
     if "[GOD]" in meta_line:
         gx = meta_line.index("[GOD]")
         if gx < max_w:

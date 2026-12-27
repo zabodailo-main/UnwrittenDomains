@@ -5,9 +5,13 @@ from __future__ import annotations
 import base64
 import binascii
 import colorsys
+import hashlib
 import io
+import json
 import math
+import time
 from collections import Counter
+from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any
 
@@ -28,6 +32,12 @@ _BLOCK_GAMMA = 1.55
 _BLOCK_VALUE_SCALE = 0.60
 _BLOCK_SAT_BOOST = 1.35
 _MAX_CUT_FRACTION = 0.1
+ART_FRAME_MS = 400
+# Animation frames are drawn separately, so they are shifted by up to this many pixels to line up.
+_ALIGN_PX = 4
+# 0 is the same picture and 1 shares nothing. Less is no motion, more is another design.
+_FRAME_CHANGE = (0.02, 0.45)
+_EXIF_DESCRIPTION = 0x010E
 _CUBE_LEVELS = (0, 95, 135, 175, 215, 255)
 _BASIC_COLORS: dict[str, tuple[int, int, int]] = {
     "red": (205, 0, 0),
@@ -44,12 +54,12 @@ ArtRow = tuple[ArtRun, ...]
 
 
 def pillow_available() -> bool:
-    """Return ``True`` if Pillow, needed to decode images, is installed."""
+    """Return ``True`` if Pillow, needed to read and write images, is installed."""
     try:
-        import PIL.Image  # noqa: F401
+        from PIL import features
     except ImportError:
         return False
-    return True
+    return bool(features.check("webp"))
 
 
 def _crop_to_subject(image: Any) -> Any:
@@ -134,8 +144,14 @@ def _cut_lines(sheet: Any, grid: int, *, axis: int) -> list[int]:
     return [0, *middles, size]
 
 
-def slice_sheet(image_bytes: bytes, grid: int) -> list[dict[str, Any] | None]:
+def slice_sheet(
+    image_bytes: bytes, grid: int, animations: Sequence[Sequence[int]] = ()
+) -> list[dict[str, Any] | None]:
     """Cut a ``grid`` x ``grid`` sprite sheet into thumbnails, row by row.
+
+    Each entry of ``animations`` lists the cells of one moving sprite. Its first cell receives
+    the others as ``frames``, and those become ``None``. A cell that differs too much to be a
+    frame stays a picture of its own.
 
     Unusable cells become ``None``. Raises ``ValueError`` if the image cannot be decoded.
     """
@@ -143,22 +159,100 @@ def slice_sheet(image_bytes: bytes, grid: int) -> list[dict[str, Any] | None]:
     if min(sheet.size) < grid * 16:
         raise ValueError("image is too small")
     if grid == 1:
-        return [_thumbnail(sheet)]
+        return [compact_art(_thumbnail(_crop_to_subject(sheet)))]
     xs = _cut_lines(sheet, grid, axis=0)
     ys = _cut_lines(sheet, grid, axis=1)
-    out: list[dict[str, Any] | None] = []
+    cells: list[Any] = []
     for row in range(grid):
         for col in range(grid):
             cell = sheet.crop((xs[col], ys[row], xs[col + 1], ys[row + 1]))
-            out.append(_thumbnail(cell) if _is_clean_cell(cell.convert("HSV")) else None)
-    return out
+            cells.append(_crop_to_subject(cell) if _is_clean_cell(cell.convert("HSV")) else None)
+    out = [_thumbnail(cell) if cell is not None else None for cell in cells]
+    for first, *others in animations:
+        present = [i for i in others if cells[i] is not None]
+        if cells[first] is not None and present:
+            moving, different = _animate(cells[first], [cells[i] for i in present])
+            out[first] = moving or out[first]
+            for i, keep in zip(present, different, strict=True):
+                if not keep:
+                    out[i] = None
+    return [compact_art(thumb) if thumb is not None else None for thumb in out]
 
 
-def _thumbnail(image: Any) -> dict[str, Any]:
-    """Brighten and shrink an image to a JSON-friendly square-pixel grid (up to 80x80)."""
-    from PIL import Image, ImageStat
+def _animate(base: Any, others: list[Any]) -> tuple[dict[str, Any] | None, list[bool]]:
+    """Line up the frames of one sprite.
 
-    image = _crop_to_subject(image)
+    Returns the moving picture, or ``None`` if nothing moves, and for each of ``others``
+    whether it is a different design.
+    """
+    from PIL import Image, ImageChops, ImageStat
+
+    pad = _ALIGN_PX
+    width = max(c.width for c in (base, *others)) + 2 * pad
+    height = max(c.height for c in (base, *others)) + 2 * pad
+
+    def _place(cell: Any, dx: int = 0, dy: int = 0) -> Any:
+        # Sprites stand on the ground, so the bottom edge is the steadier one.
+        canvas = Image.new(cell.mode, (width, height))
+        canvas.paste(cell, ((width - cell.width) // 2 + dx, height - pad - cell.height + dy))
+        return canvas
+
+    still = _place(base.convert("L"))
+
+    def _change(grey: Any, dx: int, dy: int) -> float:
+        placed = _place(grey, dx, dy)
+        total = ImageStat.Stat(ImageChops.lighter(still, placed)).sum[0]
+        return float(ImageStat.Stat(ImageChops.difference(still, placed)).sum[0] / (total or 1))
+
+    def _best_shift(grey: Any) -> tuple[float, int, int]:
+        """Search coarsely, then around the best place, which is less work."""
+        coarse = range(-pad, pad + 1, 2)
+        _, cx, cy = min((_change(grey, x, y), x, y) for x in coarse for y in coarse)
+        near = [
+            (x, y)
+            for x in range(max(-pad, cx - 1), min(pad, cx + 1) + 1)
+            for y in range(max(-pad, cy - 1), min(pad, cy + 1) + 1)
+        ]
+        return min((_change(grey, x, y), x, y) for x, y in near)
+
+    frames, different = [_place(base)], []
+    for cell in others:
+        change, dx, dy = _best_shift(cell.convert("L"))
+        different.append(change > _FRAME_CHANGE[1])
+        if _FRAME_CHANGE[0] <= change <= _FRAME_CHANGE[1]:
+            frames.append(_place(cell, dx, dy))
+    if len(frames) == 1:
+        return None, different
+    everything = frames[0]
+    for frame in frames[1:]:
+        everything = ImageChops.lighter(everything, frame)
+    lit = everything.convert("HSV").getchannel("V")
+    box = lit.point([255 if v > 32 else 0 for v in range(256)]).getbbox()
+    gamma = _gamma(frames[0])
+    first, *rest = (_thumbnail(f.crop(box), gamma) for f in frames)
+    return {**first, "frames": [f["rgb"] for f in rest]}, different
+
+
+def _gamma(image: Any) -> float:
+    """Return the exponent that gives the lit part of an image a readable brightness."""
+    from PIL import ImageStat
+
+    # Measure only the lit part, so a black background does not wash out the subject.
+    value = image.convert("HSV").getchannel("V")
+    mask = value.point([0 if v < _BLACK_LEVEL else 255 for v in range(256)])
+    if mask.getbbox() is None:
+        return 1.0
+    mean = ImageStat.Stat(value, mask).mean[0] / 255
+    return max(0.35, min(1.5, math.log(0.6) / math.log(mean))) if 0 < mean < 1 else 1.0
+
+
+def _thumbnail(image: Any, gamma: float | None = None) -> dict[str, Any]:
+    """Brighten and shrink a cropped image to a JSON-friendly square-pixel grid (up to 80x80).
+
+    The frames of an animation share one ``gamma`` so that they do not flicker.
+    """
+    from PIL import Image
+
     scale = min(THUMB_WIDTH / image.width, THUMB_PIXEL_HEIGHT / image.height)
     width = max(1, min(THUMB_WIDTH, round(image.width * scale)))
     height = max(1, min(THUMB_PIXEL_HEIGHT, round(image.height * scale)))
@@ -166,13 +260,8 @@ def _thumbnail(image: Any) -> dict[str, Any]:
 
     hue, saturation, value = small.convert("HSV").split()
     lit = value.point([0 if v < _BLACK_LEVEL else v for v in range(256)])
-    mask = lit.point([0 if v == 0 else 255 for v in range(256)])
-    if mask.getbbox() is not None:
-        # Measure only the lit part, so a black background does not wash out the subject.
-        mean = ImageStat.Stat(lit, mask).mean[0] / 255
-        if 0 < mean < 1:
-            gamma = max(0.35, min(1.5, math.log(0.6) / math.log(mean)))
-            lit = lit.point([round(255 * (v / 255) ** gamma) for v in range(256)])
+    power = _gamma(small) if gamma is None else gamma
+    lit = lit.point([round(255 * (v / 255) ** power) for v in range(256)])
     small = Image.merge("HSV", (hue, saturation, lit)).convert("RGB")
     return {
         "w": width,
@@ -180,6 +269,111 @@ def _thumbnail(image: Any) -> dict[str, Any]:
         "pixel_aspect": 1,
         "rgb": base64.b64encode(small.tobytes()).decode("ascii"),
     }
+
+
+def compact_art(thumb: dict[str, Any]) -> dict[str, Any]:
+    """Store a thumbnail's pixels as one lossless image, its frames below each other.
+
+    Raw pixels (``rgb`` and ``frames``) stay readable, because older saves have them.
+    """
+    if "img" in thumb:
+        return thumb
+    steps = _pixels(thumb)
+    if not steps:
+        return thumb
+    kept = {k: v for k, v in thumb.items() if k not in ("rgb", "frames")}
+    try:
+        packed = _pack(thumb, steps, "")
+    except ValueError:
+        return thumb
+    return {**kept, "img": base64.b64encode(packed).decode("ascii"), "steps": len(steps)}
+
+
+def _pack(thumb: dict[str, Any], steps: tuple[str, ...], note: str) -> bytes:
+    from PIL import Image
+
+    width, height = thumb["w"], thumb["h"]
+    raw = b"".join(base64.b64decode(step) for step in steps)
+    if not steps or len(raw) != width * height * 3 * len(steps):
+        raise ValueError("the picture is damaged")
+    exif = Image.Exif()
+    if note:
+        exif[_EXIF_DESCRIPTION] = note
+    packed = io.BytesIO()
+    strip = Image.frombytes("RGB", (width, height * len(steps)), raw)
+    strip.save(packed, "WEBP", lossless=True, method=4, exif=exif.tobytes() if note else b"")
+    return packed.getvalue()
+
+
+def art_to_file(thumb: dict[str, Any], about: dict[str, Any]) -> bytes:
+    """Return a WebP file with the picture and, as its description, what is known about it."""
+    steps = _pixels(thumb)
+    # Two frames below each other look like one tall picture, so the count is needed too.
+    note = {**about, "steps": len(steps), "pixel_aspect": thumb.get("pixel_aspect", 2)}
+    return _pack(thumb, steps, json.dumps(note))
+
+
+def art_from_file(data: bytes) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Undo ``art_to_file``. Raises ``ValueError`` if the image is unusable."""
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data), formats=("WEBP",)) as src:
+            width, height = src.size
+            note = json.loads(src.getexif().get(_EXIF_DESCRIPTION) or "{}")
+    except (OSError, SyntaxError, TypeError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"unreadable image: {exc}") from exc
+    note = note if isinstance(note, dict) else {}
+    steps, aspect = note.pop("steps", 1), note.pop("pixel_aspect", 1)
+    if not isinstance(steps, int) or steps < 1 or height % steps:
+        raise ValueError("the number of frames is wrong")
+    if width > THUMB_WIDTH or height > THUMB_PIXEL_HEIGHT * steps:
+        raise ValueError("image is too large")
+    thumb = {
+        "w": width,
+        "h": height // steps,
+        "pixel_aspect": 1 if aspect == 1 else 2,
+        "img": base64.b64encode(data).decode("ascii"),
+        "steps": steps,
+    }
+    if not _pixels(thumb):
+        raise ValueError("unreadable image")
+    return thumb, note
+
+
+@lru_cache(maxsize=256)
+def _unpack(img: str, width: int, height: int, steps: int) -> tuple[str, ...]:
+    try:
+        strip = _decode(base64.b64decode(img, validate=True))
+    except (ImportError, ValueError):
+        return ()
+    if strip.size != (width, height * steps):
+        return ()
+    raw, size = strip.tobytes(), width * height * 3
+    return tuple(
+        base64.b64encode(raw[i * size : (i + 1) * size]).decode("ascii") for i in range(steps)
+    )
+
+
+def _pixels(thumb: Any) -> tuple[str, ...]:
+    """Return the RGB pixels of every frame in base64, or nothing if they are unusable."""
+    if not isinstance(thumb, dict):
+        return ()
+    img, rgb, frames = thumb.get("img"), thumb.get("rgb"), thumb.get("frames")
+    if isinstance(img, str):
+        size = (thumb.get("w"), thumb.get("h"), thumb.get("steps", 1))
+        if not all(isinstance(n, int) and n > 0 for n in size):
+            return ()
+        return _unpack(img, *size)  # type: ignore[arg-type]
+    if not isinstance(rgb, str):
+        return ()
+    more = frames if isinstance(frames, list) else []
+    return rgb, *(f for f in more if isinstance(f, str))
+
+
+def art_id(thumb: Any) -> str:
+    """Return the same short id for the same pixels, however they are stored."""
+    return hashlib.sha256("|".join(_pixels(thumb)).encode()).hexdigest()[:16]
 
 
 def _xterm_rgb(index: int) -> tuple[int, int, int]:
@@ -217,7 +411,10 @@ def _color_name(rgb: tuple[int, int, int]) -> str:
 def dominant_colors(thumb: Any) -> list[str]:
     """Return up to three main color names of a thumbnail, or nothing if it is damaged."""
     try:
-        raw = base64.b64decode(thumb["rgb"], validate=True)
+        steps = _pixels(thumb)
+        raw = base64.b64decode(steps[0] if steps else "", validate=True)
+        if not raw:
+            return []
         if len(raw) != int(thumb["w"]) * int(thumb["h"]) * 3:
             return []
     except (KeyError, TypeError, ValueError, binascii.Error):
@@ -246,7 +443,7 @@ def basic_color_for_xterm(index: int) -> str:
     return min(_BASIC_COLORS, key=lambda name: _distance(_BASIC_COLORS[name], scaled))
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=64)
 def _render(rgb_b64: str, width: int, height: int, cols: int, rows: int) -> tuple[ArtRow, ...]:
     try:
         rgb = base64.b64decode(rgb_b64, validate=True)
@@ -333,15 +530,11 @@ def _quantize_palette(
     return chosen
 
 
-@lru_cache(maxsize=32)
-def _render_blocks(
-    rgb_b64: str,
-    width: int,
-    height: int,
-    cols: int,
-    rows: int,
-) -> tuple[ArtRow, ...]:
-    """Render using Unicode half-blocks (``▀``/``▄``/``█``) for 2× vertical pixel detail."""
+@lru_cache(maxsize=64)
+def _block_pixels(
+    rgb_b64: str, width: int, height: int, cols: int, rows: int
+) -> tuple[tuple[int, int, int], ...]:
+    """Return the toned half-block pixels row by row, or ``()`` if the data is damaged."""
     try:
         rgb = base64.b64decode(rgb_b64, validate=True)
     except (binascii.Error, ValueError):
@@ -368,7 +561,21 @@ def _render_blocks(
             else:
                 toned = _tone_block_rgb(avg)
                 grid.append(toned if max(toned) >= _BLOCK_BLACK_LEVEL else (0, 0, 0))
-    palette = _quantize_palette(grid)
+    return tuple(grid)
+
+
+@lru_cache(maxsize=64)
+def _render_blocks(
+    rgb_b64: str, width: int, height: int, cols: int, rows: int, still_b64: str
+) -> tuple[ArtRow, ...]:
+    """Render using Unicode half-blocks (``▀``/``▄``/``█``) for 2× vertical pixel detail.
+
+    The colors are chosen from ``still_b64``, so all frames of an animation share them.
+    """
+    grid = _block_pixels(rgb_b64, width, height, cols, rows)
+    if not grid:
+        return ()
+    palette = _quantize_palette(list(_block_pixels(still_b64, width, height, cols, rows)))
     if not palette:
         return tuple(((" " * cols, "white"),) for _ in range(rows))
 
@@ -413,19 +620,39 @@ def _render_blocks(
     return tuple(out)
 
 
+def is_moving(thumb: Any) -> bool:
+    """Return whether a thumbnail has animation frames."""
+    if not isinstance(thumb, dict):
+        return False
+    steps = thumb.get("steps")
+    return bool(thumb.get("frames")) or (isinstance(steps, int) and steps > 1)
+
+
+def current_frame(screen: Any) -> int:
+    """Return the animation step to draw now. Always 0 where nothing can move."""
+    if not getattr(screen, "supports_animation", False):
+        return 0
+    return int(time.monotonic() * 1000 / ART_FRAME_MS)
+
+
 def render_art(
     thumb: Any,
     max_cols: int,
     max_rows: int,
     *,
     style: str = "ascii",
+    frame: int = 0,
 ) -> tuple[ArtRow, ...]:
-    """Render a thumbnail as rows of ``(text, color)`` runs, or ``()`` if it is malformed."""
+    """Render a thumbnail as rows of ``(text, color)`` runs, or ``()`` if it is malformed.
+
+    ``frame`` counts up without limit. Pictures without animation ignore it.
+    """
     if not isinstance(thumb, dict):
         return ()
-    width, height, rgb = thumb.get("w"), thumb.get("h"), thumb.get("rgb")
-    if not (isinstance(width, int) and isinstance(height, int) and isinstance(rgb, str)):
+    width, height, steps = thumb.get("w"), thumb.get("h"), _pixels(thumb)
+    if not (isinstance(width, int) and isinstance(height, int) and steps):
         return ()
+    rgb = steps[0]
     if width < 1 or height < 1 or max_cols < 1 or max_rows < 1:
         return ()
     pixel_aspect = int(thumb.get("pixel_aspect", 2))
@@ -433,6 +660,11 @@ def render_art(
     scale = min(1.0, max_cols / width, max_rows / cell_h)
     cols = max(1, int(width * scale))
     rows = max(1, int(cell_h * scale))
-    if style == "blocks":
-        return _render_blocks(rgb, width, height, cols, rows)
-    return _render(rgb, width, height, cols, rows)
+    for data in (steps[frame % len(steps)], rgb):  # A damaged frame falls back to the still.
+        if style == "blocks":
+            art = _render_blocks(data, width, height, cols, rows, rgb)
+        else:
+            art = _render(data, width, height, cols, rows)
+        if art:
+            return art
+    return ()

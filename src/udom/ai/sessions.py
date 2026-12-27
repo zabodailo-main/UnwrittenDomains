@@ -1,9 +1,10 @@
 """Move the ``agy`` sessions made by the game out of the user's own session list.
 
-Every ``agy -p`` call leaves a saved session behind. After a call, its transcript and pictures
-are copied to ``agy_sessions/`` in the run's folder, and the session is then deleted with
-``agy conversations clean``. Only sessions from the game's own calls are touched, and nothing is
-deleted before its transcript is saved.
+Every ``agy -p`` call leaves a saved session behind. After a call, its transcript is
+copied to ``agy_sessions/`` in the run's folder, and the session is then deleted with
+``agy conversations clean``. Drawings are not copied, because the gallery has them cut out. Only
+sessions from the game's own calls are touched, and nothing is deleted before its transcript is
+saved.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from pathlib import Path
 
 SESSIONS_DIR = "agy_sessions"
 _INDEX = "index.json"
-_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
 _CONVERSATION_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _CLEAN_TIMEOUT_S = 15.0
 
@@ -128,13 +128,6 @@ class SessionArchive:
         name = f"{stamp}_{re.sub(r'[^a-z0-9_]+', '_', kind.lower())}_{cid[:8]}"
         self.root.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(transcript, self.root / f"{name}.jsonl")
-        pictures = sorted(
-            p
-            for p in folder.iterdir()
-            if p.suffix.lower() in _IMAGE_SUFFIXES and p.is_file() and not p.is_symlink()
-        )
-        for i, picture in enumerate(pictures, 1):
-            shutil.copyfile(picture, self.root / f"{name}_{i}{picture.suffix.lower()}")
         return True
 
     def _last_conversations(self) -> dict[str, str]:

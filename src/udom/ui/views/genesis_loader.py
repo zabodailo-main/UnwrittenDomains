@@ -267,6 +267,69 @@ _THEME_KEYWORDS: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 
 
+_CONTENT_NAMES = {
+    "people": "Peoples and classes",
+    "items": "Gear",
+    "monsters": "Creatures",
+    "places": "Places",
+}
+_PROBLEM_NAMES = {
+    "timeout": "no answer in time",
+    "subprocess_timeout": "no answer in time",
+    "cancelled": "cancelled",
+    "skipped_by_user": "Skipped, the rest uses The Old Law",
+}
+LOG_COLORS = {"start": "cyan", "done": "green", "problem": "red", "info": "white"}
+
+
+@dataclass(frozen=True)
+class LogEntry:
+    """One line of the generation log, timed from the start of the generation."""
+
+    at_s: float
+    text: str
+    kind: str = "info"
+
+
+def describe_genesis_event(event: str, payload: dict[str, Any]) -> tuple[str, str] | None:
+    """Return the ``(text, kind)`` log line for a generation event, or ``None``."""
+    detail = str(payload.get("detail", "")).rstrip(".")
+    if event in ("concept_start", "ruleset_start", "ruleset_repair", "pantheon_start"):
+        return (detail, "start") if detail else None
+    if event == "concept_done":
+        concept = payload.get("world_concept") or {}
+        return f"World concept ready: {concept.get('name', 'unnamed')}", "done"
+    if event == "scene_done":
+        how = "taken from an earlier game" if payload.get("reused") else "drawn"
+        return f"Loading picture {how}", "done"
+    if event == "law_done":
+        return f"Law sealed: {payload.get('title', '?')}", "done"
+    if event == "ruleset_done":
+        if payload.get("used_fallback"):
+            return "Laws: using The Old Law", "problem"
+        return f"Laws validated: {len(payload.get('laws', ()))} in force", "done"
+    if event == "pantheon_done":
+        names = [str(g.get("name", "?")) for g in payload.get("pantheon", ())]
+        return f"Gods named: {', '.join(names)}", "done"
+    if event == "content_part":
+        part = str(payload.get("part", ""))
+        label = _CONTENT_NAMES.get(part, part.replace("_", " ").capitalize() or "Content")
+        count = f"{payload.get('done')}/{payload.get('total')}"
+        if not payload.get("named", 1):
+            return f"{label}: kept the stock names ({count})", "problem"
+        return f"{label} ready ({count})", "done"
+    if event == "content_done":
+        stock = payload.get("stock_parts") or ()
+        if stock:
+            return f"World filled, stock names remain in: {', '.join(stock)}", "problem"
+        return "World filled", "done"
+    if event == "problem":
+        text = str(payload.get("text", "")).strip()
+        head, sep, tail = text.rpartition(": ")
+        return head + sep + _PROBLEM_NAMES.get(tail, tail), "problem"
+    return None
+
+
 @dataclass
 class GenesisProgress:
     """Thread-safe progress snapshot shared between Genesis tasks and the UI loop."""
@@ -280,6 +343,8 @@ class GenesisProgress:
     used_fallback: bool = False
     skip_requested: bool = False
     scene: LoadingScene | None = None
+    log: list[LogEntry] = field(default_factory=list)
+    started: float = field(default_factory=time.monotonic)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def update(
@@ -312,6 +377,18 @@ class GenesisProgress:
             if scene is not None:
                 self.scene = scene
 
+    def add_log(self, text: str, kind: str = "info") -> None:
+        """Append a line to the generation log."""
+        entry = LogEntry(time.monotonic() - self.started, " ".join(text.split()), kind)
+        with self._lock:
+            self.log.append(entry)
+
+    def record(self, event: str, payload: dict[str, Any]) -> None:
+        """Log a generation event, if it's worth a line."""
+        line = describe_genesis_event(event, payload)
+        if line is not None:
+            self.add_log(*line)
+
     def request_skip(self) -> None:
         with self._lock:
             self.skip_requested = True
@@ -333,6 +410,7 @@ class GenesisProgress:
                 "used_fallback": self.used_fallback,
                 "skip_requested": self.skip_requested,
                 "scene": self.scene,
+                "log": list(self.log),
             }
 
 
@@ -487,6 +565,76 @@ def build_genesis_story(
     return pages
 
 
+def _log_line(entry: LogEntry) -> str:
+    mark = {"start": "..", "done": "ok", "problem": "!!"}.get(entry.kind, "--")
+    return f"{int(entry.at_s) // 60:02d}:{int(entry.at_s) % 60:02d} {mark} {entry.text}"
+
+
+def _draw_full_log(screen: Screen, log: list[LogEntry], top: int, bottom: int, back: int) -> None:
+    """Draw the wrapped log between two rows, ``back`` lines up from the newest."""
+    lines: list[tuple[str, str]] = []
+    for entry in log:
+        wrapped = textwrap.wrap(
+            _log_line(entry), width=max(20, screen.width - 6), subsequent_indent=" " * 9
+        )
+        lines.extend((line, LOG_COLORS.get(entry.kind, "white")) for line in wrapped)
+    room = max(1, bottom - top)
+    end = max(min(room, len(lines)), len(lines) - back)
+    for y, (line, color) in enumerate(lines[max(0, end - room) : end]):
+        screen.put(3, top + y, line, color)
+    if not lines:
+        screen.put(3, top, "Nothing logged yet.", "grey")
+
+
+def _draw_story(
+    screen: Screen,
+    scene: LoadingScene | None,
+    bundled: tuple[str, list[str]],
+    page: tuple[str, str],
+    log: list[LogEntry],
+    elapsed_s: float,
+    page_label: str,
+) -> None:
+    """Draw the scene, the story page, and the newest log lines in the rows left over."""
+    if scene is not None:
+        # Timed by the clock, so key presses don't speed up the animation.
+        # The log gets its room from two rows of sky.
+        rows = screen.height - RESERVED_ROWS - (2 if log else 0)
+        story_top = 3 + draw_scene(screen, scene, int(elapsed_s * 4), 2, rows)
+    else:
+        # Bundled scene (rows 2..10) until the AI has drawn one for this theme.
+        color, art = bundled
+        for i, line in enumerate(art[:9]):
+            row_y = 2 + i
+            if row_y >= screen.height - 6:
+                break
+            start_x = max(0, (screen.width - len(line)) // 2)
+            screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
+        story_top = min(12, max(2, screen.height - 9))
+
+    # Story heading & wrapped text (capped at 84 columns for comfortable reading).
+    heading, body = page
+    wrap_w = min(max(20, screen.width - 6), 84)
+    text_x = max(2, (screen.width - wrap_w) // 2)
+    head_line = f"--- {heading} ({page_label}) ---"
+    screen.put(text_x, story_top, head_line[: screen.width - text_x - 1], "yellow", bold=True)
+    bottom = screen.height - 3
+    lines = textwrap.wrap(body, width=wrap_w)[: max(1, bottom - (story_top + 1))]
+    for idx, line in enumerate(lines):
+        screen.put(text_x, story_top + 1 + idx, line, "white")
+
+    free = bottom - (story_top + 1 + len(lines))
+    tail = log[-min(4, free) :] if free > 0 else []
+    for idx, entry in enumerate(tail):
+        screen.put(
+            text_x,
+            bottom - len(tail) + idx,
+            _log_line(entry)[:wrap_w],
+            LOG_COLORS.get(entry.kind, "white"),
+            dim=idx < len(tail) - 1,
+        )
+
+
 def render_genesis_screen(
     screen: Screen,
     config: GenesisConfig,
@@ -496,8 +644,10 @@ def render_genesis_screen(
     page_idx: int = 0,
     *,
     manual_mode: bool = False,
+    show_log: bool = False,
+    log_back: int = 0,
 ) -> int:
-    """Draw the animated ASCII illustration, evolving story prose, and stage status."""
+    """Draw the animated art, the story and the newest log lines, or the whole log."""
     snap = progress.snapshot()
     wc = snap.get("world_concept")
     title_name = (
@@ -519,29 +669,14 @@ def render_genesis_screen(
     if screen.width > len(meta) + 4:
         screen.put(screen.width - len(meta) - 1, 0, meta, "cyan")
 
-    scene = snap["scene"]
-    if scene is not None:
-        # Timed by the clock, so key presses don't speed up the animation.
-        used = draw_scene(screen, scene, int(elapsed_s * 4), 2, screen.height - RESERVED_ROWS)
-        story_top = 3 + used
+    log = snap["log"]
+    if show_log:
+        screen.put(2, 1, "--- Generation Log ---", "yellow", bold=True)
+        _draw_full_log(screen, log, 2, screen.height - 2, log_back)
     else:
-        # Bundled scene (rows 2..10) until the AI has drawn one for this theme.
-        for i, line in enumerate(art[:9]):
-            row_y = 2 + i
-            if row_y >= screen.height - 6:
-                break
-            start_x = max(0, (screen.width - len(line)) // 2)
-            screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
-        story_top = min(12, max(2, screen.height - 9))
-
-    # Story heading & wrapped text (capped at 84 columns for comfortable reading).
-    wrap_w = min(max(20, screen.width - 6), 84)
-    text_x = max(2, (screen.width - wrap_w) // 2)
-    head_line = f"--- {heading} ({(page_idx % total_pages) + 1}/{total_pages}) ---"
-    screen.put(text_x, story_top, head_line[: screen.width - text_x - 1], "yellow", bold=True)
-    max_lines = max(1, (screen.height - 3) - (story_top + 1))
-    for idx, line in enumerate(textwrap.wrap(body, width=wrap_w)[:max_lines]):
-        screen.put(text_x, story_top + 1 + idx, line, "white")
+        _draw_story(screen, snap["scene"], (color, art), (heading, body), log, elapsed_s, (
+            f"{(page_idx % total_pages) + 1}/{total_pages}"
+        ))
 
     # Status bar + footer.
     spin = _SPINNER[frame_idx % len(_SPINNER)]
@@ -556,7 +691,9 @@ def render_genesis_screen(
     )
     screen.put(0, screen.height - 2, status[: screen.width], "green" if wc else "yellow")
     mode_tag = " (manual)" if manual_mode else ""
-    footer = f"[<-/->] turn page  [SPACE] next  [s] skip to The Old Law{mode_tag}"
+    footer = f"[<-/->] turn page  [SPACE] next  [l] log  [s] skip to The Old Law{mode_tag}"
+    if show_log:
+        footer = "[UP/DN] scroll  [l/ESC] back to the story  [s] skip to The Old Law"
     screen.put(0, screen.height - 1, footer[: screen.width], "cyan")
     screen.refresh()
     return total_pages
@@ -596,6 +733,8 @@ def run_with_genesis_screen[T](
     frame_idx = 0
     page_idx = 0
     manual_mode = False
+    show_log = False
+    log_back = 0
     saw_concept = bool(prog.snapshot().get("world_concept"))
 
     try:
@@ -618,6 +757,8 @@ def run_with_genesis_screen[T](
                 frame_idx=frame_idx,
                 page_idx=page_idx,
                 manual_mode=manual_mode,
+                show_log=show_log,
+                log_back=log_back,
             )
             frame_idx += 1
 
@@ -627,7 +768,15 @@ def run_with_genesis_screen[T](
             else:
                 time.sleep(tick_s)
 
-            if key in (" ", "n", "RIGHT"):
+            if key == "l" or (show_log and key == "ESC"):
+                show_log = not show_log
+                log_back = 0
+                last_advance = now
+            elif show_log and key in ("UP", "SCROLL_UP", "k"):
+                log_back = min(log_back + 1, 4 * len(snap["log"]))
+            elif show_log and key in ("DOWN", "SCROLL_DOWN", "j"):
+                log_back = max(0, log_back - 1)
+            elif key in (" ", "n", "RIGHT"):
                 page_idx = (page_idx + 1) % total_pages
                 manual_mode = True
                 last_advance = now
@@ -637,7 +786,7 @@ def run_with_genesis_screen[T](
                 last_advance = now
             elif key in ("s", "ESC"):
                 _trigger_skip()
-            elif not manual_mode:
+            elif not manual_mode and not show_log:
                 current_body = pages[page_idx % total_pages][1] if pages else ""
                 dwell = (
                     auto_advance_s

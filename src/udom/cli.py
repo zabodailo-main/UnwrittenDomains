@@ -27,6 +27,7 @@ from udom.engine.save import (
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
 from udom.gm.chat import reveal_entire_level
 from udom.gm.illustrator import Illustrator
+from udom.gm.picture_sync import PictureSync
 from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.ui.curses_screen import CursesScreen
@@ -102,6 +103,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     sessions: SessionArchive | None = None
     run_id = ""
     illustrator: Illustrator | None = None
+    sync: PictureSync | None = None
     live_budget: BudgetManager | None = None
     settings = load_settings()
 
@@ -130,6 +132,11 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         warning = "Migrated legacy Python ruleset to declarative stock laws."
                 else:
                     rules, warning = load_rules(is_stock=True)
+
+        if not args.offline and not (state is not None and state.offline_mode):
+            sync = PictureSync.for_this_install(share=bool(settings.get("share_pictures")))
+            if sync is not None:
+                sync.start()
 
         if state is None:
             seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
@@ -166,6 +173,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     return f"Peoples, gear, creatures, places: {ready}"
 
                 def _on_genesis_progress(event: str, payload: dict[str, Any]) -> None:
+                    progress.record(event, payload)
                     if event == "concept_start":
                         progress.update(
                             stage="concept",
@@ -267,7 +275,10 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         pantheon=gen.pantheon,
                         used_fallback=gen.used_fallback,
                         scene=progress.scene,
+                        log=progress.log,
+                        started=progress.started,
                     )
+                    bs_progress.add_log(f"Writing the backstory of {name}", "start")
                     backstory_data = run_with_genesis_screen(
                         screen,
                         gcfg,
@@ -359,6 +370,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             on_death=_on_death,
             illustrator=illustrator,
         )
+        if sync is not None:
+            engine.illustrator.sync = sync
         engine.run()
         return 0
     except KeyboardInterrupt:

@@ -621,12 +621,13 @@ class GMNarrator:
 
         lvl = state.current_level()
         tone = str(state.world_concept.get("tone", "grim"))
+        story = state.story_messages()
         ctx_compact: dict[str, Any] = {
             "level": lvl.name,
             "kind": lvl.kind,
             "danger": lvl.danger,
             "turn": state.turn,
-            "recent": state.messages[-1].text if state.messages else "",
+            "recent": story[-1].text if story else "",
         }
         if situation is not None:
             ctx_compact["hp"] = f"{situation['hp']}/{situation['hp_max']}"

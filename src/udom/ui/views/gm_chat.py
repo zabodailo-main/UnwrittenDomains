@@ -20,6 +20,7 @@ from udom.ai.agy_info import (
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIProvider
 from udom.config import save_settings
+from udom.gm.autopilot import Autopilot, Order, WalkFn, looks_like_order, order_from_ai
 from udom.gm.chat import (
     _append_chat,
     _fmt_k,
@@ -29,9 +30,10 @@ from udom.gm.chat import (
 )
 from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
-from udom.ui.art import ArtRow, render_art
+from udom.ui.art import ART_FRAME_MS, ArtRow, current_frame, is_moving, render_art
 from udom.ui.screen import Screen
 from udom.ui.views.console import console_height, console_rows, render_console
+from udom.ui.views.frame import wait_animated_key
 from udom.ui.views.log import render_message_bar
 from udom.ui.views.map import render_map
 from udom.ui.views.status import format_hint_bar, format_status_lines, render_status
@@ -350,6 +352,7 @@ def _wrap_history(
     show_reasoning: bool = False,
     art_rows: int = 0,
     art_style: str = "ascii",
+    frame: int = 0,
 ) -> list[ChatLine]:
     """Return ``(text, color, bold, dim)`` wrapped chat lines.
 
@@ -398,7 +401,9 @@ def _wrap_history(
             if art_rows >= _MIN_INLINE_ART_ROWS:
                 out.extend(
                     (row, "white", False, False)
-                    for row in render_art(msg["art"], width, art_rows, style=art_style)
+                    for row in render_art(
+                        msg["art"], width, art_rows, style=art_style, frame=frame
+                    )
                 )
             else:
                 raw += " (/view to see it)"
@@ -422,6 +427,16 @@ def _latest_art(state: GameState) -> dict[str, Any] | None:
     return next((m for m in reversed(state.gm_chat_history) if "art" in m), None)
 
 
+def has_moving_art(screen: Screen, state: GameState) -> bool:
+    """Return whether the chat's newest picture has to be redrawn regularly."""
+    entry = _latest_art(state)
+    return (
+        entry is not None
+        and is_moving(entry["art"])
+        and bool(getattr(screen, "supports_animation", False))
+    )
+
+
 def view_illustration(
     screen: Screen,
     entry: dict[str, Any],
@@ -429,18 +444,28 @@ def view_illustration(
     art_style: str = "ascii",
 ) -> str:
     """Show one picture full screen until a key is pressed, and return that key."""
-    screen.clear()
-    rows = render_art(entry.get("art"), screen.width - 2, screen.height - 2, style=art_style)
-    cols = max((sum(len(text) for text, _ in row) for row in rows), default=0)
-    left = max(0, (screen.width - cols) // 2)
-    top = 1 + max(0, (screen.height - 2 - len(rows)) // 2)
-    screen.put(1, 0, str(entry.get("text", ""))[: screen.width - 2], "yellow", bold=True)
-    for i, row in enumerate(rows):
-        _put_art_row(screen, left, top + i, row)
-    screen.put(1, screen.height - 1, "[any key] back to chat", "cyan")
-    screen.refresh()
+    art = entry.get("art")
+
+    def _draw() -> None:
+        screen.clear()
+        rows = render_art(
+            art, screen.width - 2, screen.height - 2, style=art_style, frame=current_frame(screen)
+        )
+        cols = max((sum(len(text) for text, _ in row) for row in rows), default=0)
+        left = max(0, (screen.width - cols) // 2)
+        top = 1 + max(0, (screen.height - 2 - len(rows)) // 2)
+        screen.put(1, 0, str(entry.get("text", ""))[: screen.width - 2], "yellow", bold=True)
+        for i, row in enumerate(rows):
+            _put_art_row(screen, left, top + i, row)
+        screen.put(1, screen.height - 1, "[any key] back to chat", "cyan")
+        screen.refresh()
+
     while True:
-        key = screen.get_key()
+        if is_moving(art):
+            key, _ = wait_animated_key(screen, lambda _tick: _draw(), tick_ms=ART_FRAME_MS)
+        else:
+            _draw()
+            key = screen.get_key()
         if key not in ("SCROLL_UP", "SCROLL_DOWN"):
             return key
 
@@ -582,7 +607,12 @@ def render_gm_chat(
     body_h = max(1, ch - header_rows - 2)
     # One row stays free so the caption is visible together with its picture.
     lines = _wrap_history(
-        state, cw, show_reasoning=show_reasoning, art_rows=body_h - 1, art_style=art_style
+        state,
+        cw,
+        show_reasoning=show_reasoning,
+        art_rows=body_h - 1,
+        art_style=art_style,
+        frame=current_frame(screen),
     )
     max_scroll = max(0, len(lines) - body_h)
     scroll = max(0, min(scroll_offset, max_scroll))
@@ -733,6 +763,7 @@ def _send_with_spinner(
     models_catalog: list[tuple[str, str]] | None,
     show_reasoning: bool,
     can_illustrate: bool,
+    can_walk: bool = False,
     pinned: bool = False,
     art_style: str = "ascii",
 ) -> dict[str, Any]:
@@ -768,6 +799,7 @@ def _send_with_spinner(
                 model=model,
                 show_reasoning=show_reasoning,
                 can_illustrate=can_illustrate,
+                can_walk=can_walk,
             )
         except BaseException as exc:
             done_box["error"] = exc
@@ -823,8 +855,13 @@ def run_gm_chat(
     status_cache: AgyStatusCache | None = None,
     illustrator: Illustrator | None = None,
     draft_buf: list[str] | None = None,
+    autopilot: Autopilot | None = None,
+    walk: WalkFn | None = None,
 ) -> None:
-    """Run the docked GM chat session loop while keeping the live map visible."""
+    """Run the docked GM chat session loop while keeping the live map visible.
+
+    ``walk`` carries out autopilot orders. Without it the GM can't move the hero.
+    """
     illustrator = illustrator or Illustrator(provider, budget)
     poll_fn = getattr(screen, "poll_key", None)
     buf = draft_buf if draft_buf is not None else []
@@ -838,7 +875,38 @@ def run_gm_chat(
     if status_cache is not None and provider is not None and not state.offline_mode:
         status_cache.refresh_async()
 
+    def _walk(order: Order) -> None:
+        assert walk is not None
+
+        def _draw(status: str) -> None:
+            buckets, models = (
+                status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
+            )
+            render_gm_chat(
+                screen,
+                state,
+                rules,
+                budget=budget,
+                model=active_model,
+                context_tokens=est_ctx,
+                glyph_mode=glyph_mode,
+                theme=theme,
+                usage_buckets=buckets,
+                models_catalog=models,
+                show_reasoning=show_reasoning,
+                focused=True,
+                pinned=pinned,
+                status_override=status,
+                art_style=art_style,
+            )
+
+        words = walk(order, _draw)
+        if words:
+            _append_chat(state, "gm", words, kind="chat")
+
     while True:
+        if not state.alive:
+            return
         if illustrator.collect(state):
             scroll = 0
         usage_buckets, catalog = (
@@ -872,8 +940,9 @@ def run_gm_chat(
                 if len(key) == 1 and key.isprintable() and key != " ":
                     buf.append(key)
                 continue
-        if illustrator.pending and callable(poll_fn):
-            polled = poll_fn(250)
+        moving = has_moving_art(screen, state)
+        if (illustrator.pending or moving) and callable(poll_fn):
+            polled = poll_fn(ART_FRAME_MS if moving else 250)
             if polled is None:
                 continue
             key = polled
@@ -1055,7 +1124,35 @@ def run_gm_chat(
                 continue
 
             if low_cmd == "/library":
-                _append_chat(state, "gm", illustrator.library_summary(), kind="system")
+                args = [p.lower() for p in parts[1:]]
+                sync = illustrator.sync
+                if args[:1] == ["share"] and args[1:2] in (["on"], ["off"]):
+                    share = args[1] == "on"
+                    if settings is not None:
+                        settings["share_pictures"] = share
+                        save_settings(settings)
+                    if sync is not None:
+                        sync.share = share
+                if args and sync is not None:
+                    sync.start()
+                text = illustrator.sync_summary() if args else illustrator.library_summary()
+                _append_chat(state, "gm", text, kind="system")
+                scroll = 0
+                continue
+
+            order = (
+                autopilot.parse(state, rules.define(), msg)
+                if walk is not None and autopilot is not None
+                else None
+            )
+            if order is not None:
+                _append_chat(state, "user", msg, kind="chat")
+                _walk(order)
+                scroll = 0
+                continue
+            if walk is not None and state.offline_mode and looks_like_order(msg):
+                _append_chat(state, "user", msg, kind="chat")
+                _append_chat(state, "gm", "I can't see that from here. What next?", kind="chat")
                 scroll = 0
                 continue
 
@@ -1076,6 +1173,7 @@ def run_gm_chat(
                 models_catalog=catalog,
                 show_reasoning=show_reasoning,
                 can_illustrate=illustrator.can_show(state),
+                can_walk=walk is not None,
                 pinned=pinned,
                 art_style=art_style,
             )
@@ -1094,6 +1192,12 @@ def run_gm_chat(
                 )
             if status_cache is not None and provider is not None and not state.offline_mode:
                 status_cache.refresh_async()
+            if walk is not None and result.get("autopilot"):
+                order = order_from_ai(state, rules.define(), result["autopilot"])
+                if order is not None:
+                    _walk(order)
+                else:
+                    _append_chat(state, "gm", "I see no way there from here.", kind="system")
             scroll = 0
             est_ctx = estimate_context_tokens(
                 pack_chat_context(state, rules, god_mode=state.god_mode)

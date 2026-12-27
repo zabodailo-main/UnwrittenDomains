@@ -1,0 +1,216 @@
+"""Merchants at dungeon entrances: their stock, and what they ask and pay."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from udom.engine.actions import _item_dict
+from udom.engine.entities import Entity
+from udom.engine.items import _effective_attr
+from udom.engine.loot import roll_item
+from udom.engine.rng import Rng, derive_seed
+from udom.engine.skills import skill_effect_ranks
+from udom.rules.api import Ctx
+from udom.rules.client import RulesInterface, snapshot_entity
+from udom.rules.content import stat_name
+
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+    from udom.engine.level import Level
+
+_RESTOCK_TURNS = 1500
+_VARIETY_TRIES = 8  # Rolls for something that isn't in the stock yet.
+# How many items of these categories a merchant has.
+_STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
+    (("food",), 3),
+    (("potion",), 4),
+    (("weapon",), 3),
+    (("armor", "shield"), 4),
+    (("missile",), 2),
+    (("scroll",), 1),
+    (("ring", "amulet"), 1),
+)
+# Goods are better than what the dungeon behind the merchant drops.
+_DANGER_ABOVE = 2
+# The share of its value paid for an item, before charisma and haggling.
+_SELL_SHARE, _SELL_MIN, _SELL_MAX = 0.35, 0.2, 0.5
+
+
+def ensure_merchants(state: GameState, level: Level, rules_def: dict[str, Any]) -> None:
+    """Post a merchant next to every dungeon entrance that never had one."""
+    if level.kind != "overworld_chunk":
+        return
+    for ex in level.exits:
+        x, y = int(ex["pos"][0]), int(ex["pos"][1])
+        if ex.get("merchant") is None and level.tile_at(x, y) == "dungeon_entrance":
+            ex["merchant"] = _post_merchant(state, level, x, y, rules_def).id
+
+
+def _post_merchant(
+    state: GameState, level: Level, x: int, y: int, rules_def: dict[str, Any]
+) -> Entity:
+    from udom.gen.fallback.names import npc_name
+
+    terrain = {t["id"]: t for t in rules_def.get("terrain", ())}
+    beside = ((0, -1), (0, 1), (1, -1), (-1, -1), (1, 1), (-1, 1))
+    around = [(x + dx, y + dy) for dx, dy in beside]
+
+    def _fits(tx: int, ty: int) -> bool:
+        tdef = terrain.get(level.tile_at(tx, ty), {})
+        return (
+            bool(tdef.get("passable"))
+            and "hazard" not in tdef.get("tags", ())
+            and level.exit_at(tx, ty) is None
+        )
+
+    free = [
+        p for p in around if level.in_bounds(*p) and not state.entities.actor_at(level.id, *p)
+    ]
+    spot = next((p for p in free if _fits(*p)), None)
+    if spot is None:
+        spot = free[0] if free else around[0]
+        level.set_tile(*spot, "grass")
+    rng = Rng(derive_seed(state.seed, f"{level.id}:merchant:{x},{y}"))
+    merchant = state.entities.create(
+        "actor",
+        npc_name(rng, "Merchant", rules_def.get("places", {}).get("first_names")),
+        "t",
+        "magenta",
+        pos=(level.id, *spot),
+        template_id="npc_merchant",
+        tags={"npc", "peaceful", "merchant"},
+        stats={"hp": 30.0, "hp_max": 30.0, "str": 8.0, "dex": 8.0, "cha": 12.0, "level": 1.0},
+        faction="peaceful",
+        ai="peaceful",
+    )
+    _restock(state, merchant, level.danger, rules_def)
+    return merchant
+
+
+def is_merchant(actor: Entity) -> bool:
+    """Tell whether an actor buys and sells."""
+    return "merchant" in actor.tags
+
+
+def merchant_at(state: GameState, x: int, y: int) -> Entity | None:
+    """Return the merchant on a tile of the current level, if one stands there."""
+    actor = state.entities.actor_at(state.current_level_id, x, y)
+    return actor if actor is not None and is_merchant(actor) else None
+
+
+def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[str, Any]) -> None:
+    rng = Rng(derive_seed(state.seed, f"stock:{merchant.id}:{state.turn}"))
+    kept: list[int] = []
+    for iid in merchant.inventory:
+        item = state.entities.get(iid)
+        if item is not None and item.state.get("unique"):
+            kept.append(iid)
+        else:
+            state.entities.remove(iid)
+    merchant.inventory = kept
+    seen: set[str] = set()
+    for categories, count in _STOCK:
+        odds = {category: 1 for category in categories}
+        for _ in range(count):
+            for _ in range(_VARIETY_TRIES):
+                tpl = roll_item(rules_def, rng, danger + _DANGER_ABOVE, odds)
+                if tpl is None or tpl["id"] not in seen:
+                    break
+            if tpl is not None:
+                seen.add(tpl["id"])
+                merchant.inventory.append(_new_item(state, tpl).id)
+    merchant.state["stocked"] = state.turn
+
+
+def _new_item(state: GameState, tpl: dict[str, Any]) -> Entity:
+    from udom.gen.fallback._common import spawn_entity_from_template
+
+    item = spawn_entity_from_template(state.entities, "item", tpl, "", 0, 0)
+    item.pos = None
+    return item
+
+
+def greet(state: GameState, merchant: Entity, rules_def: dict[str, Any]) -> None:
+    """Bring in new goods if the last delivery was long ago."""
+    if state.turn - int(merchant.state.get("stocked", 0)) >= _RESTOCK_TURNS:
+        _restock(state, merchant, state.current_level().danger, rules_def)
+        state.add_message(f"{merchant.name} has new goods.")
+
+
+# --- Prices -------------------------------------------------------------------------------
+
+
+def bargaining(state: GameState) -> tuple[int, int]:
+    """Return the hero's charisma with worn items, and the haggling rank."""
+    snap = snapshot_entity(state.player(), state.entities)
+    return round(_effective_attr(snap, "cha")), skill_effect_ranks(snap.state)["fortune"]
+
+
+def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
+    """Return what a merchant asks for an item. The rules and laws of the world decide."""
+    return max(
+        1,
+        int(
+            rules.price(
+                Ctx(
+                    rng=Rng(derive_seed(state.seed, f"price:{item.id}")),
+                    turn=state.turn,
+                    actor=snapshot_entity(state.player(), state.entities),
+                    item=_item_dict(item),
+                )
+            )
+        ),
+    )
+
+
+def sell_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
+    """Return what a merchant pays. It is always less than the price of the same item."""
+    charisma, haggling = bargaining(state)
+    share = _SELL_SHARE + (charisma - 10) * 0.015 + haggling * 0.02
+    share = max(_SELL_MIN, min(_SELL_MAX, share))
+    worth = int(float(item.stats.get("value", 0)) * share)
+    return max(0, min(worth, buy_price(state, item, rules) - 1))
+
+
+def rates(state: GameState, rules: RulesInterface) -> tuple[int, int]:
+    """Return what the hero pays and gets, in percent of an item's value."""
+    sample = Entity(id=0, kind="item", name="", glyph="", color="", stats={"value": 1000.0})
+    return round(buy_price(state, sample, rules) / 10), sell_price(state, sample, rules) // 10
+
+
+def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface) -> str:
+    """Buy an item. Returns what the merchant says."""
+    item = state.entities.get(item_id)
+    if item is None or item_id not in merchant.inventory:
+        return "That is not for sale."
+    player = state.player()
+    cost = buy_price(state, item, rules)
+    money = stat_name(rules.define(), "gold").lower()
+    purse = int(player.stats.get("gold", 0))
+    if cost > purse:
+        return f"{item.name} costs {cost} {money}. You need {cost - purse} more."
+    player.stats["gold"] = float(player.stats.get("gold", 0)) - cost
+    merchant.inventory.remove(item_id)
+    player.inventory.append(item_id)
+    text = f"You buy {item.name} for {cost} {money}."
+    state.add_message(text)
+    return text
+
+
+def sell(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface) -> str:
+    """Sell an item from the pack. Returns what the merchant says."""
+    player = state.player()
+    item = state.entities.get(item_id)
+    if item is None or item_id not in player.inventory:
+        return "You don't have that."
+    if item_id in player.equipment.values():
+        return f"You are using {item.name}. Take it off first."
+    paid = sell_price(state, item, rules)
+    if paid <= 0:
+        return f"{item.name} is worth nothing to me."
+    player.inventory.remove(item_id)
+    merchant.inventory.append(item_id)
+    player.stats["gold"] = float(player.stats.get("gold", 0)) + paid
+    text = f"You sell {item.name} for {paid} {stat_name(rules.define(), 'gold').lower()}."
+    state.add_message(text)
+    return text

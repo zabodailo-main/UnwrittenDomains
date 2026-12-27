@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,8 +29,9 @@ from udom.engine.actions import (
     use_item,
     wait,
 )
-from udom.engine.entities import EntityStore
+from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
+from udom.engine.items import food_value
 from udom.engine.level import (
     Overworld,
     ensure_overworld_chunk,
@@ -37,10 +39,14 @@ from udom.engine.level import (
     provide_location_level,
 )
 from udom.engine.monster_ai import run_monster_turn
+from udom.engine.needs import drink, sleep, tick_needs
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
 from udom.engine.skills import init_character_skills, pending_points, skill_effect_ranks
+from udom.engine.trade import ensure_merchants, greet, merchant_at
+from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
+from udom.gm.autopilot import Autopilot, Order
 from udom.gm.chat import compact_gm_session
 from udom.gm.dialogue import run_dialogue_turn
 from udom.gm.illustrator import Illustrator, subject_key
@@ -53,6 +59,7 @@ from udom.rules.api import Rng as ApiRng
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.rules.content import stat_name
 from udom.story.chronicle import append_event
+from udom.ui.art import ART_FRAME_MS
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
 from udom.ui.views.chronicle import render_chronicle
@@ -62,19 +69,30 @@ from udom.ui.views.death import render_death
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import (
     compute_chat_layout,
+    has_moving_art,
     render_gm_chat,
     resolve_vim_window_cmd,
     run_gm_chat,
 )
-from udom.ui.views.inventory import render_inventory
+from udom.ui.views.inventory import flash_item, pick_item, run_item_detail
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
 from udom.ui.views.look import render_look
 from udom.ui.views.map import render_map
+from udom.ui.views.needs import render_sleep
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
 from udom.ui.views.status import render_status
+from udom.ui.views.trade import run_trade
+
+# Autopilot pace: a walk to a known place lasts about three seconds.
+_WALK_TOTAL_MS = 3000
+_WALK_MIN_MS = 100
+_WALK_MAX_MS = 400
+_EXPLORE_MS = 120
+_EXPLORE_FAST_MS = 60
+_EXPLORE_SLOW_STEPS = 30
 
 
 @dataclass
@@ -139,14 +157,19 @@ class GameState:
     gm_commentary: str = ""
 
     def add_message(self, text: str, importance: str = "normal") -> None:
-        """Append a message to the log and unread queue."""
+        """Append a message to the log and, unless it is fight math, the unread queue."""
         cleaned = text.strip()
         if not cleaned:
             return
         self.messages.append(GameMessage(turn=self.turn, text=cleaned, importance=importance))
-        self.unread_messages.append(cleaned)
+        if importance != "math":
+            self.unread_messages.append(cleaned)
         if len(self.messages) > 500:
             self.messages = self.messages[-500:]
+
+    def story_messages(self) -> list[GameMessage]:
+        """Return the log without the fight math."""
+        return [m for m in self.messages if m.importance != "math"]
 
     def player(self) -> Any:
         """Return the player entity."""
@@ -262,6 +285,11 @@ def new_game(
         if slot and slot not in hero.equipment:
             hero.equipment[str(slot)] = item.id
 
+    ration = items_by_id.get("ration")
+    if ration is not None and not any(food_value(store.require(i)) for i in hero.inventory):
+        item = spawn_entity_from_template(store, "item", ration, chunk.id, start_x, start_y)
+        item.pos = None
+        hero.inventory.append(item.id)
     update_fov(state, rdef)
     state.add_message(
         f"Welcome to {wname}, {player_name}. "
@@ -300,11 +328,13 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "hjkl / arrows / numpad : move / bump-attack / open door",
         "y u b n / 7 9 1 3      : diagonal movement",
         ". / 5                  : wait one turn",
-        ", / g                  : pick up item",
+        ", / g                  : pick up item (walk onto gold and containers & to take them)",
         "d                      : drop item",
-        "i                      : view inventory",
+        "i                      : inventory (pick an item for its picture & details)",
         "e                      : equip / unequip item",
         "q                      : use / eat consumable",
+        "D                      : drink from water next to you or your waterskin",
+        "Z                      : sleep until rested",
         "t                      : throw / shoot item",
         "z / a                  : use class ability",
         ">                      : descend stairs / enter town or dungeon",
@@ -316,7 +346,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "Ctrl+W w/h/j/k/l/c     : Vim window focus switch / close chat",
         "Ctrl+U/D/B/F/Y/E       : Vim scroll GM chat (also Up/Dn/PgUp/PgDn/Home/End)",
         "&                      : free-text GM action",
-        "T                      : talk to adjacent NPC",
+        "T                      : talk to adjacent NPC (walk into a merchant to trade)",
         "P                      : pray at an altar",
         "C                      : view Chronicle",
         "K                      : view Codex (laws, gods, races, classes)",
@@ -386,6 +416,17 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
     return race_id, class_id, name
 
 
+# Item actions by keymap action: the title of the list and the verb in its footer.
+_ITEM_ACTIONS: dict[str, tuple[str, str]] = {
+    "drop": ("Drop Item", "drop"),
+    "equip": ("Equip / Unequip", "put on or take off"),
+    "use": ("Use Item", "use"),
+    "throw": ("Throw / Shoot", "choose"),
+}
+_DETAIL_KEYS = {"e": "equip", "q": "use", "t": "throw", "d": "drop"}
+_SLEEP_MS = 25
+
+
 class GameEngine:
     """Synchronous turn-based game loop driving any ``Screen`` implementation."""
 
@@ -418,12 +459,16 @@ class GameEngine:
         self.on_death = on_death
         self.running = True
         self.saved = False
+        # Worlds from before there were merchants get theirs now.
+        for level in list(state.levels.values()):
+            ensure_merchants(state, level, rules.define())
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)
         self.narrator = GMNarrator()
         self.agy_status = AgyStatusCache()
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
+        self.autopilot = Autopilot()
         self._gm_chat_draft: list[str] = []
         self._hud_tick = 0
         self._last_gm_level_id: str = state.current_level_id
@@ -471,13 +516,7 @@ class GameEngine:
         """Render one frame including the GM sensory strip and ``--more--`` paging."""
         self._hud_tick += 1
         pinned = self._gm_chat_pinned()
-        if self.illustrator.collect(self.state):
-            note = (
-                "Your illustration is ready in the GM chat."
-                if pinned
-                else "Your illustration is ready. Open the GM chat to see it."
-            )
-            self.state.add_message(note)
+        self._collect_pictures(pinned)
         rdef = self.rules.define()
         update_fov(self.state, rdef)
         self._sync_gm_location_context()
@@ -600,25 +639,101 @@ class GameEngine:
         render_status(self.screen, self.state, rdef, tick=self._hud_tick)
         self.screen.refresh()
 
-    def _pick_inventory_item(self, title: str, prompt: str) -> int | None:
-        ids = render_inventory(
-            self.screen,
+    def _collect_pictures(self, pinned: bool) -> None:
+        if self.illustrator.collect(self.state):
+            self.state.add_message(
+                "Your illustration is ready in the GM chat."
+                if pinned
+                else "Your illustration is ready. Open the GM chat to see it."
+            )
+
+    def _item_picture(self, item: Entity) -> tuple[dict[str, Any] | None, str]:
+        self._collect_pictures(self._gm_chat_pinned())
+        return self.illustrator.picture_for(
             self.state,
-            rules_def=self.rules.define(),
-            title=title,
-            prompt=prompt,
+            self.rules.define(),
+            item,
+            draw=bool(self.settings.get("auto_illustrate_mentions", True)),
         )
-        if not ids:
-            self.screen.get_key()
-            return None
-        key = self.screen.get_key()
-        if key in ("ESC", "ENTER", " "):
-            return None
-        if len(key) == 1 and "a" <= key <= "z":
-            idx = ord(key) - ord("a")
-            if 0 <= idx < len(ids):
-                return ids[idx]
-        return None
+
+    def _art_style(self) -> str:
+        return str(self.settings.get("art_style", "ascii"))
+
+    def _run_inventory(self) -> int:
+        """Browse the pack and item pages. Returns the energy cost of the action chosen."""
+        rdef = self.rules.define()
+        cursor = tick = 0
+        while True:
+            iid, tick = pick_item(self.screen, self.state, rdef, cursor=cursor, tick=tick)
+            if iid is None:
+                return 0
+            key, iid, tick = run_item_detail(
+                self.screen,
+                self.state,
+                iid,
+                self.rules,
+                picture_for=self._item_picture,
+                art_style=self._art_style(),
+                tick=tick,
+            )
+            if key:
+                return self._act_on_item(_DETAIL_KEYS[key], iid)
+            cursor = self.state.player().inventory.index(iid)
+
+    def _act_on_item(self, action: str, iid: int) -> int:
+        state, player = self.state, self.state.player()
+        if action == "drop":
+            return drop(state, player.id, iid, rules=self.rules).cost
+        if action == "equip":
+            worn = next((s for s, eq_id in player.equipment.items() if eq_id == iid), None)
+            if worn is not None:
+                res = unequip(state, player.id, worn, rules=self.rules)
+            else:
+                res = equip(state, player.id, iid, self.rules.define(), rules=self.rules)
+            if res.ok:
+                flash_item(
+                    self.screen,
+                    state,
+                    iid,
+                    self.rules,
+                    picture_for=self._item_picture,
+                    art_style=self._art_style(),
+                )
+            return res.cost
+        if action == "use":
+            res = use_item(state, player.id, iid, self.rules)
+            return res.cost if res.ok else 0
+        tpos = self._pick_target("Target tile [move, ENTER throw, ESC cancel]")
+        if tpos is None:
+            return 0
+        res = throw_or_shoot(state, player.id, iid, tpos, self.rules)
+        return res.cost if res.ok else 0
+
+    def _run_sleep(self) -> None:
+        poll = getattr(self.screen, "poll_key", None)
+        live = getattr(self.screen, "supports_animation", False) and callable(poll)
+        update_fov(self.state, self.rules.define())
+        ticks = 0
+
+        def _pass_turn() -> None:
+            self._spend_turn(ACTION_COST, asleep=True)
+            self._run_world_until_player()
+            if self.state.alive:
+                update_fov(self.state, self.rules.define())
+
+        def _keep_on() -> bool:
+            nonlocal ticks
+            ticks += 1
+            if not live or poll is None:
+                return True
+            if ticks % 2:
+                render_sleep(self.screen, self.state, self.rules.define(), tick=ticks // 4)
+            return poll(_SLEEP_MS) is None
+
+        sleep(self.state, self.rules, _pass_turn, _keep_on)
+
+    def _pick_inventory_item(self, title: str, verb: str) -> int | None:
+        return pick_item(self.screen, self.state, self.rules.define(), title=title, verb=verb)[0]
 
     def _pick_target(self, prompt: str) -> tuple[int, int] | None:
         rdef = self.rules.define()
@@ -766,16 +881,41 @@ class GameEngine:
         if not ab_ids:
             self.state.add_message("You know no abilities.")
             return 0
-        self.screen.clear()
-        self.screen.put(0, 0, "=== Abilities ===", "yellow", bold=True)
-        for idx, aid in enumerate(ab_ids):
-            ab = ab_map.get(aid, {"name": aid, "cost": {"stat": "pp", "amount": 0}})
-            cost = ab.get("cost", {})
-            c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
-            self.screen.put(2, 2 + idx, f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})", "white")
-        self.screen.put(0, self.screen.height - 1, "[letter] use  [ESC] cancel", "cyan")
-        self.screen.refresh()
-        key = self.screen.get_key()
+        cursor = tick = 0
+
+        def _draw(t: int) -> None:
+            box = render_fairy_frame(
+                self.screen,
+                "Abilities",
+                tick=t,
+                motif="stars",
+                accent="magenta",
+                show_crest=True,
+                footer="[letter/ENTER] use  [UP/DOWN] move  [ESC] cancel",
+            )
+            for idx, aid in enumerate(ab_ids[: box.height]):
+                ab = ab_map.get(aid, {"name": aid})
+                cost = ab.get("cost", {})
+                c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
+                line = f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})"
+                if ab.get("desc"):
+                    line += f"  {ab['desc']}"
+                here = idx == cursor
+                y = box.top + idx
+                self.screen.put(
+                    box.left, y, line[: box.width], "cyan" if here else "white", bold=here
+                )
+                if here:
+                    self.screen.put(box.left - 1, y, ">*"[t % 2], "yellow", bold=True)
+            self.screen.refresh()
+
+        while True:
+            key, tick = wait_animated_key(self.screen, _draw, start_tick=tick)
+            if key not in ("UP", "DOWN", "SCROLL_UP", "SCROLL_DOWN"):
+                break
+            cursor = (cursor + (1 if key.endswith("DOWN") else -1)) % len(ab_ids)
+        if key == "ENTER":
+            key = chr(ord("a") + cursor)
         if len(key) == 1 and "a" <= key <= "z":
             idx = ord(key) - ord("a")
             if 0 <= idx < len(ab_ids):
@@ -835,7 +975,51 @@ class GameEngine:
             status_cache=self.agy_status,
             illustrator=self.illustrator,
             draft_buf=self._gm_chat_draft,
+            autopilot=self.autopilot,
+            walk=self._run_autopilot,
         )
+
+    def _run_autopilot(self, order: Order, draw: Callable[[str], None]) -> str:
+        """Walk the hero turn by turn until the order is done, a key is pressed or news comes."""
+        state, pilot = self.state, self.autopilot
+        rdef = self.rules.define()
+        update_fov(state, rdef)
+        pilot.start(state, rdef, order)
+        planned = pilot.expected_steps(state, rdef)
+        poll_fn = getattr(self.screen, "poll_key", None)
+        animate = getattr(self.screen, "supports_animation", False) and callable(poll_fn)
+        steps = 0
+        while True:
+            draw(f"Autopilot: {order.label} [any key] stop")
+            if animate and poll_fn is not None:
+                if planned is not None:
+                    delay = max(_WALK_MIN_MS, min(_WALK_MAX_MS, _WALK_TOTAL_MS // max(1, planned)))
+                else:
+                    delay = _EXPLORE_MS if steps < _EXPLORE_SLOW_STEPS else _EXPLORE_FAST_MS
+                if poll_fn(delay) is not None:
+                    return "Stopped. What next?"
+            outcome = pilot.act(state, self.rules)
+            if isinstance(outcome, str):
+                return outcome
+            steps += 1
+            self._spend_turn(outcome)
+            self._run_world_until_player()
+            if not state.alive or not self.running:
+                return ""
+            self.piety_tracker.observe_new_events(state)
+            update_fov(state, rdef)
+            news = pilot.notice(state, rdef)
+            if news:
+                return news
+
+    def _spend_turn(self, cost: int, *, asleep: bool = False) -> None:
+        if cost <= 0 or not self.state.alive:
+            return
+        player = self.state.player()
+        self.state.turn += 1
+        tick_actor_turn(self.state, player.id, self.rules)
+        tick_needs(self.state, self.rules, asleep=asleep)
+        spend_energy(player, cost)
 
     def _handle_window_cmd(self) -> None:
         self.screen.put(
@@ -870,6 +1054,13 @@ class GameEngine:
         if self.budget is not None:
             self.state.budget = self.budget.to_dict()
         return ACTION_COST
+
+    def _run_trade(self, x: int, y: int) -> int:
+        merchant = merchant_at(self.state, x, y)
+        if merchant is None:
+            return 0
+        greet(self.state, merchant, self.rules.define())
+        return ACTION_COST if run_trade(self.screen, self.state, merchant, self.rules) else 0
 
     def _run_talk(self) -> int:
         player = self.state.player()
@@ -962,7 +1153,6 @@ class GameEngine:
         if action is None:
             return 0
         player = self.state.player()
-        rdef = self.rules.define()
 
         if action in MOVE_DELTAS:
             dx, dy = MOVE_DELTAS[action]
@@ -974,6 +1164,8 @@ class GameEngine:
                 self.rules,
                 edge_transition=handle_overworld_edge,
             )
+            if res.reason == "merchant" and player.pos is not None:
+                return self._run_trade(player.pos[1] + dx, player.pos[2] + dy)
             return res.cost if res.ok else 0
         if action == "wait":
             return wait(self.state, player.id, self.rules).cost
@@ -981,41 +1173,15 @@ class GameEngine:
             res = pickup(self.state, player.id)
             return res.cost if res.ok else 0
         if action == "inventory":
-            render_inventory(
-                self.screen, self.state, rules_def=rdef, prompt="[any key] close"
-            )
-            self.screen.get_key()
+            return self._run_inventory()
+        if action in _ITEM_ACTIONS:
+            iid = self._pick_inventory_item(*_ITEM_ACTIONS[action])
+            return self._act_on_item(action, iid) if iid is not None else 0
+        if action == "drink":
+            return ACTION_COST if drink(self.state, self.rules) else 0
+        if action == "sleep":
+            self._run_sleep()
             return 0
-        if action == "drop":
-            iid = self._pick_inventory_item("Drop Item", "[letter] drop  [ESC] cancel")
-            return (
-                drop(self.state, player.id, iid, rules=self.rules).cost
-                if iid is not None
-                else 0
-            )
-        if action == "equip":
-            iid = self._pick_inventory_item("Equip / Unequip", "[letter] toggle  [ESC] cancel")
-            if iid is None:
-                return 0
-            for slot, eq_id in list(player.equipment.items()):
-                if eq_id == iid:
-                    return unequip(self.state, player.id, slot, rules=self.rules).cost
-            return equip(self.state, player.id, iid, rdef, rules=self.rules).cost
-        if action == "use":
-            iid = self._pick_inventory_item("Use Item", "[letter] use  [ESC] cancel")
-            if iid is None:
-                return 0
-            res = use_item(self.state, player.id, iid, self.rules)
-            return res.cost if res.ok else 0
-        if action == "throw":
-            iid = self._pick_inventory_item("Throw / Shoot", "[letter] choose  [ESC] cancel")
-            if iid is None:
-                return 0
-            tpos = self._pick_target("Target tile [move, ENTER throw, ESC cancel]")
-            if tpos is None:
-                return 0
-            res = throw_or_shoot(self.state, player.id, iid, tpos, self.rules)
-            return res.cost if res.ok else 0
         if action == "ability":
             return self._run_ability_menu()
         if action == "descend":
@@ -1114,6 +1280,16 @@ class GameEngine:
         finally:
             self.illustrator.cancel()
 
+    def _wait_for_key(self) -> str:
+        """Wait for a key. A moving picture in the pinned chat keeps moving meanwhile."""
+        poll = getattr(self.screen, "poll_key", None)
+        while callable(poll) and self._gm_chat_pinned() and has_moving_art(self.screen, self.state):
+            key = poll(ART_FRAME_MS)
+            if key is not None:
+                return str(key)
+            self.render()
+        return self.screen.get_key()
+
     def _run_loop(self) -> GameState:
         while self.running and self.state.alive:
             self._run_world_until_player()
@@ -1122,7 +1298,7 @@ class GameEngine:
             self.piety_tracker.observe_new_events(self.state)
             self.render()
             try:
-                key = self.screen.get_key()
+                key = self._wait_for_key()
             except EOFError:
                 break
             player = self.state.player()
@@ -1134,11 +1310,7 @@ class GameEngine:
                 sp, kp = pending_points(player)
                 if lvl_after > lvl_before and (sp > 0 or kp > 0):
                     run_levelup_picker(self.screen, self.state, self.rules.define())
-            if cost > 0 and self.state.alive:
-                player = self.state.player()
-                self.state.turn += 1
-                tick_actor_turn(self.state, player.id, self.rules)
-                spend_energy(player, cost)
+            self._spend_turn(cost)
 
         if not self.state.alive:
             if self.on_death is not None:

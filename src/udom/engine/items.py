@@ -32,6 +32,12 @@ _ATTR_LABELS: tuple[tuple[str, str], ...] = (
     ("cha_bonus", "CHA"),
 )
 
+# How much of a 0-100 meter food and drink fill, by template id. Anything else that is tagged
+# as food, such as the GM's own creations, uses the default.
+FOOD_VALUES: dict[str, float] = {"ration": 50.0, "bread_loaf": 35.0}
+_DEFAULT_FOOD = 35.0
+_POTION_WATER = 10.0
+
 _HANDLED_KEYS: frozenset[str] = frozenset(
     {
         "dmg_min",
@@ -102,6 +108,30 @@ def item_slot(
     if isinstance(state, Mapping) and state.get("slot"):
         return str(state["slot"])
     return None
+
+
+def _identity(item_or_tpl: Any) -> tuple[str, set[str], str]:
+    """Return the template id, tags and glyph of an item entity or template."""
+    if isinstance(item_or_tpl, Mapping):
+        tid = item_or_tpl.get("template_id") or item_or_tpl.get("id")
+        tags, glyph = item_or_tpl.get("tags"), item_or_tpl.get("glyph")
+    else:
+        tid = getattr(item_or_tpl, "template_id", None)
+        tags, glyph = getattr(item_or_tpl, "tags", None), getattr(item_or_tpl, "glyph", "")
+    return str(tid or ""), {str(t) for t in tags or ()}, str(glyph or "")
+
+
+def food_value(item_or_tpl: Any) -> float:
+    """Return how much of the food meter eating the item fills."""
+    tid, tags, _ = _identity(item_or_tpl)
+    return FOOD_VALUES.get(tid, _DEFAULT_FOOD) if "food" in tags else 0.0
+
+
+def drink_value(item_or_tpl: Any) -> float:
+    """Return how much of the water meter drinking the item fills."""
+    tid, tags, glyph = _identity(item_or_tpl)
+    potion = "consumable" in tags and (glyph == "!" or "potion" in tid)
+    return _POTION_WATER if potion else 0.0
 
 
 def _extract_stats(
@@ -183,6 +213,9 @@ def format_item_stats(
     rev = float(stats.get("reveal_radius", 0) or 0)
     if rev > 0:
         parts.append(f"Reveal r{_fmt_num(rev)}")
+
+    if food_value(item_or_tpl) > 0:
+        parts.append(f"+{_fmt_num(food_value(item_or_tpl))} Food")
 
     money = _money_label(rules_def)
     gold_amt = float(stats.get("gold_amount", 0) or 0)

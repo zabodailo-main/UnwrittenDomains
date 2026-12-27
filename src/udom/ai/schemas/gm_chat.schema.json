@@ -4,6 +4,23 @@
     "reply": {"type": "string"},
     "reasoning": {"type": "string"},
     "illustration": {"type": "string", "maxLength": 300},
+    "autopilot": {
+      "type": "object",
+      "properties": {
+        "action": {"type": "string", "enum": ["go", "pickup", "explore"]},
+        "target": {"type": "integer"},
+        "pos": {
+          "type": "array",
+          "items": {"type": "integer"},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "direction": {"type": "string", "enum": ["n", "ne", "e", "se", "s", "sw", "w", "nw"]},
+        "steps": {"type": "integer"}
+      },
+      "required": ["action"],
+      "additionalProperties": false
+    },
     "new_lore": {
       "type": "array",
       "maxItems": 4,

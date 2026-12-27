@@ -236,6 +236,7 @@ def ensure_overworld_chunk(
     rules_def: dict[str, Any],
 ) -> Level:
     """Return existing overworld chunk ``(cx, cy)``, generating and caching it if absent."""
+    from udom.engine.trade import ensure_merchants
     from udom.gen.fallback.overworld import generate_overworld_chunk
 
     if state.overworld is None:
@@ -247,6 +248,7 @@ def ensure_overworld_chunk(
     lvl = generate_overworld_chunk(state.seed, cx, cy, rules_def, width=cw, height=ch)
     state.levels[lvl.id] = lvl
     state.overworld.register_chunk(cx, cy, lvl.id)
+    ensure_merchants(state, lvl, rules_def)
     return lvl
 
 
@@ -324,6 +326,9 @@ def provide_location_level(
     rules_def: dict[str, Any],
 ) -> tuple[str, int, int] | None:
     """Lazily generate a town or multi-level dungeon connected back to ``from_level``."""
+    from udom.engine.bosses import last_floor, place_boss
+    from udom.engine.loot import place_containers
+    from udom.engine.needs import add_provisions
     from udom.engine.rng import Rng, derive_seed
     from udom.gen.fallback.bsp import generate_bsp
     from udom.gen.fallback.caves import generate_caves
@@ -351,6 +356,7 @@ def provide_location_level(
                     ex["to_level"] = from_level.id
                     ex["to_pos"] = [fx, fy]
             state.levels[lid] = lvl
+            add_provisions(state, lvl, rules_def, food=3, spring=False)
             _link_exit(from_level, fx, fy, lid, entry, "enter", name)
             return lid, entry[0], entry[1]
 
@@ -367,6 +373,9 @@ def provide_location_level(
                 ex["to_level"] = from_level.id
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
+        add_provisions(state, lvl, rules_def)
+        place_containers(state, lvl, rules_def)
+        state.add_message(f"{name} goes {last_floor(state.seed, f'dng:{d_num}')} floors down.")
         _link_exit(from_level, fx, fy, lid, up_pos, "enter", lvl.name)
         return lid, up_pos[0], up_pos[1]
 
@@ -386,15 +395,15 @@ def provide_location_level(
         danger = from_level.danger + 1
         gen_idx = next_depth % 3
         if gen_idx == 1:
-            lvl, up_pos, _ = generate_bsp(
+            lvl, up_pos, down_pos = generate_bsp(
                 lid, full_name, danger, rules_def, state.entities, rng, depth=next_depth
             )
         elif gen_idx == 2:
-            lvl, up_pos, _ = generate_caves(
+            lvl, up_pos, down_pos = generate_caves(
                 lid, full_name, danger, rules_def, state.entities, rng, depth=next_depth
             )
         else:
-            lvl, up_pos, _ = generate_tunnels(
+            lvl, up_pos, down_pos = generate_tunnels(
                 lid, full_name, danger, rules_def, state.entities, rng, depth=next_depth
             )
         for ex in lvl.exits:
@@ -402,6 +411,18 @@ def provide_location_level(
                 ex["to_level"] = from_level.id
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
+        # Saves from before bosses may be deeper already: the next new floor ends those.
+        is_last = next_depth >= last_floor(state.seed, d_prefix)
+        if is_last:
+            floor_id = "floor" if gen_idx == 1 else "cave_floor"
+            boss = place_boss(state, lvl, down_pos, floor_id, rules_def)
+            if boss is not None:
+                state.add_message(
+                    f"This is the last floor. {boss.name} rules here, and guards a treasure.",
+                    "important",
+                )
+        add_provisions(state, lvl, rules_def)
+        place_containers(state, lvl, rules_def, beside=down_pos if is_last else None)
         _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
         return lid, up_pos[0], up_pos[1]
 

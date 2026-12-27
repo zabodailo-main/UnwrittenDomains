@@ -96,10 +96,11 @@ def test_finished_or_stopped_call_moves_to_the_run(agy, archive, hang) -> None:
     assert other.is_dir()
 
 
-def test_picture_is_read_and_kept(agy, archive) -> None:
+def test_picture_is_read_but_its_original_is_not_archived(agy, archive) -> None:
     result = _backend(agy, archive).generate_image("draw", cancel_event=threading.Event())
     assert result.data == b"jpg"
-    assert [p.read_bytes() for p in _files(archive, ".jpg")] == [b"jpg"]
+    assert _files(archive, ".jpg") == []
+    assert len(_files(archive, ".jsonl")) == 1
     assert agy.cleaned == [A]
 
 

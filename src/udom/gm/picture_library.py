@@ -1,27 +1,42 @@
-"""Pictures of all past worlds, looked up by name, type and color.
+"""Pictures of all past worlds, looked up by name, folder, type and color.
 
-The gallery files stay the only storage. ``.index.json`` just remembers what each file contains,
-so finding a match does not have to load every picture. It can be deleted at any time.
+The picture files stay the only storage. ``.index.json`` just remembers what each file contains,
+so finding a match does not have to open every picture. It can be deleted at any time.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
+import shutil
+import threading
 import zlib
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from udom.config import saves_dir
+from udom.gm.picture_files import (
+    MAX_PER_NAME,
+    MOMENTS,
+    SCENES,
+    folder_for,
+    folder_of_word,
+    read_picture,
+    sort_of,
+    subject_key,
+    words_of,
+    write_picture,
+)
 from udom.rules.client import InProcessRules
 from udom.rules.content import apply_content, load_content
-from udom.ui.art import dominant_colors
+from udom.ui.art import art_id, compact_art, pillow_available
 
+LIBRARY = "library"
 _INDEX = ".index.json"
-_INDEX_VERSION = 1
+_INDEX_VERSION = 3
 # Stock tags on the left, creature kinds of themed worlds on the right. The first hit wins.
 _CREATURE_TYPES = (
     ("undead", "undead"),
@@ -39,17 +54,7 @@ _CREATURE_TYPES = (
     ("beast", "beast"),
 )
 _ARMOR_TYPES = {"head": "headgear", "feet": "footwear"}
-_EXACT, _COLOR, _WORD, _TYPE, _TAG = 100, 10, 5, 5, 1
-
-
-def subject_key(subject: str) -> str:
-    """Return the gallery key: the name before any ``:``, without case or article."""
-    name = " ".join(subject.split(":", 1)[0].lower().split())
-    return re.sub(r"^(a|an|the) ", "", name)
-
-
-def _words(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z]+", text.lower()) if len(w) > 2}
+_EXACT, _FOLDER, _TYPE, _SORT, _COLOR, _WORD, _TAG = 1000, 30, 20, 15, 10, 5, 1
 
 
 def _creature_type(template: dict[str, Any]) -> str:
@@ -83,24 +88,68 @@ def catalog(rules_def: dict[str, Any]) -> dict[str, dict[str, Any]]:
                         "type": type_of(tpl),
                         "tags": [str(t) for t in tpl.get("tags", ())],
                         "color": str(tpl.get("color", "")),
+                        "desc": str(tpl.get("desc", "")),
                     },
                 )
     return out
 
 
+def describe_world(
+    rules_def: dict[str, Any], pantheon: Sequence[dict[str, Any]] = ()
+) -> dict[str, dict[str, Any]]:
+    """Describe everything in a world that gets a picture. ``catalog`` has only part of it."""
+    out = catalog(rules_def)
+
+    def _add(name: Any, kind: str, desc: Any) -> None:
+        if name:
+            about = {"name": str(name), "group": "other", "type": kind, "tags": [], "color": ""}
+            out.setdefault(subject_key(str(name)), {**about, "desc": str(desc or "")})
+
+    for god in pantheon:
+        _add(god.get("name"), "god", god.get("domain"))
+    for person in (*rules_def.get("races", ()), *rules_def.get("classes", ())):
+        _add(person.get("name"), "person", person.get("desc"))
+    for sight in rules_def.get("places", {}).get("sights") or ():
+        name, _, desc = str(sight).partition(":")
+        _add(name.strip(), "place", desc.strip())
+    return out
+
+
 @dataclass(frozen=True)
 class Picture:
-    file: str
+    id: str
+    path: str
     key: str
     name: str
+    world: str
     group: str
     type: str
     tags: frozenset[str]
     colors: frozenset[str]
+    words: frozenset[str] = field(repr=False)
+
+    @classmethod
+    def from_about(cls, path: str, about: dict[str, Any]) -> Picture:
+        name, tags = str(about.get("name", "")), [str(t) for t in about.get("tags") or ()]
+        colors = [str(c) for c in about.get("colors") or ()]
+        kind = str(about.get("type", ""))
+        text = " ".join([path, name, kind, str(about.get("desc", "")), *tags, *colors])
+        return cls(
+            id=str(about["id"]),
+            path=path,
+            key=str(about.get("key", "")),
+            name=name,
+            world=str(about.get("world", "")),
+            group=str(about.get("group", "other")),
+            type=kind,
+            tags=frozenset(tags),
+            colors=frozenset(colors),
+            words=frozenset(words_of(text)),
+        )
 
     @property
-    def ref(self) -> tuple[str, str]:
-        return self.file, self.key
+    def folder(self) -> str:
+        return self.path.split("/", 1)[0]
 
     @property
     def is_grave(self) -> bool:
@@ -108,25 +157,65 @@ class Picture:
 
 
 class PictureLibrary:
-    """Read-only view of every gallery file in ``folder``, loaded on first use."""
+    """Every picture file below ``<gallery>/library``, listed on first use."""
 
-    def __init__(self, folder: Path) -> None:
-        self._folder = folder
-        self._pictures: list[Picture] | None = None
-        self._open_file: tuple[str, dict[str, Any]] = ("", {})
+    def __init__(self, gallery: Path) -> None:
+        self._gallery = gallery
+        self.root = gallery / LIBRARY
+        self._pictures: dict[str, Picture] | None = None
 
     def pictures(self) -> list[Picture]:
+        return list(self._by_id().values())
+
+    def _by_id(self) -> dict[str, Picture]:
         if self._pictures is None:
             self._pictures = self._load()
+            if self._import_old_files():
+                self._pictures = self._load()
         return self._pictures
 
-    def thumb(self, ref: tuple[str, str]) -> dict[str, Any] | None:
-        """Return the stored picture, or ``None`` if its file is gone or damaged."""
-        name, key = ref
-        if self._open_file[0] != name:
-            self._open_file = (name, self._read(self._folder / name).get("pictures", {}))
-        picture = self._open_file[1].get(key)
-        return picture if isinstance(picture, dict) else None
+    def load(self, picture_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Return a picture and its description, or ``None`` if its file is gone or damaged."""
+        picture = self._by_id().get(picture_id)
+        return read_picture(self.root / picture.path) if picture is not None else None
+
+    def thumb(self, picture_id: str) -> dict[str, Any] | None:
+        found = self.load(picture_id)
+        return found[0] if found is not None else None
+
+    def add(self, thumb: dict[str, Any], about: dict[str, Any]) -> str:
+        """Save a picture and return its id, or an empty string if that failed."""
+        pictures = self._by_id()
+        known = art_id(thumb)
+        if known in pictures:
+            return known
+        written = write_picture(self.root, thumb, about)
+        if written is None:
+            return ""
+        path, full = written
+        pictures[known] = Picture.from_about(path.relative_to(self.root).as_posix(), full)
+        return known
+
+    def count(self, subject: str) -> int:
+        """Return how many pictures have exactly this name."""
+        return len(self.named(subject))
+
+    def is_full(self, subject: str) -> bool:
+        """Return whether ``subject`` has so many pictures that no more are drawn."""
+        return self.count(subject) >= MAX_PER_NAME
+
+    def named(self, subject: str) -> list[Picture]:
+        key = subject_key(subject)
+        same = (p for p in self.pictures() if subject_key(p.name) == key)
+        return sorted(same, key=lambda p: p.path)
+
+    def looks(self, picture_id: str) -> set[str]:
+        """Return the ids of all designs of the same subject in the same world."""
+        picture = self._by_id().get(picture_id)
+        if picture is None:
+            return {picture_id}
+        same = (picture.world, picture.key)
+        return {p.id for p in self.pictures() if (p.world, p.key) == same}
 
     def find(
         self,
@@ -134,69 +223,75 @@ class PictureLibrary:
         want: dict[str, Any] | None,
         *,
         loose: bool = False,
-        used: frozenset[tuple[str, str]] | set[tuple[str, str]] = frozenset(),
-        skip_file: str = "",
+        used: frozenset[str] | set[str] = frozenset(),
+        skip: frozenset[str] | set[str] = frozenset(),
         salt: str = "",
     ) -> Picture | None:
         """Return the best picture for ``subject``, or ``None``.
 
-        A match has the same name, or the same type and color as ``want``. With ``loose``, the
-        type alone is enough, and a subject without a type may match by words. ``salt`` varies
-        the choice between equally good pictures from world to world.
+        ``want`` describes the subject like ``describe_world``. A match has the same name, or the
+        same type and color, or all the words of a subject that is no creature or item. With
+        ``loose``, the closest picture of the same sort is returned, however different it is.
+        ``salt`` varies the choice between equally good pictures from world to world.
         """
         key = subject_key(subject)
         if ", turn " in key:  # A scene of one moment never matches another one.
             return None
-        words = _words(key)
-        best: tuple[int, int] | None = None
+        if want is None:
+            name, _, desc = subject.partition(":")
+            want = {"name": name, "group": "", "type": "", "desc": desc}
+        folder = folder_for({**want, "key": key})
+        best: tuple[int, bool, int] | None = None
         found = None
         for pic in self.pictures():
-            if pic.file == skip_file or pic.is_grave:
+            if pic.id in skip or pic.is_grave or pic.folder == MOMENTS:
                 continue
-            if pic.ref in used and not loose:
+            if pic.id in used and not loose:
                 continue
-            score = self._score(pic, key, words, want, loose)
+            score = self._score(pic, key, folder, want, loose)
             if score <= 0:
                 continue
-            if pic.ref in used:
-                score -= 2 * _EXACT
-            rank = (score, zlib.crc32(f"{salt}|{key}|{pic.file}|{pic.key}".encode()))
+            rank = (score, pic.id not in used, zlib.crc32(f"{salt}|{key}|{pic.id}".encode()))
             if best is None or rank > best:
                 best, found = rank, pic
         return found
 
     @staticmethod
-    def _score(
-        pic: Picture, key: str, words: set[str], want: dict[str, Any] | None, loose: bool
-    ) -> int:
+    def _score(pic: Picture, key: str, folder: str, want: dict[str, Any], loose: bool) -> int:
         if subject_key(pic.name) == key:
             return _EXACT
-        shared = _WORD * len(words & _words(pic.name))
-        if want is None:
-            if not loose:
+        words = set(words_of(key))
+        hits = {w for w in words if w in pic.words or folder_of_word(w) == pic.folder}
+        same_type = bool(want["type"]) and pic.type == want["type"]
+        same_color = want.get("color") in pic.colors
+        # Creatures and items never stand in for each other.
+        solid = want["group"] in ("creature", "item")
+        if solid and pic.group != want["group"]:
+            return 0
+        if not loose:
+            fits = same_type and same_color if solid else bool(words) and hits == words
+            if not fits:
                 return 0
-            kinds = _words(pic.type) | pic.tags
-            shared += _TYPE * bool(words & kinds)
-            return shared + len(words & pic.colors) if shared else 0
-        if (pic.group, pic.type) != (want["group"], want["type"]):
-            return 0
-        same_color = want["color"] in pic.colors
-        if not same_color and not loose:
-            return 0
-        tags = _TAG * len(pic.tags & set(want["tags"]))
-        return 1 + _COLOR * same_color + shared + tags
+        score = (
+            _FOLDER * (pic.folder == folder != "other")
+            + _TYPE * same_type
+            + _SORT * (sort_of(pic.folder) == sort_of(folder) != "")
+            + _COLOR * same_color
+            + _WORD * len(hits)
+            + _TAG * len(pic.tags & set(want.get("tags", ())))
+            + _TAG * len(pic.words & set(words_of(str(want.get("desc", "")))))
+        )
+        return score + (solid or pic.group == "other")
 
-    def graves(self, prefix: str, *, skip_file: str = "") -> list[Picture]:
-        return [
-            p for p in self.pictures() if p.key.startswith(prefix) and p.file != skip_file
-        ]
+    def graves(self, prefix: str, *, skip: frozenset[str] | set[str] = frozenset()) -> list[str]:
+        return [p.id for p in self.pictures() if p.key.startswith(prefix) and p.id not in skip]
 
     def summary(self) -> str:
         """Count the pictures by type, for the chat."""
         pictures = self.pictures()
         if not pictures:
             return "The picture library is empty. Pictures from every game are added to it."
-        worlds = len({p.file for p in pictures})
+        worlds = len({p.world for p in pictures if p.world})
         lines = [f"Picture library: {len(pictures)} pictures from {worlds} game(s)."]
         for group, title in (("creature", "Creatures"), ("item", "Items")):
             chosen = [p for p in pictures if p.group == group]
@@ -210,82 +305,105 @@ class PictureLibrary:
         other = sum(p.group == "other" for p in pictures)
         if other:
             lines.append(f"Places, people, gods, graves and scenes: {other}.")
+        lines.append(f"They are in {self.root}, sorted into folders like goblins and swords.")
         return "\n".join(lines)
 
-    def _load(self) -> list[Picture]:
-        path = self._folder / _INDEX
-        raw = self._read(path)
+    def _load(self) -> dict[str, Picture]:
+        path = self._gallery / _INDEX
+        raw = read_json(path)
         old = raw.get("files") if raw.get("version") == _INDEX_VERSION else None
         old = old if isinstance(old, dict) else {}
         files: dict[str, Any] = {}
-        for file in sorted(self._folder.glob("*.json")):
-            if file.name.startswith("."):
-                continue
+        for file in sorted(self.root.glob("[!.]*/*.webp")):
+            name = file.relative_to(self.root).as_posix()
             try:
                 stat = file.stat()
             except OSError:
                 continue
             stamp = [stat.st_mtime_ns, stat.st_size]
-            known = old.get(file.name)
+            known = old.get(name)
             if isinstance(known, dict) and known.get("stamp") == stamp:
-                files[file.name] = known
+                files[name] = known
             else:
-                files[file.name] = {"stamp": stamp, "pictures": self._describe(file)}
+                found = read_picture(file)
+                files[name] = {"stamp": stamp, "about": found[1] if found else None}
         if files != old:
             write_json(path, {"version": _INDEX_VERSION, "files": files})
-        return [
-            Picture(
-                file=name,
-                key=key,
-                name=str(about.get("name", key)),
-                group=str(about.get("group", "other")),
-                type=str(about.get("type", "")),
-                tags=frozenset(about.get("tags", ())),
-                colors=frozenset(about.get("colors", ())),
-            )
-            for name, entry in files.items()
-            for key, about in entry["pictures"].items()
-        ]
-
-    def _describe(self, file: Path) -> dict[str, Any]:
-        raw = self._read(file)
-        pictures = raw.get("pictures")
-        if not isinstance(pictures, dict) or not pictures:
-            return {}
-        about = raw.get("about")
-        if not isinstance(about, dict):
-            about = _world_catalog(file.stem)
-        out = {}
-        for key, thumb in pictures.items():
-            colors = dominant_colors(thumb)
-            if colors:
-                info = about.get(key)
-                info = info if isinstance(info, dict) else {}
-                out[key] = {"name": key.split("~", 1)[0], **info, "colors": colors}
+        out: dict[str, Picture] = {}
+        for name, entry in files.items():
+            if entry["about"]:
+                picture = Picture.from_about(name, entry["about"])
+                out.setdefault(picture.id, picture)
         return out
 
-    @staticmethod
-    def _read(path: Path) -> dict[str, Any]:
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return raw if isinstance(raw, dict) else {}
+    def _import_old_files(self) -> bool:
+        """Turn galleries that hold their pictures inside a JSON file into picture files.
+
+        The old file is only replaced after every picture in it was saved and read back.
+        """
+        old_scenes = self._gallery / "scenes"
+        if old_scenes.is_dir():
+            target = self.root / SCENES
+            target.mkdir(parents=True, exist_ok=True)
+            for scene in old_scenes.glob("*.json"):
+                shutil.move(scene, target / scene.name)
+        if not pillow_available():
+            return False
+        imported = False
+        for file in sorted(self._gallery.glob("[!.]*.json")):
+            raw = read_json(file)
+            pictures = raw.get("pictures")
+            if not isinstance(pictures, dict) or all(isinstance(v, str) for v in pictures.values()):
+                continue
+            world = _saved_world(file.stem)
+            stored = raw.get("about")
+            ids, complete = {}, True
+            for key, thumb in pictures.items():
+                if isinstance(thumb, str):
+                    ids[key] = thumb
+                    continue
+                if not isinstance(thumb, dict) or "img" not in compact_art(thumb):
+                    continue  # It cannot be shown anyway.
+                base = key.split("~", 1)[0]
+                about = {"name": base, **world.get(base, {})}
+                if isinstance(stored, dict) and isinstance(stored.get(key), dict):
+                    about |= stored[key]
+                saved = self.add(thumb, {**about, "key": base, "world": file.stem})
+                if not saved or self.thumb(saved) is None:
+                    complete = False
+                    break
+                ids[key] = saved
+                imported = True
+            if complete:
+                write_json(file, {"seed": raw.get("seed"), "pictures": ids})
+        return imported
 
 
-def _world_catalog(run_id: str) -> dict[str, dict[str, Any]]:
-    """Describe the content of a saved run whose gallery predates stored types."""
-    base = InProcessRules().define()
+def read_json(path: Path) -> dict[str, Any]:
+    """Return the object in a JSON file, or an empty one if it cannot be read."""
     try:
-        content = load_content(saves_dir() / run_id / "rules" / "v1", lambda: base)
-        return catalog(apply_content(base, content))
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _saved_world(run_id: str) -> dict[str, dict[str, Any]]:
+    """Describe the content of a saved run, or of the stock game if the save is gone."""
+    base = InProcessRules().define()
+    folder = saves_dir() / run_id
+    pantheon = read_json(folder / "state.json").get("pantheon")
+    gods = [g for g in pantheon if isinstance(g, dict)] if isinstance(pantheon, list) else []
+    try:
+        content = load_content(folder / "rules" / "v1", lambda: base)
+        return describe_world(apply_content(base, content), gods)
     except (OSError, ValueError, KeyError, TypeError):
-        return catalog(base)
+        return describe_world(base, gods)
 
 
 def write_json(path: Path, data: Any) -> bool:
     """Replace ``path`` in one step. A full disk must not interrupt the game."""
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps(data), encoding="utf-8")

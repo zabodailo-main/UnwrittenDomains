@@ -10,7 +10,8 @@ Layout (bare dim grey ``.`` dot rulers)::
     .......................................................................
 
 The log section uses its own color (green; fresh lines bold, older lines dim) so it
-never blends with the yellow Game Master prose below the divider.
+never blends with the yellow Game Master prose below the divider. Fight math follows each
+blow in cyan.
 """
 
 from __future__ import annotations
@@ -22,22 +23,24 @@ from udom.gm.narrator import sanitize_ai_prose
 from udom.ui.screen import Screen
 
 if TYPE_CHECKING:
-    from udom.engine.game import GameState
+    from udom.engine.game import GameMessage, GameState
 
 LOG_COLOR = "green"
 GM_COLOR = "yellow"
 RULE_COLOR = "grey"
+MATH_COLOR = "cyan"
 MIN_CONSOLE_HEIGHT = 16
-LOG_MESSAGES = 3
 
 
 def console_rows(screen_height: int, *, include_gm: bool = True) -> tuple[int, int] | None:
     """Return ``(log_rows, gm_rows)`` for the unified console, or ``None`` if too short."""
     if screen_height < MIN_CONSOLE_HEIGHT:
         return None
+    # Two blows with their math take four to six lines.
+    log_rows = 8 if screen_height >= 36 else 6 if screen_height >= 30 else 4
     if not include_gm:
-        return LOG_MESSAGES, 0
-    return LOG_MESSAGES, (3 if screen_height >= 32 else 2)
+        return log_rows, 0
+    return log_rows, (3 if screen_height >= 32 else 2)
 
 
 def console_height(screen_height: int, *, include_gm: bool = True) -> int:
@@ -59,23 +62,32 @@ def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
     return (left + h * width)[:width]
 
 
+def wrap_message(
+    msg: GameMessage, width: int, initial_indent: str, subsequent_indent: str
+) -> list[str]:
+    """Wrap a log message; fight math only breaks between its ``|`` parts."""
+    text = msg.text
+    if msg.importance == "math":
+        text = text.replace(" ", "\xa0").replace("\xa0|\xa0", "\xa0| ")
+    lines = textwrap.wrap(
+        text, width=width, initial_indent=initial_indent, subsequent_indent=subsequent_indent
+    )
+    return [ln.replace("\xa0", " ") for ln in lines]
+
+
 def collect_log_lines(
     state: GameState, inner_w: int, rows: int, fresh_count: int
-) -> list[tuple[str, bool]]:
-    """Return the last ``rows`` wrapped lines of the last few messages as ``(text, is_fresh)``."""
-    msgs = state.messages[-LOG_MESSAGES:]
-    fresh_from = len(msgs) - min(fresh_count, len(msgs))
-    lines: list[tuple[str, bool]] = []
-    for idx, msg in enumerate(msgs):
-        fresh = idx >= fresh_from
-        wrapped = textwrap.wrap(
-            msg.text,
-            width=max(8, inner_w),
-            initial_indent="> ",
-            subsequent_indent="  ",
-        ) or [""]
-        lines.extend((ln, fresh) for ln in wrapped)
-    return lines[-rows:] if rows > 0 else []
+) -> list[tuple[str, bool, bool]]:
+    """Return the last ``rows`` wrapped log lines as ``(text, is_fresh, is_math)``."""
+    lines: list[tuple[str, bool, bool]] = []
+    for msg in reversed(state.messages[-rows:] if rows > 0 else []):
+        # Math isn't counted as unread, so it is as fresh as the blow it explains.
+        fresh = fresh_count > 0
+        is_math = msg.importance == "math"
+        fresh_count -= not is_math
+        wrapped = wrap_message(msg, max(8, inner_w), "  " if is_math else "> ", "  ") or [""]
+        lines[:0] = [(ln, fresh, is_math) for ln in wrapped]
+    return lines[-rows:]
 
 
 def render_console(
@@ -85,7 +97,7 @@ def render_console(
     top: int,
     left: int = 0,
     width: int | None = None,
-    log_rows: int = LOG_MESSAGES,
+    log_rows: int = 4,
     gm_rows: int = 2,
     glyph_mode: str = "ascii",
 ) -> None:
@@ -111,8 +123,9 @@ def render_console(
     state.unread_messages = []
     log_lines = collect_log_lines(state, inner_w, log_rows, fresh_count)
     pad = log_rows - len(log_lines)
-    for i, (text, fresh) in enumerate(log_lines):
-        _put_row(top + 1 + pad + i, text, LOG_COLOR, bold=fresh, dim=not fresh)
+    for i, (text, fresh, is_math) in enumerate(log_lines):
+        color = MATH_COLOR if is_math else LOG_COLOR
+        _put_row(top + 1 + pad + i, text, color, bold=fresh and not is_math, dim=not fresh)
 
     # --- Game Master section ---
     dy = top + 1 + log_rows

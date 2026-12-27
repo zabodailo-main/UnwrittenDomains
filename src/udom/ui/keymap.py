@@ -24,6 +24,8 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "use": ["q"],
     "throw": ["t"],
     "ability": ["z", "a"],
+    "drink": ["D"],
+    "sleep": ["Z"],
     "descend": [">"],
     "ascend": ["<"],
     "look": [";", "x"],

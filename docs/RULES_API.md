@@ -62,7 +62,7 @@ def ranged(ctx: Ctx) -> list: ...
 def ability(ctx: Ctx) -> list: ...                 # ctx.ability_id, ctx.targets
 def use_item(ctx: Ctx) -> list: ...
 def on_turn(ctx: Ctx) -> list: ...                 # regen, statuses ticking
-def on_kill(ctx: Ctx) -> list: ...                 # XP, drops
+def on_kill(ctx: Ctx) -> list: ...                 # XP, gold (see below)
 def level_up(ctx: Ctx) -> list: ...
 def is_dead(e: Snapshot) -> bool: ...
 def skill_check(ctx: Ctx) -> dict: ...             # ctx.stat_or_skill, ctx.difficulty → {"success": bool, "margin": int}
@@ -77,7 +77,7 @@ def price(ctx: Ctx) -> int: ...                    # shops
 
 | Op | Fields |
 |---|---|
-| `damage` | target, amount, kind, source |
+| `damage` | target, amount, kind, source, math (optional; how the amount came about, shown in the log with the health left) |
 | `heal` | target, amount, stat (default life_stat) |
 | `mod_stat` | target, stat, delta, duration (0 = permanent) |
 | `set_stat` | target, stat, value |
@@ -129,6 +129,8 @@ def price(ctx: Ctx) -> int: ...                    # shops
 | `speed`, `price` | `add_value`, `mult_value` |
 | `skill_check` | `skill_bonus` |
 | `derive` | `derive_add` |
+
+A positive `gold` `mod_stat` for the hero from `on_kill` lands on the floor as a pile (D-45). `price` is what merchants ask. What they pay is an engine formula that stays below it (D-46).
 
 ## 6. When laws are validated
 

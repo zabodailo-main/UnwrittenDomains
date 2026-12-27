@@ -23,6 +23,7 @@ Keep `reply` concise, engaging, grounded in the actual context below, and writte
 Whenever you mention an item, include its concise stats from `stats_text` in parentheses (for example: `Short Sword (Dmg 3-7, +1 Hit)`).
 Stay in the genre, era, and technology of this world. Codes such as `template_id`, terrain ids, and stat ids are internal and may not fit this world (`orc_raider`, `gold`). In any text for the player use only the matching `name`, `money_name`, or `energy_name`.
 {{illustration_instruction}}
+{{autopilot_instruction}}
 {{reasoning_instruction}}
 
 World & screen context:

@@ -6,10 +6,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.bosses import drop_unique
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
 from udom.engine.items import format_equip_stat_changes, format_item_label, format_item_stats
 from udom.engine.level import Level
+from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
 from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL
 from udom.gods.piety import is_engine_deed
@@ -92,13 +94,28 @@ def _record_chronicle(
     )
 
 
+def _is_gold_for(op: dict[str, Any], entity_id: int) -> bool:
+    return (
+        op.get("op") == "mod_stat"
+        and op.get("stat") == "gold"
+        and op.get("target") == entity_id
+        and isinstance(op.get("delta"), (int, float))
+        and op["delta"] > 0
+    )
+
+
 def handle_post_effects(
     state: GameState,
     rules: RulesInterface,
     killer_id: int | None,
     damaged_ids: list[int],
+    *,
+    cause: str = "Succumbed to peril",
 ) -> None:
-    """Resolve deaths, ``on_kill``, XP level-ups, near-death, and player permadeath."""
+    """Resolve deaths, ``on_kill``, XP level-ups, near-death, and player permadeath.
+
+    ``cause`` is the cause of death on the player's grave when nobody dealt the damage.
+    """
     rdef = rules.define()
     life_stat = str(rdef.get("life_stat", "hp"))
     xp_table = list(rdef.get("xp_table", ()))
@@ -117,9 +134,8 @@ def handle_post_effects(
                 if state.alive:
                     state.alive = False
                     killer = state.entities.get(killer_id) if killer_id is not None else None
-                    cause = (
-                        f"Slain by {killer.name}" if killer is not None else "Succumbed to peril"
-                    )
+                    if killer is not None:
+                        cause = f"Slain by {killer.name}"
                     state.cause_of_death = cause
                     state.add_message(f"You die... ({cause})", "important")
                     _record_chronicle(
@@ -134,12 +150,18 @@ def handle_post_effects(
 
             # Non-player killed.
             killer = state.entities.get(killer_id) if killer_id is not None else None
+            gold = 0
             if killer is not None:
                 killer.state["kills"] = int(killer.state.get("kills", 0)) + 1
                 k_snap = snapshot_entity(killer, state.entities)
                 kill_ops = rules.on_kill(
                     Ctx(rng=_call_rng(state, "loot"), turn=state.turn, actor=k_snap, target=v_snap)
                 )
+                if killer.id == state.player_id:
+                    # The gold of a kill lands on the floor instead of in the purse.
+                    earned = [op for op in kill_ops if _is_gold_for(op, killer.id)]
+                    kill_ops = [op for op in kill_ops if op not in earned]
+                    gold = int(sum(op["delta"] for op in earned))
                 apply_ops(state, kill_ops, rdef)
                 danger = int(victim.stats.get("danger", 1))
                 weight = min(0.95, 0.2 + 0.08 * danger)
@@ -155,6 +177,9 @@ def handle_post_effects(
                 # Check level-up.
                 if "player" in killer.tags and xp_table:
                     _check_level_up(state, killer, rules, xp_table)
+            drop_loot(state, victim, rdef, gold=gold)
+            if victim.state.get("boss"):
+                drop_unique(state, victim, rdef)
             state.entities.remove(victim.id)
         elif victim.id == state.player_id:
             hp = float(victim.stats.get(life_stat, 0.0))
@@ -253,6 +278,8 @@ def move_or_bump(
             damaged = [d[0] for d in res.damaged]
             handle_post_effects(state, rules, actor.id, damaged)
             return ActionResult(True, 100)
+        if actor.id == state.player_id and "merchant" in target.tags:
+            return ActionResult(False, 0, "merchant")
         if actor.id == state.player_id and target.faction == "peaceful":
             state.add_message(f"{target.name} nods quietly as you pass.")
             return ActionResult(False, 0, "peaceful npc")
@@ -288,6 +315,7 @@ def move_or_bump(
         handle_post_effects(state, rules, None, [d[0] for d in res.damaged])
 
     if actor.id == state.player_id:
+        take_from_floor(state, rdef)
         items_here = state.entities.at(level.id, nx, ny, kind="item")
         if items_here:
             names = ", ".join(it.name for it in items_here[:3])
@@ -319,7 +347,7 @@ def pickup(state: GameState, actor_id: int, item_id: int | None = None) -> Actio
     if actor is None or actor.pos is None:
         return ActionResult(False, 0, "actor not on map")
     level_id, x, y = actor.pos
-    ground = state.entities.at(level_id, x, y, kind="item")
+    ground = [e for e in state.entities.at(level_id, x, y, kind="item") if not is_container(e)]
     if not ground:
         if actor.id == state.player_id:
             state.add_message("There is nothing here to pick up.")
@@ -467,6 +495,10 @@ def use_item(
     res = apply_ops(state, out, rdef)
     actor.inventory.remove(item.id)
     state.entities.remove(item.id)
+    if actor.id == state.player_id:
+        from udom.engine.needs import consume
+
+        consume(state, item)
     handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
     return ActionResult(True, 100)
 

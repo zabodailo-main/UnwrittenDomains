@@ -113,7 +113,8 @@ def test_all_valid_ops() -> None:
     assert state.entities.get(foe_id) is None
     assert len(res.spawned_ids) == 3  # 1 rat + 2 potions
     assert state.levels["lvl:0"].is_remembered(5, 5)
-    assert len(state.messages) == 1
+    assert [m.text for m in state.story_messages()] == ["A battle begins."]
+    assert state.messages[0].text == "Rat takes 4 physical damage | HP 10->6/10"
     assert len(state.chronicle) == 1
 
 

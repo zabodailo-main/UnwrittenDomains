@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 
 RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
@@ -27,6 +28,8 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("Use", "q"),
             ("Throw", "t"),
             ("Drop", "d"),
+            ("Drink", "D"),
+            ("Sleep", "Z"),
         ),
     ),
     (
@@ -56,34 +59,38 @@ def render_radial_menu(
     screen: Screen,
     category_idx: int = 0,
     item_idx: int = 0,
+    *,
+    tick: int = 0,
 ) -> None:
     """Render the categorized quick-action menu."""
     cat_i = category_idx % len(RADIAL_CATEGORIES)
     cat_name, items = RADIAL_CATEGORIES[cat_i]
     sel_i = item_idx % len(items)
 
-    screen.clear()
-    screen.put(2, 0, "=== Quick Action Menu ===", "yellow", bold=True)
+    box = render_fairy_frame(
+        screen,
+        "Quick Action Menu",
+        tick=tick,
+        motif="portal",
+        accent="yellow",
+        show_crest=True,
+        footer="[h/l] category  [j/k] select  [ENTER/1-9] run  [ESC] cancel",
+    )
 
     # Category header bar.
-    x = 2
+    x = box.left
     for idx, (cname, _) in enumerate(RADIAL_CATEGORIES):
         label = f"[{cname}]" if idx == cat_i else f" {cname} "
-        screen.put(x, 2, label, "cyan" if idx == cat_i else "grey", bold=(idx == cat_i))
+        screen.put(x, box.top, label, "cyan" if idx == cat_i else "grey", bold=(idx == cat_i))
         x += len(label) + 2
 
     # Action items for active category.
     for idx, (label, key_tok) in enumerate(items):
-        marker = ">" if idx == sel_i else " "
+        marker = ">*"[tick % 2] if idx == sel_i else " "
         line = f"{marker} {idx + 1}) {label:<14} ({key_tok})"
-        screen.put(4, 4 + idx, line, "white" if idx == sel_i else "grey", bold=(idx == sel_i))
+        y = box.top + 2 + idx
+        screen.put(box.left + 2, y, line, "white" if idx == sel_i else "grey", bold=(idx == sel_i))
 
-    screen.put(
-        0,
-        screen.height - 1,
-        "[h/l] category  [j/k] select  [ENTER/1-6] run  [ESC] cancel",
-        "cyan",
-    )
     screen.refresh()
 
 
@@ -91,9 +98,15 @@ def run_radial_menu(screen: Screen) -> str | None:
     """Interactively pick an action key token from ``RADIAL_CATEGORIES``."""
     cat_i = 0
     item_i = 0
+    tick = 0
     while True:
-        render_radial_menu(screen, category_idx=cat_i, item_idx=item_i)
-        key = screen.get_key()
+        key, tick = wait_animated_key(
+            screen,
+            lambda t, c=cat_i, i=item_i: render_radial_menu(
+                screen, category_idx=c, item_idx=i, tick=t
+            ),
+            start_tick=tick,
+        )
         if key in ("ESC", "q", "m"):
             return None
         _, items = RADIAL_CATEGORIES[cat_i]

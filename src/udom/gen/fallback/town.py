@@ -66,6 +66,9 @@ def generate_town(
     # Sacred town altar on plaza.
     level.set_tile(mid_x + 2, mid_y - 2, "altar")
 
+    # The town well.
+    level.set_tile(mid_x - 2, mid_y - 2, "water")
+
     # West gate returns to overworld.
     entry_pos = (2, mid_y)
     level.set_tile(entry_pos[0], entry_pos[1], "stairs_up")

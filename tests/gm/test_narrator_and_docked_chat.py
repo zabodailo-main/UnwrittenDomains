@@ -374,8 +374,8 @@ def test_console_without_gm_renders_log_only() -> None:
     state.add_message("You descend into the dark.")
     state.gm_commentary = "Should not appear when big chat is open."
 
-    assert console_rows(35, include_gm=False) == (3, 0)
-    assert console_height(35, include_gm=False) == 5
+    assert console_rows(35, include_gm=False) == (6, 0)
+    assert console_height(35, include_gm=False) == 8
     scr = BufferScreen(80, 25)
     render_console(scr, state, top=10, log_rows=3, gm_rows=0)
     text = scr.render_text()

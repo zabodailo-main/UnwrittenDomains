@@ -396,6 +396,14 @@ def _apply_one(
         src = op.get("source")
         src_id = int(src) if _is_int_like(src) else None
         result.damaged.append((target.id, dmg, src_id))
+        math = op.get("math")
+        if not isinstance(math, str) or not math:
+            math = f"{target.name} takes {dmg:g} {op.get('kind', 'physical')} damage"
+        left = target.stats[life_stat]
+        top = f"/{target.stats[f'{life_stat}_max']:g}" if f"{life_stat}_max" in target.stats else ""
+        state.add_message(
+            f"{math[:200]} | {life_stat.upper()} {cur:g}->{left:g}{top}", importance="math"
+        )
         return None
 
     if op_name == "heal":

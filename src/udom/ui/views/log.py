@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import textwrap
 from typing import TYPE_CHECKING
 
 from udom.ui.screen import Screen
+from udom.ui.views.console import wrap_message
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.status import format_hint_bar
 
@@ -27,8 +27,9 @@ def render_message_bar(
         return False
 
     if not state.unread_messages:
-        if state.messages:
-            screen.put(0, 0, state.messages[-1].text[:max_w], "grey", dim=True)
+        story = state.story_messages()
+        if story:
+            screen.put(0, 0, story[-1].text[:max_w], "grey", dim=True)
         return False
 
     more_tag = " --more--"
@@ -94,13 +95,10 @@ def render_message_history(
     width = max(20, box.width)
     for msg in msgs[start:]:
         color = "yellow" if msg.importance in ("high", "important") else "white"
+        if msg.importance == "math":
+            color = "cyan"
         head = f"[{msg.turn:>5}] "
-        wrapped = textwrap.wrap(
-            msg.text,
-            width=width,
-            initial_indent=head,
-            subsequent_indent=" " * len(head),
-        ) or [head]
+        wrapped = wrap_message(msg, width, head, " " * len(head)) or [head]
         for line in wrapped:
             if row >= page_size:
                 break

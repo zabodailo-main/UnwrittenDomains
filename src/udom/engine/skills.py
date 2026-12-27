@@ -69,7 +69,22 @@ _EFFECT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "fortune",
-        ("persua", "bargain", "trade", "diplom", "tact", "silver", "charm", "gold", "loot", "luck"),
+        (
+            "persua",
+            "bargain",
+            "haggl",
+            "barter",
+            "negot",
+            "merchant",
+            "trade",
+            "diplom",
+            "tact",
+            "silver",
+            "charm",
+            "gold",
+            "loot",
+            "luck",
+        ),
     ),
     (
         "resilience",

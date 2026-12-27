@@ -119,6 +119,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "gm_chat_pinned": False,
         "auto_illustrate_mentions": True,
         "art_style": "ascii",
+        "share_pictures": False,
     }
     if target.is_file():
         try:
@@ -141,6 +142,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["gm_chat_pinned"] = bool(raw["gm_chat_pinned"])
             if "auto_illustrate_mentions" in raw:
                 out["auto_illustrate_mentions"] = bool(raw["auto_illustrate_mentions"])
+            if "share_pictures" in raw:
+                out["share_pictures"] = bool(raw["share_pictures"])
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
             user_roles = raw.get("roles")

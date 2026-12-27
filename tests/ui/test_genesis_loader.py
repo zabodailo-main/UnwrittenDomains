@@ -305,3 +305,26 @@ def test_pipeline_layered_mode_accepts_valid_and_rejects_bad_law(tmp_path: Path)
     assert (res.rules_dir / "laws" / "law_salt_oath.json").is_file()
     assert not (res.rules_dir / "laws" / "law_evil_law.json").exists()
     assert any("law_schema" in e for e in res.errors)
+
+
+def test_generation_log_lists_steps_and_problems() -> None:
+    prog = GenesisProgress()
+    prog.record("pantheon_done", {"pantheon": [{"name": "Solen"}, {"name": "Mire"}]})
+    prog.record("content_part", {"part": "items", "named": 0, "done": 1, "total": 4})
+    prog.record("problem", {"text": "world_concept: timeout"})
+    prog.record("unknown_event", {})
+    assert [(e.kind, e.text) for e in prog.log] == [
+        ("done", "Gods named: Solen, Mire"),
+        ("problem", "Gear: kept the stock names (1/4)"),
+        ("problem", "world_concept: no answer in time"),
+    ]
+    for i in range(40):
+        prog.add_log(f"step {i}")
+    cfg = GenesisConfig(theme="Clockwork Theocracy", tone="heroic", run_length="short", seed=12)
+    screen = BufferScreen(80, 25)
+    render_genesis_screen(screen, cfg, prog, 5.0)
+    assert "step 39" in screen.render_text() and "step 20" not in screen.render_text()
+    render_genesis_screen(screen, cfg, prog, 5.0, show_log=True)
+    assert "step 39" in screen.render_text() and "step 20" in screen.render_text()
+    render_genesis_screen(screen, cfg, prog, 5.0, show_log=True, log_back=99)
+    assert "Gods named" in screen.render_text() and "step 39" not in screen.render_text()
