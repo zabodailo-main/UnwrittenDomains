@@ -8,7 +8,10 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+
+from udom.ai.sessions import agy_home
 
 # Verified from `agy models` on SteamOS (2026-12-26).
 FALLBACK_MODELS: tuple[tuple[str, str], ...] = (
@@ -142,6 +145,14 @@ def parse_agy_usage_json(stdout: str) -> dict[str, dict[str, Any]]:
     return out
 
 
+def parse_agy_credits_json(stdout: str) -> int | None:
+    """Parse ``agy -p /credits --output-format json`` into the remaining AI credits."""
+    try:
+        return max(0, int(json.loads(stdout)["command"]["data"]["remaining_credits"]))
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
 def parse_agy_models_text(stdout: str) -> list[tuple[str, str]]:
     """Parse ``agy models`` output (stripping ``\\r`` spinner frames)."""
     out: list[tuple[str, str]] = []
@@ -187,6 +198,40 @@ def fetch_agy_usage(
     return parse_agy_usage_json(proc.stdout)
 
 
+def fetch_agy_credits(
+    *,
+    agy_bin: str = "agy",
+    timeout_s: float = 6.0,
+    runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+    settings_path: Path | None = None,
+) -> dict[str, Any]:
+    """Return ``{"remaining", "enabled"}`` for AI credits, or ``{}`` if unknown.
+
+    ``enabled`` is the user's own "Use AI Credits" setting in ``agy``. It is only read here.
+    """
+    run = runner or subprocess.run
+    try:
+        proc = run(
+            [agy_bin, "-p", "/credits", "--output-format", "json"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    remaining = parse_agy_credits_json(proc.stdout) if proc.returncode == 0 else None
+    if remaining is None:
+        return {}
+    try:
+        path = settings_path or agy_home() / "settings.json"
+        settings = json.loads(path.read_text(encoding="utf-8"))
+        enabled = isinstance(settings, dict) and settings.get("useG1Credits") is True
+    except (OSError, ValueError):
+        enabled = False
+    return {"remaining": remaining, "enabled": enabled}
+
+
 def fetch_agy_models(
     *,
     agy_bin: str = "agy",
@@ -212,7 +257,10 @@ def fetch_agy_models(
 
 
 class AgyStatusCache:
-    """Thread-safe non-blocking cache for ``agy usage`` buckets and ``agy models``."""
+    """Thread-safe non-blocking cache for ``agy usage`` buckets and ``agy models``.
+
+    ``usage["credits"]`` holds the result of ``fetch_agy_credits`` next to the buckets.
+    """
 
     def __init__(self, *, cooldown_s: float = 30.0) -> None:
         self.cooldown_s = max(5.0, float(cooldown_s))
@@ -251,9 +299,11 @@ class AgyStatusCache:
             def _usage_worker() -> None:
                 try:
                     data = fetch_agy_usage(agy_bin=agy_bin)
+                    credit = fetch_agy_credits(agy_bin=agy_bin)
                     with self._lock:
-                        if data:
-                            self.usage = data
+                        usage = data or self.usage
+                        credit = credit or self.usage.get("credits", {})
+                        self.usage = {**usage, "credits": credit} if credit else usage
                         self._last_usage_ts = time.monotonic()
                 finally:
                     with self._lock:

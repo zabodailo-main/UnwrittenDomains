@@ -7,6 +7,7 @@ import binascii
 import colorsys
 import io
 import math
+from collections import Counter
 from functools import lru_cache
 from typing import Any
 
@@ -195,6 +196,37 @@ def _xterm_rgb(index: int) -> tuple[int, int, int]:
 
 def _distance(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
     return sum((x - y) ** 2 for x, y in zip(a, b, strict=True))
+
+
+def _color_name(rgb: tuple[int, int, int]) -> str:
+    """Name a pixel with the colors that monster and item templates use."""
+    hue, saturation, value = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+    if saturation < 0.22:
+        return "white" if value > 0.7 else "grey"
+    degrees = hue * 360
+    if 15 <= degrees < 48 and value < 0.72:
+        return "brown"
+    for limit, name in (
+        (15, "red"), (70, "yellow"), (165, "green"), (200, "cyan"), (260, "blue"), (340, "magenta")
+    ):
+        if degrees < limit:
+            return name
+    return "red"
+
+
+def dominant_colors(thumb: Any) -> list[str]:
+    """Return up to three main color names of a thumbnail, or nothing if it is damaged."""
+    try:
+        raw = base64.b64decode(thumb["rgb"], validate=True)
+        if len(raw) != int(thumb["w"]) * int(thumb["h"]) * 3:
+            return []
+    except (KeyError, TypeError, ValueError, binascii.Error):
+        return []
+    # Every seventh pixel is plenty and does not line up with the rows.
+    pixels = (tuple(raw[i : i + 3]) for i in range(0, len(raw), 21))
+    counts = Counter(_color_name(p) for p in pixels if max(p) > 40)  # type: ignore[arg-type]
+    total = sum(counts.values())
+    return [name for name, n in counts.most_common(3) if n >= total * 0.2]
 
 
 @lru_cache(maxsize=4096)

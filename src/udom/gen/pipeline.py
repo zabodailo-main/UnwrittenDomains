@@ -14,6 +14,7 @@ from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.rng import Rng
+from udom.gen.scene_store import load_scene, save_scene
 from udom.gen.validators.ruleset import (
     RulesetValidationResult,
     fallback_reskinned_stock,
@@ -271,10 +272,14 @@ async def _generate_scene(
     size: tuple[int, int],
     emit: Callable[..., None],
 ) -> None:
-    """Draw the loading screen's scene. A failure only means the bundled art stays on screen."""
+    """Reuse or draw the loading screen's scene. If that fails, the bundled art stays."""
+    width, height = size
+    saved = parse_scene(load_scene(theme, size), width, height)
+    if saved is not None:
+        emit("scene_done", scene=saved)
+        return
     if not budget.can_spend("loading_art"):
         return
-    width, height = size
     req = AIRequest(
         role="loading_art",
         kind="loading_scene",
@@ -290,6 +295,7 @@ async def _generate_scene(
     if resp.error is None and check_content_ceiling(json.dumps(resp.data))[0]:
         scene = parse_scene(resp.data, width, height)
         if scene is not None:
+            save_scene(theme, size, resp.data)
             emit("scene_done", scene=scene)
 
 

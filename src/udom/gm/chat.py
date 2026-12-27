@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 CONTEXT_WINDOW_TOKENS = 128_000
 AUTO_COMPACT_THRESHOLD = 0.85
 MAX_CHAT_HISTORY = 60
+MAX_CHAT_CHARS = 2000  # `/help` is the longest text.
 MAX_LORE_ENTRIES = 40
 MAX_STORED_ILLUSTRATIONS = 5
 _GLOBAL_LORE_KEYWORDS: tuple[str, ...] = (
@@ -340,7 +341,7 @@ def _append_chat(
         "turn": state.turn,
         "role": role,
         "kind": kind,
-        "text": cleaned[:1200],
+        "text": cleaned[:MAX_CHAT_CHARS],
         "level_id": state.current_level_id,
     }
     if reasoning:
@@ -489,7 +490,7 @@ def handle_chat_command(
     if cmd == "/help":
         reply = (
             "GM Session Commands:\n"
-            "  /comment | /pin [on|off] | /close | /compact | /clear\n"
+            "  /comment | /pin [on|off] | /close | /compact | /clear | /library\n"
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off]\n"
             "  /context | /model [id] | /think [on|off] | /lore | /god [on|off]\n"
             "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"

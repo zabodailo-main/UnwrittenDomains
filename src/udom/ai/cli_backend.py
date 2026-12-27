@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +43,7 @@ IMAGE_SETTINGS: dict[str, Any] = {
     "permissions": {**DENY_SETTINGS["permissions"], "allow": ["generate_image(*)"]}
 }
 IMAGE_TIMEOUT_S = 120.0
+DEFAULT_QUOTA_PAUSE_S = 900.0
 _MAX_IMAGE_BYTES = 20 * 1024 * 1024
 _CONVERSATION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
 
@@ -54,6 +55,8 @@ class ImageResult:
     data: bytes | None
     error: str | None = None
     usage: dict[str, Any] | None = None
+    # Seconds until the picture quota resets, when the image tool refused for that reason.
+    quota_reset_s: float | None = None
 
 
 def default_image_root() -> Path:
@@ -66,6 +69,23 @@ def is_agy_available(agy_bin: str = "agy") -> bool:
     return shutil.which(agy_bin) is not None or (
         os.path.isfile(agy_bin) and os.access(agy_bin, os.X_OK)
     )
+
+
+def _picture_quota_reset_s(log: str) -> float | None:
+    """Return the wait reported by the image tool in an ``agy`` log, or ``None``.
+
+    ``agy`` still reports success then, and only the log holds the exact error. The text
+    model's own short rate limits look alike but are retried by ``agy``, so they are ignored.
+    """
+    for line in reversed(log.splitlines()):
+        if "error generating image" not in line or "exhausted" not in line.lower():
+            continue
+        found = re.search(r"reset after (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)(?:\.\d+)?s)?", line)
+        parts = [int(n or 0) for n in found.groups()] if found else []
+        if not any(parts):
+            return DEFAULT_QUOTA_PAUSE_S
+        return float(parts[0] * 3600 + parts[1] * 60 + parts[2])
+    return None
 
 
 def _is_availability_error(message: str) -> bool:
@@ -598,7 +618,12 @@ class CliBackend:
     ) -> ImageResult:
         cmd = build_agy_image_cmd(prompt, model, IMAGE_TIMEOUT_S, agy_bin=self.agy_bin)
         timeout_s = IMAGE_TIMEOUT_S + 10.0
-        with tempfile.TemporaryDirectory(prefix="udom_agy_cwd_") as empty_cwd:
+        with (
+            tempfile.TemporaryDirectory(prefix="udom_agy_cwd_") as empty_cwd,
+            tempfile.TemporaryDirectory(prefix="udom_agy_log_") as log_dir,
+        ):
+            log = Path(log_dir) / "agy.log"
+            cmd += ["--log-file", str(log)]
             if self._sessions is not None:
                 self._sessions.begin(empty_cwd, "picture")
             cid = None
@@ -607,6 +632,9 @@ class CliBackend:
             finally:
                 if self._sessions is not None:
                     self._sessions.finish(empty_cwd, cid)
+            if result.data is None and log.is_file():
+                reset_s = _picture_quota_reset_s(log.read_text(encoding="utf-8", errors="replace"))
+                result = replace(result, quota_reset_s=reset_s)
         return result
 
     def _run_image(

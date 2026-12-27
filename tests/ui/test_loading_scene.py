@@ -77,7 +77,10 @@ def test_scene_and_story_fit_the_smallest_screen() -> None:
 
 
 def test_genesis_requests_the_scene_first_and_survives_a_bad_one(tmp_path: Path) -> None:
-    for reply in (REPLY, None):
+    # A theme played before reuses its saved scene and does not ask again.
+    for case, (theme, reply, calls, drawn) in enumerate(
+        (("Rusty Wastes", REPLY, 1, True), ("rusty wastes", None, 0, True), ("Tar", None, 1, False))
+    ):
         kinds: list[str] = []
 
         class _Provider:
@@ -102,13 +105,13 @@ def test_genesis_requests_the_scene_first_and_survives_a_bad_one(tmp_path: Path)
             run_genesis(
                 _Provider(reply, kinds),
                 BudgetManager(),
-                GenesisConfig(theme="Rusty Wastes"),
-                tmp_path / str(reply is None) / "v1",
+                GenesisConfig(theme=theme),
+                tmp_path / str(case) / "v1",
                 mode="stock",
                 on_progress=lambda event, payload, seen=events: seen.update({event: payload}),
                 scene_size=(78, 13),
             )
         )
         assert gen.rules_dir.is_dir()
-        assert kinds.count("loading_scene") == 1
-        assert ("scene_done" in events) == (reply is not None)
+        assert kinds.count("loading_scene") == calls
+        assert ("scene_done" in events) == drawn

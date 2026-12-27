@@ -156,4 +156,5 @@ Overworld
 | `queue.json` | pending generation requests |
 
 - Permadeath: the run directory moves to `graveyard/` (kept for the Legends export and debugging), and play from it is refused.
+- Pictures of all runs stay in `gallery/` in the data folder, also after death (D-34).
 - XDG paths: `$XDG_DATA_HOME` (default `~/.local/share/udom`) and `$XDG_CONFIG_HOME` (default `~/.config/udom/settings.json`).

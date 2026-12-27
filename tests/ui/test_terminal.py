@@ -197,7 +197,7 @@ def test_vim_ctrl_w_switches_focus_between_map_and_pinned_chat(launch: Launch) -
     term.send("\x15")
     term.expect("[+")
     term.send("\x04")
-    term.expect("Scroll GM Chat")
+    term.expect("Level-ups trigger")  # hidden while scrolled up
     term.send("\x17k")
     term.expect("MAP FOCUS]")
     term.send("Q")

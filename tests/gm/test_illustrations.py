@@ -199,6 +199,52 @@ def test_refusals_and_failures_are_explained(
     assert "Pillow" in Illustrator(_Provider(), gallery_dir=tmp_path).unavailable_reason(state)
 
 
+def test_quota_refusal_pauses_drawing_for_every_run_until_the_reset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = _Provider(ImageResult(None, "agy did not create an image", quota_reset_s=7590))
+    art, state = Illustrator(refused, gallery_dir=tmp_path), _state()
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    assert art.pending
+    _finish(art, state)
+    # Automatic pictures fail silently, but the pause is announced.
+    assert _chat_text(state).count("Drawing is paused until") == 1
+
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    later = Illustrator(refused, gallery_dir=tmp_path)
+    assert not later.start_library(RDEF, {})
+    later.request(_state(), RDEF, "rat")
+    assert not art.pending and not later.pending and len(refused.prompts) == 1
+    assert _chat_text(state).count("Drawing is paused until") == 1
+
+    now = time.time()
+    monkeypatch.setattr(illustrator_mod.time, "time", lambda: now + 7600)
+    refused.result = ImageResult(_sheet(SHEET_GRID))
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    assert art.pending
+    assert _finish(art, state)
+
+
+@pytest.mark.parametrize(
+    ("line", "wait"),
+    [
+        ("error generating image: You have exhausted your capacity. reset after 2h6m30s.", 7590),
+        ("error generating image: RESOURCE_EXHAUSTED (code 429)", 900),
+        ("error generating image: internal error", None),
+        ("Run: attempt 1 failed: You have exhausted your capacity. reset after 4s.", None),
+    ],
+)
+def test_picture_quota_wait_is_read_from_the_agy_log(
+    tmp_path: Path, line: str, wait: float | None
+) -> None:
+    def _runner(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        Path(cmd[cmd.index("--log-file") + 1]).write_text(f"start\n{line}\nend\n")
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"status": "SUCCESS"}', stderr="")
+
+    backend = CliBackend(runner=_runner, image_root=tmp_path)
+    assert backend.generate_image("p", cancel_event=threading.Event()).quota_reset_s == wait
+
+
 def test_only_recent_pictures_are_saved(tmp_path: Path) -> None:
     state = _state()
     thumb = slice_sheet(_sheet(1), 1)[0]

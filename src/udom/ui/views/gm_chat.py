@@ -55,6 +55,7 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/lore",
     "/close",
     "/help",
+    "/library",
 )
 _CHAT_FOCUSED_EXTRAS: tuple[str, ...] = (
     "[C-u/d] scroll",
@@ -184,6 +185,30 @@ def _draw_block_meter(
     return cx
 
 
+def _draw_credits(
+    screen: Screen,
+    x: int,
+    y: int,
+    usage_buckets: dict[str, dict[str, Any]] | None,
+    *,
+    max_x: int,
+) -> None:
+    """Draw the AI credit balance in the longest form that fits, or nothing."""
+    info = (usage_buckets or {}).get("credits")
+    if not info:
+        return
+    left = int(info.get("remaining", 0))
+    if info.get("enabled"):
+        labels, color = (f"{left} credits", f"{left}cr"), "cyan" if left else "red"
+    else:
+        labels, color = ("credits off", "cr off"), "grey"
+    for label in labels:
+        if x + 3 + len(label) <= max_x:
+            x = _draw_segment(screen, x, y, " | ", "grey", dim=True, max_x=max_x)
+            _draw_segment(screen, x, y, label, color, max_x=max_x)
+            return
+
+
 def _render_status_rows(
     screen: Screen,
     state: GameState,
@@ -266,7 +291,7 @@ def _render_status_rows(
             q_pct = max(0, min(100, int(round(q_frac * 100))))
             reset = format_reset_countdown(str(bucket.get("reset_time", "")))
             suffix = f" {q_pct}% {reset}".rstrip()
-            _draw_block_meter(
+            px = _draw_block_meter(
                 screen,
                 px,
                 cy + 1,
@@ -277,6 +302,7 @@ def _render_status_rows(
                 bar_w=8,
                 max_x=max_x,
             )
+            _draw_credits(screen, px, cy + 1, usage_buckets, max_x=max_x)
         else:
             lbl = f"{group_name} 5h offline" if state.offline_mode else f"{group_name} 5h ..."
             _draw_segment(screen, px, cy + 1, lbl, "grey", dim=True, max_x=max_x)
@@ -299,7 +325,7 @@ def _render_status_rows(
         q_pct = max(0, min(100, int(round(q_frac * 100))))
         reset = format_reset_countdown(str(bucket.get("reset_time", "")))
         suffix = f" {q_pct}% {reset}".rstrip()
-        _draw_block_meter(
+        px = _draw_block_meter(
             screen,
             cx,
             cy + 2,
@@ -310,6 +336,7 @@ def _render_status_rows(
             bar_w=8,
             max_x=max_x,
         )
+        _draw_credits(screen, px, cy + 2, usage_buckets, max_x=max_x)
     else:
         lbl = f"{group_name} 5h offline" if state.offline_mode else f"{group_name} 5h ..."
         _draw_segment(screen, cx, cy + 2, lbl, "grey", dim=True, max_x=max_x)
@@ -1027,6 +1054,11 @@ def run_gm_chat(
                 scroll = 0
                 continue
 
+            if low_cmd == "/library":
+                _append_chat(state, "gm", illustrator.library_summary(), kind="system")
+                scroll = 0
+                continue
+
             result = _send_with_spinner(
                 screen,
                 state,
@@ -1043,12 +1075,14 @@ def run_gm_chat(
                 usage_buckets=usage_buckets,
                 models_catalog=catalog,
                 show_reasoning=show_reasoning,
-                can_illustrate=not illustrator.unavailable_reason(state),
+                can_illustrate=illustrator.can_show(state),
                 pinned=pinned,
                 art_style=art_style,
             )
             if result.get("illustration"):
-                illustrator.request(state, rules.define(), str(result["illustration"]))
+                illustrator.request(
+                    state, rules.define(), str(result["illustration"]), explain=False
+                )
             if auto_art:
                 combined = f"{msg}\n{result.get('reply', '')}"
                 illustrator.illustrate_mentions(

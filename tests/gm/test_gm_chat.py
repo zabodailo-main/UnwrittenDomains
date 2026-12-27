@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from udom.ai.budget import BudgetManager
@@ -238,6 +239,18 @@ def test_colored_block_bars_model_picker_and_reasoning_view(
     assert "█" in out and "░" in out
     assert "[Think 220t]" in out
     assert "Checked visible dungeon tiles" in out
+
+    # The credit balance follows the quota, shortened or left out when it does not fit.
+    for width, info, shown in (
+        (160, {"remaining": 255, "enabled": True}, "| 255 credits"),
+        (160, {"remaining": 255, "enabled": False}, "| credits off"),
+        (110, {"remaining": 1234567, "enabled": True}, "| 1234567cr"),
+    ):
+        scr = BufferScreen(width, 35)
+        soon = (datetime.now(UTC) + timedelta(hours=2)).isoformat()
+        buckets = {"gemini-5h": {**usage["gemini-5h"], "reset_time": soon}, "credits": info}
+        render_gm_chat(scr, state, rules, usage_buckets=buckets)
+        assert shown in scr.render_text(), (width, info)
 
     # Unlimited GM budget (cap=0) never blocks GM chat.
     unlim = BudgetManager(caps={"gm": 0}, offline=False)

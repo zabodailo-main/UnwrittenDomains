@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
 
 from udom.ai.agy_info import (
+    fetch_agy_credits,
     format_reset_countdown,
     model_context_window,
     model_display_name,
@@ -95,3 +98,20 @@ def test_windows_groups_countdown_and_block_bars() -> None:
     assert filled == "█" and empty == "░░░░░░░"
     filled2, empty2 = render_block_bar(0.57, width=8)
     assert filled2 == "█████" and empty2 == "░░░"
+
+
+def test_credits_report_balance_and_the_users_agy_setting(tmp_path: Path) -> None:
+    settings = tmp_path / "settings.json"
+    out = json.dumps({"command": {"name": "credits", "data": {"remaining_credits": 255}}})
+
+    def fetch(stdout: str = out, code: int = 0) -> dict:
+        return fetch_agy_credits(
+            runner=lambda cmd, **_: subprocess.CompletedProcess(cmd, code, stdout, ""),
+            settings_path=settings,
+        )
+
+    assert fetch() == {"remaining": 255, "enabled": False}
+    settings.write_text('{"useG1Credits": true}', encoding="utf-8")
+    assert fetch() == {"remaining": 255, "enabled": True}
+    # Unknown must never look like a balance of zero.
+    assert fetch("{}") == fetch("oops") == fetch(code=2) == {}
