@@ -155,6 +155,15 @@ def _extract_stats(
     return {}
 
 
+def _cured(rules_def: Mapping[str, Any] | None) -> str:
+    """Return what this world calls the two conditions that a cure ends."""
+    names = {s["id"]: str(s["name"]) for s in (rules_def or {}).get("statuses", ())}
+    plain = {"poisoned": "poison", "bleeding": "bleed"}
+    return "/".join(
+        word if names.get(sid, sid).lower() == sid else names[sid] for sid, word in plain.items()
+    )
+
+
 def format_item_stats(
     item_or_tpl: Any,
     *,
@@ -201,7 +210,7 @@ def format_item_stats(
         parts.append(f"+{_fmt_num(heal_pp)} PP")
 
     if float(stats.get("cure", 0) or 0) > 0:
-        parts.append("Cures poison/bleed")
+        parts.append(f"Cures {_cured(rules_def)}")
 
     haste = float(stats.get("grant_status_hasted", 0) or 0)
     if haste > 0:

@@ -121,27 +121,27 @@ def _make_monsters() -> list[dict]:
         _mn('cave_rat', 'Cave Rat', 'r', 'brown', 1, 'chase', 'hostile', ['beast', 'vermin'], {'hp': 7, 'hp_max': 7, 'str': 5, 'dex': 10, 'con': 6, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 3, 'armor': 0, 'speed': 100, 'xp_value': 12, 'danger': 1, 'level': 1}),
         _mn('goblin_scout', 'Goblin Scout', 'g', 'green', 1, 'flee_low_hp', 'hostile', ['humanoid', 'goblin'], {'hp': 9, 'hp_max': 9, 'str': 6, 'dex': 11, 'con': 6, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 3, 'armor': 0, 'speed': 105, 'xp_value': 16, 'danger': 1, 'level': 1}),
         _mn('kobold_slinger', 'Kobold Slinger', 'k', 'yellow', 1, 'ranged_kite', 'hostile', ['humanoid', 'ranged'], {'hp': 8, 'hp_max': 8, 'str': 5, 'dex': 12, 'con': 6, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 3, 'armor': 0, 'speed': 100, 'xp_value': 18, 'danger': 1, 'level': 1}),
-        _mn('wild_dog', 'Ash Hound', 'd', 'brown', 2, 'pack', 'hostile', ['beast', 'pack'], {'hp': 11, 'hp_max': 11, 'str': 7, 'dex': 11, 'con': 7, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 4, 'armor': 0, 'speed': 110, 'xp_value': 20, 'danger': 2, 'level': 2}),
-        _mn('giant_beetle', 'Carrion Beetle', 'b', 'grey', 2, 'wander', 'hostile', ['insect'], {'hp': 14, 'hp_max': 14, 'str': 7, 'dex': 7, 'con': 7, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 4, 'armor': 2, 'speed': 85, 'xp_value': 22, 'danger': 2, 'level': 2}),
+        _mn('wild_dog', 'Ash Hound', 'd', 'brown', 2, 'pack', 'hostile', ['beast', 'pack', 'bleed'], {'hp': 11, 'hp_max': 11, 'str': 7, 'dex': 11, 'con': 7, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 4, 'armor': 0, 'speed': 110, 'xp_value': 20, 'danger': 2, 'level': 2}),
+        _mn('giant_beetle', 'Carrion Beetle', 'b', 'grey', 2, 'wander', 'hostile', ['insect', 'poison'], {'hp': 14, 'hp_max': 14, 'str': 7, 'dex': 7, 'con': 7, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 4, 'armor': 2, 'speed': 85, 'xp_value': 22, 'danger': 2, 'level': 2}),
         _mn('skeleton', 'Risen Skeleton', 's', 'white', 2, 'chase', 'hostile', ['undead'], {'hp': 12, 'hp_max': 12, 'str': 8, 'dex': 9, 'con': 7, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 5, 'armor': 1, 'speed': 95, 'xp_value': 25, 'danger': 2, 'level': 2}),
         _mn('goblin_archer', 'Goblin Archer', 'g', 'cyan', 3, 'ranged_kite', 'hostile', ['humanoid', 'goblin', 'ranged'], {'hp': 13, 'hp_max': 13, 'str': 6, 'dex': 13, 'con': 8, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 5, 'armor': 1, 'speed': 105, 'xp_value': 30, 'danger': 3, 'level': 3}),
-        _mn('ghoul', 'Hungry Ghoul', 'z', 'green', 3, 'chase', 'hostile', ['undead'], {'hp': 18, 'hp_max': 18, 'str': 9, 'dex': 9, 'con': 8, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 6, 'armor': 1, 'speed': 95, 'xp_value': 36, 'danger': 3, 'level': 3}),
-        _mn('cave_wolf', 'Pale Wolf', 'w', 'white', 3, 'pack', 'hostile', ['beast', 'pack'], {'hp': 16, 'hp_max': 16, 'str': 9, 'dex': 12, 'con': 8, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 6, 'armor': 1, 'speed': 115, 'xp_value': 34, 'danger': 3, 'level': 3}),
+        _mn('ghoul', 'Hungry Ghoul', 'z', 'green', 3, 'chase', 'hostile', ['undead', 'poison'], {'hp': 18, 'hp_max': 18, 'str': 9, 'dex': 9, 'con': 8, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 6, 'armor': 1, 'speed': 95, 'xp_value': 36, 'danger': 3, 'level': 3}),
+        _mn('cave_wolf', 'Pale Wolf', 'w', 'white', 3, 'pack', 'hostile', ['beast', 'pack', 'bleed'], {'hp': 16, 'hp_max': 16, 'str': 9, 'dex': 12, 'con': 8, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 6, 'armor': 1, 'speed': 115, 'xp_value': 34, 'danger': 3, 'level': 3}),
         _mn('orc_raider', 'Orc Raider', 'o', 'red', 4, 'chase', 'hostile', ['humanoid', 'orc'], {'hp': 24, 'hp_max': 24, 'str': 12, 'dex': 9, 'con': 9, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 7, 'armor': 2, 'speed': 100, 'xp_value': 45, 'danger': 4, 'level': 4}),
         _mn('fungus_crawler', 'Spore Stalker', 'f', 'magenta', 4, 'wander', 'hostile', ['plant', 'poison'], {'hp': 20, 'hp_max': 20, 'str': 8, 'dex': 8, 'con': 9, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 6, 'armor': 1, 'speed': 80, 'xp_value': 42, 'danger': 4, 'level': 4}),
-        _mn('bandit_cutthroat', 'Ash Bandit', 'h', 'yellow', 4, 'flee_low_hp', 'hostile', ['humanoid'], {'hp': 21, 'hp_max': 21, 'str': 10, 'dex': 12, 'con': 9, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 7, 'armor': 2, 'speed': 105, 'xp_value': 44, 'danger': 4, 'level': 4}),
+        _mn('bandit_cutthroat', 'Ash Bandit', 'h', 'yellow', 4, 'flee_low_hp', 'hostile', ['humanoid', 'bleed'], {'hp': 21, 'hp_max': 21, 'str': 10, 'dex': 12, 'con': 9, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 7, 'armor': 2, 'speed': 105, 'xp_value': 44, 'danger': 4, 'level': 4}),
         _mn('dark_archer', 'Dusk Bowman', 'h', 'blue', 5, 'ranged_kite', 'hostile', ['humanoid', 'ranged'], {'hp': 22, 'hp_max': 22, 'str': 8, 'dex': 14, 'con': 10, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 8, 'armor': 2, 'speed': 105, 'xp_value': 55, 'danger': 5, 'level': 5}),
         _mn('wight', 'Barrow Wight', 'W', 'cyan', 5, 'chase', 'hostile', ['undead'], {'hp': 30, 'hp_max': 30, 'str': 12, 'dex': 10, 'con': 10, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 9, 'armor': 3, 'speed': 100, 'xp_value': 65, 'danger': 5, 'level': 5}),
         _mn('fire_imp', 'Ember Imp', 'i', 'red', 6, 'ranged_kite', 'hostile', ['demon', 'fire', 'ranged'], {'hp': 26, 'hp_max': 26, 'str': 9, 'dex': 15, 'con': 11, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 9, 'armor': 2, 'speed': 120, 'xp_value': 72, 'danger': 6, 'level': 6}),
         _mn('cave_troll', 'Stone Troll', 'T', 'green', 6, 'chase', 'hostile', ['giant', 'regen'], {'hp': 46, 'hp_max': 46, 'str': 16, 'dex': 8, 'con': 11, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 11, 'armor': 3, 'speed': 85, 'xp_value': 85, 'danger': 6, 'level': 6}),
-        _mn('shadow_hound', 'Shadow Hound', 'd', 'magenta', 7, 'pack', 'hostile', ['beast', 'pack', 'shadow'], {'hp': 34, 'hp_max': 34, 'str': 13, 'dex': 14, 'con': 12, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 10, 'armor': 2, 'speed': 120, 'xp_value': 95, 'danger': 7, 'level': 7}),
+        _mn('shadow_hound', 'Shadow Hound', 'd', 'magenta', 7, 'pack', 'hostile', ['beast', 'pack', 'shadow', 'bleed'], {'hp': 34, 'hp_max': 34, 'str': 13, 'dex': 14, 'con': 12, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 10, 'armor': 2, 'speed': 120, 'xp_value': 95, 'danger': 7, 'level': 7}),
         _mn('orc_champion', 'Orc Warlord', 'O', 'red', 7, 'chase', 'hostile', ['humanoid', 'orc'], {'hp': 50, 'hp_max': 50, 'str': 17, 'dex': 11, 'con': 12, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 12, 'armor': 4, 'speed': 100, 'xp_value': 110, 'danger': 7, 'level': 7}),
         _mn('cultist_mage', 'Veil Acolyte', 'c', 'magenta', 8, 'ranged_kite', 'hostile', ['humanoid', 'caster', 'ranged'], {'hp': 36, 'hp_max': 36, 'str': 10, 'dex': 13, 'con': 13, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 12, 'armor': 2, 'speed': 105, 'xp_value': 125, 'danger': 8, 'level': 8}),
         _mn('wraith', 'Cold Wraith', 'W', 'blue', 8, 'chase', 'hostile', ['undead', 'ethereal'], {'hp': 42, 'hp_max': 42, 'str': 14, 'dex': 14, 'con': 13, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 13, 'armor': 3, 'speed': 115, 'xp_value': 140, 'danger': 8, 'level': 8}),
         _mn('iron_golem', 'Iron Warden', 'G', 'white', 9, 'wander', 'hostile', ['construct'], {'hp': 70, 'hp_max': 70, 'str': 20, 'dex': 7, 'con': 14, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 14, 'armor': 6, 'speed': 75, 'xp_value': 165, 'danger': 9, 'level': 9}),
         _mn('flame_drake', 'Cinder Drake', 'D', 'red', 10, 'ranged_kite', 'hostile', ['dragon', 'fire', 'ranged'], {'hp': 68, 'hp_max': 68, 'str': 19, 'dex': 13, 'con': 15, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 15, 'armor': 5, 'speed': 110, 'xp_value': 200, 'danger': 10, 'level': 10}),
         _mn('bone_knight', 'Hollow Knight', 'K', 'white', 11, 'chase', 'hostile', ['undead', 'elite'], {'hp': 80, 'hp_max': 80, 'str': 21, 'dex': 12, 'con': 16, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 16, 'armor': 6, 'speed': 100, 'xp_value': 240, 'danger': 11, 'level': 11}),
-        _mn('void_stalker', 'Rift Stalker', 'V', 'magenta', 13, 'pack', 'hostile', ['demon', 'pack', 'shadow'], {'hp': 95, 'hp_max': 95, 'str': 23, 'dex': 17, 'con': 18, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 19, 'armor': 5, 'speed': 125, 'xp_value': 320, 'danger': 13, 'level': 13}),
+        _mn('void_stalker', 'Rift Stalker', 'V', 'magenta', 13, 'pack', 'hostile', ['demon', 'pack', 'shadow', 'bleed'], {'hp': 95, 'hp_max': 95, 'str': 23, 'dex': 17, 'con': 18, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 19, 'armor': 5, 'speed': 125, 'xp_value': 320, 'danger': 13, 'level': 13}),
         _mn('ashen_wyrm', 'Ashen Wyrm', 'D', 'magenta', 15, 'chase', 'hostile', ['dragon', 'boss', 'fire'], {'hp': 140, 'hp_max': 140, 'str': 28, 'dex': 14, 'con': 20, 'int': 6, 'wil': 6, 'cha': 4, 'atk': 23, 'armor': 7, 'speed': 105, 'xp_value': 500, 'danger': 15, 'level': 15}),
     ]
 
@@ -358,7 +358,36 @@ def _after_armor(raw: int, blocked: int) -> tuple[int, str]:
     return max(1, left), f" ={max(1, left)}{' (minimum)' if left < 1 else ''}"
 
 
-def melee(ctx: Ctx) -> list[dict]:
+# Monster tag: (status, chance per hit in percent, turns)
+_AFFLICTIONS = {"poison": ("poisoned", 30, 8), "bleed": ("bleeding", 30, 5)}
+
+
+def _ailment(status: str, data: dict) -> str:
+    """Return what a condition is called in this world."""
+    found = _find_by_id(data["statuses"], status)
+    name = str(found["name"]) if found else status
+    return {"Poisoned": "poison", "Bleeding": "bleeding"}.get(name, name)
+
+
+def _afflict(ctx: Ctx, data: dict) -> list[dict]:
+    """Let a venomous or slashing attacker that just hit poison its target or make it bleed."""
+    actor, target = ctx.actor, ctx.target
+    # Monsters in older saves lack newer tags, but their template has them.
+    template = _find_by_id(data["monster_templates"], actor.template_id) or {}
+    tags = {*actor.tags, *template.get("tags", ())}
+    out: list[dict] = []
+    for tag, (status, chance, turns) in _AFFLICTIONS.items():
+        # No second dose while the first one works, so a pack can't stretch it forever.
+        if tag not in tags or target.has_status(status) or ctx.rng.roll(1, 100) > chance:
+            continue
+        dmg = 1 if actor.stat("level", 1) < 6 else 2
+        out.append(ops.add_status(target.id, status, turns, {"dmg": dmg}))
+        text = f"{target.name} now suffers from {_ailment(status, data)}!"
+        out.append(ops.message(text, "important"))
+    return out
+
+
+def melee(ctx: Ctx, data: dict | None = None) -> list[dict]:
     """Resolve a melee strike from ``ctx.actor`` against ``ctx.target``."""
     actor = ctx.actor
     target = ctx.target
@@ -387,7 +416,11 @@ def melee(ctx: Ctx) -> list[dict]:
         msg = f"{actor.name} lands a critical blow on {target.name} for {mitigated}!"
     else:
         msg = f"{actor.name} hits {target.name} for {mitigated}."
-    return [ops.message(msg), ops.damage(target.id, mitigated, "physical", actor.id, math)]
+    return [
+        ops.message(msg),
+        ops.damage(target.id, mitigated, "physical", actor.id, math),
+        *(_afflict(ctx, data or define()) if mitigated < target.stat("hp") else []),
+    ]
 
 
 def ranged(ctx: Ctx) -> list[dict]:
@@ -559,7 +592,7 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
     return out
 
 
-def on_turn(ctx: Ctx) -> list[dict]:
+def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
     """Process per-turn regeneration and status damage ticks."""
     actor = ctx.actor
     if actor is None:
@@ -567,11 +600,13 @@ def on_turn(ctx: Ctx) -> list[dict]:
     eff = skill_effect_ranks(actor.state)
     dot_red = eff["resilience"] // 3
     out: list[dict] = []
-    if actor.has_status("poisoned"):
-        out.append(ops.message(f"{actor.name} suffers from poison."))
-        out.append(ops.damage(actor.id, max(1, 2 - dot_red), "poison"))
-    if actor.has_status("bleeding"):
-        out.append(ops.damage(actor.id, max(1, 2 - dot_red), "physical"))
+    for status, kind in (("poisoned", "poison"), ("bleeding", "physical")):
+        if not actor.has_status(status):
+            continue
+        dmg = max(1, int(actor.statuses[status].get("data", {}).get("dmg", 2)) - dot_red)
+        name = _ailment(status, data or define())
+        out.append(ops.message(f"{actor.name} suffers from {name} (-{dmg})."))
+        out.append(ops.damage(actor.id, dmg, kind))
     if actor.has_status("burning"):
         out.append(ops.message(f"Flames lick {actor.name}."))
         out.append(ops.damage(actor.id, max(1, 3 - dot_red), "fire"))

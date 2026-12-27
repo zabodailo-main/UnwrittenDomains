@@ -47,7 +47,9 @@ _GLYPH_TERRAIN = frozenset({"forest", "hills", "mountain", "swamp", "sand"})
 _RESERVED_GLYPHS = frozenset("@#.+/<>_=~O?!$%[](){}|*")
 
 # Tags that rules, items or bots act on. All other stock tags only describe a fantasy creature.
-_MECHANIC_MONSTER_TAGS = frozenset({"ranged", "pack", "regen", "poison", "fire", "boss", "elite"})
+_MECHANIC_MONSTER_TAGS = frozenset(
+    {"ranged", "pack", "regen", "poison", "bleed", "fire", "boss", "elite"}
+)
 _FANTASY_ITEM_TAGS = frozenset({"magic", "scroll", "jewelry"})
 
 _PLACE_LISTS: dict[str, tuple[int, int, int]] = {
@@ -219,6 +221,7 @@ def _monster_role(tpl: dict[str, Any]) -> str:
         for tag, text in (
             ("fire", "uses fire or heat"),
             ("poison", "poisonous"),
+            ("bleed", "its wounds keep bleeding"),
             ("regen", "heals itself"),
             ("elite", "elite"),
             ("boss", "the deadliest thing in the world"),

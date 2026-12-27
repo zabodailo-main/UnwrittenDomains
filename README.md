@@ -87,6 +87,8 @@ Under each blow, the log shows the math in cyan:
 - **Blocked:** what armor takes off, then its range: the dice plus a sure bonus, such as `(0-4 +2)`. Better armor raises both. A hit always does at least 1 damage, and class abilities ignore armor.
 - **Health:** before, after, and maximum.
 
+Some monsters poison you or make you bleed when they hit: a 30% chance per hit, for 8 turns of poison or 5 of bleeding, at 1 damage per turn (2 from monsters of level 6 and up). The status row shows it in red after the place name. An antidote ends both. A world with its own theme has its own names for them.
+
 Damage from poison, lava and other effects shows the health left too. Press `[M]` to scroll back through old fights.
 
 ### Food, water and sleep

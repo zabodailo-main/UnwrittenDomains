@@ -790,4 +790,6 @@ def tick_actor_turn(state: GameState, actor_id: int, rules: RulesInterface) -> N
     for sid in expired:
         actor.statuses.pop(sid, None)
         if actor.id == state.player_id:
-            state.add_message(f"You are no longer {sid}.")
+            name = next((s["name"] for s in rdef.get("statuses", ()) if s["id"] == sid), sid)
+            plain = str(name).lower() == sid
+            state.add_message(f"You are no longer {sid}." if plain else f"{name} wears off.")

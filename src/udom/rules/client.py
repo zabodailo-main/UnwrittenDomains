@@ -173,7 +173,7 @@ class InProcessRules:
         return [self.speed(s) for s in snapshots]
 
     def melee(self, ctx: Ctx) -> list[dict[str, Any]]:
-        base = list(self.core.melee(ctx))
+        base = list(self.core.melee(ctx, self.define()))
         return list(self._run_hooks("melee", ctx, base))
 
     def ranged(self, ctx: Ctx) -> list[dict[str, Any]]:
@@ -189,7 +189,7 @@ class InProcessRules:
         return list(self._run_hooks("use_item", ctx, base))
 
     def on_turn(self, ctx: Ctx) -> list[dict[str, Any]]:
-        base = list(self.core.on_turn(ctx))
+        base = list(self.core.on_turn(ctx, self.define()))
         return list(self._run_hooks("on_turn", ctx, base))
 
     def on_kill(self, ctx: Ctx) -> list[dict[str, Any]]:

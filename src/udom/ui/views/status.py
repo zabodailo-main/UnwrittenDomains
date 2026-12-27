@@ -110,8 +110,8 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
     else:
         div_tag = ""
     meta_line = (
-        f"{place}{danger}  T:{state.turn}  {needs_tag(player)}  [{state.world_name}]"
-        f"{div_tag}{god_tag}{lvl_tag}{status_tag}"
+        f"{place}{danger}{status_tag}  T:{state.turn}  {needs_tag(player)}  [{state.world_name}]"
+        f"{div_tag}{god_tag}{lvl_tag}"
     )
     return stat_line, meta_line
 
@@ -321,6 +321,16 @@ def render_status(
         # The name of the world is the least urgent part of the line.
         meta_line = meta_line.replace(f"  [{state.world_name}]", "", 1)
     screen.put(0, y0 + 1, meta_line[:max_w], "cyan")
+    if player is not None and player.statuses:
+        harmful = {
+            s["id"] for s in rules_def.get("statuses", ()) if "harmful" in s.get("tags", ())
+        }
+        names = {s["id"]: str(s["name"]).lower() for s in rules_def.get("statuses", ())}
+        for sid in player.statuses:
+            sx = meta_line.find(names.get(sid, sid), meta_line.find("["))
+            if 0 <= sx < max_w:
+                text = names.get(sid, sid)[: max_w - sx]
+                screen.put(sx, y0 + 1, text, "red" if sid in harmful else "green", bold=True)
     if "[GOD]" in meta_line:
         gx = meta_line.index("[GOD]")
         if gx < max_w:
