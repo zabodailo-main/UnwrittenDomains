@@ -144,6 +144,31 @@ def _cut_lines(sheet: Any, grid: int, *, axis: int) -> list[int]:
     return [0, *middles, size]
 
 
+def _erase_grid_lines(sheet: Any, grid: int) -> None:
+    """Black out thin lines between the cells, which would make every cell look cut through.
+
+    Models sometimes draw them although the prompt forbids it. Only a line is lit along almost
+    the whole sheet, because sprites have black gaps between them.
+    """
+    from PIL import Image
+
+    lit = sheet.convert("HSV").getchannel("V").point([255 if v > 8 else 0 for v in range(256)])
+    for axis in (0, 1):
+        size, length = sheet.size[axis], sheet.size[1 - axis]
+        shape = (size, 1) if axis == 0 else (1, size)
+        profile = lit.resize(shape, Image.Resampling.BOX).tobytes()
+        start = None
+        for pos, value in enumerate(profile + b"\0"):
+            if value >= 230 and start is None:
+                start = pos
+            elif value < 230 and start is not None:
+                if pos - start <= max(2, size // grid // 12):
+                    # The pixels beside a line can hold a faint rest of it.
+                    a, b = max(0, start - 1), min(size, pos + 1)
+                    sheet.paste("black", (a, 0, b, length) if axis == 0 else (0, a, length, b))
+                start = None
+
+
 def slice_sheet(
     image_bytes: bytes, grid: int, animations: Sequence[Sequence[int]] = ()
 ) -> list[dict[str, Any] | None]:
@@ -160,6 +185,7 @@ def slice_sheet(
         raise ValueError("image is too small")
     if grid == 1:
         return [compact_art(_thumbnail(_crop_to_subject(sheet)))]
+    _erase_grid_lines(sheet, grid)
     xs = _cut_lines(sheet, grid, axis=0)
     ys = _cut_lines(sheet, grid, axis=1)
     cells: list[Any] = []

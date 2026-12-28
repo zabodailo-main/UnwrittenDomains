@@ -164,7 +164,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - Each run allows 40 drawing calls (`illustration` role in `settings.json`). Drawing new ones needs live AI.
 - Pictures have their own Google quota, and AI credits don't cover it. When it runs out, drawing pauses until it resets and the GM chat tells you when that is.
 - If Google's picture server is busy, automatic pictures stop for 30 minutes. `/draw` still tries at once. A failed try also uses tokens, because `agy` plans the picture first.
-- The token counts in Settings are new tokens. Cached ones are shown separately. Drawing includes the helper agent that `agy` starts for it.
+- The token counts in Settings are new tokens. Cached ones are shown separately. A drawing takes about 11k, mostly because the model has to pass the long description on to the image tool. Versions of `agy` without custom agents need 40k to 50k.
 - With a local GM model, the chat header shows the local tokens of this run. If there is room, a line below shows what the run used online and what is left of the Gemini quota, because pictures and world building still use Gemini. The setup check at startup is not counted.
 - Colors look best on a 256-color terminal.
 

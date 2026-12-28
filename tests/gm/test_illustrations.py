@@ -419,6 +419,44 @@ def test_image_call_allows_only_the_image_tool_and_ignores_reported_paths(tmp_pa
     assert "--dangerously-skip-permissions" not in seen[0]
 
 
+@pytest.mark.parametrize(
+    "error", ['unknown agent "udom-painter"', "flags provided but not defined: -agent"]
+)
+def test_image_call_uses_its_own_agent_if_agy_can(tmp_path: Path, error: str) -> None:
+    seen: list[tuple[list[str], list[str]]] = []
+    old = False
+
+    def _runner(cmd: list[str], *, cwd: str, **_: Any) -> subprocess.CompletedProcess[str]:
+        seen.append((cmd, [p.stem for p in Path(cwd).glob(".agents/agents/*.md")]))
+        if old and "--agent" in cmd:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr=error)
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"status": "SUCCESS"}', stderr="")
+
+    backend = CliBackend(runner=_runner, image_root=tmp_path)
+    backend.generate_image("a rat", cancel_event=threading.Event())
+    ((cmd, agents),) = seen
+    assert agents == [cmd[cmd.index("--agent") + 1]]
+    assert cmd[cmd.index("-p") + 1] == "a rat"
+
+    seen.clear()
+    old = True
+    backend.generate_image("a rat", cancel_event=threading.Event())
+    backend.generate_image("a rat", cancel_event=threading.Event())
+    assert ["--agent" in cmd for cmd, _ in seen] == [True, False, False]
+    assert "a rat" in seen[1][0][seen[1][0].index("-p") + 1]
+
+
+def test_lines_between_the_cells_do_not_spoil_a_sheet() -> None:
+    image = Image.open(io.BytesIO(_sheet(4)))
+    draw = ImageDraw.Draw(image)
+    for at in range(64, 256, 64):
+        draw.line((at, 0, at, 255), fill=(70, 70, 70), width=2)
+        draw.line((0, at, 255, at), fill=(70, 70, 70), width=2)
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    assert slice_sheet(out.getvalue(), 4) == slice_sheet(_sheet(4), 4)
+
+
 def test_image_call_has_its_own_cancel(tmp_path: Path) -> None:
     fake = tmp_path / "agy"
     fake.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")

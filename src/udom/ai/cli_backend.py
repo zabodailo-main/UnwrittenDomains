@@ -42,6 +42,32 @@ DENY_SETTINGS: dict[str, Any] = {
 IMAGE_SETTINGS: dict[str, Any] = {
     "permissions": {**DENY_SETTINGS["permissions"], "allow": ["generate_image(*)"]}
 }
+# By default agy hands a picture to a helper agent, and both read long instructions and write
+# the whole prompt out again. This agent has only the image tool, for a quarter of the tokens.
+_PAINTER = "udom-painter"
+_PAINTER_FILE = f"""---
+name: {_PAINTER}
+description: Draws one picture.
+tools: [generate_image]
+excludeDefaultComponents: true
+inheritCustomizations: false
+---
+Call generate_image exactly once, with aspect ratio 1:1 and the user's whole description of the \
+picture as the prompt, unchanged. The first image is final, even with flaws. If the tool returns \
+an error, stop. Then reply only: done
+"""
+# For versions of agy without custom agents.
+_VIA_HELPER = """Use your image generation tool exactly once for the picture described below.
+
+If you hand this to an image-generator subagent, begin its prompt with this rule, word for word: \
+"Call the image tool exactly once. The first image is final, even with flaws. Never edit, refine, \
+or regenerate it, because every image uses up a small quota. If the tool returns an error, stop \
+and report it."
+
+{prompt}
+
+After the image is created, reply with only: done"""
+_NO_AGENT = re.compile(r"unknown agent|not defined: -+agent")
 IMAGE_TIMEOUT_S = 120.0
 DEFAULT_QUOTA_PAUSE_S = 900.0
 _MAX_IMAGE_BYTES = 20 * 1024 * 1024
@@ -292,12 +318,17 @@ def build_agy_image_cmd(
     timeout_s: float,
     *,
     agy_bin: str = "agy",
+    painter: bool = True,
 ) -> list[str]:
-    """Build the ``agy`` command for one picture, allowing only the image tool."""
+    """Build the ``agy`` command for one picture, allowing only the image tool.
+
+    ``painter`` needs the agent file that ``_invoke_image`` puts into the working directory.
+    """
     return [
         agy_bin,
+        *(("--agent", _PAINTER) if painter else ()),
         "-p",
-        prompt,
+        prompt if painter else _VIA_HELPER.replace("{prompt}", prompt),
         "--output-format",
         "json",
         "--model",
@@ -401,6 +432,7 @@ class CliBackend:
         self.max_retries = max(0, max_retries)
         self.backoff_s = max(0.0, backoff_s)
         self._runner = runner
+        self._has_painter = True
         self._image_root = image_root or default_image_root()
         self._sleep = sleep_fn
         self._sessions = sessions
@@ -673,12 +705,19 @@ class CliBackend:
     def _invoke_image(
         self, prompt: str, model: str, cancel_event: threading.Event
     ) -> ImageResult:
-        cmd = build_agy_image_cmd(prompt, model, IMAGE_TIMEOUT_S, agy_bin=self.agy_bin)
+        painter = self._has_painter
+        cmd = build_agy_image_cmd(
+            prompt, model, IMAGE_TIMEOUT_S, agy_bin=self.agy_bin, painter=painter
+        )
         timeout_s = IMAGE_TIMEOUT_S + 10.0
         with (
             tempfile.TemporaryDirectory(prefix="udom_agy_cwd_") as empty_cwd,
             tempfile.TemporaryDirectory(prefix="udom_agy_log_") as log_dir,
         ):
+            if painter:
+                agents = Path(empty_cwd) / ".agents" / "agents"
+                agents.mkdir(parents=True)
+                (agents / f"{_PAINTER}.md").write_text(_PAINTER_FILE, encoding="utf-8")
             log = Path(log_dir) / "agy.log"
             cmd += ["--log-file", str(log)]
             if self._sessions is not None:
@@ -694,6 +733,9 @@ class CliBackend:
                 busy = _image_server_busy(text)
                 reset_s = None if busy else _picture_quota_reset_s(text)
                 result = replace(result, quota_reset_s=reset_s, busy=busy)
+        if painter and result.error and _NO_AGENT.search(result.error):
+            self._has_painter = False
+            return self._invoke_image(prompt, model, cancel_event)
         return result
 
     def _run_image(
