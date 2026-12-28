@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -138,13 +139,141 @@ def _ollama_env() -> dict[str, str]:
         lib_var = "DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"
         prev_lib = env.get(lib_var, "")
         env[lib_var] = f"{local_lib_dir}{os.pathsep}{prev_lib}" if prev_lib else local_lib_dir
+    if sys.platform.startswith("linux"):
+        # Enable Steam Deck / Linux Vulkan iGPU instead of dropping to slow CPU inference.
+        env.setdefault("OLLAMA_IGPU_ENABLE", "1")
     return env
+
+
+def ollama_log_path() -> Path:
+    """Return the path to the local Ollama server log file written by ``udom``."""
+    return Path(tempfile.gettempdir()) / "udom-ollama.log"
+
+
+def find_local_ollama_serve_pids() -> list[int]:
+    """Return PIDs of local ``ollama serve`` processes owned by the current user (Linux)."""
+    if not sys.platform.startswith("linux"):
+        return []
+    proc_root = Path("/proc")
+    if not proc_root.is_dir():
+        return []
+    uid = os.getuid() if hasattr(os, "getuid") else -1
+    my_pid = os.getpid()
+    found: list[int] = []
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        if pid == my_pid:
+            continue
+        try:
+            if uid >= 0 and entry.stat().st_uid != uid:
+                continue
+            raw_cmd = (entry / "cmdline").read_bytes()
+        except OSError:
+            continue
+        parts = [p.decode("utf-8", errors="ignore") for p in raw_cmd.split(b"\x00") if p]
+        if len(parts) < 2:
+            continue
+        exe_name = os.path.basename(parts[0]).lower()
+        if exe_name == "ollama" and "serve" in parts[1:]:
+            found.append(pid)
+    return sorted(found)
+
+
+def _latest_ollama_log_section(log_path: Path) -> str:
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    marker = 'msg="server config"'
+    idx = text.rfind(marker)
+    if idx >= 0:
+        return text[idx:]
+    return text[-8192:]
+
+
+def _has_dri_render_node() -> bool:
+    dri = Path("/dev/dri")
+    if not dri.is_dir():
+        return False
+    try:
+        return any(p.name.startswith("renderD") for p in dri.iterdir())
+    except OSError:
+        return False
+
+
+def inspect_local_ollama_igpu(log_path: Path | None = None) -> tuple[bool, str]:
+    """Return ``(needs_restart, reason)`` if Linux Ollama dropped Vulkan iGPU acceleration."""
+    if not sys.platform.startswith("linux"):
+        return False, ""
+    if os.environ.get("OLLAMA_IGPU_ENABLE") == "0":
+        return False, ""
+
+    target_log = log_path if log_path is not None else ollama_log_path()
+    latest = _latest_ollama_log_section(target_log)
+    dropped_in_log = "dropping integrated gpu" in latest.lower()
+
+    pids = find_local_ollama_serve_pids()
+    if pids:
+        missing_env = False
+        for pid in pids:
+            try:
+                raw_env = (Path("/proc") / str(pid) / "environ").read_bytes()
+            except OSError:
+                continue
+            env_entries = raw_env.split(b"\x00")
+            if b"OLLAMA_IGPU_ENABLE=1" not in env_entries:
+                missing_env = True
+                break
+        if missing_env and (dropped_in_log or _has_dri_render_node()):
+            return (
+                True,
+                "Running Ollama server dropped the integrated Vulkan GPU "
+                "(missing OLLAMA_IGPU_ENABLE=1).",
+            )
+
+    if dropped_in_log:
+        return (
+            True,
+            "Ollama log shows integrated Vulkan GPU was dropped "
+            "(OLLAMA_IGPU_ENABLE=1 not active).",
+        )
+    return False, ""
+
+
+def _spawn_ollama_serve(
+    ollama_bin: str,
+    *,
+    env_overrides: Mapping[str, str] | None = None,
+    truncate_log: bool = False,
+) -> tuple[bool, str]:
+    env = _ollama_env()
+    if env_overrides:
+        for key, val in env_overrides.items():
+            env[str(key)] = str(val)
+    log_path = ollama_log_path()
+    mode = "wb" if truncate_log else "ab"
+    try:
+        with open(log_path, mode) as log_fh:
+            subprocess.Popen(
+                [ollama_bin, "serve"],
+                stdin=subprocess.DEVNULL,
+                stdout=log_fh,
+                stderr=log_fh,
+                start_new_session=True,
+                env=env,
+            )
+    except OSError as exc:
+        return False, str(exc)
+    return True, ""
 
 
 def ensure_local_ollama_running(
     host: str = DEFAULT_LOCAL_HOST,
     *,
     wait_s: float = 2.5,
+    env_overrides: Mapping[str, str] | None = None,
 ) -> tuple[bool, list[str], str]:
     """Ensure local Ollama daemon is reachable; auto-start ``ollama serve`` on localhost."""
     ok, models, err = check_ollama_health(host, timeout_s=0.8)
@@ -156,20 +285,9 @@ def ensure_local_ollama_running(
     if not ollama_bin:
         return False, [], "ollama not installed"
 
-    env = _ollama_env()
-    log_path = Path(tempfile.gettempdir()) / "udom-ollama.log"
-    try:
-        with open(log_path, "ab") as log_fh:
-            subprocess.Popen(
-                [ollama_bin, "serve"],
-                stdin=subprocess.DEVNULL,
-                stdout=log_fh,
-                stderr=log_fh,
-                start_new_session=True,
-                env=env,
-            )
-    except OSError as exc:
-        return False, [], str(exc)
+    spawned, spawn_err = _spawn_ollama_serve(ollama_bin, env_overrides=env_overrides)
+    if not spawned:
+        return False, [], spawn_err
 
     deadline = time.monotonic() + max(0.5, float(wait_s))
     last_err = err
@@ -179,6 +297,63 @@ def ensure_local_ollama_running(
         if ok:
             return True, models, ""
     return False, [], last_err or "ollama serve did not become ready in time"
+
+
+def restart_local_ollama(
+    host: str = DEFAULT_LOCAL_HOST,
+    *,
+    env_overrides: Mapping[str, str] | None = None,
+    wait_s: float = 5.0,
+) -> tuple[bool, list[str], str]:
+    """Stop local ``ollama serve`` PIDs and relaunch cleanly with ``env_overrides``."""
+    if not is_localhost_url(host):
+        return False, [], "Cannot restart remote Ollama host."
+    ollama_bin = find_ollama_bin()
+    if not ollama_bin:
+        return False, [], "ollama not installed"
+
+    pids = find_local_ollama_serve_pids()
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+
+    stop_deadline = time.monotonic() + 3.5
+    alive = list(pids)
+    while alive and time.monotonic() < stop_deadline:
+        next_alive: list[int] = []
+        for pid in alive:
+            try:
+                os.kill(pid, 0)
+                next_alive.append(pid)
+            except OSError:
+                pass
+        alive = next_alive
+        if alive:
+            time.sleep(0.15)
+    for pid in alive:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    if pids:
+        time.sleep(0.25)
+
+    spawned, spawn_err = _spawn_ollama_serve(
+        ollama_bin, env_overrides=env_overrides, truncate_log=True
+    )
+    if not spawned:
+        return False, [], spawn_err
+
+    deadline = time.monotonic() + max(1.0, float(wait_s))
+    last_err = "ollama serve did not become ready after restart"
+    while time.monotonic() < deadline:
+        time.sleep(0.25)
+        ok, models, last_err = check_ollama_health(host, timeout_s=0.5)
+        if ok:
+            return True, models, ""
+    return False, [], last_err
 
 
 def _match_tag(available: Sequence[str], target: str) -> str | None:

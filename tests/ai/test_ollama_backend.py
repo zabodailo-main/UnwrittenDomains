@@ -366,3 +366,126 @@ def test_routing_lazy_attaches_ollama_and_parses_autopilot_sequence(monkeypatch)
     assert len(res.data["autopilot"]["actions"]) == 2
     assert seen[0]["options"]["num_predict"] == 1536
     assert router.ollama_backend is not None
+
+
+def test_ollama_env_enables_linux_igpu_with_override(monkeypatch) -> None:
+    import udom.ai.ollama_backend as ob
+
+    monkeypatch.setattr(ob.sys, "platform", "linux")
+    monkeypatch.delenv("OLLAMA_IGPU_ENABLE", raising=False)
+    assert ob._ollama_env()["OLLAMA_IGPU_ENABLE"] == "1"
+
+    monkeypatch.setenv("OLLAMA_IGPU_ENABLE", "0")
+    assert ob._ollama_env()["OLLAMA_IGPU_ENABLE"] == "0"
+
+
+def test_local_compact_context_and_timeout_and_stale_budget_header() -> None:
+    from udom.ai.budget import BudgetManager
+    from udom.gm.chat import (
+        _compact_context_for_local,
+        estimate_context_tokens,
+        pack_chat_context,
+        send_chat_message,
+    )
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=88, offline_mode=False)
+    ctx = pack_chat_context(state, rules, god_mode=False)
+    ctx["in_sight"] = [{"id": 9, "kind": "stairs", "pos": [5, 5]}]
+    ctx["nearby_merchants"] = [{"id": 12, "name": "Harlan", "stock": []}]
+    compact = _compact_context_for_local(state, rules, ctx)
+
+    assert "visible_tiles" not in compact
+    assert "pantheon" not in compact
+    assert "in_sight" in compact and "nearby_merchants" in compact
+    assert "ability_defs" in compact and "pantheon_status" in compact
+    if compact.get("inventory"):
+        assert set(compact["inventory"][0].keys()) == {
+            "id",
+            "name",
+            "slot",
+            "equipped",
+            "stats_text",
+        }
+    full_est = estimate_context_tokens(ctx)
+    compact_est = estimate_context_tokens(compact)
+    assert compact_est < full_est
+    assert compact_est < 2500
+
+    # Local send_chat_message uses keep_session=False and shows timeout-specific message.
+    seen_reqs: list[AIRequest] = []
+
+    class _TimeoutLocalProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            seen_reqs.append(req)
+            return AIResponse(
+                data=None,
+                raw="",
+                model=req.model,
+                latency_s=45.0,
+                error="Ollama request failed: timed out",
+            )
+
+    res = send_chat_message(
+        state,
+        "enter the dungeon north from you",
+        rules,
+        provider=_TimeoutLocalProvider(),
+        model="ollama:phi4-mini:latest",
+        can_walk=True,
+    )
+    assert seen_reqs and seen_reqs[0].keep_session is False
+    assert seen_reqs[0].conversation_id is None
+    assert "timed out" in res["reply"].lower()
+    assert "install/pull" not in res["reply"].lower()
+
+    # Switching to local must NOT show stale cloud budget.last_usage (ctx 100% 0).
+    budget = BudgetManager()
+    budget.last_usage = {"input_tokens": 120_000, "output_tokens": 500}
+    state.gm_last_usage = {}
+    scr = BufferScreen(130, 35)
+    render_gm_chat(
+        scr,
+        state,
+        rules,
+        budget=budget,
+        model="ollama:phi4-mini:latest",
+        focused=True,
+    )
+    rendered = scr.render_text()
+    assert "100% 0" not in rendered
+    assert "Local · phi4-mini:latest" in rendered
+
+
+def test_local_prompt_fewshot_and_fake_action_safeguard() -> None:
+    from udom.gm.chat import send_chat_message
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=99, offline_mode=False)
+    state.god_mode = False
+    seen_prompts: list[str] = []
+
+    class _FakeActionLocalProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            seen_prompts.append(req.prompt)
+            return AIResponse(
+                data={"reply": "You descend into a dark, narrow passage."},
+                raw='{"reply": "You descend into a dark, narrow passage."}',
+                model=req.model,
+                latency_s=0.5,
+            )
+
+    res = send_chat_message(
+        state,
+        "dive into the dungeon nearby",
+        rules,
+        provider=_FakeActionLocalProvider(),
+        model="ollama:phi4-mini:latest",
+        can_walk=True,
+    )
+    assert seen_prompts
+    prompt = seen_prompts[0]
+    assert "CRITICAL RULE:" in prompt
+    assert "transform_terrain" not in prompt
+    assert '"autopilot": {"action": "descend"}' in prompt
+    assert "your hero did not move" in res["reply"].lower()

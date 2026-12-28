@@ -34,9 +34,8 @@ from udom.gm.autopilot import Autopilot, Order, WalkFn, looks_like_order, order_
 from udom.gm.chat import (
     _append_chat,
     _fmt_k,
-    estimate_context_tokens,
+    estimate_model_context_tokens,
     format_role_models,
-    pack_chat_context,
     send_chat_message,
 )
 from udom.gm.illustrator import Illustrator, scene_subject
@@ -282,7 +281,11 @@ def _render_status_rows(
 
     # Compute context utilization metrics.
     win = model_context_window(model)
-    last_usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
+    last_usage = (
+        state.gm_last_usage
+        if is_local_model(model)
+        else (state.gm_last_usage or (budget.last_usage if budget is not None else {}))
+    )
     in_tok = int(last_usage.get("input_tokens", 0) or 0)
     ctx_used = in_tok if in_tok > 0 else max(0, int(context_tokens))
     ctx_frac = max(0.0, min(1.0, ctx_used / max(1, win)))
@@ -672,7 +675,7 @@ def render_gm_chat(
     est_ctx = (
         context_tokens
         if context_tokens is not None
-        else estimate_context_tokens(pack_chat_context(state, rules, god_mode=state.god_mode))
+        else estimate_model_context_tokens(state, rules, model)
     )
     header_rows = 2 if cw >= 52 else 3
     body_top = cy + header_rows
@@ -1072,7 +1075,7 @@ def run_gm_chat(
     pinned = bool((settings or {}).get("gm_chat_pinned", False))
     auto_art = bool((settings or {}).get("auto_illustrate_mentions", True))
     art_style = str((settings or {}).get("art_style", "ascii"))
-    est_ctx = estimate_context_tokens(pack_chat_context(state, rules, god_mode=state.god_mode))
+    est_ctx = estimate_model_context_tokens(state, rules, active_model)
     if status_cache is not None and provider is not None and not state.offline_mode:
         status_cache.refresh_async()
 
@@ -1445,9 +1448,7 @@ def run_gm_chat(
                 _append_chat(state, "user", msg, kind="chat")
                 _walk(order)
                 scroll = 0
-                est_ctx = estimate_context_tokens(
-                    pack_chat_context(state, rules, god_mode=state.god_mode)
-                )
+                est_ctx = estimate_model_context_tokens(state, rules, active_model)
                 continue
             if walk is not None and state.offline_mode and looks_like_order(msg):
                 _append_chat(state, "user", msg, kind="chat")
@@ -1503,9 +1504,7 @@ def run_gm_chat(
                         kind="system",
                     )
             scroll = 0
-            est_ctx = estimate_context_tokens(
-                pack_chat_context(state, rules, god_mode=state.god_mode)
-            )
+            est_ctx = estimate_model_context_tokens(state, rules, active_model)
         elif key in ("BACKSPACE", "BS", "\x7f", "\b"):
             if buf:
                 buf.pop()

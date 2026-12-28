@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LocalAITroubleshootReport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "diagnosis",
+    "likely_cause_type",
+    "safe_fix_action",
+    "fix_explanation",
+    "steps_documented",
+    "code_change_proposal"
+  ],
+  "properties": {
+    "diagnosis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "likely_cause_type": {
+      "type": "string",
+      "enum": [
+        "environment",
+        "daemon_config",
+        "model_missing",
+        "resource_limit",
+        "code_flaw",
+        "unknown"
+      ]
+    },
+    "safe_fix_action": {
+      "type": "string",
+      "enum": [
+        "none",
+        "restart_ollama_igpu",
+        "restart_ollama_cpu",
+        "pull_model",
+        "reinstall_ollama",
+        "disable_local_ai"
+      ]
+    },
+    "fix_explanation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "steps_documented": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "code_change_proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "has_flaw",
+        "title",
+        "files",
+        "explanation",
+        "proposed_diff_notes"
+      ],
+      "properties": {
+        "has_flaw": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string"
+          }
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "proposed_diff_notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

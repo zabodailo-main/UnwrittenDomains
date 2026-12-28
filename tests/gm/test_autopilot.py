@@ -588,3 +588,38 @@ def test_parse_order_handles_new_direct_commands_and_skips_questions() -> None:
     assert parse_order(engine.state, RDEF, "equip boots and wait 2") is None
     assert parse_order(engine.state, RDEF, "don't drop boots") is None
 
+
+def test_parse_order_and_ai_descend_dungeon_exits() -> None:
+    engine = _engine(
+        [
+            "...>...",
+            "...@...",
+            ".......",
+            ".......",
+            "......>",
+        ]
+    )
+    update_fov(engine.state, RDEF)
+
+    o_near = parse_order(engine.state, RDEF, "dive into the dungeon nearby")
+    assert o_near is not None and o_near.kind == "sequence"
+    assert o_near.queue[0].pos == (4, 1)
+    assert o_near.queue[1].kind == "descend"
+
+    o_dir = parse_order(engine.state, RDEF, "enter the dungeon north from you")
+    assert o_dir is not None and o_dir.kind == "sequence"
+    assert o_dir.queue[0].pos == (4, 1)
+
+    o_go = parse_order(engine.state, RDEF, "go into the dungeon")
+    assert o_go is not None and o_go.kind == "sequence"
+    assert o_go.queue[0].pos == (4, 1)
+
+    # AI descend works even with multiple down exits (picks nearest / directional).
+    o_ai = order_from_ai(engine.state, RDEF, {"action": "descend"})
+    assert o_ai is not None and o_ai.kind == "sequence"
+    assert o_ai.queue[0].pos == (4, 1)
+
+    o_ai_s = order_from_ai(engine.state, RDEF, {"action": "descend", "direction": "se"})
+    assert o_ai_s is not None and o_ai_s.kind == "sequence"
+    assert o_ai_s.queue[0].pos == (7, 5)
+

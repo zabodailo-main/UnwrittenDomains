@@ -28,7 +28,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 
 - **Disk:** ~2.5 GB (`phi4-mini`) to ~3.3 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
 - **RAM / VRAM:** ~2.5–3.5 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5 GB total while loaded; unloads automatically after 5 min idle).
-- **In-game runtime setup:** on startup (when not `--offline` and local AI is enabled), `udom` checks Ollama and the configured model, consults `agy` (with a built-in fallback) to document exact steps and disk/RAM/CPU impact, and prompts you to `[y]` proceed, `[s]` skip, or `[d]` disable local AI.
+- **In-game runtime setup:** on startup (when not `--offline` and local AI is enabled), `udom` checks Ollama, the configured model, and Linux/SteamOS Vulkan iGPU offload (`OLLAMA_IGPU_ENABLE=1`), consults `agy` (with a built-in fallback) to document exact steps and disk/RAM/CPU impact, shows a single in-place progress bar during install/pull, runs a live inference smoke test, and on any failure consults `agy` to diagnose, offer safe whitelisted fixes, and save Markdown code change proposals under `~/.local/share/udom/proposals/` if a code flaw is found.
 - **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any role (`gm`, `flavor`, `genesis`, `law_patch`, etc.) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
 
 ## CLI Flags

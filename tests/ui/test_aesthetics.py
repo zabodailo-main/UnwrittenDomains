@@ -578,8 +578,19 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
 
 
 def test_local_setup_wizard_aesthetics() -> None:
-    from udom.ai.local_setup import HostSpecs, LocalRequirementReport, build_fallback_setup_plan
-    from udom.ui.views.local_setup import render_local_setup_plan, render_local_setup_progress
+    from udom.ai.local_setup import (
+        CodeChangeProposal,
+        HostSpecs,
+        LocalRequirementReport,
+        LocalTroubleshootReport,
+        SetupProgress,
+        build_fallback_setup_plan,
+    )
+    from udom.ui.views.local_setup import (
+        render_local_setup_plan,
+        render_local_setup_progress,
+        render_local_setup_troubleshoot,
+    )
 
     report = LocalRequirementReport(
         host="http://localhost:11434",
@@ -591,6 +602,44 @@ def test_local_setup_wizard_aesthetics() -> None:
         specs=HostSpecs("Linux", "x86_64", 8, 14.0, 10.0, 230.0, True, False),
     )
     plan = build_fallback_setup_plan(report)
+    det_prog = SetupProgress(
+        stage="pull",
+        stage_index=4,
+        stage_total=4,
+        label="Pulling 'phi4-mini'",
+        detail="layer 3c168af1dea0",
+        completed=int(1.8 * 1024**3),
+        total=int(2.5 * 1024**3),
+        speed_bps=11.0 * 1024**2,
+        eta_s=65.0,
+    )
+    indet_prog = SetupProgress(
+        stage="extract",
+        stage_index=2,
+        stage_total=4,
+        label="Extracting Ollama",
+        detail="18 files (libllama.so)",
+    )
+    diag = LocalTroubleshootReport(
+        phase="smoke_test",
+        error="timed out",
+        diagnosis="Ollama dropped the Vulkan iGPU and truncated the input prompt.",
+        likely_cause_type="daemon_config",
+        safe_fix_action="restart_ollama_igpu",
+        fix_explanation="Restart local Ollama with OLLAMA_IGPU_ENABLE=1.",
+        steps_documented=(
+            "Checked /tmp/udom-ollama.log",
+            "Detected dropping integrated GPU",
+        ),
+        code_change_proposal=CodeChangeProposal(
+            has_flaw=True,
+            title="Oversized local prompt",
+            files=("src/udom/gm/chat.py",),
+            explanation="Full visible_tiles array exceeded 8k context.",
+            proposed_diff_notes="Drop visible_tiles for local models.",
+        ),
+        consulted_agy=True,
+    )
     for w, h in ((80, 25), (106, 30), (140, 40)):
         scr = BufferScreen(w, h)
         render_local_setup_plan(scr, report, plan, tick=0)
@@ -603,10 +652,46 @@ def test_local_setup_wizard_aesthetics() -> None:
 
         prog = BufferScreen(w, h)
         render_local_setup_progress(
-            prog, report, ["Downloading Ollama...", "Pulling phi4-mini..."], tick=1
+            prog,
+            report,
+            ["[ok] Downloaded Ollama (1.42 GB)", "[ok] Server ready on http://localhost:11434"],
+            progress=det_prog,
+            tick=1,
         )
-        assert "Installing Local LLM" in prog.render_text()
+        ptxt = prog.render_text()
+        assert "Installing Local LLM" in ptxt
+        assert "Step 4/4: Pulling 'phi4-mini'" in ptxt
+        assert "72.0%" in ptxt
+        assert "1.80 GB / 2.50 GB" in ptxt
         _assert_balanced_delimiters(prog.row_text(h - 1), f"local progress footer {w}x{h}")
+        # Ensure single in-place bar row (never flooded across log rows).
+        assert ptxt.count("72.0%") == 1
+
+        iprog = BufferScreen(w, h)
+        render_local_setup_progress(
+            iprog,
+            report,
+            ["[ok] Downloaded Ollama (1.42 GB)"],
+            progress=indet_prog,
+            tick=2,
+        )
+        assert "Step 2/4: Extracting Ollama" in iprog.render_text()
+        _assert_balanced_delimiters(iprog.row_text(h - 1), f"local indet footer {w}x{h}")
+
+        tscr = BufferScreen(w, h)
+        render_local_setup_troubleshoot(
+            tscr,
+            report,
+            diag,
+            proposal_path=None,
+            tick=0,
+        )
+        ttxt = tscr.render_text()
+        assert "Local LLM Diagnostics" in ttxt
+        assert "Diagnosis:" in ttxt
+        assert "Checks & Evidence:" in ttxt
+        assert "Code Change Proposal:" in ttxt
+        _assert_balanced_delimiters(tscr.row_text(h - 1), f"local diag footer {w}x{h}")
 
 
 def test_trade_screen_pictures_and_aesthetics() -> None:

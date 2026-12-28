@@ -77,6 +77,23 @@ GOD_ALLOWED_OPS: frozenset[str] = frozenset(
     }
 )
 
+_LOCAL_FAKE_ACTION_RE = re.compile(
+    r"^\s*you\s+(descend|enter|step|walk|move|climb|ascend|dive|equip|unequip|"
+    r"wield|wear|drop|pick\s+up|grab|buy|sell|drink|eat|use|sleep|attack|strike|"
+    r"shoot|cast)\b",
+    re.IGNORECASE,
+)
+
+_LOCAL_GAMER_MODE_RULES = (
+    "GAMER mode: do NOT reveal hidden tiles or cheat. Leave god_ops empty ([]). "
+    "Legal player actions are allowed via autopilot."
+)
+_LOCAL_GOD_MODE_RULES = (
+    "GOD mode: you are omniscient over the current map and may edit it via god_ops "
+    "(reveal_all, transform_terrain, fill_rect, spawn, destroy, move, heal, damage, "
+    "mod_stat, set_stat, give_item, take_item, grant_xp, add_status, remove_status, piety)."
+)
+
 ILLUSTRATION_INSTRUCTION: str = (
     "You can send the player a picture. When the player asks to see, show, draw, or picture "
     "something, set `illustration` to `Name: description`, using the exact name from the context "
@@ -210,15 +227,169 @@ def _compact_context_for_local(
     rules: RulesInterface,
     ctx: dict[str, Any],
 ) -> dict[str, Any]:
-    """Trim context fields for small local models (<=8k context, fast CPU/iGPU latency)."""
-    compact = dict(ctx)
+    """Aggressively trim context for small local models (<=8k ctx, fast iGPU/CPU latency)."""
+    compact: dict[str, Any] = {}
+    for key in (
+        "world_name",
+        "mode",
+        "turn",
+        "level_id",
+        "level_name",
+        "level_kind",
+        "level_size",
+        "danger",
+        "boss",
+        "money_name",
+        "energy_name",
+        "current_altar",
+        "level_up_pending",
+        "ability_defs",
+        "divine_effects",
+        "in_sight",
+        "nearby_merchants",
+        "patron_god_id",
+    ):
+        if key in ctx and ctx[key] is not None:
+            compact[key] = ctx[key]
+
     compact["ascii_map"] = render_ascii_snapshot(
         state, rules.define(), god_mode=state.god_mode, radius=5
     )
-    if isinstance(compact.get("gm_lore"), list):
-        compact["gm_lore"] = compact["gm_lore"][-8:]
-    if isinstance(compact.get("recent_messages"), list):
-        compact["recent_messages"] = compact["recent_messages"][-6:]
+
+    wc = ctx.get("world_concept")
+    if isinstance(wc, dict):
+        compact["world_concept"] = {
+            k: wc[k] for k in ("name", "premise", "tone") if k in wc
+        }
+
+    player_raw = ctx.get("player")
+    if isinstance(player_raw, dict):
+        p_slim: dict[str, Any] = {
+            k: player_raw[k]
+            for k in (
+                "id",
+                "name",
+                "race",
+                "class",
+                "pos",
+                "level",
+                "xp",
+                "gold",
+                "needs",
+                "statuses",
+                "waterskin",
+                "stats",
+            )
+            if k in player_raw
+        }
+        skills_raw = player_raw.get("skills")
+        if isinstance(skills_raw, list):
+            trained = [s for s in skills_raw if isinstance(s, dict) and s.get("rank", 0)]
+            chosen_sk = trained if trained else skills_raw[:12]
+            p_slim["skills"] = [
+                {
+                    "id": s.get("id"),
+                    "name": s.get("name"),
+                    "rank": s.get("rank", 0),
+                }
+                for s in chosen_sk[:12]
+                if isinstance(s, dict)
+            ]
+        compact["player"] = p_slim
+
+    inv_raw = ctx.get("inventory")
+    if isinstance(inv_raw, list):
+        compact["inventory"] = [
+            {
+                "id": it.get("id"),
+                "name": it.get("name"),
+                "slot": it.get("slot"),
+                "equipped": bool(it.get("equipped_slot")),
+                "stats_text": it.get("stats_text", ""),
+            }
+            for it in inv_raw
+            if isinstance(it, dict)
+        ]
+
+    adj_raw = ctx.get("adjacent_entities")
+    if isinstance(adj_raw, list):
+        adj_slim: list[dict[str, Any]] = []
+        for e in adj_raw[:12]:
+            if not isinstance(e, dict):
+                continue
+            item: dict[str, Any] = {
+                "id": e.get("id"),
+                "kind": e.get("kind"),
+                "name": e.get("name"),
+                "x": e.get("x"),
+                "y": e.get("y"),
+                "distance": e.get("distance"),
+            }
+            if e.get("kind") == "item":
+                item["stats_text"] = e.get("stats_text", "")
+            elif e.get("hp") is not None:
+                item["hp"] = e.get("hp")
+            adj_slim.append(item)
+        compact["adjacent_entities"] = adj_slim
+
+    pstat = ctx.get("pantheon_status")
+    if isinstance(pstat, list):
+        compact["pantheon_status"] = [
+            {
+                "id": g.get("id"),
+                "name": g.get("name"),
+                "domain": g.get("domain"),
+                "favor": g.get("favor", 0),
+                "tier": g.get("tier", ""),
+                "is_patron": bool(g.get("is_patron")),
+            }
+            for g in pstat[:8]
+            if isinstance(g, dict)
+        ]
+
+    laws = ctx.get("active_laws")
+    if isinstance(laws, list):
+        compact["active_laws"] = [
+            {"title": law.get("title", ""), "text": law.get("text", "")}
+            for law in laws[:5]
+            if isinstance(law, dict)
+        ]
+
+    if isinstance(ctx.get("recent_chronicle"), list):
+        compact["recent_chronicle"] = ctx["recent_chronicle"][-3:]
+    if isinstance(ctx.get("gm_lore"), list):
+        compact["gm_lore"] = ctx["gm_lore"][-5:]
+    if isinstance(ctx.get("recent_messages"), list):
+        compact["recent_messages"] = ctx["recent_messages"][-5:]
+    if isinstance(ctx.get("active_threads"), list):
+        compact["active_threads"] = ctx["active_threads"][:3]
+
+    if isinstance(compact.get("in_sight"), list):
+        compact["in_sight"] = compact["in_sight"][:20]
+    if isinstance(compact.get("nearby_merchants"), list):
+        m_slim: list[dict[str, Any]] = []
+        for m in compact["nearby_merchants"]:
+            if not isinstance(m, dict):
+                continue
+            stock_raw = m.get("stock")
+            stock_slim = (
+                [
+                    {
+                        k: it[k]
+                        for k in ("id", "name", "price", "stats_text")
+                        if k in it
+                    }
+                    for it in stock_raw[:15]
+                    if isinstance(it, dict)
+                ]
+                if isinstance(stock_raw, list)
+                else []
+            )
+            entry = {k: m[k] for k in ("id", "name", "pos") if k in m}
+            entry["stock"] = stock_slim
+            m_slim.append(entry)
+        compact["nearby_merchants"] = m_slim
+
     compact["controls_guide"] = (
         "Move: hjkl/arrows/numpad 1-9. Wait: . Pickup: , Equip: e Use: q Drop: d "
         "Drink: D Sleep: Z Ability: z Look: x "
@@ -362,8 +533,20 @@ def pack_chat_context(
 
 def estimate_context_tokens(ctx: dict[str, Any]) -> int:
     """Fast deterministic token estimate (~4 chars/token) for offline or pre-call display."""
-    raw = json.dumps(ctx, ensure_ascii=False)
+    raw = json.dumps(ctx, ensure_ascii=False, separators=(",", ":"))
     return max(1, len(raw) // 4)
+
+
+def estimate_model_context_tokens(
+    state: GameState,
+    rules: RulesInterface,
+    model: str,
+) -> int:
+    """Estimate context tokens matching what ``send_chat_message`` sends for ``model``."""
+    ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
+    if is_local_model(model):
+        ctx = _compact_context_for_local(state, rules, ctx)
+    return estimate_context_tokens(ctx)
 
 
 def _fmt_k(n: int) -> str:
@@ -672,10 +855,13 @@ def handle_chat_command(
         return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
 
     if cmd == "/context":
-        ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
-        est = estimate_context_tokens(ctx)
+        est = estimate_model_context_tokens(state, rules, model)
         win = model_context_window(model)
-        usage = state.gm_last_usage or (budget.last_usage if budget is not None else {})
+        usage = (
+            state.gm_last_usage
+            if is_local_model(model)
+            else (state.gm_last_usage or (budget.last_usage if budget is not None else {}))
+        )
         conv = state.gm_conversation_id or "(none — starts on next live message)"
         rem = budget.remaining_summary("gm") if budget is not None else "offline"
         art_rem = budget.remaining_summary("illustration") if budget is not None else "offline"
@@ -980,24 +1166,27 @@ def send_chat_message(
                 announce=True,
             )
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
-        if is_local_model(model):
-            ctx = _compact_context_for_local(state, rules, ctx)
+        local_mode = is_local_model(model)
         if can_walk:
             ctx["in_sight"] = in_sight(state, rules.define())
             merchants = nearby_merchants(state, rules)
             if merchants:
                 ctx["nearby_merchants"] = merchants
+        if local_mode:
+            ctx = _compact_context_for_local(state, rules, ctx)
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
         cur_lid = state.current_level_id
         local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]
-        hist_cap = 6 if is_local_model(model) else 10
+        hist_cap = 4 if local_mode else 10
         if len(local_msgs) < 3:
             prior_msgs = [m for m in convo_msgs if m.get("level_id") not in (None, "", cur_lid)]
-            chosen_msgs = [*prior_msgs[-2:], *local_msgs]
+            chosen_msgs = [*prior_msgs[-2:], *local_msgs][-hist_cap:]
         else:
             chosen_msgs = local_msgs[-hist_cap:]
         hist_lines = [
-            f"{m.get('role', 'user').upper()}: {m.get('text', '')}"
+            f"{m.get('role', 'user').upper()}: {str(m.get('text', ''))[:240]}"
+            if local_mode
+            else f"{m.get('role', 'user').upper()}: {m.get('text', '')}"
             for m in chosen_msgs
         ]
         reasoning_hint = (
@@ -1005,27 +1194,47 @@ def send_chat_message(
             if show_reasoning
             else "Omit `reasoning`."
         )
-        prompt = render_prompt(
-            "gm_chat",
-            mode="GOD" if state.god_mode else "GAMER",
-            context=json.dumps(ctx, sort_keys=True),
-            history="\n".join(hist_lines) or "(start of conversation)",
-            user_message=effective_msg,
-            reasoning_instruction=reasoning_hint,
-            illustration_instruction=(
-                ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
-            ),
-            autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
+        ctx_json = (
+            json.dumps(ctx, sort_keys=True, separators=(",", ":"))
+            if local_mode
+            else json.dumps(ctx, sort_keys=True)
         )
+        if local_mode:
+            prompt = render_prompt(
+                "gm_chat_local",
+                mode="GOD" if state.god_mode else "GAMER",
+                mode_rules=_LOCAL_GOD_MODE_RULES if state.god_mode else _LOCAL_GAMER_MODE_RULES,
+                context=ctx_json,
+                history="\n".join(hist_lines) or "(start of conversation)",
+                user_message=effective_msg,
+                reasoning_instruction=reasoning_hint,
+                illustration_instruction=(
+                    ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
+                ),
+                autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
+            )
+        else:
+            prompt = render_prompt(
+                "gm_chat",
+                mode="GOD" if state.god_mode else "GAMER",
+                context=ctx_json,
+                history="\n".join(hist_lines) or "(start of conversation)",
+                user_message=effective_msg,
+                reasoning_instruction=reasoning_hint,
+                illustration_instruction=(
+                    ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
+                ),
+                autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
+            )
         req = AIRequest(
             role="gm",
             kind="gm_chat",
             schema_id="gm_chat",
             prompt=prompt,
             model=model,
-            max_latency_s=45.0 if is_local_model(model) else 35.0,
-            conversation_id=state.gm_conversation_id,
-            keep_session=True,
+            max_latency_s=45.0 if local_mode else 35.0,
+            conversation_id=None if local_mode else state.gm_conversation_id,
+            keep_session=not local_mode,
         )
         try:
             resp = _call_provider(provider, req)
@@ -1052,12 +1261,19 @@ def send_chat_message(
 
     if payload is None:
         if is_local_model(model) and provider_error:
-            tag = strip_local_prefix(model)
-            msg = (
-                f"Local LLM ({model}) failed: {provider_error} "
-                f"Run 'python3 tools/dev.py local-ai --model {tag}' to install/pull it, "
-                "or switch with '/model agy'."
-            )
+            err_low = provider_error.lower()
+            if "timed out" in err_low or "timeout" in err_low:
+                msg = (
+                    f"Local LLM ({model}) timed out. Try again (first reply warms the model), "
+                    "check GPU/CPU load, or switch with '/model agy'."
+                )
+            else:
+                tag = strip_local_prefix(model)
+                msg = (
+                    f"Local LLM ({model}) failed: {provider_error} "
+                    f"Run 'python3 tools/dev.py local-ai --model {tag}' to install/pull it, "
+                    "or switch with '/model agy'."
+                )
             payload = {"reply": msg, "new_lore": [], "god_ops": []}
         else:
             payload = _offline_reply(state, effective_msg, rules)
@@ -1070,6 +1286,20 @@ def send_chat_message(
     )
     if reply:
         reply = annotate_item_mentions(reply, state, rules.define())
+    if (
+        is_local_model(model)
+        and used_ai
+        and can_walk
+        and not payload.get("autopilot")
+        and not state.god_mode
+        and _LOCAL_FAKE_ACTION_RE.search(raw_reply)
+    ):
+        reply = (
+            f"{reply}\n"
+            "[Local model replied in prose without issuing an autopilot action — "
+            "your hero did not move. Try a direct order like 'descend', 'walk north', "
+            "'equip <item>', or switch with '/model agy'.]"
+        )
     if payload.get("reasoning"):
         reasoning_text = sanitize_ai_prose(str(payload["reasoning"]))
     lore_added = 0

@@ -74,11 +74,22 @@ def test_probe_host_specs_and_requirement_checks(monkeypatch) -> None:
 
     # Binary present, daemon online, model pulled -> ready.
     monkeypatch.setattr(ls, "find_ollama_bin", lambda: "/home/deck/.local/bin/ollama")
+    monkeypatch.setattr(ls, "inspect_local_ollama_igpu", lambda log_path=None: (False, ""))
     monkeypatch.setattr(
         ls, "ensure_local_ollama_running", lambda h, wait_s=1.2: (True, ["phi4-mini:latest"], "")
     )
     ready = check_local_ai_requirements("http://localhost:11434", "phi4-mini")
     assert ready.needs_setup is False
+
+    # Daemon online but Vulkan iGPU dropped -> flags ollama_igpu_disabled.
+    monkeypatch.setattr(
+        ls,
+        "inspect_local_ollama_igpu",
+        lambda log_path=None: (True, "dropped integrated GPU"),
+    )
+    igpu_miss = check_local_ai_requirements("http://localhost:11434", "phi4-mini")
+    assert igpu_miss.needs_setup is True
+    assert "ollama_igpu_disabled" in igpu_miss.missing
 
 
 def test_consult_agy_uses_structured_plan_and_falls_back() -> None:
@@ -155,3 +166,317 @@ def test_wizard_ready_skip_disable_and_proceed(monkeypatch, tmp_path: Path) -> N
     status, msg = run_local_setup_wizard(scr_go, settings, settings_path=cfg_path)
     assert status == "ready" and "ready" in msg
     assert called == ["phi4-mini"]
+
+
+def test_format_progress_helpers() -> None:
+    from udom.ai.local_setup import format_bytes, format_eta, format_speed
+
+    assert format_bytes(0) == "0 B"
+    assert format_bytes(512) == "512 B"
+    assert format_bytes(2048) == "2 KB"
+    assert format_bytes(5 * 1024 * 1024) == "5.0 MB"
+    assert format_bytes(int(2.5 * 1024**3)) == "2.50 GB"
+
+    assert format_speed(0) == ""
+    assert format_speed(500) == "500 B/s"
+    assert format_speed(1024 * 100) == "100 KB/s"
+    assert format_speed(11 * 1024 * 1024) == "11.0 MB/s"
+
+    assert format_eta(None) == ""
+    assert format_eta(-5) == ""
+    assert format_eta(42) == "42s"
+    assert format_eta(110) == "1m 50s"
+    assert format_eta(3720) == "1h 2m"
+
+
+def test_pull_model_via_api_streams_progress_without_flooding(monkeypatch) -> None:
+    import json
+    import threading
+
+    import udom.ai.local_setup as ls
+
+    rows = [
+        {"status": "pulling manifest"},
+        {
+            "status": "pulling 3c168af1dea0",
+            "digest": "sha256:3c168af1dea0",
+            "total": 1000,
+            "completed": 100,
+        },
+        {
+            "status": "pulling 3c168af1dea0",
+            "digest": "sha256:3c168af1dea0",
+            "total": 1000,
+            "completed": 400,
+        },
+        {
+            "status": "pulling 3c168af1dea0",
+            "digest": "sha256:3c168af1dea0",
+            "total": 1000,
+            "completed": 700,
+        },
+        {
+            "status": "pulling 3c168af1dea0",
+            "digest": "sha256:3c168af1dea0",
+            "total": 1000,
+            "completed": 1000,
+        },
+        {"status": "verifying sha256 digest"},
+        {"status": "writing manifest"},
+        {"status": "success"},
+    ]
+
+    class _FakeResp:
+        def __init__(self, items):
+            self._lines = [(json.dumps(x) + "\n").encode("utf-8") for x in items]
+
+        def __iter__(self):
+            return iter(self._lines)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(ls.urllib.request, "urlopen", lambda req, timeout=60.0: _FakeResp(rows))
+
+    updates = []
+    milestones: list[str] = []
+    ok, _msg = ls._pull_model_via_api(
+        "http://localhost:11434",
+        "phi4-mini",
+        on_update=updates.append,
+        on_milestone=milestones.append,
+        stage_index=4,
+        stage_total=4,
+    )
+    assert ok is True
+    assert milestones == [
+        "Pulling manifest",
+        "Verifying sha256 digest",
+        "Writing manifest",
+    ]
+    assert len(milestones) <= 5
+    byte_updates = [u for u in updates if u.total == 1000]
+    assert byte_updates and byte_updates[-1].completed == 1000
+
+    # Cancellation stops cleanly.
+    cancel = threading.Event()
+    cancel.set()
+    ok_c, msg_c = ls._pull_model_via_api(
+        "http://localhost:11434",
+        "phi4-mini",
+        cancel_event=cancel,
+    )
+    assert ok_c is False and "Cancel" in msg_c
+
+
+def test_download_file_streams_progress_and_cancels(monkeypatch, tmp_path: Path) -> None:
+    import threading
+
+    import pytest
+
+    import udom.ai.local_setup as ls
+
+    chunks = [b"a" * 1024, b"b" * 1024, b"c" * 512]
+
+    class _FakeDlResp:
+        def __init__(self, data_chunks):
+            self._chunks = list(data_chunks)
+            self.headers = {"Content-Length": str(sum(len(c) for c in data_chunks))}
+
+        def read(self, _n: int) -> bytes:
+            return self._chunks.pop(0) if self._chunks else b""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(
+        ls.urllib.request, "urlopen", lambda req, timeout=60.0: _FakeDlResp(chunks)
+    )
+    seen: list[tuple[int, int, float]] = []
+    dest = tmp_path / "ollama.tar.zst"
+    total_b = ls._download_file(
+        "https://example.invalid/ollama.tar.zst",
+        dest,
+        on_chunk=lambda d, t, s: seen.append((d, t, s)),
+    )
+    assert total_b == 2560
+    assert dest.stat().st_size == 2560
+    assert seen and seen[-1][0] == 2560 and seen[-1][1] == 2560
+
+    cancel = threading.Event()
+    cancel.set()
+    dest2 = tmp_path / "cancelled.tar.zst"
+    with pytest.raises(ls._SetupCancelled):
+        ls._download_file(
+            "https://example.invalid/ollama.tar.zst",
+            dest2,
+            cancel_event=cancel,
+        )
+    assert not dest2.exists()
+
+
+def test_inspect_igpu_and_verify_local_inference(monkeypatch, tmp_path: Path) -> None:
+    import json
+
+    import udom.ai.local_setup as ls
+    import udom.ai.ollama_backend as ob
+
+    monkeypatch.setattr(ob.sys, "platform", "linux")
+    monkeypatch.delenv("OLLAMA_IGPU_ENABLE", raising=False)
+    monkeypatch.setattr(ob, "find_local_ollama_serve_pids", lambda: [])
+
+    log_file = tmp_path / "udom-ollama.log"
+    log_file.write_text(
+        'time=1 msg="server config" env="..."\n'
+        'time=2 msg="dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1"\n',
+        encoding="utf-8",
+    )
+    needs, reason = ob.inspect_local_ollama_igpu(log_path=log_file)
+    assert needs is True and "gpu" in reason.lower()
+
+    # Subsequent clean server config without dropping GPU -> ok.
+    log_file.write_text(
+        log_file.read_text(encoding="utf-8")
+        + 'time=3 msg="server config" env="OLLAMA_IGPU_ENABLE=1"\n',
+        encoding="utf-8",
+    )
+    needs2, _ = ob.inspect_local_ollama_igpu(log_path=log_file)
+    assert needs2 is False
+
+    # Smoke test success with /api/chat + /api/ps VRAM ratio.
+    class _FakeResp:
+        def __init__(self, obj):
+            self._b = json.dumps(obj).encode("utf-8")
+
+        def read(self):
+            return self._b
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout=25.0):
+        if req.full_url.endswith("/api/chat"):
+            return _FakeResp(
+                {
+                    "message": {"content": '{"ok": true}'},
+                    "eval_count": 20,
+                    "eval_duration": 500_000_000,
+                }
+            )
+        return _FakeResp(
+            {"models": [{"name": "phi4-mini:latest", "size": 2000, "size_vram": 2000}]}
+        )
+
+    monkeypatch.setattr(ls.urllib.request, "urlopen", _fake_urlopen)
+    smoke = ls.verify_local_inference("http://localhost:11434", "phi4-mini")
+    assert smoke.ok is True
+    assert smoke.tokens_per_s == 40.0
+    assert smoke.accelerator == "GPU (100% VRAM)"
+
+    # Smoke test failure captures log tail.
+    def _boom_urlopen(req, timeout=25.0):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(ls.urllib.request, "urlopen", _boom_urlopen)
+    monkeypatch.setattr(ls, "read_ollama_log_tail", lambda max_lines=40: "truncating input prompt")
+    bad = ls.verify_local_inference("http://localhost:11434", "phi4-mini")
+    assert bad.ok is False and "timed out" in bad.error
+    assert "truncating" in bad.log_tail
+
+
+def test_troubleshoot_agy_fallback_proposal_and_wizard_self_heal(
+    monkeypatch, tmp_path: Path
+) -> None:
+    import udom.ai.local_setup as ls
+    import udom.ui.views.local_setup as ui_ls
+
+    report = _sample_report(())
+    agy = _StubAgy(
+        AIResponse(
+            data={
+                "diagnosis": "Daemon dropped Vulkan GPU and prompt was oversized.",
+                "likely_cause_type": "daemon_config",
+                "safe_fix_action": "restart_ollama_igpu",
+                "fix_explanation": "Restart Ollama with OLLAMA_IGPU_ENABLE=1.",
+                "steps_documented": [
+                    "Checked /tmp/udom-ollama.log",
+                    "Saw dropping integrated GPU",
+                ],
+                "code_change_proposal": {
+                    "has_flaw": True,
+                    "title": "Compact local prompt",
+                    "files": ["src/udom/gm/chat.py"],
+                    "explanation": "Prompt exceeded 8k ctx.",
+                    "proposed_diff_notes": "Strip visible_tiles for local models.",
+                },
+            },
+            raw="{}",
+            model="gemini-4-hydrogen-low",
+            latency_s=0.1,
+        )
+    )
+    diag = ls.consult_agy_for_troubleshoot(
+        report, "smoke_test", "timed out", log_tail="dropping integrated GPU", agy_backend=agy
+    )
+    assert diag.consulted_agy is True
+    assert diag.safe_fix_action == "restart_ollama_igpu"
+    assert diag.code_change_proposal.has_flaw is True
+
+    prop_path = ls.save_code_change_proposal(
+        diag.code_change_proposal, diag, report, base_dir=tmp_path / "proposals"
+    )
+    assert prop_path.is_file()
+    prop_text = prop_path.read_text(encoding="utf-8")
+    assert "Compact local prompt" in prop_text and "src/udom/gm/chat.py" in prop_text
+
+    # Fallback recognizes truncation flaw and missing GPU flag.
+    fb_gpu = ls.build_fallback_troubleshoot(
+        report, "smoke_test", "timed out", log_tail="dropping integrated GPU"
+    )
+    assert fb_gpu.safe_fix_action == "restart_ollama_igpu"
+    fb_trunc = ls.build_fallback_troubleshoot(
+        report, "smoke_test", "timed out", log_tail="truncating input prompt limit=4098"
+    )
+    assert fb_trunc.code_change_proposal.has_flaw is True
+
+    # Wizard: smoke fails -> troubleshoot proposes restart_ollama_igpu -> [y] applies -> ok!
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    online_report = LocalRequirementReport(
+        host="http://localhost:11434",
+        model="phi4-mini",
+        ollama_bin="/home/deck/.local/bin/ollama",
+        daemon_online=True,
+        pulled_models=("phi4-mini:latest",),
+        missing=(),
+        specs=report.specs,
+    )
+    monkeypatch.setattr(ui_ls, "check_local_ai_requirements", lambda h, m: online_report)
+    monkeypatch.setattr(ui_ls, "is_local_ai_verified", lambda r: False)
+    smoke_seq = [
+        ls.SmokeTestResult(ok=False, error="timed out", log_tail="dropping integrated GPU"),
+        ls.SmokeTestResult(
+            ok=True, latency_s=0.4, tokens_per_s=42.0, accelerator="GPU (100% VRAM)"
+        ),
+    ]
+    monkeypatch.setattr(ui_ls, "verify_local_inference", lambda h, m: smoke_seq.pop(0))
+    fixed_actions: list[str] = []
+
+    def _fake_fix(action, rep, settings, **kwargs):
+        fixed_actions.append(action)
+        return True, "Restarted Ollama with Vulkan iGPU enabled."
+
+    monkeypatch.setattr(ui_ls, "apply_safe_fix_action", _fake_fix)
+    cfg_path = tmp_path / "settings.json"
+    settings = load_settings(cfg_path)
+    scr = BufferScreen(106, 30, keys=["y"])
+    status, msg = run_local_setup_wizard(scr, settings, agy_backend=agy, settings_path=cfg_path)
+    assert status == "ready"
+    assert "42.0 tok/s" in msg
+    assert fixed_actions == ["restart_ollama_igpu"]
+    assert list((tmp_path / "data" / "udom" / "proposals").glob("local_ai_proposal_*.md"))

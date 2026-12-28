@@ -420,8 +420,54 @@ _USE_VERBS = frozenset({"use", "eat", "quaff", "read"})
 _DRINK_VERBS = frozenset({"drink"})
 _SLEEP_VERBS = frozenset({"sleep", "nap", "rest"})
 _WAIT_VERBS = frozenset({"wait"})
-_DESCEND_VERBS = frozenset({"descend"})
+_DESCEND_VERBS = frozenset({"descend", "enter", "dive", "delve"})
 _ASCEND_VERBS = frozenset({"ascend", "leave"})
+_DESCEND_WORDS = frozenset(
+    {
+        "stairs",
+        "down",
+        "dungeon",
+        "entrance",
+        "cave",
+        "portal",
+        "shaft",
+        "silo",
+        "door",
+        "gate",
+        "hole",
+        "pit",
+        "nearby",
+        "here",
+        "closest",
+        "nearest",
+        "inside",
+        "in",
+        "into",
+        "below",
+        "from",
+        "you",
+    }
+)
+_ASCEND_WORDS = frozenset(
+    {
+        "stairs",
+        "up",
+        "level",
+        "area",
+        "town",
+        "out",
+        "outside",
+        "surface",
+        "exit",
+        "nearby",
+        "here",
+        "from",
+        "you",
+    }
+)
+_DOWN_HINT_WORDS = frozenset(
+    {"down", "dungeon", "entrance", "cave", "portal", "shaft", "silo", "hole", "pit", "below"}
+)
 _ALL_ORDER_VERBS = (
     _EXPLORE_VERBS
     | _PICKUP_VERBS
@@ -510,16 +556,20 @@ def _match_pack_item(
     return None
 
 
-def _exit_order(state: GameState, *, down: bool) -> Order:
+def _exit_order(state: GameState, *, down: bool, direction: str = "") -> Order:
     kind = "descend" if down else "ascend"
     label = "descending" if down else "ascending"
     if _standing_on_exit(state, down=down):
         return Order(kind, label)
     tiles = _known_exit_tiles(state, down=down)
-    if len(tiles) == 1:
-        go_step = Order("go", "walking to the stairs", pos=tiles[0])
-        act_step = Order(kind, label)
-        return Order("sequence", f"walking to stairs and {label}", queue=(go_step, act_step))
+    if tiles:
+        chosen = _nearest(state, [(t, t) for t in tiles], direction)
+        if chosen is None and not direction:
+            chosen = tiles[0]
+        if chosen is not None:
+            go_step = Order("go", "walking to the entrance", pos=chosen)
+            act_step = Order(kind, label)
+            return Order("sequence", f"walking to entrance and {label}", queue=(go_step, act_step))
     return Order(kind, label)
 
 
@@ -552,6 +602,9 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
             return _exit_order(state, down=True)
         if not direction and ("up" in low_tokens and not rest):
             return _exit_order(state, down=False)
+        if rest and set(rest) <= _DESCEND_WORDS and (set(rest) & _DOWN_HINT_WORDS):
+            if _standing_on_exit(state, down=True) or _known_exit_tiles(state, down=True):
+                return _exit_order(state, down=True, direction=direction)
         steps = [int(t) for t in rest if t.isdigit()]
         names = {t for t in rest if not t.isdigit()} - {"step", "steps", "tile", "tiles"}
         if not names:
@@ -584,13 +637,16 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
                 tiles.append((tile, Order("go", f"walking to the {name.lower()}", pos=tile)))
         return _nearest(state, tiles, direction)
 
-    if _has_non_direct_phrasing(text) or direction:
+    if _has_non_direct_phrasing(text):
         return None
 
-    if verb in _DESCEND_VERBS and (not rest or set(rest) <= {"stairs", "down"}):
-        return _exit_order(state, down=True)
-    if verb in _ASCEND_VERBS and (not rest or set(rest) <= {"stairs", "level", "area", "town"}):
-        return _exit_order(state, down=False)
+    if verb in _DESCEND_VERBS and (not rest or set(rest) <= _DESCEND_WORDS):
+        return _exit_order(state, down=True, direction=direction)
+    if verb in _ASCEND_VERBS and (not rest or set(rest) <= _ASCEND_WORDS):
+        return _exit_order(state, down=False, direction=direction)
+
+    if direction:
+        return None
     if verb in _SLEEP_VERBS and (not rest or set(rest) <= {"awhile", "until", "rested"}):
         return Order("sleep", "sleeping")
     if verb in _WAIT_VERBS:
@@ -783,15 +839,31 @@ def _validate_step(
         if _standing_on_exit(state, down=down) or sim.will_move:
             return Order(action, "descending" if down else "ascending")
         tiles = _known_exit_tiles(state, down=down)
-        if len(tiles) == 1:
-            sim.will_move = True
-            go_step = Order("go", "walking to the stairs", pos=tiles[0])
-            act_step = Order(action, "descending" if down else "ascending")
-            return Order(
-                "sequence",
-                f"walking to stairs and {act_step.label}",
-                queue=(go_step, act_step),
-            )
+        if tiles:
+            chosen: Tile | None = None
+            raw_pos = raw.get("pos")
+            if (
+                isinstance(raw_pos, (list, tuple))
+                and len(raw_pos) == 2
+                and _is_int(raw_pos[0])
+                and _is_int(raw_pos[1])
+                and (raw_pos[0], raw_pos[1]) in tiles
+            ):
+                chosen = (raw_pos[0], raw_pos[1])
+            else:
+                raw_dir = str(raw.get("direction") or "")
+                chosen = _nearest(state, [(t, t) for t in tiles], raw_dir)
+                if chosen is None and not raw_dir:
+                    chosen = tiles[0]
+            if chosen is not None:
+                sim.will_move = True
+                go_step = Order("go", "walking to the entrance", pos=chosen)
+                act_step = Order(action, "descending" if down else "ascending")
+                return Order(
+                    "sequence",
+                    f"walking to entrance and {act_step.label}",
+                    queue=(go_step, act_step),
+                )
         return None
 
     if action == "attack":
