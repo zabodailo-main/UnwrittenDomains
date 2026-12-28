@@ -65,6 +65,7 @@ from udom.gods.pantheon import (
 from udom.gods.piety import PietyTracker
 from udom.rules.api import chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.rules.content import stat_name
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -109,6 +110,13 @@ AUTOPILOT_INSTRUCTION = (
     "`drop`, `use`, `drink`, `wait`, `sleep`, `descend`, `ascend`, `attack`, `shoot`, "
     "`ability`, `buy`, `sell`, `train_stat`, `train_skill`, `sacrifice`, `swear_patron`, "
     "`convert_altar`, `desecrate_altar`. "
+    "Whole jobs are one action, and the engine finds the way and the items: "
+    "`go_to_exit` walks to the way up; `ascend` also climbs it, one floor; "
+    "`climb_to_surface` climbs every floor until out of the dungeon; "
+    "`sell_all` walks to the merchant and sells many items not equipped. Always name them: "
+    "`only`: [\"everything\"], or `only`/`except` with kinds (weapon, armor, shield, ammo, food, "
+    "drink, potion) or item names. "
+    "Add `ignore_enemies`: true to these walks only if the player says to ignore enemies. "
     "For multiple steps set `{\"action\": \"sequence\", \"actions\": [...]}` (up to 20 steps). "
     "Use exact ids from context: `inventory` (`item_id`), `in_sight` (`target`/`pos`), "
     "`nearby_merchants` (`target` merchant id, `item_id` stock id), `ability_defs` "
@@ -121,6 +129,17 @@ AUTOPILOT_INSTRUCTION = (
     "sentence about starting the action(s) and do NOT guess outcomes or post-action stats. "
     "Otherwise omit `autopilot`."
 )
+
+#: The kinds of goods the GM model may name in ``sell_all``, and the item tags they stand for.
+SELL_KINDS: dict[str, frozenset[str]] = {
+    "weapon": frozenset({"weapon"}),
+    "armor": frozenset({"armor", "shield"}),
+    "shield": frozenset({"shield"}),
+    "ammo": frozenset({"ammo"}),
+    "food": frozenset({"food"}),
+    "drink": frozenset({"drink"}),
+    "potion": frozenset({"healing", "mana", "buff", "cure"}),
+}
 
 
 @dataclass(frozen=True)
@@ -141,6 +160,8 @@ class Order:
     steps: int = 0
     queue: tuple[Order, ...] = ()
     surface: bool = False  # Climb floor after floor until the dungeon is left.
+    items: tuple[int, ...] = ()  # What to sell in one go.
+    kept: tuple[int, ...] = ()  # One of a kind, so only sold when named.
     bold: bool = False  # The player said to ignore enemies: only low life stops the walk.
 
 
@@ -484,24 +505,6 @@ _ALL_ORDER_VERBS = (
     | _DESCEND_VERBS
     | _ASCEND_VERBS
 )
-_CLIMB_WORDS = frozenset("climb ascend leave escape up upstairs out".split())
-_SURFACE_WORDS = frozenset("surface outside top".split())
-_EVERY_FLOOR_WORDS = frozenset("each every all repeat".split())
-_IGNORE_WORDS = frozenset({"ignore", "ignoring"})
-# Every word must be known, so that a request for anything else still reaches the model.
-_CLIMB_VOCABULARY = (
-    _FILLER
-    | _CLIMB_WORDS
-    | _SURFACE_WORDS
-    | _EVERY_FLOOR_WORDS
-    | _IGNORE_WORDS
-    | frozenset(
-        "go walk head move run get return come take make exit stairs staircase way ground "
-        "dungeon level levels floor floors ahead back and for until we reach are straight "
-        "directly here again our hostile hostiles enemy enemies monster monsters foe foes "
-        "everything anyone anything".split()
-    )
-)
 _ANY_ITEM_WORDS = frozenset({"it", "item", "thing", "loot"})
 _WATER_WORDS = frozenset({"water", "waterskin", "skin", "flask", "sip"})
 
@@ -593,36 +596,6 @@ def _exit_order(state: GameState, *, down: bool, direction: str = "") -> Order:
     return Order(kind, label)
 
 
-def _climb_order(state: GameState, text: str) -> Order | None:
-    """Understand orders to find the way out, such as "climb back to the surface"."""
-    tokens = [t for t in re.findall(r"[a-z0-9']+", text.lower()) if t != "gm"]
-    words = set(tokens)
-    if "?" in text or not words <= _CLIMB_VOCABULARY:
-        return None
-    first = next((t for t in tokens if t not in _FILLER), "")
-    if first == "take" and not words & {"stairs", "staircase", "exit"}:
-        return None
-    leaves = first in ("exit", "leave", "escape") or "out" in words
-    climbs = bool(words & _CLIMB_WORDS) or first == "exit"
-    bold = bool(words & _IGNORE_WORDS)
-    surface = (
-        bool(words & _SURFACE_WORDS)
-        or (climbs and bool(words & _EVERY_FLOOR_WORDS))
-        or (leaves and "dungeon" in words)
-    )
-    if surface:
-        return Order("climb", "climbing to the surface", surface=True, bold=bold)
-    if climbs:
-        return Order("climb", "climbing up", bold=True) if bold else _exit_order(state, down=False)
-    if "exit" not in words:
-        return None
-    exits = _known_exit_tiles(state, down=False)
-    if not exits:
-        return _exit_order(state, down=False)
-    pos = _nearest(state, [(t, t) for t in exits], "")
-    return Order("go", "walking to the exit", pos=pos, bold=bold)
-
-
 def _has_non_direct_phrasing(text: str) -> bool:
     low = text.lower()
     if "?" in low or "do not" in low or "->" in low:
@@ -633,9 +606,6 @@ def _has_non_direct_phrasing(text: str) -> bool:
 
 def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
     """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
-    climb = _climb_order(state, text)
-    if climb is not None:
-        return climb
     verb, rest, direction = _read(text)
     if verb in _EXPLORE_VERBS and set(rest) <= _EXPLORE_WORDS:
         return Order("explore", "exploring", direction=direction)
@@ -775,6 +745,32 @@ def _validate_step(
     direction = str(raw.get("direction") or "").lower()
     if direction not in DIRECTIONS:
         direction = ""
+
+    bold = raw.get("ignore_enemies") is True
+    names_goods = bool(raw.get("only") or raw.get("except"))
+    # Small models at times name the goods but pick the wrong action.
+    if action == "sell_all" or (names_goods and action in ("sell", "go_to_exit")):
+        if not names_goods:
+            return None  # A model that forgets the limit must not sell the whole pack.
+        sim.will_move = True
+        return _sell_all_order(state, raw)
+
+    if action == "go_to_exit" and raw.get("target"):
+        return None  # Meant for a merchant or an item, not for the way out.
+
+    if action == "climb_to_surface" or (action == "ascend" and bold):
+        sim.will_move = True
+        surface = action == "climb_to_surface"
+        label = "climbing to the surface" if surface else "climbing up"
+        return Order("climb", label, surface=surface, bold=bold)
+
+    if action == "go_to_exit":
+        sim.will_move = True
+        exits = _known_exit_tiles(state, down=False)
+        if not exits:
+            return Order("ascend", "ascending")  # Says that there is no way up here.
+        way_up = _nearest(state, [(t, t) for t in exits], "")
+        return Order("go", "walking to the exit", pos=way_up, bold=bold)
 
     if action == "explore":
         sim.will_move = True
@@ -1105,6 +1101,68 @@ def _validate_step(
     return None
 
 
+def _goods_meant(pack: list[Entity], names: Any) -> list[tuple[Entity, bool]] | None:
+    """Return the items meant by kinds and names, each with whether it was named.
+
+    ``None`` means that something is unknown, so that nothing is sold by mistake.
+    """
+    if not isinstance(names, list):
+        return None
+    found: list[tuple[Entity, bool]] = []
+    for name in names:
+        text = str(name).lower().strip()
+        if text in ("unequipped", "everything", "all"):
+            found += [(e, False) for e in pack]
+            continue
+        tags = SELL_KINDS.get(text) or SELL_KINDS.get(text.removesuffix("s"))
+        if tags is not None:
+            hits = [(e, False) for e in pack if tags & set(e.tags)]
+        else:
+            words = {w.removesuffix("s") for w in _words(text)}
+            hits = [
+                (e, True)
+                for e in pack
+                if words and words <= {w.removesuffix("s") for w in _words(e.name)}
+            ]
+            if not hits:
+                return None
+        found += hits
+    return found
+
+
+def _sell_all_order(state: GameState, raw: dict[str, Any]) -> Order | None:
+    player = state.player()
+    worn = set(player.equipment.values())
+    pack = [
+        item
+        for iid in player.inventory
+        if iid not in worn and (item := state.entities.get(iid)) is not None
+    ]
+    wanted = _goods_meant(pack, raw["only"]) if raw.get("only") else [(e, False) for e in pack]
+    # Worn items are never sold, so a model that lists them as exceptions means nothing more.
+    spare = raw.get("except") or []
+    if isinstance(spare, list):
+        spare = [n for n in spare if not str(n).lower().startswith("equipped")]
+    spared = _goods_meant(pack, spare)
+    if wanted is None or spared is None:
+        return None
+    keep = {e.id for e, _ in spared}
+    named = {e.id for e, by_name in wanted if by_name}
+    goods = {e.id: e for e, _ in wanted if e.id not in keep}
+    unique = {i for i, e in goods.items() if e.state.get("unique") and i not in named}
+    merchants = [e for e in _visible(state, "actor") if is_merchant(e)]
+    merchant = _nearest(
+        state, [((e.pos[1], e.pos[2]), e) for e in merchants if e.pos is not None], ""
+    )
+    return Order(
+        "sell_many",
+        "selling goods",
+        entity_id=merchant.id if merchant is not None else None,
+        items=tuple(i for i in goods if i not in unique),
+        kept=tuple(unique),
+    )
+
+
 def _flatten_orders(orders: Iterable[Order]) -> list[Order]:
     flat: list[Order] = []
     for o in orders:
@@ -1429,6 +1487,9 @@ class Autopilot:
         if kind == "ability":
             return self._act_ability(state, rules, rdef)
 
+        if kind == "sell_many":
+            return self._act_sell_many(state, rules, rdef)
+
         if kind in ("buy", "sell"):
             return self._act_trade(state, rules, rdef)
 
@@ -1696,6 +1757,45 @@ class Autopilot:
         if iid in state.player().inventory:
             return self._abort(state, rules, f"{msg} {_ASK}")
         self._finish_step(msg.rstrip("."))
+        return 0
+
+    def _act_sell_many(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        """Walk to the merchant and sell all chosen items at once."""
+        merch = state.entities.get(self.order.entity_id or 0)
+        if merch is None or merch.pos is None or merch.pos[0] != state.current_level_id:
+            return "I see no merchant here. What next?"
+        step_res = self._step_toward(state, rules, rdef, merch)
+        if step_res != 0:
+            return step_res
+        player = state.player()
+        purse = int(player.stats.get("gold", 0))
+        sold = 0
+        refused: list[str] = []
+        for iid in self.order.items:
+            item = state.entities.get(iid)
+            if item is None or iid not in player.inventory:
+                continue
+            trade_sell(state, merch, iid, rules)
+            if iid in player.inventory:
+                refused.append(item.name)
+            else:
+                sold += 1
+        self.last = None
+        gained = int(player.stats.get("gold", 0)) - purse
+        money = stat_name(rdef, "gold").lower()
+        text = (
+            f"Sold {sold} item{'s' if sold != 1 else ''} to {merch.name} for {gained} {money}."
+            if sold
+            else "Nothing sold."
+        )
+        if refused:
+            text += f" Not wanted: {', '.join(dict.fromkeys(refused))}."
+        unique = [e.name for iid in self.order.kept if (e := state.entities.get(iid)) is not None]
+        if unique:
+            text += f" Kept, one of a kind: {', '.join(unique)}. Name it to sell it."
+        self._finish_step(text)
         return 0
 
     def _resolve_target_pos(self, state: GameState) -> Tile | None:

@@ -21,6 +21,7 @@ from udom.ui.views.inventory import (
     _kind,
     item_color,
     pack_sections,
+    section_lines,
 )
 from udom.ui.views.status import format_hint_bar
 
@@ -94,9 +95,8 @@ def _draw_art_block(
 def _goods(
     state: GameState, merchant: Entity, selling: bool, rdef: dict[str, Any]
 ) -> list[list[Entity]]:
-    """Return piles of identical goods. What the hero wears can't be sold and comes last."""
+    """Return piles of identical goods, in the order of the inventory."""
     sections = pack_sections(state, state.player() if selling else merchant, rdef)
-    sections.sort(key=lambda section: section[0] == "Equipped")
     return [pile for _, _, piles in sections for pile in piles]
 
 
@@ -141,7 +141,8 @@ def render_trade(
     screen.put(mark, box.top + 2, "[", "yellow", bold=True)
     screen.put(mark + (5 if selling else 4), box.top + 2, "]", "yellow", bold=True)
 
-    goods = _goods(state, merchant, selling, rdef)
+    sections = pack_sections(state, player if selling else merchant, rdef)
+    goods = [pile for _, _, piles in sections for pile in piles]
     wide = box.width >= _WIDE
     list_w = box.width // 2 if wide else box.width
     # The last row is for the merchant's words, and on narrow screens one more for the stats.
@@ -150,18 +151,25 @@ def render_trade(
     if not goods:
         text = "You have nothing to sell." if selling else "Everything is sold."
         screen.put(box.left, top, text[:list_w], "grey")
-    first = max(0, cursor - rows + 1)
-    for idx, pile in enumerate(goods[first : first + rows], first):
+    lines_shown = section_lines(sections, rows)
+    first = max(0, lines_shown.index(cursor) - rows + 1) if goods else 0
+    for y, entry in enumerate(lines_shown[first : first + rows], top):
+        if isinstance(entry, tuple):
+            heading, tint = entry
+            if heading == "Equipped" and selling:
+                heading += " (not for sale)"
+            screen.put(box.left, y, heading[: list_w - 1], tint, bold=True)
+            continue
+        idx, pile = entry, goods[entry]
         item = pile[0]
         price = (sell_price if selling else buy_price)(state, item, rules)
-        worn = " [worn]" if item.id in player.equipment.values() else ""
+        worn = " [equipped]" if item.id in player.equipment.values() else ""
         letter = f"{chr(ord('a') + idx)})" if idx < 26 else "  "
         cost = f"{price:>5}" if price else "    -"
         tail = f" x{len(pile)}" if len(pile) > 1 else worn
         room = list_w - len(cost) - 2 - len(tail)
         name = f"{letter} {item.glyph} {item.name}"[:room] + tail
         here = idx == cursor
-        y = top + idx - first
         dear = bool(worn) if selling else price > purse
         screen.put(box.left, y, name, "grey" if dear else item_color(item, rdef, tick), bold=here)
         screen.put(box.left + list_w - len(cost) - 1, y, cost, "grey" if dear else "yellow")
@@ -281,7 +289,11 @@ def run_trade(
         if key == "ESC":
             return traded
         if key in ("\t", "LEFT", "RIGHT"):
-            selling, cursor, said, asked = not selling, 0, "", None
+            selling, said, asked = not selling, "", None
+            worn_ids = set(state.player().equipment.values())
+            offers = _goods(state, merchant, selling, rdef)
+            # Start below what is worn, which can't be sold.
+            cursor = next((i for i, p in enumerate(offers) if p[0].id not in worn_ids), 0)
         elif key in ("DOWN", "SCROLL_DOWN"):
             cursor += 1
         elif key in ("UP", "SCROLL_UP"):

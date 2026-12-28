@@ -568,7 +568,8 @@ class OllamaBackend:
             "format": fmt,
             "keep_alive": self.keep_alive,
             "options": {
-                "temperature": self.temperature,
+                # Orders to the GM must come out the same way each time.
+                "temperature": 0.2 if req.kind == "gm_chat" else self.temperature,
                 "num_ctx": self.num_ctx,
                 "num_predict": num_predict,
             },
@@ -729,6 +730,10 @@ class RoutingAIProvider:
         if fb and not is_local_model(fb):
             return fb
         return ""
+
+    def handover_model(self, role: str) -> str:
+        """Return the ``agy`` model that takes over what the local one can't do, or ``""``."""
+        return self._non_local_fallback(role) if self.agy_backend is not None else ""
 
     def cancel(self) -> None:
         """Cancel in-flight requests on both backends."""

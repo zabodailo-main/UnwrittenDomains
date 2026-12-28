@@ -6,6 +6,7 @@ import textwrap
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.agy_info import (
@@ -36,6 +37,7 @@ from udom.gm.chat import (
     _fmt_k,
     estimate_model_context_tokens,
     format_role_models,
+    handover_model,
     send_chat_message,
 )
 from udom.gm.illustrator import Illustrator, scene_subject
@@ -1011,6 +1013,7 @@ def _send_with_spinner(
     can_walk: bool = False,
     pinned: bool = False,
     art_style: str = "ascii",
+    handover: bool = False,
 ) -> dict[str, Any]:
     if (
         provider is None
@@ -1045,6 +1048,7 @@ def _send_with_spinner(
                 show_reasoning=show_reasoning,
                 can_illustrate=can_illustrate,
                 can_walk=can_walk,
+                handover=handover,
             )
         except BaseException as exc:
             done_box["error"] = exc
@@ -1507,14 +1511,14 @@ def run_gm_chat(
                 scroll = 0
                 continue
 
-            result = _send_with_spinner(
+            ask = partial(
+                _send_with_spinner,
                 screen,
                 state,
                 msg,
                 rules,
                 provider=provider,
                 budget=budget,
-                model=active_model,
                 scroll_offset=0,
                 on_cancel=on_cancel,
                 context_tokens=est_ctx,
@@ -1528,6 +1532,24 @@ def run_gm_chat(
                 pinned=pinned,
                 art_style=art_style,
             )
+            result = ask(model=active_model)
+
+            def _order_in(answer: dict[str, Any]) -> Order | None:
+                raw = answer.get("autopilot")
+                return order_from_ai(state, rules.define(), raw) if walk and raw else None
+
+            order = _order_in(result)
+            if order is None and (result.get("autopilot") or result.get("only_words")):
+                stronger = handover_model(provider, active_model)
+                if stronger:
+                    _append_chat(
+                        state,
+                        "gm",
+                        f"The local model couldn't turn that into an action. Asking {stronger}.",
+                        kind="system",
+                    )
+                    result = ask(model=stronger, handover=True)
+                    order = _order_in(result)
             if result.get("illustration"):
                 illustrator.request(
                     state, rules.define(), str(result["illustration"]), explain=False
@@ -1544,7 +1566,6 @@ def run_gm_chat(
             if status_cache is not None and provider is not None and not state.offline_mode:
                 status_cache.refresh_async()
             if walk is not None and result.get("autopilot"):
-                order = order_from_ai(state, rules.define(), result["autopilot"])
                 if order is not None:
                     _walk(order)
                 else:

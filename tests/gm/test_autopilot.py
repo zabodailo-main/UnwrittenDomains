@@ -493,6 +493,97 @@ def test_buy_then_equip_and_sell_with_visible_merchant() -> None:
     assert "Stats:" in words
 
 
+def test_gm_can_sell_in_bulk() -> None:
+    engine = _engine(ROOM)
+    state = engine.state
+    player = state.player()
+    player.inventory.clear()
+    player.equipment.clear()
+    merch = state.entities.create(
+        "actor",
+        "Otis the Merchant",
+        "t",
+        "magenta",
+        pos=(state.current_level_id, 10, 5),
+        template_id="npc_merchant",
+        tags={"npc", "peaceful", "merchant"},
+        stats={"hp": 30.0, "hp_max": 30.0, "cha": 10.0, "level": 1.0},
+        faction="peaceful",
+        ai="peaceful",
+    )
+    axe, spare, worn = (_give(engine, "hand_axe") for _ in range(3))
+    boots, food, potion = (_give(engine, t) for t in ("travel_boots", "ration", "healing_potion"))
+    relic = _give(engine, "iron_helm")
+    relic.state["unique"] = True
+    player.equipment["main_hand"] = worn.id
+    update_fov(state, RDEF)
+
+    def goods(**raw: Any) -> set[int] | None:
+        order = order_from_ai(state, RDEF, {"action": "sell_all", **raw})
+        return None if order is None else set(order.items)
+
+    loose = {axe.id, spare.id, boots.id, food.id, potion.id}
+    gear = {axe.id, spare.id, boots.id}
+    assert goods(only=["everything"]) == loose
+    # A forgotten limit must not empty the pack.
+    assert goods() is None
+    # Local models say it this way too.
+    assert goods(only=["unequipped"]) == goods(**{"except": ["equipped_item"]}) == loose
+    assert goods(only=["weapon", "armor"]) == gear
+    slip = order_from_ai(state, RDEF, {"action": "go_to_exit", "only": ["weapon", "armor"]})
+    assert slip is not None and slip.kind == "sell_many" and set(slip.items) == gear
+    assert goods(**{"except": ["food", "potions"]}) == gear
+    assert goods(only=["axes"]) == {axe.id, spare.id}
+    assert goods(only=["iron helm"]) == {relic.id}
+    # Nothing is sold when it isn't clear what to keep.
+    assert goods(**{"except": ["moon"]}) is None
+    assert goods(only=["equipped"]) is None
+
+    before = player.stats["gold"]
+    order = order_from_ai(state, RDEF, {"action": "sell_all", "only": ["everything"]})
+    assert order is not None
+    said = engine._run_autopilot(order, lambda _s: None)
+    assert set(player.inventory) == {worn.id, relic.id}
+    assert loose <= set(merch.inventory)
+    assert f"Sold 5 items to Otis the Merchant for {int(player.stats['gold'] - before)}" in said
+    assert relic.name in said
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"reply": "Selling.", "autopilot": {"action": "sell", "item_id": 9999}},
+        {"reply": "You walk to the east."},
+    ],
+)
+def test_agy_takes_over_what_the_local_model_cannot_do(answer: dict[str, Any]) -> None:
+    class _Hybrid(_Provider):
+        def handover_model(self, role: str) -> str:
+            return "gemini-test"
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            local = str(req.model).startswith("ollama:")
+            self.data = (
+                answer
+                if local
+                else {"reply": "Going.", "autopilot": {"action": "go", "direction": "e"}}
+            )
+            return await super().generate(req)
+
+    provider = _Hybrid({})
+    engine = _engine(ROOM, ai_provider=provider)
+    engine._gm_model = lambda: "ollama:phi4-mini:latest"  # type: ignore[method-assign]
+    text = "wander over there, would you"
+    _say(engine, text)
+
+    assert [r.model for r in provider.requests] == ["ollama:phi4-mini:latest", "gemini-test"]
+    assert text in provider.requests[1].prompt
+    chat = [str(m["text"]) for m in engine.state.gm_chat_history]
+    assert chat.count(text) == 1
+    assert any("Asking gemini-test" in line for line in chat)
+    assert _tile(engine) == (11, 5)
+
+
 def test_train_stat_and_skill_cost_zero_turns_and_enforce_points() -> None:
     engine = _engine(ROOM)
     player = engine.state.player()
@@ -596,7 +687,7 @@ def _tower(floors: int) -> GameEngine:
     return engine
 
 
-def test_exit_and_climbing_need_no_ai() -> None:
+def test_gm_can_send_the_hero_to_the_exit() -> None:
     engine = _tower(1)
     state = engine.state
     exits = state.current_level().exits
@@ -605,23 +696,20 @@ def test_exit_and_climbing_need_no_ai() -> None:
     state.player().pos = (level_id, x, y + 2 if y < 10 else y - 2)
     update_fov(state, RDEF)
 
-    for text in ("go to exit", "head to the exit", "lets go to the exit"):
-        order = parse_order(state, RDEF, text)
-        assert order is not None and (order.kind, order.pos) == ("go", up), text
-    for text in ("climb back up", "climb the stairs", "take the stairs up", "exit"):
-        order = parse_order(state, RDEF, text)
-        assert order is not None and [o.kind for o in order.queue] == ["go", "ascend"], text
-    for text, bold in (
-        ("lets climb back to surface. Ignore hostiles, just head to exit and climb up", True),
-        ("climb up. Repeat for each level ahead", False),
-        ("get out of the dungeon", False),
-    ):
-        order = parse_order(state, RDEF, text)
-        assert order is not None and order.kind == "climb" and order.surface, text
-        assert order.bold is bold, text
-    for text in ("where is the exit?", "don't climb up", "go to exit and drink", "take all out"):
-        order = parse_order(state, RDEF, text)
-        assert order is None, text
+    def order(**raw: Any) -> Order:
+        built = order_from_ai(state, RDEF, raw)
+        assert built is not None
+        return built
+
+    walk = order(action="go_to_exit", ignore_enemies=True)
+    assert (walk.kind, walk.pos, walk.bold) == ("go", up, True)
+    assert [o.kind for o in order(action="ascend").queue] == ["go", "ascend"]
+    one_floor = order(action="ascend", ignore_enemies=True)
+    assert one_floor.kind == "climb" and one_floor.bold and not one_floor.surface
+    assert order(action="climb_to_surface").surface
+    assert not order(action="climb_to_surface").bold
+    # A model that means the merchant must not send the hero away.
+    assert order_from_ai(state, RDEF, {"action": "go_to_exit", "target": 1}) is None
 
 
 @pytest.mark.parametrize("bold", [False, True])
@@ -635,10 +723,16 @@ def test_climbing_to_the_surface_passes_every_floor(bold: bool) -> None:
     foe = _add(engine, "actor", "cave_rat", 1, 1)
     foe.pos = (upper, x + (4 if x < 30 else -4), y)
 
-    said = _say(engine, "climb to the surface" + (", ignore hostiles" if bold else ""))
+    def climb(bold: bool) -> str:
+        raw = {"action": "climb_to_surface", "ignore_enemies": bold}
+        order = order_from_ai(state, RDEF, raw)
+        assert order is not None
+        return engine._run_autopilot(order, lambda _s: None)
+
+    said = climb(bold)
     if not bold:
         assert "Danger!" in said and state.current_level_id == upper != start
-        said = _say(engine, "climb to surface, ignore enemies")
+        said = climb(True)
     assert "We are in" in said
     assert state.current_level().kind != "dungeon"
 

@@ -1114,6 +1114,12 @@ def _offline_reply(
     }
 
 
+def handover_model(provider: AIProvider | None, model: str) -> str:
+    """Return the online model that can take over from the local ``model``, or ``""``."""
+    find = getattr(provider, "handover_model", None)
+    return str(find("gm")) if is_local_model(model) and callable(find) else ""
+
+
 def send_chat_message(
     state: GameState,
     user_text: str,
@@ -1125,8 +1131,11 @@ def send_chat_message(
     show_reasoning: bool = False,
     can_illustrate: bool = False,
     can_walk: bool = False,
+    handover: bool = False,
 ) -> dict[str, Any]:
     """Process one user turn in the Game Master session chat.
+
+    With ``handover``, ``user_text`` is already in the chat and another model failed at it.
 
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
     Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
@@ -1135,8 +1144,10 @@ def send_chat_message(
     if not cleaned:
         return {"reply": "", "used_ai": False}
 
-    _append_chat(state, "user", cleaned, kind="chat")
-    cmd_res = handle_chat_command(state, cleaned, rules, budget=budget, model=model)
+    cmd_res = None
+    if not handover:
+        _append_chat(state, "user", cleaned, kind="chat")
+        cmd_res = handle_chat_command(state, cleaned, rules, budget=budget, model=model)
     if cmd_res is not None:
         _append_chat(state, "gm", str(cmd_res["reply"]), kind=str(cmd_res.get("kind", "system")))
         return {**cmd_res, "used_ai": False}
@@ -1146,6 +1157,11 @@ def send_chat_message(
         if cleaned.lower() == "/comment"
         else cleaned
     )
+    if handover:
+        effective_msg += (
+            "\n(A smaller model failed to turn this into a valid `autopilot`. "
+            "Its last reply had no effect. Carry the order out.)"
+        )
 
     payload: dict[str, Any] | None = None
     used_ai = False
@@ -1288,14 +1304,15 @@ def send_chat_message(
     )
     if reply:
         reply = annotate_item_mentions(reply, state, rules.define())
-    if (
+    only_words = bool(
         is_local_model(model)
         and used_ai
         and can_walk
         and not payload.get("autopilot")
         and not state.god_mode
         and _LOCAL_FAKE_ACTION_RE.search(raw_reply)
-    ):
+    )
+    if only_words and not handover_model(provider, model):
         reply = (
             f"{reply}\n"
             "[Local model replied in prose without issuing an autopilot action — "
@@ -1348,4 +1365,5 @@ def send_chat_message(
         "notes": notes,
         "illustration": illustration.strip() if isinstance(illustration, str) else "",
         "autopilot": payload.get("autopilot") if can_walk else None,
+        "only_words": only_words,
     }

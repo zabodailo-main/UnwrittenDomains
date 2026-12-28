@@ -241,6 +241,28 @@ def test_walking_into_a_merchant_opens_the_trade_screen(size: tuple[int, int]) -
     assert wares.name[:12] in shots[3]
 
 
+def test_what_is_worn_is_listed_first_but_not_chosen_for_sale() -> None:
+    state = new_game(RULES, seed=5)
+    dx, dy = _beside(state, _merchant(state))
+    hero = state.player()
+    worn, spare, ration = (_item(state, t) for t in ("iron_helm", "iron_helm", "ration"))
+    hero.inventory[:] = [ration.id, spare.id, worn.id]
+    hero.equipment = {"head": worn.id}
+    shots: list[str] = []
+
+    class _Screen(BufferScreen):
+        def get_key(self) -> Any:
+            shots.append(self.render_text())
+            return super().get_key()
+
+    screen = _Screen(80, 25, keys=["\t", "ENTER", "ESC"])
+    GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy])
+    order = ["Equipped (not for sale)", "[equipped]", "Apparel", ">b)", "Food and drink"]
+    at = [shots[1].index(text) for text in order]
+    assert at == sorted(at)
+    assert set(hero.inventory) == {worn.id, ration.id}
+
+
 def test_a_unique_item_is_only_sold_on_the_second_enter() -> None:
     state = new_game(RULES, seed=5)
     dx, dy = _beside(state, _merchant(state))

@@ -131,6 +131,25 @@ def pack_sections(
     return [section for section in sections if section[2]]
 
 
+def section_lines(
+    sections: list[tuple[str, str, list[list[Entity]]]], height: int
+) -> list[tuple[str, str] | int]:
+    """Return the rows of a list: headings as ``(text, color)``, and items as their index.
+
+    Empty rows part the sections if everything fits into ``height``.
+    """
+    airy = sum(len(part) for _, _, part in sections) + 2 * len(sections) - 1 <= height
+    lines: list[tuple[str, str] | int] = []
+    done = 0
+    for name, tint, part in sections:
+        if lines and airy:
+            lines.append(("", tint))
+        lines.append((name, tint))
+        lines.extend(range(done, done + len(part)))
+        done += len(part)
+    return lines
+
+
 def pack_ids(
     state: GameState,
     rules_def: dict[str, Any],
@@ -185,16 +204,7 @@ def render_inventory(
         count = f" x{len(pile)}" if len(pile) > 1 else ""
         leads.append(f"{letter}) {pile[0].glyph} {pile[0].name}{count}")
     pad = max(map(len, leads), default=0)
-    # Headings are ``(text, color)`` and items are their index in ``piles``.
-    lines: list[tuple[str, str] | int] = []
-    airy = len(piles) + 2 * len(sections) - 1 <= height
-    done = 0
-    for name, tint, part in sections:
-        if lines and airy:
-            lines.append(("", tint))
-        lines.append((name, tint))
-        lines.extend(range(done, done + len(part)))
-        done += len(part)
+    lines = section_lines(sections, height)
     at = lines.index(max(0, cursor or 0)) if piles else 0
     first = max(0, at - height + 1)
     for y, entry in enumerate(lines[first : first + height], top):

@@ -12,8 +12,32 @@ Examples:
 Player: "dive into the dungeon nearby"
 JSON: {"reply": "Heading down into the entrance.", "autopilot": {"action": "descend"}}
 
-Player: "I want to get out, find the way back up"
-JSON: {"reply": "Heading for the way up.", "autopilot": {"action": "ascend"}}
+Player: "walk to the way out"
+JSON: {"reply": "Heading for the exit.", "autopilot": {"action": "go_to_exit"}}
+
+Player: "take us one floor up"
+JSON: {"reply": "Heading up.", "autopilot": {"action": "ascend"}}
+
+Player: "bring us back outside"
+JSON: {"reply": "Up and out.", "autopilot": {"action": "climb_to_surface"}}
+
+Player: "get me out of this dungeon, don't stop for monsters"
+JSON: {"reply": "Up and out, no stopping.", "autopilot": {"action": "climb_to_surface", "ignore_enemies": true}}
+
+Player: "sell my whole pack"
+JSON: {"reply": "Offering it all to the merchant.", "autopilot": {"action": "sell_all", "only": ["everything"]}}
+
+Player: "sell all my armor"
+JSON: {"reply": "Offering your armor to the merchant.", "autopilot": {"action": "sell_all", "only": ["armor"]}}
+
+Player: "sell the daggers"
+JSON: {"reply": "Offering the daggers to the merchant.", "autopilot": {"action": "sell_all", "only": ["dagger"]}}
+
+Player: "sell the spare swords and all armor"
+JSON: {"reply": "Offering those to the merchant.", "autopilot": {"action": "sell_all", "only": ["sword", "armor"]}}
+
+Player: "get rid of all my stuff but keep the potions"
+JSON: {"reply": "Selling all but the potions.", "autopilot": {"action": "sell_all", "except": ["potion"]}}
 
 Player: "pick up that dagger"
 JSON: {"reply": "Walking over to pick up the dagger.", "autopilot": {"action": "pickup", "target": 12}}
