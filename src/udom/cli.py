@@ -24,6 +24,14 @@ from udom.engine.save import (
     save_game,
     saved_gm_session,
 )
+from udom.engine.universe import (
+    apply_universe_maps,
+    find_universe,
+    format_universes_text,
+    list_universes,
+    prepare_universe_run,
+)
+from udom.engine.universe_sync import UniverseSync
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
 from udom.gm.chat import reveal_entire_level
 from udom.gm.illustrator import Illustrator
@@ -32,7 +40,7 @@ from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
-from udom.ui.views.genesis import run_genesis_wizard
+from udom.ui.views.genesis import pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
 from udom.ui.views.story import show_story
@@ -58,6 +66,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--legends",
         action="store_true",
         help="Print the Hall of Legends and exit.",
+    )
+    parser.add_argument(
+        "--universes",
+        action="store_true",
+        help="List saved reusable universes and exit.",
+    )
+    parser.add_argument(
+        "--universe",
+        type=str,
+        default=None,
+        help="Start a new run in a saved universe (by ID or name).",
     )
     parser.add_argument(
         "--deck",
@@ -104,12 +123,34 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     run_id = ""
     illustrator: Illustrator | None = None
     sync: PictureSync | None = None
+    universe_sync: UniverseSync | None = None
     live_budget: BudgetManager | None = None
     settings = load_settings()
 
     try:
         state = None
-        if not args.new and (args.continue_run or (saves and args.seed is None)):
+        selected_universe: dict[str, Any] | None = None
+        if not args.offline:
+            universe_sync = UniverseSync.for_this_install(
+                share=bool(settings.get("share_universes", True))
+            )
+            if universe_sync is not None:
+                universe_sync.start()
+        if args.universe:
+            selected_universe = find_universe(args.universe)
+            if selected_universe is None and universe_sync is not None:
+                universe_sync.wait(10.0)
+                selected_universe = find_universe(args.universe)
+            if selected_universe is None:
+                raise SystemExit(
+                    f"udom: unknown universe {args.universe!r}. "
+                    "Run `udom --universes` to list saved universes."
+                )
+        if (
+            not args.new
+            and not args.universe
+            and (args.continue_run or (saves and args.seed is None))
+        ):
             if saves:
                 save_path = Path(saves[0]["path"])
                 try:
@@ -142,6 +183,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
             use_live_ai = not args.offline and is_agy_available()
             run_id = f"run_{seed}"
+            if universe_sync is not None:
+                universe_sync.wait(1.5)
+            available_universes = list_universes()
 
             if use_live_ai:
                 caps = {r: int(c["cap"]) for r, c in settings["roles"].items()}
@@ -156,175 +200,257 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     backend,
                     saves_dir() / run_id / "ai_cache",
                 )
-                past_names = [str(s.get("world_name", "")) for s in saves if s.get("world_name")]
-                past_names.extend(e.world_name for e in load_legends() if e.world_name)
-                gcfg = run_genesis_wizard(
-                    screen,
-                    default_seed=seed,
-                    provider=provider,
-                    budget=budget,
-                    avoid=past_names,
-                )
-                rules_v1 = saves_dir() / run_id / "rules" / "v1"
-                progress = GenesisProgress(stage="concept", stage_num=1, total_stages=4)
-
-                def _content_detail(payload: dict[str, Any]) -> str:
-                    ready = f"{payload['done']}/{payload['total']} ready"
-                    return f"Peoples, gear, creatures, places: {ready}"
-
-                def _on_genesis_progress(event: str, payload: dict[str, Any]) -> None:
-                    progress.record(event, payload)
-                    if event == "concept_start":
-                        progress.update(
-                            stage="concept",
-                            stage_num=1,
-                            detail=str(payload.get("detail", "Dreaming...")),
-                        )
-                    elif event == "scene_done":
-                        progress.update(scene=payload.get("scene"))
-                    elif event == "concept_done":
-                        progress.update(
-                            world_concept=payload.get("world_concept"),
-                            detail="World concept revealed.",
-                        )
-                    elif event == "ruleset_start":
-                        progress.update(
-                            stage="ruleset",
-                            stage_num=2,
-                            detail=str(payload.get("detail", "Forging starting laws...")),
-                        )
-                    elif event == "ruleset_repair":
-                        progress.update(
-                            stage="ruleset",
-                            stage_num=2,
-                            detail=str(payload.get("detail", "Refining laws...")),
-                        )
-                    elif event == "ruleset_done":
-                        used_fb = bool(payload.get("used_fallback", False))
-                        progress.update(
-                            used_fallback=used_fb,
-                            detail=(
-                                "Falling back to The Old Law."
-                                if used_fb
-                                else "World laws sealed."
-                            ),
-                        )
-                    elif event == "pantheon_start":
-                        progress.update(
-                            stage="pantheon",
-                            stage_num=3,
-                            detail=str(payload.get("detail", "Naming the gods...")),
-                        )
-                    elif event == "pantheon_done":
-                        progress.update(
-                            pantheon=list(payload.get("pantheon", ())),
-                            detail="The pantheon stirs.",
-                        )
-                    elif event == "content_start":
-                        progress.update(
-                            stage="content",
-                            stage_num=4,
-                            detail=_content_detail(payload),
-                        )
-                    elif event == "content_part" and progress.snapshot()["stage"] == "content":
-                        progress.update(detail=_content_detail(payload))
-                    elif event == "content_done":
-                        progress.update(stage="done", detail="The world awakens.")
-
-                gen = run_with_genesis_screen(
-                    screen,
-                    gcfg,
-                    lambda prog: run_genesis(
-                        provider,
-                        budget,
-                        gcfg,
-                        rules_v1,
-                        mode="layered",
-                        on_progress=_on_genesis_progress,
-                        should_skip=prog.is_skip_requested,
-                        themed=True,
-                        scene_size=scene_size(screen),
-                    ),
-                    progress=progress,
-                    on_skip=backend.cancel,
-                )
-                rules, warning = load_rules(gen.rules_dir, require_manifest=True)
-                state_rules_dir = str(gen.rules_dir)
-                # Drawn in the background while the player creates a character.
-                illustrator = Illustrator(backend, budget)
-                illustrator.start_library(rules.define(), gen.world_concept, gen.pantheon)
-                race_id, class_id, name = run_character_creation(screen, rules.define())
-                rdef = rules.define()
-                r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
-                c_entry = next((c for c in rdef["classes"] if c["id"] == class_id), {})
-                if progress.is_skip_requested():
-                    import asyncio
-
-                    backstory_data = asyncio.run(
-                        generate_backstory(
-                            None, None, gen.world_concept, r_entry, c_entry, name
-                        )
-                    )
-                else:
-                    bs_progress = GenesisProgress(
-                        stage="backstory",
-                        stage_num=5,
-                        total_stages=5,
-                        detail=f"Inscribing the tale of {name}...",
-                        world_concept=gen.world_concept,
-                        pantheon=gen.pantheon,
-                        used_fallback=gen.used_fallback,
-                        scene=progress.scene,
-                        log=progress.log,
-                        started=progress.started,
-                    )
-                    bs_progress.add_log(f"Writing the backstory of {name}", "start")
-                    backstory_data = run_with_genesis_screen(
+                if selected_universe is None:
+                    past_names = [
+                        str(s.get("world_name", "")) for s in saves if s.get("world_name")
+                    ]
+                    past_names.extend(e.world_name for e in load_legends() if e.world_name)
+                    gcfg = run_genesis_wizard(
                         screen,
-                        gcfg,
-                        lambda _prog: generate_backstory(
-                            provider, budget, gen.world_concept, r_entry, c_entry, name
+                        default_seed=seed,
+                        provider=provider,
+                        budget=budget,
+                        avoid=past_names,
+                        universes=available_universes,
+                        refresh_universes=list_universes,
+                        sync_status=(
+                            (lambda: universe_sync.status)
+                            if universe_sync is not None
+                            else None
                         ),
-                        progress=bs_progress,
-                        on_skip=backend.cancel,
+                        on_sync=(universe_sync.start if universe_sync is not None else None),
                     )
-                state = new_game(
-                    rules,
-                    seed=seed,
-                    race_id=race_id,
-                    class_id=class_id,
-                    player_name=name,
-                    run_id=run_id,
-                    world_concept=gen.world_concept,
-                    pantheon=gen.pantheon,
-                    backstory_data=backstory_data,
-                    offline_mode=False,
-                    budget=budget.to_dict(),
-                    rules_dir=state_rules_dir,
-                )
-                if gen.stock_parts:
+                    if gcfg.universe_id:
+                        selected_universe = find_universe(gcfg.universe_id)
+                if selected_universe is not None:
+                    u_meta, rules, state_rules_dir, warning = prepare_universe_run(
+                        selected_universe["path"],
+                        saves_dir() / run_id,
+                        run_id=run_id,
+                    )
+                    illustrator = Illustrator(backend, budget)
+                    race_id, class_id, name = run_character_creation(screen, rules.define())
+                    state = new_game(
+                        rules,
+                        seed=int(u_meta.get("seed", seed)),
+                        race_id=race_id,
+                        class_id=class_id,
+                        player_name=name,
+                        run_id=run_id,
+                        world_concept=u_meta.get("world_concept"),
+                        pantheon=u_meta.get("pantheon"),
+                        offline_mode=False,
+                        budget=budget.to_dict(),
+                        rules_dir=state_rules_dir,
+                    )
+                    apply_universe_maps(state, selected_universe["path"], rules.define())
                     state.add_message(
-                        "Not everything could be themed. Some stock names remain in: "
-                        f"{', '.join(gen.stock_parts)}.",
+                        f"Loaded saved universe '{u_meta.get('name', state.world_name)}'.",
                         "important",
                     )
-                if gen.used_fallback:
-                    state.add_message(
-                        "Genesis fell back to The Old Law (see Chronicle/Codex).", "important"
+                else:
+                    rules_v1 = saves_dir() / run_id / "rules" / "v1"
+                    progress = GenesisProgress(stage="concept", stage_num=1, total_stages=4)
+
+                    def _content_detail(payload: dict[str, Any]) -> str:
+                        ready = f"{payload['done']}/{payload['total']} ready"
+                        return f"Peoples, gear, creatures, places: {ready}"
+
+                    def _on_genesis_progress(event: str, payload: dict[str, Any]) -> None:
+                        progress.record(event, payload)
+                        if event == "concept_start":
+                            progress.update(
+                                stage="concept",
+                                stage_num=1,
+                                detail=str(payload.get("detail", "Dreaming...")),
+                            )
+                        elif event == "scene_done":
+                            progress.update(scene=payload.get("scene"))
+                        elif event == "concept_done":
+                            progress.update(
+                                world_concept=payload.get("world_concept"),
+                                detail="World concept revealed.",
+                            )
+                        elif event == "ruleset_start":
+                            progress.update(
+                                stage="ruleset",
+                                stage_num=2,
+                                detail=str(payload.get("detail", "Forging starting laws...")),
+                            )
+                        elif event == "ruleset_repair":
+                            progress.update(
+                                stage="ruleset",
+                                stage_num=2,
+                                detail=str(payload.get("detail", "Refining laws...")),
+                            )
+                        elif event == "ruleset_done":
+                            used_fb = bool(payload.get("used_fallback", False))
+                            progress.update(
+                                used_fallback=used_fb,
+                                detail=(
+                                    "Falling back to The Old Law."
+                                    if used_fb
+                                    else "World laws sealed."
+                                ),
+                            )
+                        elif event == "pantheon_start":
+                            progress.update(
+                                stage="pantheon",
+                                stage_num=3,
+                                detail=str(payload.get("detail", "Naming the gods...")),
+                            )
+                        elif event == "pantheon_done":
+                            progress.update(
+                                pantheon=list(payload.get("pantheon", ())),
+                                detail="The pantheon stirs.",
+                            )
+                        elif event == "content_start":
+                            progress.update(
+                                stage="content",
+                                stage_num=4,
+                                detail=_content_detail(payload),
+                            )
+                        elif event == "content_part" and progress.snapshot()["stage"] == "content":
+                            progress.update(detail=_content_detail(payload))
+                        elif event == "content_done":
+                            progress.update(stage="done", detail="The world awakens.")
+
+                    gen = run_with_genesis_screen(
+                        screen,
+                        gcfg,
+                        lambda prog: run_genesis(
+                            provider,
+                            budget,
+                            gcfg,
+                            rules_v1,
+                            mode="layered",
+                            on_progress=_on_genesis_progress,
+                            should_skip=prog.is_skip_requested,
+                            themed=True,
+                            scene_size=scene_size(screen),
+                        ),
+                        progress=progress,
+                        on_skip=backend.cancel,
                     )
+                    rules, warning = load_rules(gen.rules_dir, require_manifest=True)
+                    state_rules_dir = str(gen.rules_dir)
+                    # Drawn in the background while the player creates a character.
+                    illustrator = Illustrator(backend, budget)
+                    illustrator.start_library(rules.define(), gen.world_concept, gen.pantheon)
+                    race_id, class_id, name = run_character_creation(screen, rules.define())
+                    rdef = rules.define()
+                    r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
+                    c_entry = next((c for c in rdef["classes"] if c["id"] == class_id), {})
+                    if progress.is_skip_requested():
+                        import asyncio
+
+                        backstory_data = asyncio.run(
+                            generate_backstory(
+                                None, None, gen.world_concept, r_entry, c_entry, name
+                            )
+                        )
+                    else:
+                        bs_progress = GenesisProgress(
+                            stage="backstory",
+                            stage_num=5,
+                            total_stages=5,
+                            detail=f"Inscribing the tale of {name}...",
+                            world_concept=gen.world_concept,
+                            pantheon=gen.pantheon,
+                            used_fallback=gen.used_fallback,
+                            scene=progress.scene,
+                            log=progress.log,
+                            started=progress.started,
+                        )
+                        bs_progress.add_log(f"Writing the backstory of {name}", "start")
+                        backstory_data = run_with_genesis_screen(
+                            screen,
+                            gcfg,
+                            lambda _prog: generate_backstory(
+                                provider, budget, gen.world_concept, r_entry, c_entry, name
+                            ),
+                            progress=bs_progress,
+                            on_skip=backend.cancel,
+                        )
+                    state = new_game(
+                        rules,
+                        seed=seed,
+                        race_id=race_id,
+                        class_id=class_id,
+                        player_name=name,
+                        run_id=run_id,
+                        world_concept=gen.world_concept,
+                        pantheon=gen.pantheon,
+                        backstory_data=backstory_data,
+                        offline_mode=False,
+                        budget=budget.to_dict(),
+                        rules_dir=state_rules_dir,
+                    )
+                    if gen.stock_parts:
+                        state.add_message(
+                            "Not everything could be themed. Some stock names remain in: "
+                            f"{', '.join(gen.stock_parts)}.",
+                            "important",
+                        )
+                    if gen.used_fallback:
+                        state.add_message(
+                            "Genesis fell back to The Old Law (see Chronicle/Codex).", "important"
+                        )
             else:
-                rules, warning = load_rules(is_stock=True)
-                race_id, class_id, name = run_character_creation(screen, rules.define())
-                state = new_game(
-                    rules,
-                    seed=seed,
-                    race_id=race_id,
-                    class_id=class_id,
-                    player_name=name,
-                    run_id=run_id,
-                    pantheon=list(DEFAULT_PANTHEON),
-                    offline_mode=True,
-                )
+                if selected_universe is None and (
+                    available_universes or universe_sync is not None
+                ):
+                    chosen_id, _ = pick_universe(
+                        screen,
+                        available_universes,
+                        allow_stock=True,
+                        refresh=list_universes,
+                        sync_status=(
+                            (lambda: universe_sync.status)
+                            if universe_sync is not None
+                            else None
+                        ),
+                        on_sync=(universe_sync.start if universe_sync is not None else None),
+                    )
+                    if chosen_id is not None:
+                        selected_universe = find_universe(chosen_id)
+                if selected_universe is not None:
+                    u_meta, rules, state_rules_dir, warning = prepare_universe_run(
+                        selected_universe["path"],
+                        saves_dir() / run_id,
+                        run_id=run_id,
+                    )
+                    race_id, class_id, name = run_character_creation(screen, rules.define())
+                    state = new_game(
+                        rules,
+                        seed=int(u_meta.get("seed", seed)),
+                        race_id=race_id,
+                        class_id=class_id,
+                        player_name=name,
+                        run_id=run_id,
+                        world_concept=u_meta.get("world_concept"),
+                        pantheon=u_meta.get("pantheon"),
+                        offline_mode=True,
+                        rules_dir=state_rules_dir,
+                    )
+                    apply_universe_maps(state, selected_universe["path"], rules.define())
+                    state.add_message(
+                        f"Loaded saved universe '{u_meta.get('name', state.world_name)}'.",
+                        "important",
+                    )
+                else:
+                    rules, warning = load_rules(is_stock=True)
+                    race_id, class_id, name = run_character_creation(screen, rules.define())
+                    state = new_game(
+                        rules,
+                        seed=seed,
+                        race_id=race_id,
+                        class_id=class_id,
+                        player_name=name,
+                        run_id=run_id,
+                        pantheon=list(DEFAULT_PANTHEON),
+                        offline_mode=True,
+                    )
 
         assert rules is not None
         if args.god_mode:
@@ -369,6 +495,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             on_save=save_game,
             on_death=_on_death,
             illustrator=illustrator,
+            universe_sync=universe_sync,
         )
         if sync is not None:
             engine.illustrator.sync = sync
@@ -406,6 +533,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         from udom.ui.views.legends import format_legends_text
 
         print(format_legends_text(load_legends()))
+        return 0
+    if args.universes:
+        if not args.offline:
+            u_sync = UniverseSync.for_this_install(share=False)
+            if u_sync is not None:
+                u_sync.run()
+        print(format_universes_text(list_universes()))
         return 0
     try:
         curses.setupterm()

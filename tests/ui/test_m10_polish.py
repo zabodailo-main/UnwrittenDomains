@@ -114,21 +114,25 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     cfg_path = tmp_path / "settings.json"
     settings = load_settings(cfg_path)
     assert settings["art_style"] == "ascii"
+    assert settings["gm_narrator_ai"] is True
     budget = BudgetManager(caps={"gm": 10, "map": 5}, offline=False)
-    budget.record("gm", {"total_tokens": 350})
+    budget.record("gm", {"total_tokens": 350, "cache_read_tokens": 250})
 
     # Render dashboard check.
     scr = _FakeScreen()
     render_settings(scr, settings, budget)
     assert any("AI Budget Dashboard" in c for c in scr.cells)
     assert any("350 tokens" in c for c in scr.cells)
+    assert any("100 uncached, 250 cached" in c for c in scr.cells)
+    assert any("Total: 350 tokens (100 uncached, 250 cached)" in c for c in scr.cells)
     assert any("Pixel Art" in c and "OFF" in c for c in scr.cells)
+    assert any("Narrator AI" in c and "ON" in c for c in scr.cells)
 
     # Toggle theme (default -> high_contrast), glyphs (ascii -> unicode),
     # pin chat (False -> True), auto art (True -> False), pixel art (ascii -> blocks),
-    # +5s timeout, save, exit.
+    # narrator AI (True -> False), +5s timeout, save, exit.
     run_settings_view(
-        _FakeScreen(["t", "g", "p", "a", "r", "+", "s", "ESC"]),
+        _FakeScreen(["t", "g", "p", "a", "r", "n", "+", "s", "ESC"]),
         settings,
         budget=budget,
         path=cfg_path,
@@ -139,6 +143,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert reloaded["gm_chat_pinned"] is True
     assert reloaded["auto_illustrate_mentions"] is False
     assert reloaded["art_style"] == "blocks"
+    assert reloaded["gm_narrator_ai"] is False
     assert reloaded["mists_timeout_s"] == 25.0
 
     scr_pinned = _FakeScreen()
@@ -146,6 +151,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert any("Keep GM Chat" in c and "ON" in c for c in scr_pinned.cells)
     assert any("Auto Pictures" in c and "OFF" in c for c in scr_pinned.cells)
     assert any("Pixel Art" in c and "ON" in c for c in scr_pinned.cells)
+    assert any("Narrator AI" in c and "OFF" in c for c in scr_pinned.cells)
 
     # Ensure save_settings writes valid JSON.
     saved_path = save_settings(reloaded, path=cfg_path)

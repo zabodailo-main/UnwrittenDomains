@@ -114,19 +114,31 @@ def item_color(item: Entity, rules_def: dict[str, Any], tick: int = 0) -> str:
 
 
 def pack_sections(
-    state: GameState, owner: Entity, rules_def: dict[str, Any]
+    state: GameState,
+    owner: Entity,
+    rules_def: dict[str, Any],
+    *,
+    item_filter: Callable[[Entity], bool] | None = None,
 ) -> list[tuple[str, str, list[list[Entity]]]]:
     """Return heading, color and piles of what ``owner`` wears and of each part of the pack."""
     worn, pack = pack_piles(owner, state.entities)
+    if item_filter is not None:
+        worn = [p for p in worn if item_filter(p[0])]
+        pack = [p for p in pack if item_filter(p[0])]
     sections = [("Equipped", "white", worn)]
     for name, color in [*((name, color) for name, color, _ in _SECTIONS), _OTHER]:
         sections.append((name, color, [p for p in pack if _section(p[0], rules_def)[0] == name]))
     return [section for section in sections if section[2]]
 
 
-def pack_ids(state: GameState, rules_def: dict[str, Any]) -> list[int]:
+def pack_ids(
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    item_filter: Callable[[Entity], bool] | None = None,
+) -> list[int]:
     """Return one item id per inventory row, in the order of the rows."""
-    sections = pack_sections(state, state.player(), rules_def)
+    sections = pack_sections(state, state.player(), rules_def, item_filter=item_filter)
     return [pile[0].id for _, _, piles in sections for pile in piles]
 
 
@@ -140,6 +152,8 @@ def render_inventory(
     cursor: int | None = None,
     tick: int = 0,
     water: str = "",
+    item_filter: Callable[[Entity], bool] | None = None,
+    empty_text: str = "(Your pack is empty.)",
 ) -> list[int]:
     """Render what is worn, then the pack by section, with identical items on one row.
 
@@ -153,7 +167,7 @@ def render_inventory(
     )
 
     rdef = rules_def or {}
-    sections = pack_sections(state, player, rdef)
+    sections = pack_sections(state, player, rdef, item_filter=item_filter)
     piles = [pile for _, _, part in sections for pile in part]
     top, height = box.top, box.height
     if water:
@@ -163,7 +177,7 @@ def render_inventory(
             screen.put(box.left - 1, top, ">*"[tick % 2], "yellow", bold=True)
         top, height = top + 1, height - 1
     if not piles:
-        screen.put(box.left, top, "(Your pack is empty.)", "grey")
+        screen.put(box.left, top, empty_text[: box.width], "grey")
 
     leads = []
     for idx, pile in enumerate(piles):
@@ -219,12 +233,14 @@ def pick_item(
     cursor: int = 0,
     tick: int = 0,
     water: str = "",
+    item_filter: Callable[[Entity], bool] | None = None,
+    empty_text: str = "(Your pack is empty.)",
 ) -> tuple[int | None, int]:
     """Let the player choose an item. Returns ``(item_id, tick)``, or ``None`` to close.
 
     With ``water``, the first row offers a drink, and choosing it returns ``WATER_ROW``.
     """
-    ids = pack_ids(state, rules_def)
+    ids = pack_ids(state, rules_def, item_filter=item_filter)
     prompt = f"[letter/ENTER] {verb}  [UP/DOWN] move  [ESC] close" if ids else "[any key] close"
     if water:
         prompt = f"[D] drink  {prompt}" if ids else "[D/ENTER] drink  [any key] close"
@@ -236,8 +252,16 @@ def pick_item(
         key, tick = wait_animated_key(
             screen,
             lambda t, at=cursor: render_inventory(
-                screen, state, rules_def=rules_def, title=title, prompt=prompt, cursor=at, tick=t,
+                screen,
+                state,
+                rules_def=rules_def,
+                title=title,
+                prompt=prompt,
+                cursor=at,
+                tick=t,
                 water=water,
+                item_filter=item_filter,
+                empty_text=empty_text,
             ),
             start_tick=tick,
         )

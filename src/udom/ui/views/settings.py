@@ -29,6 +29,7 @@ def render_settings(
     pinned = bool(settings.get("gm_chat_pinned", False))
     auto_art = bool(settings.get("auto_illustrate_mentions", True))
     art_style = str(settings.get("art_style", "ascii"))
+    narrator_ai = bool(settings.get("gm_narrator_ai", True))
 
     screen.put(2, 2, f"[t] Color Theme   : {theme}", "white")
     screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
@@ -38,27 +39,52 @@ def render_settings(
     screen.put(
         2, 7, f"[r] Pixel Art     : {'ON' if art_style == 'blocks' else 'OFF'}", "white"
     )
+    screen.put(2, 8, f"[n] Narrator AI   : {'ON' if narrator_ai else 'OFF'}", "white")
 
-    screen.put(2, 9, "--- AI Budget Dashboard ---", "yellow", bold=True)
+    screen.put(2, 10, "--- AI Budget Dashboard ---", "yellow", bold=True)
     if budget is None:
-        screen.put(2, 10, "Offline / no active AI budget tracked.", "grey")
+        screen.put(2, 11, "Offline / no active AI budget tracked.", "grey")
     else:
         screen.put(
             2,
-            10,
+            11,
             f"Mode: {'OFFLINE (Old Law)' if budget.offline else 'LIVE'}  "
             f"Meter: {budget.divine_attention_bar()}",
             "cyan",
         )
-        row = 12
+        max_line = max(20, screen.width - 4)
+        row = 13 if screen.height >= 27 else 12
         for role in sorted(budget.caps.keys()):
             if row >= screen.height - 3:
                 break
             cap = budget.caps[role]
             used = budget.used.get(role, 0)
             toks = budget.tokens.get(role, 0)
-            screen.put(4, row, f"{role:<12} {used:>3}/{cap:<3} calls   {toks:>7} tokens", "white")
+            cached = budget.cached_tokens.get(role, 0)
+            uncached = budget.uncached_tokens(role)
+            base = f"{role:<12} {used:>3}/{cap:<3} calls  {toks:>7} tokens"
+            line = base
+            if cached > 0:
+                for cand in (
+                    f"{base}  ({uncached} uncached, {cached} cached)",
+                    f"{base}  ({uncached} new, {cached} cached)",
+                    f"{base} ({uncached}u/{cached}c)",
+                ):
+                    if len(cand) <= max_line:
+                        line = cand
+                        break
+            screen.put(4, row, line[:max_line], "white")
             row += 1
+        total_all = budget.total_tokens_all()
+        if total_all > 0:
+            summary_row = row + 1 if row + 1 <= screen.height - 3 else row
+            if summary_row <= screen.height - 3:
+                uncached_all = budget.total_uncached_tokens_all()
+                cached_all = budget.total_cached_tokens_all()
+                summary = (
+                    f"Total: {total_all} tokens ({uncached_all} uncached, {cached_all} cached)"
+                )
+                screen.put(4, summary_row, summary[:max_line], "cyan")
 
     if status_note:
         screen.put(2, screen.height - 2, status_note[: screen.width - 4], "green")
@@ -71,10 +97,11 @@ def render_settings(
                 "[g] glyphs",
                 "[p] pin",
                 "[a] art",
-                "[+/-] limit",
                 "[s] save",
                 "[ESC/q/=] close",
+                "[n] narrator",
                 "[r] style",
+                "[+/-] limit",
             ),
             screen.width,
         ),
@@ -116,6 +143,8 @@ def run_settings_view(
             settings["art_style"] = (
                 "ascii" if settings.get("art_style", "ascii") == "blocks" else "blocks"
             )
+        elif key == "n":
+            settings["gm_narrator_ai"] = not bool(settings.get("gm_narrator_ai", True))
         elif key == "+":
             settings["mists_timeout_s"] = min(
                 120.0, float(settings.get("mists_timeout_s", 20.0)) + 5.0

@@ -1217,6 +1217,80 @@ class Illustrator:
         folder = self._gallery_dir or data_dir() / "gallery"
         return folder / f"{re.sub(r'[^0-9A-Za-z_-]', '_', state.run_id)}.json"
 
+    def show_look_picture(
+        self,
+        state: GameState,
+        rules_def: dict[str, Any],
+        subject: str,
+        *,
+        item: Entity | None = None,
+        allow_draw: bool = False,
+    ) -> bool:
+        """Show a picture for the object under the Look cursor in GM chat, deduping repeats."""
+        clean = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+        key = subject_key(clean)
+        if not key:
+            return False
+        if state.gm_chat_history:
+            last = state.gm_chat_history[-1]
+            if last.get("kind") == "art" or "art" in last:
+                last_name = (
+                    str(last.get("text", ""))
+                    .removeprefix("Illustration: ")
+                    .split(" (", 1)[0]
+                    .strip()
+                )
+                if subject_key(last_name) == key:
+                    return True
+        if item is not None:
+            thumb, note = self.picture_for(state, rules_def, item, draw=allow_draw)
+            if thumb is None:
+                return False
+            source = ""
+            if note.startswith("Picture: ") and note.endswith(" (library)"):
+                source = note.removeprefix("Picture: ").removesuffix(" (library)").strip()
+            self._show(state, item.name, thumb, mark_unseen=False, source=source)
+            return True
+        self._rules_def = rules_def
+        gallery = self._load_gallery(state)
+        if key in gallery:
+            self._show(state, clean, gallery[key], mark_unseen=False)
+            return True
+        found = self._find_borrowed(state, clean, loose=False)
+        if found is not None:
+            self._show(state, clean, found[0], mark_unseen=False, source=found[1])
+            return True
+        if allow_draw and self._can_draw(state, clean):
+            self._auto_attempted.add(key)
+            self._start_for(state, rules_def, clean, silent=True)
+        loose = self._find_borrowed(state, clean, loose=True)
+        if loose is not None:
+            self._show(state, clean, loose[0], mark_unseen=False, source=loose[1])
+            return True
+        return False
+
+    def peek_picture(
+        self,
+        state: GameState,
+        rules_def: dict[str, Any],
+        subjects: Sequence[str],
+    ) -> tuple[dict[str, Any], str] | None:
+        """Return ``(thumb, label)`` from the gallery or shared library without drawing."""
+        self._rules_def = rules_def
+        gallery = self._load_gallery(state)
+        for candidate in subjects:
+            clean = str(candidate).strip()
+            key = subject_key(clean)
+            if not key:
+                continue
+            looks = _looks(gallery, key)
+            if looks and looks[0] in gallery:
+                return gallery[looks[0]], clean.split(":", 1)[0].strip()
+            found = self._find_borrowed(state, clean, loose=False)
+            if found is not None:
+                return found
+        return None
+
     def _show_borrowed(
         self,
         state: GameState,

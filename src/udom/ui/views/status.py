@@ -30,7 +30,7 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[D] drink",
     "[Z] sleep",
     "[z] abil",
-    "[;] look",
+    "[X] look",
     "[>/<] stairs",
     "[P] pray",
     "[T] talk",
@@ -43,6 +43,7 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[t] throw",
     "[.] wait",
     "[Q] quit",
+    "[U] univ",
 )
 
 

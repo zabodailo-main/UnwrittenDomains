@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from udom.engine.actions import drop, equip, look_at, pickup, unequip
-from udom.engine.game import new_game
-from udom.engine.items import annotate_item_mentions, format_item_stats
+from udom.engine.game import GameEngine, new_game
+from udom.engine.items import annotate_item_mentions, format_item_stats, is_ranged_item
 from udom.gm.context import pack_gm_context
 from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import build_tactical_advice, scan_visible_situation
@@ -235,3 +235,72 @@ def test_gm_context_narrator_and_mentions_annotate_item_stats(tmp_path: Path) ->
     art_entries = [m for m in state.gm_chat_history if m.get("kind") == "art"]
     assert len(art_entries) == 1
     assert art_entries[0]["text"] == "Illustration: Wooden Shield (+2 Arm)"
+
+
+def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    by_id = {t["id"]: t for t in rdef["item_templates"]}
+
+    for rid in ("short_bow", "iron_arrow", "throwing_knife", "sling_stone", "spear"):
+        assert is_ranged_item(by_id[rid], rdef), rid
+    for mid in ("dagger", "leather_armor", "ration", "healing_potion"):
+        assert not is_ranged_item(by_id[mid], rdef), mid
+    assert is_ranged_item({"name": "Flare Gun", "stats": {"range": 6}}, rdef)
+    assert is_ranged_item({"name": "Bolt Pack", "tags": ["ammo"]}, rdef)
+
+    state = new_game(rules, seed=21, race_id="human", class_id="fighter")
+    player = state.player()
+    bow = state.entities.create(
+        "item",
+        "Short Bow",
+        "}",
+        "yellow",
+        template_id="short_bow",
+        tags={"weapon", "ranged"},
+        stats={"dmg_min": 3, "dmg_max": 6, "to_hit": 1, "range": 7, "value": 45},
+    )
+    arrow = state.entities.create(
+        "item",
+        "Iron Arrow",
+        "-",
+        "grey",
+        template_id="iron_arrow",
+        tags={"ammo", "throwable"},
+        stats={"dmg_min": 2, "dmg_max": 5, "range": 7, "value": 3},
+    )
+    player.inventory.extend([bow.id, arrow.id])
+    player.equipment["missile"] = bow.id
+
+    shots: list[str] = []
+
+    class _CaptureScreen(BufferScreen):
+        def get_key(self) -> Any:
+            shots.append(self.render_text())
+            return super().get_key()
+
+    # Pressing 't' shows only ranged weapons & ammo, and 'a' selects the bow (not the sword).
+    scr = _CaptureScreen(100, 25, keys=["a", "ESC"])
+    engine = GameEngine(state, rules, scr)
+    turn_before = state.turn
+    assert engine.handle_player_key("t") == 0
+    picker_txt = shots[0]
+    assert "Throw / Shoot" in picker_txt
+    assert "Short Bow" in picker_txt
+    assert "Iron Arrow" in picker_txt
+    assert "Short Sword" not in picker_txt
+    assert "Wooden Shield" not in picker_txt
+    assert "Healing Potion" not in picker_txt
+    assert "Target tile" in shots[1]
+    assert state.turn == turn_before
+
+    # When the player has no ranged items, Throw / Shoot shows an explicit empty message.
+    player.equipment.pop("missile", None)
+    player.inventory.remove(bow.id)
+    player.inventory.remove(arrow.id)
+    shots.clear()
+    scr_empty = _CaptureScreen(80, 25, keys=["ESC"])
+    engine_empty = GameEngine(state, rules, scr_empty)
+    assert engine_empty.handle_player_key("t") == 0
+    assert "(No shooting weapons or ammo in your pack.)" in shots[0]
+    assert state.turn == turn_before

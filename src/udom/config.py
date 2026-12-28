@@ -89,6 +89,11 @@ def graveyard_dir() -> Path:
     return data_dir() / "graveyard"
 
 
+def universes_dir() -> Path:
+    """Return the saved universes directory for reusable world setups."""
+    return data_dir() / "universes"
+
+
 def config_dir() -> Path:
     """Return the XDG config directory for Unwritten Domains."""
     base = os.environ.get("XDG_CONFIG_HOME")
@@ -118,8 +123,10 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "show_reasoning": False,
         "gm_chat_pinned": False,
         "auto_illustrate_mentions": True,
+        "gm_narrator_ai": True,
         "art_style": "ascii",
         "share_pictures": False,
+        "share_universes": True,
     }
     if target.is_file():
         try:
@@ -142,8 +149,12 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["gm_chat_pinned"] = bool(raw["gm_chat_pinned"])
             if "auto_illustrate_mentions" in raw:
                 out["auto_illustrate_mentions"] = bool(raw["auto_illustrate_mentions"])
+            if "gm_narrator_ai" in raw:
+                out["gm_narrator_ai"] = bool(raw["gm_narrator_ai"])
             if "share_pictures" in raw:
                 out["share_pictures"] = bool(raw["share_pictures"])
+            if "share_universes" in raw:
+                out["share_universes"] = bool(raw["share_universes"])
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
             user_roles = raw.get("roles")

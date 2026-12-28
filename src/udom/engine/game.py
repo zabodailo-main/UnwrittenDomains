@@ -31,7 +31,7 @@ from udom.engine.actions import (
 )
 from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
-from udom.engine.items import food_value
+from udom.engine.items import food_value, is_ranged_item
 from udom.engine.level import (
     Overworld,
     ensure_overworld_chunk,
@@ -44,6 +44,7 @@ from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
 from udom.engine.skills import init_character_skills, pending_points, skill_effect_ranks
 from udom.engine.trade import ensure_merchants, greet, merchant_at
+from udom.engine.universe import save_universe
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import Autopilot, Order
@@ -56,12 +57,14 @@ from udom.gods.pantheon import altar_god_for_pos
 from udom.gods.piety import PietyTracker
 from udom.legacy.legends import load_legends
 from udom.rules.api import Rng as ApiRng
+from udom.rules.api import chebyshev
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.rules.content import stat_name
 from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
+from udom.ui.views.altar import run_altar_prompt, run_altar_wait
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.console import console_height, console_rows, render_console
@@ -78,12 +81,12 @@ from udom.ui.views.inventory import WATER_ROW, flash_item, pack_ids, pick_item, 
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
-from udom.ui.views.look import render_look
+from udom.ui.views.look import format_look_header, look_subject, look_targets, render_look
 from udom.ui.views.map import render_map
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
-from udom.ui.views.status import hud_rows, render_status
+from udom.ui.views.status import format_hint_bar, hud_rows, render_status
 from udom.ui.views.trade import run_trade
 
 # Autopilot pace: a walk to a known place lasts about three seconds.
@@ -339,7 +342,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "z / a                  : use class ability",
         ">                      : descend stairs / enter town or dungeon",
         "<                      : ascend stairs / leave location",
-        "; / x                  : look mode",
+        "X / x                  : look mode (t shoot, z zap, Tab next, d draw, / ask)",
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
         "\\                      : pin / keep big GM chat open while playing",
@@ -355,6 +358,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "m / Tab                : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
         "S                      : save and quit",
+        "U                      : save current world setup as a reusable universe",
         "Q                      : quit without saving",
         "?                      : this help screen",
     ]
@@ -444,6 +448,7 @@ class GameEngine:
         on_save: Any = None,
         on_death: Any = None,
         illustrator: Illustrator | None = None,
+        universe_sync: Any = None,
     ) -> None:
         self.state = state
         self.rules = rules
@@ -457,6 +462,7 @@ class GameEngine:
         self.on_ai_cancel = on_ai_cancel
         self.on_save = on_save
         self.on_death = on_death
+        self.universe_sync = universe_sync
         self.running = True
         self.saved = False
         # Worlds from before there were merchants get theirs now.
@@ -528,6 +534,7 @@ class GameEngine:
             budget=self.budget,
             model=self._flavor_model(),
             stream_to_chat=pinned,
+            ai_enabled=bool(self.settings.get("gm_narrator_ai", True)),
         )
         exclude_keys: set[str] = set()
         cur_kills = int(self.state.player().state.get("kills", 0) or 0)
@@ -733,10 +740,27 @@ class GameEngine:
 
         sleep(self.state, self.rules, _pass_turn, _keep_on)
 
-    def _pick_inventory_item(self, title: str, verb: str, *, water: bool = False) -> int | None:
+    def _pick_inventory_item(
+        self,
+        title: str,
+        verb: str,
+        *,
+        water: bool = False,
+        item_filter: Callable[[Entity], bool] | None = None,
+        empty_text: str = "(Your pack is empty.)",
+    ) -> int | None:
         rdef = self.rules.define()
         row = drink_label(self.state, rdef) if water else ""
-        return pick_item(self.screen, self.state, rdef, title=title, verb=verb, water=row)[0]
+        return pick_item(
+            self.screen,
+            self.state,
+            rdef,
+            title=title,
+            verb=verb,
+            water=row,
+            item_filter=item_filter,
+            empty_text=empty_text,
+        )[0]
 
     def _pick_target(self, prompt: str) -> tuple[int, int] | None:
         rdef = self.rules.define()
@@ -763,24 +787,188 @@ class GameEngine:
                 if level.in_bounds(nx, ny):
                     cx, cy = nx, ny
 
-    def _run_look(self) -> None:
+    @staticmethod
+    def _is_remote_ability(ab: dict[str, Any]) -> bool:
+        return (
+            str(ab.get("targeting", "self")) not in ("self", "adjacent")
+            and int(ab.get("range", 0) or 0) > 1
+        )
+
+    def _run_look(self) -> int:
         rdef = self.rules.define()
         player = self.state.player()
         if player.pos is None:
-            return
-        cx, cy = player.pos[1], player.pos[2]
+            return 0
+        px, py = player.pos[1], player.pos[2]
+        cx, cy = px, py
         level = self.state.current_level()
+        last_pic_pos: tuple[int, int] | None = None
+        note = ""
+        ab_map = {a["id"]: a for a in rdef.get("abilities", ())}
         while True:
-            render_look(self.screen, self.state, rdef, (cx, cy))
+            pinned = self._gm_chat_pinned()
+            self._collect_pictures(pinned)
+            if (cx, cy) != last_pic_pos:
+                last_pic_pos = (cx, cy)
+                subj = look_subject(self.state, cx, cy, rdef)
+                if subj is not None:
+                    self.illustrator.show_look_picture(
+                        self.state,
+                        rdef,
+                        subj[1],
+                        item=subj[2],
+                        allow_draw=bool(self.settings.get("auto_illustrate_mentions", True)),
+                    )
+
+            hint_items: list[str] = ["[t] shoot", "[z] zap", "[Tab] next", "[ESC] done"]
+            hint_items.extend(["[d] draw", "[/] ask GM"])
+            if (cx, cy) in level.visible and chebyshev((px, py), (cx, cy)) <= 1:
+                actor = self.state.entities.actor_at(level.id, cx, cy)
+                if actor is not None and actor.id != player.id:
+                    if "merchant" in actor.tags:
+                        hint_items.append("[T] trade")
+                    elif actor.faction == "peaceful" or "npc" in actor.tags:
+                        hint_items.append("[T] talk")
+            if (cx, cy) != (px, py):
+                hint_items.append("[c] center")
+
+            theme = str(self.settings.get("theme", "default"))
+            glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
+            if pinned:
+                _, (_, _, mw, _), _ = compute_chat_layout(self.screen.width, self.screen.height)
+                hints = format_hint_bar(hint_items, mw)
+                header = format_look_header(self.state, cx, cy, rdef, note=note)
+                if self.ai_provider is not None and not self.state.offline_mode:
+                    self.agy_status.refresh_async()
+                usage_buckets, catalog = self.agy_status.snapshot()
+                in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
+                render_gm_chat(
+                    self.screen,
+                    self.state,
+                    self.rules,
+                    input_buf="".join(self._gm_chat_draft),
+                    budget=self.budget,
+                    model=self._gm_model(),
+                    context_tokens=(in_tok if in_tok > 0 else None),
+                    glyph_mode=glyph_mode,
+                    theme=theme,
+                    usage_buckets=usage_buckets,
+                    models_catalog=catalog,
+                    show_reasoning=bool(self.settings.get("show_reasoning", False)),
+                    drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
+                    focused=False,
+                    pinned=True,
+                    hud_tick=self._hud_tick,
+                    art_style=self._art_style(),
+                    map_cursor=(cx, cy),
+                    map_header=header,
+                    map_footer=hints,
+                )
+            else:
+                hints = format_hint_bar(hint_items, self.screen.width)
+                render_look(
+                    self.screen,
+                    self.state,
+                    rdef,
+                    (cx, cy),
+                    hints=hints,
+                    note=note,
+                    glyph_mode=glyph_mode,
+                    theme=theme,
+                )
+
             key = self.screen.get_key()
-            if key in ("ESC", "ENTER", "q", ";", "x"):
-                return
+            if key in ("ESC", "ENTER", "q", "X", "x"):
+                return 0
+            if key == "\t":
+                targets = look_targets(self.state, rdef)
+                if not targets:
+                    note = "Nothing visible to target."
+                elif (cx, cy) in targets:
+                    cx, cy = targets[(targets.index((cx, cy)) + 1) % len(targets)]
+                    note = ""
+                else:
+                    cx, cy = targets[0]
+                    note = ""
+                continue
+            if key == "c":
+                cx, cy = px, py
+                note = ""
+                continue
+            if key == "t":
+                if (cx, cy) == (px, py):
+                    note = "Move cursor onto a target first."
+                    continue
+                iid = self._pick_inventory_item(
+                    "Shoot at Target",
+                    "shoot",
+                    item_filter=lambda it: is_ranged_item(it, rdef),
+                    empty_text="(No shooting weapons or ammo in your pack.)",
+                )
+                if iid is None:
+                    continue
+                res = throw_or_shoot(self.state, player.id, iid, (cx, cy), self.rules)
+                if res.ok:
+                    return res.cost
+                note = self.state.messages[-1].text if self.state.messages else res.reason
+                continue
+            if key == "z":
+                if (cx, cy) == (px, py):
+                    note = "Move cursor onto a target first."
+                    continue
+                remote_ids = [
+                    aid
+                    for aid in player.state.get("abilities", ())
+                    if self._is_remote_ability(ab_map.get(aid, {}))
+                ]
+                if not remote_ids:
+                    note = "You know no remote abilities."
+                    continue
+                prev_msgs = len(self.state.messages)
+                cost = self._run_ability_menu(target_pos=(cx, cy), remote_only=True)
+                if cost > 0:
+                    return cost
+                if len(self.state.messages) > prev_msgs:
+                    note = self.state.messages[-1].text
+                continue
+            if key == "d":
+                subj = look_subject(self.state, cx, cy, rdef)
+                if subj is None:
+                    note = "Point at a creature, item, or feature to draw."
+                else:
+                    self.illustrator.request(self.state, rdef, subj[1])
+                    note = f"Picture requested for {subj[0]}."
+                continue
+            if key == "/":
+                subj = look_subject(self.state, cx, cy, rdef)
+                if subj is not None and not self._gm_chat_draft:
+                    self._gm_chat_draft[:] = list(f"Tell me about {subj[0]}")
+                self._run_gm_chat()
+                continue
+            if key == "T":
+                actor = (
+                    self.state.entities.actor_at(level.id, cx, cy)
+                    if (cx, cy) in level.visible and chebyshev((px, py), (cx, cy)) <= 1
+                    else None
+                )
+                if actor is not None and actor.id != player.id:
+                    if "merchant" in actor.tags:
+                        cost = self._run_trade(cx, cy)
+                        if cost > 0:
+                            return cost
+                        continue
+                    if actor.faction == "peaceful" or "npc" in actor.tags:
+                        self._run_talk()
+                        return 0
+                note = "Move next to an NPC or merchant to talk."
+                continue
             act = self.keymap.resolve(key)
             if act in MOVE_DELTAS:
                 dx, dy = MOVE_DELTAS[act]
                 nx, ny = cx + dx, cy + dy
                 if level.in_bounds(nx, ny):
                     cx, cy = nx, ny
+                    note = ""
 
     def _run_codex(self) -> None:
         codex = Codex.from_game(
@@ -876,20 +1064,30 @@ class GameEngine:
             elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
-    def _run_ability_menu(self) -> int:
+    def _run_ability_menu(
+        self,
+        *,
+        target_pos: tuple[int, int] | None = None,
+        remote_only: bool = False,
+    ) -> int:
         player = self.state.player()
         rdef = self.rules.define()
         ab_map = {a["id"]: a for a in rdef.get("abilities", ())}
         ab_ids = list(player.state.get("abilities", ()))
+        if remote_only:
+            ab_ids = [aid for aid in ab_ids if self._is_remote_ability(ab_map.get(aid, {}))]
         if not ab_ids:
-            self.state.add_message("You know no abilities.")
+            self.state.add_message(
+                "You know no remote abilities." if remote_only else "You know no abilities."
+            )
             return 0
         cursor = tick = 0
+        title = "Remote Abilities" if remote_only else "Abilities"
 
         def _draw(t: int) -> None:
             box = render_fairy_frame(
                 self.screen,
-                "Abilities",
+                title,
                 tick=t,
                 motif="stars",
                 accent="magenta",
@@ -900,6 +1098,9 @@ class GameEngine:
                 ab = ab_map.get(aid, {"name": aid})
                 cost = ab.get("cost", {})
                 c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
+                rng = int(ab.get("range", 0) or 0)
+                if rng > 0:
+                    c_txt += f", Rng {rng}"
                 line = f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})"
                 if ab.get("desc"):
                     line += f"  {ab['desc']}"
@@ -925,35 +1126,80 @@ class GameEngine:
                 aid = ab_ids[idx]
                 ab = ab_map.get(aid, {})
                 targeting = ab.get("targeting", "self")
-                target_pos = (
-                    None
-                    if targeting == "self"
-                    else self._pick_target("Aim ability [move, ENTER use, ESC cancel]")
-                )
-                if targeting != "self" and target_pos is None:
-                    return 0
-                res = use_ability(self.state, player.id, aid, target_pos, self.rules)
+                chosen_pos = target_pos
+                if chosen_pos is None and targeting != "self":
+                    chosen_pos = self._pick_target("Aim ability [move, ENTER use, ESC cancel]")
+                    if chosen_pos is None:
+                        return 0
+                res = use_ability(self.state, player.id, aid, chosen_pos, self.rules)
                 return res.cost if res.ok else 0
         return 0
 
-    def _prompt_line(self, prompt: str, max_len: int = 120) -> str:
+    def _prompt_line(
+        self,
+        prompt: str,
+        max_len: int = 120,
+        *,
+        allow_empty_default: str | None = None,
+    ) -> str:
         buf: list[str] = []
+        tick = 0
+        title = prompt.rstrip(":").strip() or "Input"
         while True:
-            self.screen.clear()
-            self.screen.put(0, 0, prompt[: self.screen.width], "yellow", bold=True)
-            self.screen.put(0, 2, ("> " + "".join(buf))[: self.screen.width], "white")
-            self.screen.put(0, self.screen.height - 1, "[ENTER] submit  [ESC] cancel", "cyan")
-            self.screen.refresh()
-            key = self.screen.get_key()
+            def _draw(t: int, _buf: str = "".join(buf)) -> None:
+                box = render_fairy_frame(
+                    self.screen,
+                    title,
+                    tick=t,
+                    motif="lantern",
+                    accent="yellow",
+                    show_crest=(self.screen.height >= 25),
+                    footer="[ENTER] submit  [ESC] cancel",
+                )
+                self.screen.put(box.left, box.top, prompt[: box.width], "yellow", bold=True)
+                self.screen.put(box.left, box.top + 2, f"> {_buf}_"[: box.width], "white")
+                self.screen.refresh()
+
+            key, tick = wait_animated_key(self.screen, _draw, start_tick=tick)
+            if key in ("SCROLL_UP", "SCROLL_DOWN"):
+                continue
             if key == "ESC":
                 return ""
             if key == "ENTER":
-                return "".join(buf).strip()
+                text = "".join(buf).strip()
+                return text if text or allow_empty_default is None else allow_empty_default
             if key in ("BACKSPACE", "BS", "\x7f", "\b"):
                 if buf:
                     buf.pop()
             elif len(key) == 1 and key.isprintable() and len(buf) < max_len:
                 buf.append(key)
+
+    def _run_save_universe(self) -> None:
+        chosen = self._prompt_line(
+            f"Save universe name (ENTER for {self.state.world_name}):",
+            max_len=60,
+            allow_empty_default=self.state.world_name,
+        )
+        if not chosen:
+            return
+        saved = save_universe(
+            self.state,
+            self.rules.define(),
+            name=chosen,
+            gallery_dir=self.illustrator._gallery_dir,
+        )
+        sync_note = ""
+        if self.universe_sync is not None:
+            self.universe_sync.start()
+            sync_note = " Syncing to git..."
+        c = saved["counts"]
+        self.state.add_message(
+            f"Saved universe '{saved['name']}' "
+            f"({c['creatures']} foes, {c['items']} items, "
+            f"{c['maps']} maps, {c['pictures']} pics).{sync_note} "
+            f"Reuse via `udom --universe {saved['universe_id']}` or [u] in Genesis.",
+            "important",
+        )
 
     def _gm_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -980,6 +1226,7 @@ class GameEngine:
             draft_buf=self._gm_chat_draft,
             autopilot=self.autopilot,
             walk=self._run_autopilot,
+            universe_sync=self.universe_sync,
         )
 
     def _run_autopilot(self, order: Order, draw: Callable[[str], None]) -> str:
@@ -1058,12 +1305,28 @@ class GameEngine:
             self.state.budget = self.budget.to_dict()
         return ACTION_COST
 
+    def _merchant_picture(self, merchant: Entity) -> tuple[dict[str, Any] | None, str]:
+        self._collect_pictures(self._gm_chat_pinned())
+        found = self.illustrator.peek_picture(
+            self.state, self.rules.define(), (merchant.name, "Merchant", "Trader")
+        )
+        return (found[0], f"Picture: {found[1]} (library)") if found is not None else (None, "")
+
     def _run_trade(self, x: int, y: int) -> int:
         merchant = merchant_at(self.state, x, y)
         if merchant is None:
             return 0
         greet(self.state, merchant, self.rules.define())
-        return ACTION_COST if run_trade(self.screen, self.state, merchant, self.rules) else 0
+        traded = run_trade(
+            self.screen,
+            self.state,
+            merchant,
+            self.rules,
+            picture_for=self._item_picture,
+            merchant_picture_for=self._merchant_picture,
+            art_style=self._art_style(),
+        )
+        return ACTION_COST if traded else 0
 
     def _run_talk(self) -> int:
         player = self.state.player()
@@ -1115,21 +1378,38 @@ class GameEngine:
             return 0
         god = altar_god_for_pos(self.state.pantheon, lid, px, py)
         god_id = str(god["id"]) if god else "the_old_law"
-        prayer_text = self._prompt_line(f"Offer a prayer to {god['name'] if god else god_id}:")
+        rdef = self.rules.define()
+        art_style = str(self.settings.get("art_style", "ascii"))
+        prayer_text = run_altar_prompt(
+            self.screen,
+            self.state,
+            rdef,
+            god,
+            illustrator=self.illustrator,
+            art_style=art_style,
+        )
         if not prayer_text:
             return 0
         src_dir = Path(self.state.rules_dir) if self.state.rules_dir else STOCK_DIR
         versions_root = data_dir() / "runs" / self.state.run_id / "rules"
-        res = pray_at_altar(
+        res = run_altar_wait(
+            self.screen,
             self.state,
-            god_id,
-            prayer_text,
-            self.rules,
-            source_rules_dir=src_dir,
-            versions_root=versions_root,
-            tracker=self.piety_tracker,
-            provider=self.ai_provider,
-            budget=self.budget,
+            rdef,
+            god,
+            lambda: pray_at_altar(
+                self.state,
+                god_id,
+                prayer_text,
+                self.rules,
+                source_rules_dir=src_dir,
+                versions_root=versions_root,
+                tracker=self.piety_tracker,
+                provider=self.ai_provider,
+                budget=self.budget,
+            ),
+            illustrator=self.illustrator,
+            art_style=art_style,
         )
         if self.budget is not None:
             self.state.budget = self.budget.to_dict()
@@ -1178,7 +1458,15 @@ class GameEngine:
         if action == "inventory":
             return self._run_inventory()
         if action in _ITEM_ACTIONS:
-            iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
+            rdef = self.rules.define()
+            if action == "throw":
+                iid = self._pick_inventory_item(
+                    *_ITEM_ACTIONS[action],
+                    item_filter=lambda it: is_ranged_item(it, rdef),
+                    empty_text="(No shooting weapons or ammo in your pack.)",
+                )
+            else:
+                iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
             if iid == WATER_ROW:
                 return ACTION_COST if drink(self.state, self.rules) else 0
             return self._act_on_item(action, iid) if iid is not None else 0
@@ -1198,8 +1486,7 @@ class GameEngine:
             res = ascend_or_leave(self.state, player.id, self.rules)
             return res.cost if res.ok else 0
         if action == "look":
-            self._run_look()
-            return 0
+            return self._run_look()
         if action == "character":
             self._run_character_sheet()
             return 0
@@ -1234,6 +1521,9 @@ class GameEngine:
             return self._run_radial_menu()
         if action == "settings":
             self._run_settings()
+            return 0
+        if action == "save_universe":
+            self._run_save_universe()
             return 0
         if action == "help":
             tick = 0

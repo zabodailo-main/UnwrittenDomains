@@ -68,6 +68,7 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/library",
     "/web",
     "/import",
+    "/save-universe",
 )
 _CHAT_FOCUSED_EXTRAS: tuple[str, ...] = (
     "[C-u/d] scroll",
@@ -508,6 +509,9 @@ def render_gm_chat(
     status_override: str | None = None,
     hud_tick: int = 0,
     art_style: str = "ascii",
+    map_cursor: tuple[int, int] | None = None,
+    map_header: str | None = None,
+    map_footer: str | None = None,
 ) -> int:
     """Render the live map AND the docked GM session chat panel in the same frame."""
     rdef = rules.define()
@@ -520,17 +524,23 @@ def render_gm_chat(
         if rows is not None:
             box_h = console_height(mh, include_gm=False)
             map_view_h = max(1, mh - hud_rows(mh) - box_h)
+            map_top = my
+            if map_header is not None:
+                screen.put(mx, my, map_header[:mw], "yellow", bold=True)
+                map_top = my + 1
+                map_view_h = max(1, map_view_h - 1)
             render_map(
                 screen,
                 state,
                 rdef,
-                top=my,
+                top=map_top,
                 left=mx,
                 view_height=map_view_h,
                 view_width=mw,
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=state.god_mode,
+                cursor=map_cursor,
             )
             render_console(
                 screen,
@@ -543,8 +553,11 @@ def render_gm_chat(
                 glyph_mode=glyph_mode,
             )
         else:
-            render_message_bar(screen, state, max_width=mw)
-            state.unread_messages = []
+            if map_header is not None:
+                screen.put(mx, my, map_header[:mw], "yellow", bold=True)
+            else:
+                render_message_bar(screen, state, max_width=mw)
+                state.unread_messages = []
             render_map(
                 screen,
                 state,
@@ -556,15 +569,23 @@ def render_gm_chat(
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=state.god_mode,
+                cursor=map_cursor,
             )
         render_status(screen, state, rdef, max_width=mw, tick=hud_tick)
+        if map_footer is not None:
+            screen.put(mx, screen.height - 1, " " * mw, "cyan")
+            screen.put(mx, screen.height - 1, map_footer[:mw], "cyan")
         div_col = "cyan" if focused else "grey"
         for row in range(screen.height):
             screen.put(mw, row, "|", div_col, bold=focused, dim=not focused)
     else:
-        render_message_bar(screen, state, max_width=mw)
+        if map_header is not None:
+            screen.put(mx, my, map_header[:mw], "yellow", bold=True)
+        else:
+            render_message_bar(screen, state, max_width=mw)
         if not focused and mh >= 6:
-            state.unread_messages = []
+            if map_header is None:
+                state.unread_messages = []
             bars = mh >= 9
             map_view_h = max(1, mh - 3 - bars)
             render_map(
@@ -578,6 +599,7 @@ def render_gm_chat(
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=state.god_mode,
+                cursor=map_cursor,
             )
             stat_line, meta_line = format_status_lines(state, rdef)
             if bars:
@@ -586,7 +608,11 @@ def render_gm_chat(
                 meta_line = meta_without_needs(state.player(), meta_line)
             else:
                 screen.put(mx, mh - 2, stat_line[:mw], "white", bold=True)
-            screen.put(mx, mh - 1, meta_line[:mw], "cyan")
+            if map_footer is not None:
+                screen.put(mx, mh - 1, " " * mw, "cyan")
+                screen.put(mx, mh - 1, map_footer[:mw], "cyan")
+            else:
+                screen.put(mx, mh - 1, meta_line[:mw], "cyan")
         else:
             map_view_h = max(1, mh - 1)
             render_map(
@@ -600,6 +626,7 @@ def render_gm_chat(
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=state.god_mode,
+                cursor=map_cursor,
             )
         div_y = mh
         tag = " GM CHAT "
@@ -873,6 +900,7 @@ def run_gm_chat(
     draft_buf: list[str] | None = None,
     autopilot: Autopilot | None = None,
     walk: WalkFn | None = None,
+    universe_sync: Any = None,
 ) -> None:
     """Run the docked GM chat session loop while keeping the live map visible.
 
@@ -1146,6 +1174,43 @@ def run_gm_chat(
                     _append_chat(
                         state, "gm", "No illustrations yet. Try /draw <subject>.", kind="system"
                     )
+                scroll = 0
+                continue
+
+            if low_cmd in ("/save-universe", "/universe"):
+                from udom.engine.universe import save_universe
+
+                _append_chat(state, "user", msg, kind="chat")
+                rest = msg[len(low_cmd) :].strip()
+                if rest.lower() == "sync":
+                    if universe_sync is not None:
+                        universe_sync.start()
+                        reply = f"Universe git sync started ({universe_sync.status})."
+                    else:
+                        reply = "Universe git sync is unavailable (offline or not a git install)."
+                    _append_chat(state, "gm", reply, kind="system")
+                    scroll = 0
+                    continue
+                saved = save_universe(
+                    state,
+                    rules.define(),
+                    name=rest or None,
+                    gallery_dir=illustrator._gallery_dir,
+                )
+                sync_note = ""
+                if universe_sync is not None:
+                    universe_sync.start()
+                    sync_note = " Syncing to git..."
+                c = saved["counts"]
+                _append_chat(
+                    state,
+                    "gm",
+                    f"Saved universe '{saved['name']}' "
+                    f"({c['creatures']} foes, {c['items']} items, "
+                    f"{c['maps']} maps, {c['pictures']} pics).{sync_note} "
+                    f"Reuse with `udom --universe {saved['universe_id']}` or [u] in Genesis.",
+                    kind="system",
+                )
                 scroll = 0
                 continue
 

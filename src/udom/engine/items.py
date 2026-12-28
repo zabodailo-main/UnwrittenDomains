@@ -113,6 +113,28 @@ def item_slot(
     return None
 
 
+_RANGED_TAGS: frozenset[str] = frozenset({"ranged", "ammo", "throwable", "missile"})
+
+
+def is_ranged_item(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for shooting/ranged weapons, throwables, and expendable ammo."""
+    if item_slot(item_or_tpl, rules_def) == "missile":
+        return True
+    tpl = _template_for(item_or_tpl, rules_def)
+    if tpl is not None and str(tpl.get("category", "")) == "missile":
+        return True
+    if isinstance(item_or_tpl, Mapping) and str(item_or_tpl.get("category", "")) == "missile":
+        return True
+    _, tags, _ = _identity(item_or_tpl)
+    if tags & _RANGED_TAGS:
+        return True
+    if tpl is not None and {str(t) for t in tpl.get("tags", ())} & _RANGED_TAGS:
+        return True
+    return float(_extract_stats(item_or_tpl, rules_def).get("range", 0) or 0) > 0
+
+
 def _identity(item_or_tpl: Any) -> tuple[str, set[str], str]:
     """Return the template id, tags and glyph of an item entity or template."""
     if isinstance(item_or_tpl, Mapping):

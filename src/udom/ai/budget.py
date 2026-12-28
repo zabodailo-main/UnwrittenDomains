@@ -23,6 +23,7 @@ class BudgetManager:
         )
         self.used: dict[str, int] = {role: 0 for role in self.caps}
         self.tokens: dict[str, int] = {role: 0 for role in self.caps}
+        self.cached_tokens: dict[str, int] = {role: 0 for role in self.caps}
         self.last_usage: dict[str, int] = {}
         self.offline = offline
 
@@ -45,8 +46,13 @@ class BudgetManager:
     def record(self, role: str, usage: dict[str, Any] | None = None, count: int = 1) -> None:
         self.used[role] = int(self.used.get(role, 0)) + count
         if usage and isinstance(usage, dict):
-            tot = int(usage.get("total_tokens", 0) or 0)
-            self.tokens[role] = int(self.tokens.get(role, 0)) + max(0, tot)
+            tot = max(0, int(usage.get("total_tokens", 0) or 0))
+            self.tokens[role] = int(self.tokens.get(role, 0)) + tot
+            raw_cached = usage.get("cache_read_tokens", usage.get("cached_tokens", 0))
+            cached = max(0, int(raw_cached or 0))
+            if tot > 0:
+                cached = min(cached, tot)
+            self.cached_tokens[role] = int(self.cached_tokens.get(role, 0)) + cached
             detail: dict[str, int] = {}
             for key in (
                 "input_tokens",
@@ -60,9 +66,21 @@ class BudgetManager:
             if detail:
                 self.last_usage = detail
 
+    def uncached_tokens(self, role: str) -> int:
+        """Return cumulative non-cached tokens consumed by ``role``."""
+        return max(0, int(self.tokens.get(role, 0)) - int(self.cached_tokens.get(role, 0)))
+
     def total_tokens_all(self) -> int:
         """Return cumulative tokens consumed across all roles."""
         return sum(max(0, int(v)) for v in self.tokens.values())
+
+    def total_cached_tokens_all(self) -> int:
+        """Return cumulative cached input tokens consumed across all roles."""
+        return sum(max(0, int(v)) for v in self.cached_tokens.values())
+
+    def total_uncached_tokens_all(self) -> int:
+        """Return cumulative non-cached tokens consumed across all roles."""
+        return max(0, self.total_tokens_all() - self.total_cached_tokens_all())
 
     def remaining_summary(self, role: str) -> str:
         """Compact ``rem/cap`` string for ``role`` (or ``used`` count if unlimited)."""
@@ -95,6 +113,7 @@ class BudgetManager:
             "caps": dict(sorted(self.caps.items())),
             "used": dict(sorted(self.used.items())),
             "tokens": dict(sorted(self.tokens.items())),
+            "cached_tokens": dict(sorted(self.cached_tokens.items())),
             "last_usage": dict(sorted(self.last_usage.items())),
             "offline": self.offline,
         }
@@ -111,6 +130,8 @@ class BudgetManager:
             mgr.used[str(k)] = int(v)
         for k, v in data.get("tokens", {}).items():
             mgr.tokens[str(k)] = int(v)
+        for k, v in data.get("cached_tokens", {}).items():
+            mgr.cached_tokens[str(k)] = max(0, int(v))
         raw_last = data.get("last_usage", {})
         if isinstance(raw_last, dict):
             mgr.last_usage = {str(k): int(v) for k, v in raw_last.items()}

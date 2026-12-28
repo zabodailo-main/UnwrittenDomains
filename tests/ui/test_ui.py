@@ -50,7 +50,7 @@ def test_more_paging_and_modal_flows() -> None:
         "Something shifts inside the shadow of the old tower.",
         "You feel a sudden chill along the iron hilt of your blade.",
     ]
-    scr = BufferScreen(80, 25, keys=[" ", "i", " ", ";", "ESC", "C", "ESC", "?", " ", "l", "Q"])
+    scr = BufferScreen(80, 25, keys=[" ", "i", " ", "X", "ESC", "C", "ESC", "?", " ", "l", "Q"])
     eng = GameEngine(state, rules, scr, keymap=Keymap())
     eng.run()
     assert scr.refresh_count >= 5
@@ -234,3 +234,108 @@ def test_curses_screen_supports_fg_bg_pairs_and_lru_eviction(monkeypatch) -> Non
     assert scr._pairs["yellow"] == yellow_pair
     assert recorded[white_pair][0] == curses.COLOR_WHITE
     assert recorded[yellow_pair][0] == curses.COLOR_YELLOW
+
+
+def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
+    import base64
+
+    from udom.ui.keymap import DEFAULT_KEYMAP
+    from udom.ui.views.radial import RADIAL_CATEGORIES
+    from udom.ui.views.status import _MAIN_SCREEN_HINTS
+
+    # Keymap, HUD, and radial menu use X (and x) instead of ';'.
+    km = Keymap(DEFAULT_KEYMAP)
+    assert km.resolve("X") == "look"
+    assert km.resolve("x") == "look"
+    assert km.resolve(";") is None
+    assert "[X] look" in _MAIN_SCREEN_HINTS
+    assert ("Look", "X") in dict(RADIAL_CATEGORIES)["Actions"]
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=77, race_id="human", class_id="mage")
+    lvl = state.current_level()
+    player = state.player()
+    assert player.pos is not None
+    px, py = player.pos[1], player.pos[2]
+    player.stats["pp"] = 30.0
+    player.stats["pp_max"] = 30.0
+    player.state["abilities"] = ["power_strike", "second_wind", "mend_wounds", "arcane_bolt"]
+
+    # Put a visible Goblin on clear ground 2 tiles east.
+    tx, ty = px + 2, py
+    for x in (px + 1, tx):
+        lvl.set_tile(x, ty, "grass")
+        lvl.visible.add((x, ty))
+    foe = state.entities.create(
+        "actor",
+        "Goblin Raider",
+        "g",
+        "green",
+        pos=(lvl.id, tx, ty),
+        template_id="goblin_scout",
+        tags={"goblin", "humanoid"},
+        faction="hostile",
+        stats={"hp": 25.0, "hp_max": 25.0, "defense": 1.0, "armor": 0.0},
+    )
+    bow = state.entities.create(
+        "item",
+        "Short Bow",
+        "}",
+        "yellow",
+        template_id="short_bow",
+        tags={"weapon", "ranged"},
+        stats={"dmg_min": 3, "dmg_max": 6, "to_hit": 5, "range": 7, "value": 45},
+    )
+    player.inventory.append(bow.id)
+    player.equipment["missile"] = bow.id
+
+    # Seed a gallery portrait for Goblin so looking shows it in GM chat (no duplicate on re-render).
+    rgb = base64.b64encode(bytes([90, 200, 90] * 16)).decode("ascii")
+    thumb = {"w": 4, "h": 4, "pixel_aspect": 1, "rgb": rgb}
+
+    shots: list[str] = []
+
+    class _CaptureScreen(BufferScreen):
+        def get_key(self) -> str:
+            shots.append(self.render_text())
+            return super().get_key()
+
+    # 1. Pinned wide screen (130x35): Tab jumps to Goblin, picture renders live in GM chat,
+    #    then 'z' lists ONLY remote abilities (no Power Strike / Second Wind / Mend Wounds)
+    #    and zaps immediately without re-aiming.
+    scr_z = _CaptureScreen(130, 35, keys=["\t", "z", "a"])
+    eng_z = GameEngine(state, rules, scr_z, settings={"gm_chat_pinned": True})
+    eng_z.illustrator._gallery_dir = tmp_path / "gal"
+    eng_z.illustrator._gallery = {"goblin scout": thumb}
+    eng_z.illustrator._load_gallery = lambda _st: eng_z.illustrator._gallery  # type: ignore[method-assign]
+    cost_z = eng_z.handle_player_key("X")
+    assert cost_z > 0
+    assert foe.stats["hp"] < 25.0
+    assert "[t] shoot" in shots[0] and "[z] zap" in shots[0] and "[ESC] done" in shots[0]
+    assert "Goblin Raider" in shots[1]
+    assert "d=2, LOS" in shots[1]
+    assert "[Art] Illustration:" in shots[1]
+    ability_screen = shots[2]
+    assert "Remote Abilities" in ability_screen
+    assert "Arcane Bolt" in ability_screen
+    assert "Power Strike" not in ability_screen
+    assert "Second Wind" not in ability_screen
+    assert "Mend Wounds" not in ability_screen
+    art_entries = [m for m in state.gm_chat_history if m.get("kind") == "art"]
+    assert len(art_entries) == 1
+
+    # 2. Unpinned 80x25: Tab jumps to Goblin, 't' opens ranged-only picker and shoots target.
+    foe.stats["hp"] = 25.0
+    shots.clear()
+    scr_t = _CaptureScreen(80, 25, keys=["\t", "t", "a"])
+    eng_t = GameEngine(state, rules, scr_t, settings={"gm_chat_pinned": False})
+    eng_t.illustrator._gallery_dir = tmp_path / "gal"
+    eng_t.illustrator._gallery = {"goblin scout": thumb}
+    eng_t.illustrator._load_gallery = lambda _st: eng_t.illustrator._gallery  # type: ignore[method-assign]
+    cost_t = eng_t.handle_player_key("X")
+    assert cost_t > 0
+    assert "[t] shoot" in shots[0] and "[z] zap" in shots[0] and "[ESC] done" in shots[0]
+    assert "Shoot at Target" in shots[2]
+    assert "Short Bow" in shots[2]
+    # Still only 1 art entry because Goblin was already the most recent art entry.
+    assert len([m for m in state.gm_chat_history if m.get("kind") == "art"]) == 1

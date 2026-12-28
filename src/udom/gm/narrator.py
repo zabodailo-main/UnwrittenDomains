@@ -22,10 +22,13 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 PERIODIC_INTERVAL_TURNS = 10
-LOW_HP_COOLDOWN_TURNS = 6
-AI_COOLDOWN_TURNS = 6
-VICTORY_AI_COOLDOWN_TURNS = 2
+LOW_HP_COOLDOWN_TURNS = 12
+AI_COOLDOWN_TURNS = 20
+VICTORY_AI_COOLDOWN_TURNS = 8
 COMMENT_TTL_TURNS = 6
+_AI_WORTHY_TRIGGERS: frozenset[str] = frozenset(
+    {"enemy_spotted", "victory", "npc_spotted", "level_enter", "low_hp"}
+)
 
 _NOTABLE_FEATURES: frozenset[str] = frozenset(
     {"altar", "stairs_down", "stairs_up", "dungeon_entrance", "town_gate", "lava"}
@@ -752,6 +755,7 @@ class GMNarrator:
         budget: BudgetManager | None = None,
         model: str = "gemini-4-hydrogen-low",
         stream_to_chat: bool = False,
+        ai_enabled: bool = True,
     ) -> str | None:
         """Inspect current FOV/state and update ``state.gm_commentary`` if triggered."""
         lvl = state.current_level()
@@ -846,7 +850,9 @@ class GMNarrator:
 
         ai_cooldown = VICTORY_AI_COOLDOWN_TURNS if trigger_kind == "victory" else AI_COOLDOWN_TURNS
         can_ai = (
-            provider is not None
+            ai_enabled
+            and trigger_kind in _AI_WORTHY_TRIGGERS
+            and provider is not None
             and not state.offline_mode
             and (budget is None or budget.can_spend("flavor"))
             and (state.turn - self.last_ai_turn) >= ai_cooldown

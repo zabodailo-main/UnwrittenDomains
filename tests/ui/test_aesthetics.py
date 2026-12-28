@@ -469,3 +469,166 @@ def test_genesis_theme_screen_aesthetics_across_sizes() -> None:
                 assert scr._cells[y][w - 1].ch in ".:*+"
             # Bottom rail must not be overwritten by content/status note.
             assert scr._cells[bottom_y][0].ch in ".*+"
+
+
+def test_altar_screen_animation_picture_and_aesthetics(tmp_path) -> None:
+    import base64
+
+    from udom.gm.illustrator import Illustrator
+    from udom.ui.views.altar import render_altar_screen, run_altar_prompt
+
+    rules, state, _ = _sample_world()
+    rdef = rules.define()
+    god = {
+        "id": "korr",
+        "name": "Korr the Pale Hound",
+        "domain": "hunt",
+        "altar_color": "magenta",
+        "likes": ["combat", "beast"],
+    }
+    state.piety["korr"] = 14
+
+    for w, h in ((80, 25), (106, 30), (140, 40)):
+        s0 = BufferScreen(w, h)
+        s1 = BufferScreen(w, h)
+        render_altar_screen(s0, state, rdef, god, input_buf="Strength", tick=0)
+        render_altar_screen(s1, state, rdef, god, input_buf="Strength", tick=1)
+        assert s0.render_text() != s1.render_text()
+        txt = s0.render_text()
+        assert "Altar of Korr the Pale Hound" in txt
+        assert "Domain: Hunt" in txt and "Favor: 14" in txt
+        assert "Offer a prayer to Korr the Pale Hound:" in txt
+        assert "> Strength_" in txt
+        _assert_balanced_delimiters(s0.row_text(h - 1), f"altar footer {w}x{h}")
+        bottom_y = h - 2
+        assert s0._cells[bottom_y][0].ch in ".*+"
+        for y in range(1, bottom_y):
+            assert s0._cells[y][w - 1].ch in ".:*+"
+
+    # Cached altar/god picture renders via Illustrator.peek_picture without mutating chat.
+    rgb = base64.b64encode(bytes([200, 120, 200] * 16)).decode("ascii")
+    thumb = {"w": 4, "h": 4, "pixel_aspect": 1, "rgb": rgb}
+    ill = Illustrator(gallery_dir=tmp_path / "gal")
+    ill._gallery = {"altar": thumb}
+    chat_len = len(state.gm_chat_history)
+    found = ill.peek_picture(state, rdef, ["Korr the Pale Hound", "Altar"])
+    assert found is not None and found[1] == "Altar"
+    assert len(state.gm_chat_history) == chat_len
+
+    s_pic = BufferScreen(80, 25)
+    render_altar_screen(
+        s_pic, state, rdef, god, input_buf="Mercy", tick=2, thumb=found[0], thumb_label=found[1]
+    )
+    assert "[Altar]" in s_pic.render_text()
+
+    # Prompt handles typing, scroll ignore, backspace, and submit cleanly.
+    inp = BufferScreen(
+        80,
+        25,
+        keys=["S", "t", "SCROLL_UP", "r", "x", "BACKSPACE", "e", "n", "ENTER"],
+    )
+    assert run_altar_prompt(inp, state, rdef, god, illustrator=ill) == "Stren"
+
+
+def test_trade_screen_pictures_and_aesthetics() -> None:
+    import base64
+
+    from udom.engine.trade import ensure_merchants
+    from udom.ui.views.inventory import _ICONS, _kind
+    from udom.ui.views.trade import _MERCHANT_ICON, _goods, render_trade
+
+    rules, state, _ = _sample_world()
+    rdef = rules.define()
+    ensure_merchants(state, state.current_level(), rdef)
+    merchant = next(
+        (e for e in state.entities.actors_on(state.current_level_id) if e.state.get("merchant")),
+        None,
+    )
+    if merchant is None:
+        merchant = state.entities.create(
+            "actor",
+            "Otis the Merchant",
+            "@",
+            "yellow",
+            pos=(state.current_level_id, 1, 1),
+            state={"merchant": True},
+        )
+        for tpl in rdef["item_templates"][:2]:
+            itm = state.entities.create(
+                "item",
+                tpl["name"],
+                tpl.get("glyph", "!"),
+                tpl.get("color", "white"),
+                template_id=tpl["id"],
+            )
+            merchant.inventory.append(itm.id)
+
+    state.player().inventory.clear()
+    state.player().equipment.clear()
+    goods = _goods(state, merchant, False, rdef)
+    assert goods
+    item = goods[0][0]
+    icon_lines = _ICONS[_kind(item, rdef)]
+    icon_marker = icon_lines[len(icon_lines) // 2].strip()
+    merch_marker = _MERCHANT_ICON[2].strip()
+
+    rgb = base64.b64encode(bytes([220, 160, 80] * 64)).decode("ascii")
+    thumb = {"w": 8, "h": 8, "pixel_aspect": 1, "rgb": rgb}
+
+    for w, h in ((80, 25), (106, 30), (140, 40), (180, 45)):
+        # With picture thumbnail in right pane.
+        s_pic = BufferScreen(w, h)
+        render_trade(
+            s_pic,
+            state,
+            merchant,
+            rules,
+            picture=thumb,
+            picture_note="Picture: Test (library)",
+            tick=0,
+        )
+        txt_pic = s_pic.render_text()
+        assert merchant.name in txt_pic
+        assert item.name[: min(len(item.name), w // 2 - 4)] in txt_pic
+        _assert_balanced_delimiters(s_pic.row_text(h - 1), f"trade footer pic {w}x{h}")
+        assert any(k in s_pic.row_text(h - 1).lower() for k in ("esc", "leave"))
+        # Right border and vertical ':' divider stay intact.
+        for y in range(1, h - 2):
+            assert s_pic._cells[y][w - 1].ch in ".:*+"
+        left_inner = 2
+        right_inner = w - 2
+        list_w = (right_inner - left_inner) // 2
+        div_x = left_inner + list_w
+        assert s_pic._cells[4][div_x].ch == ":" and s_pic._cells[4][div_x].dim is True
+        # Non-empty art characters drawn inside the right pane.
+        right_art = "".join(
+            s_pic.row_text(y)[div_x + 2 : right_inner] for y in range(5, min(h - 6, 15))
+        )
+        assert right_art.strip(), f"Expected picture art in right pane at {w}x{h}"
+
+        # With picture=None, falls back to ASCII _ICONS.
+        s_ico = BufferScreen(w, h)
+        render_trade(s_ico, state, merchant, rules, picture=None, tick=1)
+        assert icon_marker in s_ico.render_text(), f"Missing fallback icon at {w}x{h}"
+
+        # Empty selling tab shows merchant picture or _MERCHANT_ICON fallback.
+        s_mpic = BufferScreen(w, h)
+        render_trade(
+            s_mpic,
+            state,
+            merchant,
+            rules,
+            selling=True,
+            merchant_picture=thumb,
+            merchant_note="Picture: Merchant (library)",
+        )
+        assert "You have nothing to sell." in s_mpic.render_text()
+        assert "Picture: Merchant" in s_mpic.render_text()
+        for y in range(1, h - 2):
+            assert s_mpic._cells[y][w - 1].ch in ".:*+"
+
+        s_mico = BufferScreen(w, h)
+        render_trade(s_mico, state, merchant, rules, selling=True, merchant_picture=None)
+        assert merch_marker in s_mico.render_text()
+        for y in range(1, h - 2):
+            assert s_mico._cells[y][w - 1].ch in ".:*+"

@@ -28,7 +28,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "sleep": ["Z"],
     "descend": [">"],
     "ascend": ["<"],
-    "look": [";", "x"],
+    "look": ["X", "x"],
     "character": ["@"],
     "gm_chat": ["/"],
     "toggle_gm_chat": ["\\"],
@@ -44,6 +44,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "settings": ["="],
     "help": ["?"],
     "save_quit": ["S"],
+    "save_universe": ["U"],
     "quit": ["Q"],
 }
 

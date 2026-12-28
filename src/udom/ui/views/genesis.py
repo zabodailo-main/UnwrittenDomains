@@ -6,7 +6,7 @@ import asyncio
 import re
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -147,6 +147,7 @@ class GenesisConfig:
     run_length: str = "standard"
     seed: int = 1
     surprise: bool = False
+    universe_id: str | None = None
 
 
 def check_content_ceiling(text: str) -> tuple[bool, str | None]:
@@ -246,11 +247,16 @@ def render_genesis_theme_screen(
     has_ai: bool = False,
     ai_generated: bool = False,
     status_note: str = "",
+    saved_universes: int = 0,
+    sync_label: str = "",
 ) -> None:
     """Render the Genesis seed-theme selector inside an animated fairy frame."""
+    show_u = saved_universes > 0 or bool(sync_label)
     hints = ["[a-h] pick", "[t] custom", "[r] surprise", "[n] reroll"]
     if has_ai:
         hints.append("[i] AI ideas")
+    if show_u:
+        hints.append("[u] universe")
     hints.append("[ENTER] a")
 
     box = render_fairy_frame(
@@ -282,12 +288,27 @@ def render_genesis_theme_screen(
     )
     screen.put(box.left + 1, extra_y + 2, "n) Reroll 8 fresh themes"[: box.width - 1], "yellow")
     next_y = extra_y + 3
-    if has_ai:
+    if has_ai and next_y < box.top + box.height:
         screen.put(
             box.left + 1,
             next_y,
             "i) Imagine 8 new themes with AI"[: box.width - 1],
             "green",
+        )
+        next_y += 1
+    if show_u and next_y < box.top + box.height:
+        if saved_universes > 0:
+            u_line = f"u) Load a saved universe ({saved_universes} saved)"
+            if sync_label == "syncing" and len(u_line) + 10 <= box.width - 1:
+                u_line += " [syncing]"
+        else:
+            u_line = f"u) Load a saved universe ({sync_label})"
+        screen.put(
+            box.left + 1,
+            next_y,
+            u_line[: box.width - 1],
+            "cyan",
+            bold=True,
         )
         next_y += 1
 
@@ -296,6 +317,166 @@ def render_genesis_theme_screen(
         if note_y >= box.top:
             screen.put(box.left + 1, note_y, status_note[: box.width - 1], "cyan")
     screen.refresh()
+
+
+def render_universe_picker(
+    screen: Screen,
+    universes: Sequence[dict[str, Any]],
+    *,
+    cursor: int = 0,
+    allow_stock: bool = False,
+    sync_label: str = "",
+    has_sync: bool = False,
+    tick: int = 0,
+) -> None:
+    """Render the saved-universe selector inside an animated fairy frame."""
+    hints = ["[a-z/ENTER] load", "[UP/DOWN] move"]
+    if has_sync:
+        hints.append("[s] sync git")
+    if allow_stock:
+        hints.append("[n] new offline")
+    hints.append("[ESC] cancel")
+    box = render_fairy_frame(
+        screen,
+        "Saved Universes",
+        tick=tick,
+        motif="portal",
+        accent="cyan",
+        show_crest=(screen.height >= 26),
+        footer=format_hint_bar(tuple(hints), screen.width),
+    )
+    head = "Choose a saved universe to explore with a fresh hero:"
+    screen.put(box.left, box.top, head[: box.width], "grey")
+    if sync_label and len(head) + 3 < box.width:
+        s_txt = f"Git: {sync_label}"
+        sx = box.left + box.width - len(s_txt)
+        if sx > box.left + len(head) + 1:
+            screen.put(sx, box.top, s_txt, "green" if sync_label == "up to date" else "cyan")
+    elif sync_label and box.height > 3:
+        screen.put(box.left, box.top + 1, f"Git sync: {sync_label}"[: box.width], "cyan")
+
+    list_top = box.top + 2
+    reserve_bottom = 4 if allow_stock else 3
+    list_h = max(1, box.height - 2 - reserve_bottom)
+
+    if not universes:
+        msg = (
+            "Syncing saved universes from git..."
+            if sync_label == "syncing"
+            else "No saved universes yet. Press [U] in-game to save a world."
+        )
+        screen.put(box.left + 1, list_top, msg[: box.width - 1], "grey")
+        if allow_stock:
+            new_y = box.top + box.height - 1
+            screen.put(
+                box.left + 1,
+                new_y,
+                "n) New offline world (The Old Law)"[: box.width - 1],
+                "green",
+            )
+        screen.refresh()
+        return
+
+    first = max(0, cursor - list_h + 1)
+    for row_i, u in enumerate(universes[first : first + list_h]):
+        idx = first + row_i
+        ch = chr(ord("a") + idx) if idx < 26 else " "
+        counts = u.get("counts") if isinstance(u.get("counts"), dict) else {}
+        wc = u.get("world_concept") if isinstance(u.get("world_concept"), dict) else {}
+        tone = str(wc.get("tone", "")).strip()
+        tone_tag = f" [{tone}]" if tone else ""
+        summary = (
+            f"{counts.get('creatures', 0)} foes, {counts.get('items', 0)} items, "
+            f"{counts.get('maps', 0)} maps, {counts.get('pictures', 0)} pics"
+        )
+        line = f"{ch}) {u.get('name', u.get('universe_id'))}{tone_tag} — {summary}"
+        here = idx == cursor
+        y = list_top + row_i
+        screen.put(
+            box.left + 1,
+            y,
+            line[: box.width - 1],
+            "yellow" if here else "white",
+            bold=here,
+        )
+        if here:
+            screen.put(box.left, y, ">*"[tick % 2], "yellow", bold=True)
+
+    sel = universes[max(0, min(cursor, len(universes) - 1))]
+    wc = sel.get("world_concept") if isinstance(sel.get("world_concept"), dict) else {}
+    premise = str(wc.get("premise") or wc.get("tagline") or "").strip()
+    info_y = min(box.top + box.height - (2 if allow_stock else 1), list_top + list_h + 1)
+    if premise and info_y < box.top + box.height:
+        screen.put(box.left + 1, info_y, premise[: box.width - 1], "grey")
+    if allow_stock:
+        new_y = box.top + box.height - 1
+        screen.put(
+            box.left + 1,
+            new_y,
+            "n) New offline world (The Old Law)"[: box.width - 1],
+            "green",
+        )
+    screen.refresh()
+
+
+def pick_universe(
+    screen: Screen,
+    universes: Sequence[dict[str, Any]],
+    *,
+    allow_stock: bool = False,
+    tick: int = 0,
+    refresh: Callable[[], list[dict[str, Any]]] | None = None,
+    sync_status: Callable[[], str] | None = None,
+    on_sync: Callable[[], None] | None = None,
+) -> tuple[str | None, int]:
+    """Interactively pick a saved universe. Returns ``(universe_id_or_none, tick)``."""
+    cur_list = list(universes)
+    if not cur_list and not allow_stock and sync_status is None and on_sync is None:
+        return None, tick
+    cursor = 0
+    while True:
+        if refresh is not None:
+            cur_list = refresh()
+        s_lbl = sync_status() if sync_status is not None else ""
+        if cur_list:
+            cursor = max(0, min(cursor, len(cur_list) - 1))
+        else:
+            cursor = 0
+
+        def _draw(
+            t: int,
+            _items: list[dict[str, Any]] = cur_list,
+            _at: int = cursor,
+            _sync: str = s_lbl,
+        ) -> None:
+            render_universe_picker(
+                screen,
+                _items,
+                cursor=_at,
+                allow_stock=allow_stock,
+                sync_label=_sync,
+                has_sync=(on_sync is not None),
+                tick=t,
+            )
+
+        key, tick = wait_animated_key(screen, _draw, start_tick=tick)
+        if key in ("ESC", "q") or (allow_stock and key == "n"):
+            return None, tick
+        if key == "s" and on_sync is not None:
+            on_sync()
+            continue
+        if not cur_list:
+            continue
+        if key in ("DOWN", "j", "SCROLL_DOWN"):
+            cursor = (cursor + 1) % len(cur_list)
+        elif key in ("UP", "k", "SCROLL_UP"):
+            cursor = (cursor - 1) % len(cur_list)
+        elif key == "ENTER":
+            return str(cur_list[cursor]["universe_id"]), tick
+        elif len(key) == 1 and "a" <= key <= "z":
+            idx = ord(key) - ord("a")
+            if idx < len(cur_list):
+                return str(cur_list[idx]["universe_id"]), tick
 
 
 def _reset_cancel(provider: Any) -> None:
@@ -450,6 +631,10 @@ def run_genesis_wizard(
     provider: AIProvider | None = None,
     budget: BudgetManager | None = None,
     avoid: Iterable[str] | None = None,
+    universes: Sequence[dict[str, Any]] = (),
+    refresh_universes: Callable[[], list[dict[str, Any]]] | None = None,
+    sync_status: Callable[[], str] | None = None,
+    on_sync: Callable[[], None] | None = None,
 ) -> GenesisConfig:
     """Keyboard-driven wizard selecting theme, tone, run length, and seed."""
     rng = Rng(default_seed)
@@ -466,6 +651,8 @@ def run_genesis_wizard(
     tick = 0
 
     def _draw_status(t: int, note: str) -> None:
+        cur_u = refresh_universes() if refresh_universes is not None else list(universes)
+        s_lbl = sync_status() if sync_status is not None else ""
         render_genesis_theme_screen(
             screen,
             themes,
@@ -473,6 +660,8 @@ def run_genesis_wizard(
             has_ai=has_ai,
             ai_generated=ai_generated,
             status_note=note,
+            saved_universes=len(cur_u),
+            sync_label=s_lbl,
         )
 
     while True:
@@ -485,6 +674,36 @@ def run_genesis_wizard(
         if key in ("ENTER", " "):
             theme = themes[0][0]
             break
+        cur_u = refresh_universes() if refresh_universes is not None else list(universes)
+        s_lbl = sync_status() if sync_status is not None else ""
+        if key == "u" and (cur_u or s_lbl):
+            chosen_id, tick = pick_universe(
+                screen,
+                cur_u,
+                tick=tick,
+                refresh=refresh_universes,
+                sync_status=sync_status,
+                on_sync=on_sync,
+            )
+            if chosen_id is not None:
+                latest_u = refresh_universes() if refresh_universes is not None else cur_u
+                chosen = next(
+                    (u for u in latest_u if str(u.get("universe_id")) == chosen_id),
+                    latest_u[0] if latest_u else {"universe_id": chosen_id},
+                )
+                wc = (
+                    chosen.get("world_concept")
+                    if isinstance(chosen.get("world_concept"), dict)
+                    else {}
+                )
+                return GenesisConfig(
+                    theme=str(chosen.get("name", chosen_id)),
+                    tone=str(wc.get("tone", "grim")),
+                    run_length="standard",
+                    seed=int(chosen.get("seed", default_seed)),
+                    universe_id=chosen_id,
+                )
+            continue
         if key == "n":
             fresh = roll_seed_themes(rng, 8, exclude=seen)
             if len(fresh) < 8:

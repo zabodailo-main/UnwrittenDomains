@@ -10,7 +10,9 @@ from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import GameEngine, new_game, update_fov
 from udom.gm.narrator import (
+    AI_COOLDOWN_TURNS,
     PERIODIC_INTERVAL_TURNS,
+    VICTORY_AI_COOLDOWN_TURNS,
     GMNarrator,
     render_commentary_strip,
     sanitize_ai_prose,
@@ -525,7 +527,7 @@ def test_slow_ai_lines_survive_a_fast_walk() -> None:
             time.sleep(0.01)
         answer.clear()
 
-    state, _, narrator, walk = _themed_walk(_Slow())
+    state, rules, narrator, walk = _themed_walk(_Slow())
     # The first line has text of its own, which the answer replaces although it is late.
     for _ in range(4):
         walk()
@@ -533,13 +535,99 @@ def test_slow_ai_lines_survive_a_fast_walk() -> None:
     texts = [m["text"] for m in state.gm_chat_history if m["kind"] == "narrator"]
     assert texts[0] == "Fresh line 1."
 
-    # Nothing new to say, so the chat waits for the answer.
-    for _ in range(3):
-        walk()
+    # Trigger a second worthy event (level re-entry) after AI cooldown while walking on.
+    state.turn += AI_COOLDOWN_TURNS
+    narrator.last_level_id = None
+    assert narrator.observe(state, rules, provider=_Slow(), stream_to_chat=True) is not None
+    walk()
+    walk()
+    finish()
+    texts = [m["text"] for m in state.gm_chat_history if m["kind"] == "narrator"]
+    assert texts[-1] == "Fresh line 2."
+    assert "Fresh line 1." in prompts[1]
+
+    # Verify the wordless late-delivery path (_late / _take_late) directly.
     before = len(state.gm_chat_history)
+    state.gm_commentary = ""
+    narrator._spawn_ai_upgrade(state, "Wordless late check", _Slow(), None, "m", chat_entry=None)
     finish()
     walk()
-    assert [m["text"] for m in state.gm_chat_history[before:]] == ["Fresh line 2."]
-    assert state.gm_commentary == "Fresh line 2."
-    assert "Fresh line 1." in prompts[1]
+    assert [m["text"] for m in state.gm_chat_history[before:]] == ["Fresh line 3."]
+    assert state.gm_commentary == "Fresh line 3."
     finish()
+
+
+def test_narrator_skips_periodic_ai_respects_cooldown_and_toggle() -> None:
+    calls: list[str] = []
+
+    class _CountingProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            calls.append(req.prompt)
+            return AIResponse(
+                data={"commentary": f"AI line {len(calls)}."},
+                raw="{}",
+                model="gemini-4-hydrogen-low",
+                latency_s=0.01,
+                usage={"total_tokens": 100, "cache_read_tokens": 80},
+            )
+
+    def _wait(narrator: GMNarrator) -> None:
+        deadline = time.monotonic() + 2.0
+        while narrator._ai_busy and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=52, offline_mode=False)
+    lvl = state.current_level()
+    player = state.player()
+    assert player.pos is not None
+    px, py = player.pos[1], player.pos[2]
+    update_fov(state, rules.define())
+    provider = _CountingProvider()
+    budget = BudgetManager(caps={"flavor": 10}, offline=False)
+    narrator = GMNarrator()
+
+    # Initial level_enter calls AI once.
+    narrator.observe(state, rules, provider=provider, budget=budget)
+    _wait(narrator)
+    assert len(calls) == 1
+
+    # Routine periodic turns keep instant procedural commentary at 0 AI calls.
+    state.turn += AI_COOLDOWN_TURNS + PERIODIC_INTERVAL_TURNS
+    periodic_text = narrator.observe(state, rules, provider=provider, budget=budget)
+    _wait(narrator)
+    assert periodic_text is not None
+    assert len(calls) == 1
+
+    # Victory inside VICTORY_AI_COOLDOWN_TURNS skips AI; past cooldown triggers it.
+    player.state["kills"] = 1
+    state.turn = narrator.last_ai_turn + VICTORY_AI_COOLDOWN_TURNS - 1
+    assert narrator.observe(state, rules, provider=provider, budget=budget) is not None
+    _wait(narrator)
+    assert len(calls) == 1
+    player.state["kills"] = 2
+    state.turn = narrator.last_ai_turn + VICTORY_AI_COOLDOWN_TURNS
+    assert narrator.observe(state, rules, provider=provider, budget=budget) is not None
+    _wait(narrator)
+    assert len(calls) == 2
+
+    # Enemy spotted with ai_enabled=False returns procedural text and makes 0 AI calls.
+    state.turn += AI_COOLDOWN_TURNS + 5
+    state.entities.create(
+        "actor",
+        "Bone Sentinel",
+        "s",
+        "white",
+        pos=(lvl.id, px + 1, py),
+        tags={"undead"},
+        faction="hostile",
+    )
+    lvl.visible.add((px + 1, py))
+    disabled_text = narrator.observe(
+        state, rules, provider=provider, budget=budget, ai_enabled=False
+    )
+    _wait(narrator)
+    assert disabled_text is not None and "Bone Sentinel" in disabled_text
+    assert len(calls) == 2
+    assert budget.cached_tokens["flavor"] == 160
+    assert budget.uncached_tokens("flavor") == 40
