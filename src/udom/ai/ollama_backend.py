@@ -648,6 +648,8 @@ class OllamaBackend:
             "thinking_tokens": 0,
             "cache_read_tokens": 0,
         }
+        # Kept apart from agy's ``total_tokens``, because these cost no quota.
+        usage["local_tokens"] = usage["input_tokens"] + usage["output_tokens"]
 
         if req.keep_session and conv_id and data is not None:
             new_hist = [

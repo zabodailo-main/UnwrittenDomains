@@ -10,7 +10,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from udom.ai.agy_info import model_context_window, model_display_name, model_quota_group
+from udom.ai.budget import BudgetManager
 from udom.ai.cli_backend import ImageResult
 from udom.ai.ollama_backend import (
     OllamaBackend,
@@ -143,6 +146,7 @@ def test_ollama_backend_generate_sessions_schema_retry_and_errors(monkeypatch) -
         "output_tokens": 11,
         "thinking_tokens": 0,
         "cache_read_tokens": 0,
+        "local_tokens": 53,
     }
     assert isinstance(seen_payloads[0]["format"], dict)
 
@@ -380,7 +384,6 @@ def test_ollama_env_enables_linux_igpu_with_override(monkeypatch) -> None:
 
 
 def test_local_compact_context_and_timeout_and_stale_budget_header() -> None:
-    from udom.ai.budget import BudgetManager
     from udom.gm.chat import (
         _compact_context_for_local,
         estimate_context_tokens,
@@ -455,6 +458,31 @@ def test_local_compact_context_and_timeout_and_stale_budget_header() -> None:
     rendered = scr.render_text()
     assert "100% 0" not in rendered
     assert "Local · phi4-mini:latest" in rendered
+
+
+@pytest.mark.parametrize("size", [(160, 40), (110, 35), (80, 40)])
+def test_header_of_a_local_gm_counts_local_and_online_tokens(size: tuple[int, int]) -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=99, offline_mode=False)
+    budget = BudgetManager()
+    budget.record("gm", {"input_tokens": 3738, "output_tokens": 106, "local_tokens": 3844})
+    budget.record("illustration", {"total_tokens": 51893, "cache_read_tokens": 57488})
+    budget = BudgetManager.from_dict(budget.to_dict())
+    assert budget.total_tokens_all() == 51893
+    assert budget.total_local_tokens_all() == 3844
+    buckets = {"gemini-5h": {"remaining_fraction": 0.97}, "credits": {"enabled": False}}
+
+    def _text(model: str) -> str:
+        scr = BufferScreen(*size)
+        render_gm_chat(scr, state, rules, budget=budget, model=model, usage_buckets=buckets)
+        return scr.render_text()
+
+    local = _text("ollama:phi4-mini:latest")
+    assert "phi4-mini:latest · 3.8k tokens" in local
+    assert "Online 52k tokens" in local and "97%" in local
+    assert "Online" not in _text("gemini-4-neon-medium")
+    budget.reset_counters("gm")
+    assert budget.total_local_tokens_all() == 0
 
 
 def test_local_prompt_fewshot_and_fake_action_safeguard() -> None:

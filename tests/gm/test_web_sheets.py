@@ -76,12 +76,12 @@ def test_all_amounts_of_money_share_every_picture(tmp_path: Path, state: GameSta
     gallery |= {"10 gold": pics[0], "10 gold~1": pics[1], "2 gold": pics[2], "3 gold": pics[2]}
     gallery["10 golden rings"] = pics[3]
 
-    for amount in (57, 8, 21):
+    for amount in (57, 8, 21, 99):
         art.request(state, RDEF, f"{amount} gold")
     pos = state.player().pos
     assert pos is not None
     drop_gold(state, 99, pos, RDEF)
-    assert art.illustrate_mentions(state, RDEF, "It drops 99 gold.") == ["99 gold"]
+    assert art.illustrate_mentions(state, RDEF, "It drops 99 gold.") == []
 
     shown = [m for m in state.gm_chat_history if "art" in m]
     assert [m["art"] for m in shown] == [pics[0], pics[1], pics[2], pics[0]]

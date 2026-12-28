@@ -232,6 +232,43 @@ def _draw_credits(
             return
 
 
+def _header_rows(cw: int, ch: int, model: str, *, offline: bool) -> int:
+    """Return the height of the chat header. A local GM gets another row for what agy uses."""
+    rows = 2 if cw >= 52 else 3
+    return rows + (is_local_model(model) and not offline and ch >= 14)
+
+
+def _draw_agy_usage(
+    screen: Screen,
+    x: int,
+    y: int,
+    budget: BudgetManager | None,
+    usage_buckets: dict[str, dict[str, Any]] | None,
+    *,
+    max_x: int,
+) -> None:
+    """Draw what the run uses online while the GM is local: pictures still need Gemini."""
+    if budget is not None:
+        text = f"Online {_fmt_k(budget.total_tokens_all())} tokens"
+        x = _draw_segment(screen, x, y, text, "cyan", max_x=max_x)
+        x = _draw_segment(screen, x, y, " | ", "grey", dim=True, max_x=max_x)
+    bucket = (usage_buckets or {}).get("gemini-5h")
+    if bucket is None:
+        _draw_segment(screen, x, y, "Gemini 5h ...", "grey", dim=True, max_x=max_x)
+        return
+    fraction = float(bucket.get("remaining_fraction", 0.0))
+    pct = max(0, min(100, round(fraction * 100)))
+    reset = format_reset_countdown(str(bucket.get("reset_time", "")))
+    label, suffix, color = "Gemini 5h ", f"{pct}% {reset}".rstrip(), _quota_color(pct)
+    if x + len(label) + 9 + len(suffix) <= max_x:
+        x = _draw_block_meter(
+            screen, x, y, label, fraction, f" {suffix}", color=color, bar_w=8, max_x=max_x
+        )
+    else:
+        x = _draw_segment(screen, x, y, label + suffix, color, max_x=max_x)
+    _draw_credits(screen, x, y, usage_buckets, max_x=max_x)
+
+
 def _render_status_rows(
     screen: Screen,
     state: GameState,
@@ -248,6 +285,7 @@ def _render_status_rows(
     focused: bool = True,
     pinned: bool = False,
     scroll_offset: int = 0,
+    agy_row: bool = False,
 ) -> int:
     """Render header + colored ``agy``-style status bars. Returns row count consumed."""
     max_x = cx + cw
@@ -297,6 +335,12 @@ def _render_status_rows(
     bucket_id, group_name = model_quota_group(model)
     bucket = (usage_buckets or {}).get(bucket_id)
     _ = models_catalog  # Model name is inspected/changed via /model.
+    local_label = f"Local · {strip_local_prefix(model)}"
+    if budget is not None:
+        local_label += f" · {_fmt_k(budget.total_local_tokens_all())} tokens"
+    if agy_row:
+        agy_y = cy + (2 if cw >= 52 else 3)
+        _draw_agy_usage(screen, cx, agy_y, budget, usage_buckets, max_x=max_x)
 
     if cw >= 52:
         # Clean 1-line agy-style meters:
@@ -318,7 +362,7 @@ def _render_status_rows(
                 screen,
                 px,
                 cy + 1,
-                f"Local · {strip_local_prefix(model)}",
+                local_label,
                 "cyan",
                 max_x=max_x,
             )
@@ -342,7 +386,7 @@ def _render_status_rows(
         else:
             lbl = f"{group_name} 5h offline" if state.offline_mode else f"{group_name} 5h ..."
             _draw_segment(screen, px, cy + 1, lbl, "grey", dim=True, max_x=max_x)
-        return 2
+        return 2 + agy_row
 
     # Ultra-narrow pane: stack the two meters cleanly.
     _draw_block_meter(
@@ -361,7 +405,7 @@ def _render_status_rows(
             screen,
             cx,
             cy + 2,
-            f"Local · {strip_local_prefix(model)}",
+            local_label,
             "cyan",
             max_x=max_x,
         )
@@ -385,7 +429,7 @@ def _render_status_rows(
     else:
         lbl = f"{group_name} 5h offline" if state.offline_mode else f"{group_name} 5h ..."
         _draw_segment(screen, cx, cy + 2, lbl, "grey", dim=True, max_x=max_x)
-    return 3
+    return 3 + agy_row
 
 
 def _wrap_history(
@@ -513,9 +557,9 @@ def view_illustration(
             return key
 
 
-def _chat_body_rows(screen: Screen) -> int:
+def _chat_body_rows(screen: Screen, model: str, *, offline: bool) -> int:
     _, _, (_, _, cw, ch) = compute_chat_layout(screen.width, screen.height)
-    return max(1, ch - (2 if cw >= 52 else 3) - 2)
+    return max(1, ch - _header_rows(cw, ch, model, offline=offline) - 2)
 
 
 def render_gm_chat(
@@ -677,7 +721,7 @@ def render_gm_chat(
         if context_tokens is not None
         else estimate_model_context_tokens(state, rules, model)
     )
-    header_rows = 2 if cw >= 52 else 3
+    header_rows = _header_rows(cw, ch, model, offline=state.offline_mode)
     body_top = cy + header_rows
     body_h = max(1, ch - header_rows - 2)
     # One row stays free so the caption is visible together with its picture.
@@ -706,6 +750,7 @@ def render_gm_chat(
         focused=focused,
         pinned=pinned,
         scroll_offset=scroll,
+        agy_row=header_rows > (2 if cw >= 52 else 3),
     )
     end = len(lines) - scroll
     start = max(0, end - body_h)
@@ -1108,6 +1153,9 @@ def run_gm_chat(
         if words:
             _append_chat(state, "gm", words, kind="chat")
 
+    def _body_rows() -> int:
+        return _chat_body_rows(screen, active_model, offline=state.offline_mode)
+
     while True:
         if not state.alive:
             return
@@ -1138,7 +1186,7 @@ def run_gm_chat(
         art_entry = _latest_art(state)
         if illustrator.unseen and art_entry is not None and not buf:
             illustrator.unseen = False
-            if _chat_body_rows(screen) - 1 < _MIN_INLINE_ART_ROWS:
+            if _body_rows() - 1 < _MIN_INLINE_ART_ROWS:
                 key = view_illustration(screen, art_entry, art_style=art_style)
                 # Keep a letter typed just as the picture opened.
                 if len(key) == 1 and key.isprintable() and key != " ":
@@ -1520,16 +1568,16 @@ def run_gm_chat(
         elif key == "SCROLL_DOWN":
             scroll = max(0, scroll - 3)
         elif key in ("\x15", "PGUP"):  # Ctrl+U / PgUp: half-page up
-            half_page = max(1, _chat_body_rows(screen) // 2)
+            half_page = max(1, _body_rows() // 2)
             scroll = min(max_scroll, scroll + half_page)
         elif key in ("\x04", "PGDN"):  # Ctrl+D / PgDn: half-page down
-            half_page = max(1, _chat_body_rows(screen) // 2)
+            half_page = max(1, _body_rows() // 2)
             scroll = max(0, scroll - half_page)
         elif key == "\x02":  # Ctrl+B: full page up
-            full_page = max(1, _chat_body_rows(screen) - 1)
+            full_page = max(1, _body_rows() - 1)
             scroll = min(max_scroll, scroll + full_page)
         elif key == "\x06":  # Ctrl+F: full page down
-            full_page = max(1, _chat_body_rows(screen) - 1)
+            full_page = max(1, _body_rows() - 1)
             scroll = max(0, scroll - full_page)
         elif key == "HOME":
             scroll = max_scroll

@@ -509,6 +509,7 @@ def test_mentioned_creatures_and_items_auto_illustrate_and_dedupe(
     assert art2.pending and art2._silent_auto is True
     assert "Drawing " not in _chat_text(state2)
     assert _finish(art2, state2)
+    assert "Cave Rat had no picture yet, so a sheet was drawn" in _chat_text(state2)
     assert "Illustration: Cave Rat" in _chat_text(state2)
     assert art2.unseen is False
 
@@ -737,6 +738,7 @@ def test_killing_monster_updates_portrait_to_environment_grave_canvas(
     gallery = eng.illustrator._load_gallery(state)
     assert len([k for k in gallery if k.startswith(f"grave:{env_key}:")]) == GRAVE_GRID * GRAVE_GRID
     assert art_entries[0]["art"] in gallery.values()
+    assert "Drew 16 grave pictures" in state.gm_chat_history[-1]["text"]
 
     # Subsequent kills reuse random non-repeating cached AI graves with 0 extra AI calls.
     state.player().state["kills"] = 2
@@ -748,7 +750,6 @@ def test_killing_monster_updates_portrait_to_environment_grave_canvas(
     rat_grave = next(
         m for m in state.gm_chat_history if m["text"] == "Illustration: Grave of Cave Rat"
     )
-    first_idx = eng.illustrator._last_grave_idx
 
     state.player().state["kills"] = 3
     state.chronicle.append(
@@ -759,5 +760,5 @@ def test_killing_monster_updates_portrait_to_environment_grave_canvas(
     hound_grave = next(
         m for m in state.gm_chat_history if m["text"] == "Illustration: Grave of Ash Hound"
     )
-    assert eng.illustrator._last_grave_idx != first_idx
+    assert hound_grave["art"] != rat_grave["art"]
     assert hound_grave["art"] in gallery.values() and rat_grave["art"] in gallery.values()

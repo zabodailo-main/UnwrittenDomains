@@ -156,6 +156,7 @@ def _by_word(*tables: dict[str, str]) -> dict[str, str]:
 _LIVING_WORDS = _by_word(_LIVING)
 _CREATURE_WORDS = {kind: _by_word(table) for kind, table in _OTHER_CREATURES.items()}
 _ITEM_WORDS = _by_word(_ITEMS)
+_BODY_ARMOR_WORDS = {w: f for w, f in _ITEM_WORDS.items() if f not in ("chests", "bullets")}
 _PLACE_WORDS = _by_word(_PLACES)
 _PEOPLE_WORDS = _by_word(_PEOPLE)
 _ANY_WORDS = {
@@ -192,6 +193,11 @@ _FILLER = _COLORS | frozenset(
     "a an and are as at by for from in into inside its of off on onto over that the their this "
     "through to under up when with".split()
 )
+# What follows one of these is only a detail: "a vessel carrying chests" is no chest.
+_DETAIL = re.compile(
+    r" (?:with|carrying|holding|bearing|clutching|hoisting|lugging|dragging|trailing|swinging|"
+    r"aiming|wearing|draped|mounted|strapped|beneath|beside|behind|above|below|in|on|over) "
+)
 _TRAITS = 3
 _NAME_CHARS = 48
 
@@ -204,6 +210,11 @@ def subject_key(subject: str) -> str:
 
 def words_of(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z]+", re.sub(r"['’]s?\b", "", text.lower())) if len(w) > 2]
+
+
+def main_words(desc: str) -> list[str]:
+    """Return the words of a description that say what is shown, without the details."""
+    return words_of(_DETAIL.split(desc.lower())[0])
 
 
 def _lookup(table: dict[str, str], word: str) -> str:
@@ -234,7 +245,10 @@ def folder_for(about: dict[str, Any]) -> str:
         return "gods"
     group = about.get("group")
     people, living = _PEOPLE_WORDS, _LIVING_WORDS
-    if group == "item":
+    if kind == "body armor":
+        # It often has chest plates or a shell.
+        table, people, living = _BODY_ARMOR_WORDS, {}, {}
+    elif group == "item":
         table, people, living = _ITEM_WORDS, {}, {}
     elif kind in _CREATURE_WORDS:
         # A clockwork hound is a machine, so its name does not make it a dog.
@@ -247,7 +261,7 @@ def folder_for(about: dict[str, Any]) -> str:
     name = re.split(r" (?:of|with|in|on) ", str(about.get("name", "")).lower())[0]
     last_first = words_of(name)[::-1]
     # Adjectives like "scaled" cannot be told from nouns, so a description is the weaker hint.
-    described = words_of(str(about.get("desc", "")).split(" with ")[0])
+    described = main_words(str(about.get("desc", "")))
     # "Silent Spearman: a dark elf" is an elf first and a soldier second.
     for words, candidates in (
         (last_first, table),

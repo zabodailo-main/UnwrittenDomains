@@ -211,7 +211,8 @@ def render_settings(
         )
         max_line = max(20, screen.width - 4)
         row = dash_y + 3 if screen.height >= 28 else dash_y + 2
-        reserve_bottom = 3 if budget.total_tokens_all() > 0 else 2
+        total_all, local_all = budget.total_tokens_all(), budget.total_local_tokens_all()
+        reserve_bottom = 3 if total_all or local_all else 2
         avail_rows = max(1, (screen.height - reserve_bottom) - row)
         start_idx = 0
         if sel_idx >= avail_rows:
@@ -231,14 +232,18 @@ def render_settings(
             marker = ">" if idx == sel_idx else " "
             stats_full = f"{used:>3}/{cap:<3} calls  {toks:>7} tokens"
             stats_short = f"{used:>3}/{cap:<3}  {toks:>7} tokens"
-            if cached > 0:
+            local = budget.local_tokens.get(role, 0)
+            extras = [(cached, "cached")] * (cached > 0) + [(local, "local")] * (local > 0)
+            if extras:
+                extra = ", ".join(f"+{n} {what}" for n, what in extras)
+                short = ", ".join(f"+{n}{what[0]}" for n, what in extras)
                 candidates = (
                     f"{marker} {role:<12} {mtag:<16}{def_tag} {stats_full}  "
-                    f"(+{cached} cached)",
+                    f"({extra})",
                     f"{marker} {role:<12} {mtag:<15} {stats_short}  "
-                    f"(+{cached} cached)",
-                    f"{marker} {role:<12} {stats_short}  (+{cached} cached)",
-                    f"{marker} {role:<12} {stats_short} (+{cached}c)",
+                    f"({extra})",
+                    f"{marker} {role:<12} {stats_short}  ({extra})",
+                    f"{marker} {role:<12} {stats_short} ({short})",
                 )
             else:
                 candidates = (
@@ -255,12 +260,13 @@ def render_settings(
             color = "yellow" if idx == sel_idx else "white"
             screen.put(2, row, line[:max_line], color, bold=(idx == sel_idx))
             row += 1
-        total_all = budget.total_tokens_all()
-        if total_all > 0:
+        if total_all or local_all:
             summary_row = row + 1 if row + 1 <= screen.height - 3 else row
             if summary_row <= screen.height - 3:
                 cached_all = budget.total_cached_tokens_all()
                 summary = f"Total: {total_all} new tokens, plus {cached_all} cached"
+                if local_all:
+                    summary += f". Local: {local_all}"
                 screen.put(4, summary_row, summary[:max_line], "cyan")
 
     if status_note:

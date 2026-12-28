@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import random
 import re
 import threading
 import time
@@ -588,6 +589,7 @@ class Illustrator:
         self._pending_grave_env = ""
         self._pending_grave_entry: dict[str, Any] | None = None
         self._last_grave_idx = -1
+        self._shown_graves: list[str] = []
         self._rules_def: dict[str, Any] | None = None
 
     @property
@@ -810,29 +812,14 @@ class Illustrator:
         rules_def: dict[str, Any],
         slain_name: str,
     ) -> bool:
-        """Show an environment-matched grave portrait, upgrading via a cached 4x4 AI canvas."""
+        """Show a grave from the library. A sheet of 16 is drawn only while there are none."""
         self._rules_def = rules_def
         clean_name = slain_name.strip() or "Fallen Foe"
         env_key, env_desc, wall_rgb, floor_rgb, accent_rgb = grave_env_info(state, rules_def)
-        gallery = self._load_gallery(state)
-        prefix = f"grave:{env_key}:"
-        cached = [gallery[k] for k in sorted(gallery) if k.startswith(prefix)]
-        if not cached:
-            cached = self._library_graves(state, prefix)
-        if not cached and (self._auto_blocked(state) or self._library.is_full(_grave_name(0))):
-            cached = self._library_graves(
-                state, f"grave:{env_key.split('_', 1)[0]}_"
-            ) or self._library_graves(state, "grave:")
         rng = state.rng.stream("graves")
-        if cached:
-            candidates = (
-                [i for i in range(len(cached)) if i != self._last_grave_idx]
-                if len(cached) > 1
-                else [0]
-            )
-            chosen_idx = rng.choice(candidates)
-            self._last_grave_idx = chosen_idx
-            self._replace_or_show_grave(state, clean_name, cached[chosen_idx])
+        thumb = self._next_grave(state, rng)
+        if thumb is not None:
+            self._replace_or_show_grave(state, clean_name, thumb)
             return True
 
         proc_choices = [i for i in range(4) if i != self._last_grave_idx]
@@ -847,7 +834,7 @@ class Illustrator:
         ):
             self._grave_attempted.add(env_key)
             subjects = pick_grave_subjects(state, rules_def)
-            cells = [Cell(f"{prefix}{i}", text) for i, text in enumerate(subjects)]
+            cells = [Cell(f"grave:{env_key}:{i}", text) for i, text in enumerate(subjects)]
             self._subject = f"Grave of {clean_name}"
             self._library_keys = frozenset()
             self._silent_auto = True
@@ -868,7 +855,10 @@ class Illustrator:
         allow_draw: bool = True,
         exclude_keys: set[str] | None = None,
     ) -> list[str]:
-        """Auto-show gallery pictures (or trigger one silent sheet draw) for mentions."""
+        """Auto-show gallery pictures (or trigger one silent sheet draw) for mentions.
+
+        Money is left out, because it turns up so often that it would flood the chat.
+        """
         self._rules_def = rules_def
         matches = find_mentioned_subjects(text, state, rules_def)
         if not matches:
@@ -887,23 +877,17 @@ class Illustrator:
         for key, subject in matches:
             if key in excluded or key in recent_art_keys:
                 continue
-            money = money_subject(subject, rules_def)
-            designs = _money_designs(gallery, subject_key(money)) if money else []
-            if key in gallery or designs:
+            if money_subject(subject, rules_def):
+                continue
+            if key in gallery:
                 if len(shown) < max_shown:
-                    thumb = (
-                        self._next_design(gallery, subject_key(money), designs)[0]
-                        if designs
-                        else gallery[key]
-                    )
-                    self._show(state, subject, thumb, mark_unseen=False)
+                    self._show(state, subject, gallery[key], mark_unseen=False)
                     shown.append(key)
                     recent_art_keys.add(key)
                 continue
             if self.pending and key in self._library_keys:
                 continue
-            drawing = money or subject
-            can_draw = self._can_draw(state, drawing)
+            can_draw = self._can_draw(state, subject)
             waiting = self.pending and not state.offline_mode
             if len(shown) < max_shown and self._show_borrowed(
                 state, subject, loose=not can_draw and not waiting, mark_unseen=False
@@ -912,8 +896,8 @@ class Illustrator:
                 recent_art_keys.add(key)
                 continue
             if allow_draw and not started_draw and can_draw:
-                self._auto_attempted.add(subject_key(drawing))
-                self._start_for(state, rules_def, drawing, silent=True)
+                self._auto_attempted.add(subject_key(subject))
+                self._start_for(state, rules_def, subject, silent=True)
                 started_draw = True
         return shown
 
@@ -1304,10 +1288,13 @@ class Illustrator:
             self._pending_grave_entry = None
             self._silent_auto = False
             if thumbs and grave_entry is not None:
-                grave_vals = list(thumbs.values())
-                grave_idx = state.rng.stream("graves").randrange(len(grave_vals))
-                self._last_grave_idx = grave_idx
-                grave_entry["art"] = grave_vals[grave_idx]
+                grave = self._next_grave(state, state.rng.stream("graves"))
+                grave_entry["art"] = grave or next(iter(thumbs.values()))
+                text = (
+                    f"Drew {len(thumbs)} grave pictures for the library. "
+                    f"{self._subject} above now shows one, and later graves use the others."
+                )
+                _append_chat(state, "gm", text, kind="system")
             return False
         if not self._subject:
             if thumbs:
@@ -1331,6 +1318,10 @@ class Illustrator:
             return self._show_borrowed(
                 state, self._subject, loose=True, mark_unseen=not silent_auto
             )
+        if silent_auto:
+            name, count = self._subject.split(":", 1)[0], len(thumbs) + len(looks)
+            text = f"{name} had no picture yet, so a sheet was drawn: {count} new pictures."
+            _append_chat(state, "gm", text, kind="system")
         self._show(state, self._subject, thumb, mark_unseen=not silent_auto)
         self._times_shown[subject_key(self._subject)] = 1
         return True
@@ -1463,11 +1454,11 @@ class Illustrator:
         gallery = self._load_gallery(state)
         known = self._borrowed.get(key)
         # A poor match is looked up again, because the library may have a better one by now.
+        want = describe_world(self._rules_def or {}, state.pantheon).get(key)
         if known is not None and known[2] and not loose:
             thumb = self._library.thumb(known[0])
-            if thumb is not None:
+            if thumb is not None and self._library.fits(known[0], subject, want):
                 return thumb, str(known[1])
-        want = describe_world(self._rules_def or {}, state.pantheon).get(key)
         search: dict[str, Any] = {
             "used": {
                 ref
@@ -1555,10 +1546,23 @@ class Illustrator:
                 used |= self._library.looks(found.id)
         return bool(wanted) and covered >= _ENOUGH_IN_LIBRARY * len(wanted)
 
-    def _library_graves(self, state: GameState, prefix: str) -> list[dict[str, Any]]:
-        found = self._library.graves(prefix, skip=set(self._ids.values()))
-        thumbs = (self._library.thumb(ref) for ref in found[: GRAVE_GRID**2])
-        return [t for t in thumbs if t is not None]
+    def _next_grave(self, state: GameState, rng: random.Random) -> dict[str, Any] | None:
+        """Pick a grave of any place and game. None repeats until all of them were shown."""
+        gallery = self._load_gallery(state)
+        own = {self._ids.get(k, k): t for k, t in gallery.items() if k.startswith("grave:")}
+        refs = sorted({*own, *self._library.graves()})
+        fresh = [ref for ref in refs if ref not in self._shown_graves]
+        if not fresh:
+            # The latest one still waits, so that it isn't shown twice in a row.
+            self._shown_graves = self._shown_graves[-1:]
+            fresh = [ref for ref in refs if ref not in self._shown_graves] or refs
+        rng.shuffle(fresh)
+        for ref in fresh:
+            thumb = own.get(ref) or self._library.thumb(ref)
+            if thumb is not None:
+                self._shown_graves.append(ref)
+                return thumb
+        return None
 
     def _add_pictures(
         self,

@@ -25,6 +25,8 @@ class BudgetManager:
         # Like agy's totals, these leave out cached input, which is counted on its own.
         self.tokens: dict[str, int] = {role: 0 for role in self.caps}
         self.cached_tokens: dict[str, int] = {role: 0 for role in self.caps}
+        # Tokens of the model on this computer, which use up no quota.
+        self.local_tokens: dict[str, int] = {}
         self.last_usage: dict[str, int] = {}
         self.offline = offline
 
@@ -52,6 +54,8 @@ class BudgetManager:
             raw_cached = usage.get("cache_read_tokens", usage.get("cached_tokens", 0))
             cached = max(0, int(raw_cached or 0))
             self.cached_tokens[role] = int(self.cached_tokens.get(role, 0)) + cached
+            local = max(0, int(usage.get("local_tokens", 0) or 0))
+            self.local_tokens[role] = int(self.local_tokens.get(role, 0)) + local
             detail: dict[str, int] = {}
             for key in (
                 "input_tokens",
@@ -73,6 +77,10 @@ class BudgetManager:
         """Return cumulative cached input tokens consumed across all roles."""
         return sum(max(0, int(v)) for v in self.cached_tokens.values())
 
+    def total_local_tokens_all(self) -> int:
+        """Return cumulative tokens of local models across all roles."""
+        return sum(self.local_tokens.values())
+
     def reset_counters(self, role: str | None = None) -> None:
         """Zero call and token counters for one ``role``, or all roles when ``None``."""
         if role is None:
@@ -81,11 +89,13 @@ class BudgetManager:
                 self.used[rname] = 0
                 self.tokens[rname] = 0
                 self.cached_tokens[rname] = 0
+            self.local_tokens = {}
             self.last_usage = {}
             return
         self.used[role] = 0
         self.tokens[role] = 0
         self.cached_tokens[role] = 0
+        self.local_tokens.pop(role, None)
 
     def remaining_summary(self, role: str) -> str:
         """Compact ``rem/cap`` string for ``role`` (or ``used`` count if unlimited)."""
@@ -119,6 +129,7 @@ class BudgetManager:
             "used": dict(sorted(self.used.items())),
             "tokens": dict(sorted(self.tokens.items())),
             "cached_tokens": dict(sorted(self.cached_tokens.items())),
+            "local_tokens": dict(sorted(self.local_tokens.items())),
             "last_usage": dict(sorted(self.last_usage.items())),
             "offline": self.offline,
         }
@@ -137,6 +148,8 @@ class BudgetManager:
             mgr.tokens[str(k)] = int(v)
         for k, v in data.get("cached_tokens", {}).items():
             mgr.cached_tokens[str(k)] = max(0, int(v))
+        for k, v in data.get("local_tokens", {}).items():
+            mgr.local_tokens[str(k)] = max(0, int(v))
         raw_last = data.get("last_usage", {})
         if isinstance(raw_last, dict):
             mgr.last_usage = {str(k): int(v) for k, v in raw_last.items()}

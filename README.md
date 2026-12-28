@@ -150,12 +150,13 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - One picture costs as much as a full sheet, so no cell is left empty. Your subject gets four designs, and the other cells go to creatures and items of your world. Ask for the same subject again to see its next design.
 - Designs can have animation frames, which move in the chat, in `/view` and on item pages. Pictures drawn by older versions stay still.
 - Pictures from all your games form a library that is used before anything new is drawn. A creature or item reuses a picture with the same name, or of the same type and color, and the caption says so: `Cave Rat (library: Pendulum Ram)`. If the library covers most of a new world, its first sheet isn't drawn either.
+- Graves of slain monsters come from the whole library, whatever place they were drawn for. None repeats until all were shown. The game draws a sheet of 16 only while the library has no graves.
 - Offline, or while drawing is paused, you get the best match in the library, even if that is only something of the same sort. `/library` counts the pictures by type and color.
 - Each picture is a small WebP file in `~/.local/share/udom/gallery/library/<folder>/`, about 7 KB, and more if it moves. Folder and file name say what it shows: `elves/dark_elf-grey-hooded-archer_0.webp`. `/draw dark elf` finds it by those words without drawing.
 - A name holds up to 10 pictures, `_0` to `_9`. After that nothing new is drawn for it, not even with `/draw new`, and you see the existing ones in turn.
 - You can rename or move the files, or add your own `.webp` files.
 - The game downloads shared pictures from the `pictures` branch of this repository when it starts. `/library sync` does it at once. `/library share on` also uploads yours, which needs push rights to the repository. **Everything uploaded is as public as the repository**, including the names you typed after `/draw`.
-- All amounts of your world's money share one set of designs, shown in turn. Pictures that older versions drew for single amounts are among them.
+- All amounts of your world's money share one set of designs, shown in turn. Pictures that older versions drew for single amounts are among them. They are shown when you look at money or ask for a picture of it, not each time some turns up.
 - You can also draw on the web. If a drawing fails, or `/draw` is refused because the picture quota is used up, the game copies a prompt for a full sheet to your clipboard. `/web <subject>` does the same at any time and uses no tokens; `/web` alone fills the sheet with what your world still lacks. Paste the prompt into an image tool such as gemini.google.com and download the picture. The game watches `~/Downloads` for an hour and adds the picture by itself, also after a restart.
 - After that the game stops watching. `/import` adds further pictures made from the same prompt, and `/import <file>` takes one from another folder. A picture always belongs to the last prompt of the same world. A failed automatic drawing never replaces a prompt that still waits for its picture; `/web` and `/draw` do. `/web` and `/import` also work offline.
 - `/view` shows the latest picture full screen. On small terminals, pictures open full screen by themselves.
@@ -164,6 +165,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - Pictures have their own Google quota, and AI credits don't cover it. When it runs out, drawing pauses until it resets and the GM chat tells you when that is.
 - If Google's picture server is busy, automatic pictures stop for 30 minutes. `/draw` still tries at once. A failed try also uses tokens, because `agy` plans the picture first.
 - The token counts in Settings are new tokens. Cached ones are shown separately. Drawing includes the helper agent that `agy` starts for it.
+- With a local GM model, the chat header shows the local tokens of this run. If there is room, a line below shows what the run used online and what is left of the Gemini quota, because pictures and world building still use Gemini. The setup check at startup is not counted.
 - Colors look best on a 256-color terminal.
 
 ### AI credits

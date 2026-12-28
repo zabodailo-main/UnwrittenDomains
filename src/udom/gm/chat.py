@@ -867,6 +867,7 @@ def handle_chat_command(
         art_rem = budget.remaining_summary("illustration") if budget is not None else "offline"
         tot = budget.total_tokens_all() if budget is not None else 0
         cached = budget.total_cached_tokens_all() if budget is not None else 0
+        local = budget.total_local_tokens_all() if budget is not None else 0
         _, grp_name = model_quota_group(model)
         reply = (
             f"Mode: {'GOD' if state.god_mode else 'GAMER'} | "
@@ -877,7 +878,7 @@ def handle_chat_command(
             f"out={usage.get('output_tokens', 0)} think={usage.get('thinking_tokens', 0)} "
             f"cache={usage.get('cache_read_tokens', 0)}\n"
             f"GM calls remaining: {rem} | Illustration calls remaining: {art_rem}\n"
-            f"Cumulative run tokens: {tot} new, plus {cached} cached\n"
+            f"Cumulative run tokens: {tot} new, plus {cached} cached, {local} local\n"
             f"Lore facts: {len(state.gm_lore)} | Chat messages: {len(state.gm_chat_history)}"
         )
         return {"reply": reply, "kind": "system", "applied": 0, "notes": []}

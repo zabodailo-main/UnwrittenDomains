@@ -24,6 +24,7 @@ from udom.gm.picture_files import (
     SCENES,
     folder_for,
     folder_of_word,
+    main_words,
     read_picture,
     sort_of,
     subject_key,
@@ -54,7 +55,7 @@ _CREATURE_TYPES = (
     ("beast", "beast"),
 )
 _ARMOR_TYPES = {"head": "headgear", "feet": "footwear"}
-_EXACT, _FOLDER, _TYPE, _SORT, _COLOR, _WORD, _TAG = 1000, 30, 20, 15, 10, 5, 1
+_EXACT, _NAME, _FOLDER, _TYPE, _SORT, _COLOR, _WORD, _TAG = 1000, 40, 30, 20, 15, 10, 5, 1
 
 
 def _creature_type(template: dict[str, Any]) -> str:
@@ -127,6 +128,8 @@ class Picture:
     tags: frozenset[str]
     colors: frozenset[str]
     words: frozenset[str] = field(repr=False)
+    main: frozenset[str] = field(repr=False)
+    fitting: str = ""
 
     @classmethod
     def from_about(cls, path: str, about: dict[str, Any]) -> Picture:
@@ -145,11 +148,19 @@ class Picture:
             tags=frozenset(tags),
             colors=frozenset(colors),
             words=frozenset(words_of(text)),
+            # Details are left out: a ship "carrying sealed chests" is no chest.
+            main=frozenset(
+                words_of(" ".join([name, kind, *tags, *colors]))
+                + main_words(str(about.get("desc", "")))
+            ),
+            # Files that somebody added by hand have no description, only their folder.
+            fitting=folder_for(about) if about.get("desc") else "",
         )
 
     @property
     def folder(self) -> str:
-        return self.path.split("/", 1)[0]
+        """The folder that fits the picture. Its file may be in another one from older rules."""
+        return self.fitting or self.path.split("/", 1)[0]
 
     @property
     def is_grave(self) -> bool:
@@ -237,9 +248,7 @@ class PictureLibrary:
         key = subject_key(subject)
         if ", turn " in key:  # A scene of one moment never matches another one.
             return None
-        if want is None:
-            name, _, desc = subject.partition(":")
-            want = {"name": name, "group": "", "type": "", "desc": desc}
+        want = want or _plain(subject)
         folder = folder_for({**want, "key": key})
         best: tuple[int, bool, int] | None = None
         found = None
@@ -256,12 +265,20 @@ class PictureLibrary:
                 best, found = rank, pic
         return found
 
+    def fits(self, picture_id: str, subject: str, want: dict[str, Any] | None) -> bool:
+        """Return whether a picture found earlier is still a match, and not just the closest."""
+        pic = self._by_id().get(picture_id)
+        key, want = subject_key(subject), want or _plain(subject)
+        return pic is not None and self._score(pic, key, "", want, False) > 0
+
     @staticmethod
     def _score(pic: Picture, key: str, folder: str, want: dict[str, Any], loose: bool) -> int:
         if subject_key(pic.name) == key:
             return _EXACT
         words = set(words_of(key))
         hits = {w for w in words if w in pic.words or folder_of_word(w) == pic.folder}
+        named = words & set(words_of(pic.name))
+        shown = {w for w in words if w in pic.main or folder_of_word(w) == pic.folder}
         same_type = bool(want["type"]) and pic.type == want["type"]
         same_color = want.get("color") in pic.colors
         # Creatures and items never stand in for each other.
@@ -269,7 +286,7 @@ class PictureLibrary:
         if solid and pic.group != want["group"]:
             return 0
         if not loose:
-            fits = same_type and same_color if solid else bool(words) and hits == words
+            fits = same_type and same_color if solid else bool(words) and shown == words
             if not fits:
                 return 0
         score = (
@@ -278,13 +295,14 @@ class PictureLibrary:
             + _SORT * (sort_of(pic.folder) == sort_of(folder) != "")
             + _COLOR * same_color
             + _WORD * len(hits)
+            + _NAME * (0 if solid else len(named))
             + _TAG * len(pic.tags & set(want.get("tags", ())))
             + _TAG * len(pic.words & set(words_of(str(want.get("desc", "")))))
         )
         return score + (solid or pic.group == "other")
 
-    def graves(self, prefix: str, *, skip: frozenset[str] | set[str] = frozenset()) -> list[str]:
-        return [p.id for p in self.pictures() if p.key.startswith(prefix) and p.id not in skip]
+    def graves(self) -> list[str]:
+        return [p.id for p in self.pictures() if p.is_grave]
 
     def summary(self) -> str:
         """Count the pictures by type, for the chat."""
@@ -377,6 +395,12 @@ class PictureLibrary:
             if complete:
                 write_json(file, {"seed": raw.get("seed"), "pictures": ids})
         return imported
+
+
+def _plain(subject: str) -> dict[str, Any]:
+    """Describe a subject that is not part of the world's content."""
+    name, _, desc = subject.partition(":")
+    return {"name": name, "group": "", "type": "", "desc": desc}
 
 
 def read_json(path: Path) -> dict[str, Any]:

@@ -221,10 +221,16 @@ def test_old_galleries_get_their_types_from_the_saved_world(tmp_path: Path) -> N
 def test_graves_come_from_the_library_too(tmp_path: Path) -> None:
     state, provider = _state(), _Provider()
     env_key = grave_env_info(state, RDEF)[0]
-    _world(tmp_path, "run_old", {f"grave:{env_key}:0": ("other", "", "red")})
+    colors = {f"grave:{env_key}:0": "red", "grave:town_a_b:0": "blue", "grave:cave_c_d:3": "green"}
+    _world(tmp_path, "run_old", {key: ("other", "", color) for key, color in colors.items()})
     art = Illustrator(provider, gallery_dir=tmp_path)
-    assert art.illustrate_grave(state, RDEF, "Cave Rat")
-    assert dominant_colors(state.gm_chat_history[-1]["art"]) == ["red"]
+    shown = []
+    for n in range(6):
+        assert art.illustrate_grave(state, RDEF, f"Cave Rat {n}")
+        shown += dominant_colors(state.gm_chat_history[-1]["art"])
+    # Graves of other places are used as well, each once before any comes back.
+    assert set(shown[:3]) == {"red", "blue", "green"}
+    assert all(a != b for a, b in zip(shown, shown[1:], strict=False))
     assert not art.pending and provider.prompts == []
 
 
@@ -261,6 +267,11 @@ def test_library_command_counts_by_type_and_color(tmp_path: Path) -> None:
          "wisps"),
         ({"name": "Odd Thing", "group": "item", "type": "weapon"}, "weapons"),
         ({"name": "Odd Thing"}, "other"),
+        ({"name": "Tithe Galleon", "type": "place", "desc": "a vessel carrying sealed chests"},
+         "places"),
+        ({"name": "Alloy Rig", "group": "item", "type": "body armor", "desc": "chest plates"},
+         "armor"),
+        ({"name": "Riot Shield", "group": "item", "type": "body armor"}, "shields"),
         ({"name": "Tinker", "key": "tinker, turn 9"}, "moments"),
     ],
 )
@@ -307,6 +318,29 @@ def test_simple_words_find_a_picture(tmp_path: Path) -> None:
         found = library.find(subject, None)
         assert found is not None and found.id == spearman
     assert library.find("red elf", None) is None
+
+
+def test_a_detail_in_a_description_is_no_match(tmp_path: Path) -> None:
+    library = PictureLibrary(tmp_path)
+    ship = {"name": "Galleon", "key": "galleon", "type": "place", "desc": "a ship carrying chests"}
+    saved = library.add(_unique("s", "brown"), ship)
+    # Older rules filed it by the detail.
+    path = tmp_path / "library" / library.pictures()[0].path
+    (tmp_path / "library" / "chests").mkdir()
+    path.rename(tmp_path / "library" / "chests" / path.name)
+    state = _state(offline=True)
+    # A game that already uses the wrong picture has to find another one.
+    art = Illustrator(None, gallery_dir=tmp_path)
+    art._load_gallery(state)
+    art._borrowed["chest"] = [saved, "Galleon", True]
+    assert art._library.find("Chest: item", None) is None
+    assert art._find_borrowed(state, "Chest: item") is None
+    chest = {"name": "Treasure Chest", "key": "treasure chest", "desc": "an open box of gold"}
+    wanted = art._library.add(_unique("c", "yellow"), chest)
+    assert art._find_borrowed(state, "Chest: item") is not None
+    assert art._borrowed["chest"][0] == wanted
+    found = art._library.find("ship", None)
+    assert found is not None and found.id == saved
 
 
 def test_offline_always_shows_the_closest_picture(tmp_path: Path) -> None:
