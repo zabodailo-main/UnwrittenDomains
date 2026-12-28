@@ -42,6 +42,10 @@ def serialize_state(state: GameState) -> dict[str, Any]:
         "messages": [m.to_dict() for m in state.messages],
         "chronicle": [dict(ev) for ev in state.chronicle],
         "piety": {k: int(v) for k, v in sorted(state.piety.items())},
+        "patron_god_id": state.patron_god_id,
+        "altar_overrides": {
+            str(k): str(v) for k, v in sorted(state.altar_overrides.items())
+        },
         "alive": state.alive,
         "cause_of_death": state.cause_of_death,
         "rules_version": state.rules_version,
@@ -87,6 +91,12 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         messages=[GameMessage.from_dict(m) for m in data.get("messages", ())],
         chronicle=[dict(ev) for ev in data.get("chronicle", ())],
         piety={str(k): int(v) for k, v in data.get("piety", {}).items()},
+        patron_god_id=(
+            str(data["patron_god_id"]) if data.get("patron_god_id") is not None else None
+        ),
+        altar_overrides={
+            str(k): str(v) for k, v in (data.get("altar_overrides") or {}).items()
+        },
         alive=bool(data.get("alive", True)),
         cause_of_death=str(data.get("cause_of_death", "")),
         rules_version=int(data.get("rules_version", 0)),

@@ -254,10 +254,80 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
     }
 
 
+def _divine(e: Snapshot | None) -> dict:
+    """Return active divine modifier dict mirrored onto ``e.state['divine']``, or ``{}``."""
+    if e is None:
+        return {}
+    raw = e.state.get("divine")
+    return raw if isinstance(raw, dict) else {}
+
+
+def _divine_hit_note(div: dict) -> str:
+    """Compact signed note explaining divine ``to_hit`` contribution."""
+    parts: list[str] = []
+    f_hit = float(div.get("favor_to_hit", 0.0) or 0.0)
+    w_hit = float(div.get("wrath_to_hit", 0.0) or 0.0)
+    if f_hit:
+        parts.append(f"{f_hit:+g} {div.get('favor_short', 'god')}")
+    if w_hit:
+        parts.append(f"{w_hit:+g} {div.get('wrath_short', 'god')}")
+    return " ".join(parts)
+
+
+def _roll_divine_d20(rng: Rng, div: dict) -> tuple[int, str, bool]:
+    """Roll a d20 applying divine advantage, disadvantage, fumble ward, and wrath risk."""
+    adv_pct = int(div.get("adv_pct", 0) or 0)
+    dis_pct = int(div.get("disadv_pct", 0) or 0)
+    f_short = str(div.get("favor_short", "god"))
+    f_tier = str(div.get("favor_tier", "Favored"))
+    w_short = str(div.get("wrath_short", "god"))
+    w_tier = str(div.get("wrath_tier", "Wrath"))
+
+    adv_hit = adv_pct > 0 and rng.roll(1, 100) <= adv_pct
+    dis_hit = dis_pct > 0 and rng.roll(1, 100) <= dis_pct
+    if adv_hit and dis_hit:
+        roll = rng.roll(1, 20)
+        expr = f"d20 {roll} [{f_short} vs {w_short} cancel]"
+    elif adv_hit:
+        r1, r2 = rng.roll(1, 20), rng.roll(1, 20)
+        roll = max(r1, r2)
+        expr = f"2d20({r1},{r2}->{roll} {f_short}:{f_tier})"
+    elif dis_hit:
+        r1, r2 = rng.roll(1, 20), rng.roll(1, 20)
+        roll = min(r1, r2)
+        expr = f"2d20({r1},{r2}->{roll} {w_short}:{w_tier})"
+    else:
+        roll = rng.roll(1, 20)
+        expr = f"d20 {roll}"
+
+    if roll == 1 and div.get("fumble_ward"):
+        saved = rng.roll(1, 20)
+        expr += f" [1->{saved} warded:{f_short}]"
+        roll = saved
+
+    wrath_fumble = roll == 1 and bool(div.get("wrath_on_fumble"))
+    return roll, expr, wrath_fumble
+
+
+def _wrath_fumble_ops(actor: Snapshot, rng: Rng, div: dict) -> list[dict]:
+    """Trigger angry-deity punishment on a natural 1 when ``wrath_on_fumble`` is active."""
+    w_god = str(div.get("wrath_god", "An angry god"))
+    w_short = str(div.get("wrath_short", "god"))
+    lvl_bonus = int(actor.stat("level", 1)) // 2
+    dmg = rng.roll(1, 4) + lvl_bonus
+    math = f"Wrath fumble ({w_short}:Anathema): 1d4+{lvl_bonus}={dmg} + cursed 4t"
+    return [
+        ops.message(f"{w_god} punishes {actor.name}'s blunder!", "important"),
+        ops.damage(actor.id, dmg, "holy", None, math),
+        ops.add_status(actor.id, "cursed", 4),
+    ]
+
+
 def derive(e: Snapshot) -> dict:
     """Compute pure derived combat numbers for ``e``."""
     gear = _gear_bonuses(e)
     eff = skill_effect_ranks(e.state)
+    div = _divine(e)
     eff_str = e.stat("str", 10) + gear["str_b"]
     eff_dex = e.stat("dex", 10) + gear["dex_b"]
     eff_con = e.stat("con", 10) + gear["con_b"]
@@ -269,6 +339,7 @@ def derive(e: Snapshot) -> dict:
         base_armor += 2.0
     if e.has_status("cursed"):
         base_armor = max(0.0, base_armor - 2.0)
+    base_armor = max(0.0, base_armor + float(div.get("armor", 0.0) or 0.0))
 
     to_hit = (
         eff_dex * 0.8
@@ -276,29 +347,42 @@ def derive(e: Snapshot) -> dict:
         + gear["to_hit"]
         + eff["sight"] * 0.8
         + eff["combat"] * 0.4
+        + float(div.get("to_hit", 0.0) or 0.0)
     )
     if e.has_status("blessed"):
         to_hit += 2.0
     if e.has_status("weakened"):
         to_hit -= 2.0
 
-    defense = eff_dex * 0.6 + base_armor * 1.4 + eff["evasion"] * 0.8
+    defense = (
+        eff_dex * 0.6
+        + base_armor * 1.4
+        + eff["evasion"] * 0.8
+        + float(div.get("defense", 0.0) or 0.0)
+    )
     atk_bonus = max(0.0, (eff_str - 8.0) * 0.5)
     dmg_lo = gear["dmg_min"] if gear["dmg_max"] > 0 else max(1.0, e.stat("atk", 2.0) * 0.7)
     dmg_hi = gear["dmg_max"] if gear["dmg_max"] > 0 else max(2.0, e.stat("atk", 3.0) * 1.2)
+    div_dmg = int(div.get("dmg", 0) or 0)
+    div_crit = int(div.get("crit_shift", 0) or 0)
 
     return {
         "to_hit": round(to_hit, 2),
         "defense": round(defense, 2),
         "armor": round(base_armor, 2),
-        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["combat"] // 2),
-        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["combat"]),
+        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["combat"] // 2 + div_dmg),
+        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["combat"] + div_dmg),
         "spell_power": round(
-            eff_int * 0.8 + eff_wil * 0.5 + e.stat("level", 1) + eff["arcana"] * 1.2, 2
+            eff_int * 0.8
+            + eff_wil * 0.5
+            + e.stat("level", 1)
+            + eff["arcana"] * 1.2
+            + float(div.get("spell_power", 0.0) or 0.0),
+            2,
         ),
         "eff_con": eff_con,
         "speed": speed(e),
-        "crit_threshold": max(16, 20 - eff["evasion"] // 3),
+        "crit_threshold": max(15, 20 - eff["evasion"] // 3 - div_crit),
         "fov_bonus": eff["sight"] // 3,
     }
 
@@ -312,6 +396,7 @@ def speed(e: Snapshot) -> int:
         base += int((e.stat("dex", 10.0) - 10.0) * 2.0)
     if "player" in e.tags or e.state.get("skills"):
         base += skill_effect_ranks(e.state)["finesse"] * 3
+    base += int(_divine(e).get("speed", 0) or 0)
     if e.has_status("hasted"):
         base = int(base * 1.4)
     if e.has_status("stunned"):
@@ -319,9 +404,30 @@ def speed(e: Snapshot) -> int:
     return int(clamp(base, 40, 220))
 
 
-def _hit_math(roll: int, to_hit: float, needed: float) -> str:
-    """Spell out an attack roll for the log."""
-    text = f"d20 {roll}{to_hit:+.1f}={roll + to_hit:.1f} vs {needed:.1f}"
+def _hit_math(
+    roll: int,
+    to_hit: float,
+    needed: float,
+    *,
+    roll_expr: str | None = None,
+    actor_div: dict | None = None,
+    target_div: dict | None = None,
+) -> str:
+    """Spell out an attack roll (including divine modifiers) for the log."""
+    r_txt = roll_expr or f"d20 {roll}"
+    hit_note = _divine_hit_note(actor_div) if actor_div else ""
+    hit_tag = f" [{hit_note}]" if hit_note else ""
+    t_def = float(target_div.get("defense", 0.0) or 0.0) if target_div else 0.0
+    t_arm = float(target_div.get("armor", 0.0) or 0.0) if target_div else 0.0
+    t_note = ""
+    if t_def or t_arm:
+        t_short = str(
+            (target_div or {}).get("favor_short")
+            if (t_def + t_arm) >= 0
+            else (target_div or {}).get("wrath_short", "god")
+        )
+        t_note = f" ({t_short} ward)"
+    text = f"{r_txt}{to_hit:+.1f}{hit_tag}={roll + to_hit:.1f} vs {needed:.1f}{t_note}"
     if roll in (1, 20):
         text += f" (a {roll} always {'hits' if roll == 20 else 'misses'})"
     return text
@@ -375,11 +481,28 @@ def _afflict(ctx: Ctx, data: dict) -> list[dict]:
     # Monsters in older saves lack newer tags, but their template has them.
     template = _find_by_id(data["monster_templates"], actor.template_id) or {}
     tags = {*actor.tags, *template.get("tags", ())}
+    target_div = _divine(target)
+    ward_pct = int(target_div.get("ailment_ward_pct", 0) or 0)
+    f_god = str(target_div.get("favor_god", "A god"))
+    f_short = str(target_div.get("favor_short", "god"))
     out: list[dict] = []
     for tag, (status, chance, turns) in _AFFLICTIONS.items():
         # No second dose while the first one works, so a pack can't stretch it forever.
         if tag not in tags or target.has_status(status) or ctx.rng.roll(1, 100) > chance:
             continue
+        if ward_pct > 0:
+            ward_roll = ctx.rng.roll(1, 100)
+            if ward_roll <= ward_pct:
+                out.append(
+                    ops.message(f"{f_god} wards {target.name} from {_ailment(status, data)}!")
+                )
+                out.append(
+                    ops.message(
+                        f"Ailment ward ({f_short}): d100 {ward_roll}<={ward_pct}% -> resisted",
+                        "math",
+                    )
+                )
+                continue
         dmg = 1 if actor.stat("level", 1) < 6 else 2
         out.append(ops.add_status(target.id, status, turns, {"dmg": dmg}))
         text = f"{target.name} now suffers from {_ailment(status, data)}!"
@@ -393,23 +516,50 @@ def melee(ctx: Ctx, data: dict | None = None) -> list[dict]:
     target = ctx.target
     if actor is None or target is None:
         return []
+    a_div = _divine(actor)
+    t_div = _divine(target)
     ad = derive(actor)
     td = derive(target)
-    roll = ctx.rng.roll(1, 20)
+    roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
     hit_threshold = td["defense"] - ad["to_hit"] + 6.0
-    hit_math = _hit_math(roll, ad["to_hit"], td["defense"] + 6.0)
+    hit_math = _hit_math(
+        roll,
+        ad["to_hit"],
+        td["defense"] + 6.0,
+        roll_expr=roll_expr,
+        actor_div=a_div,
+        target_div=t_div,
+    )
     if roll == 1 or (roll < 20 and roll < hit_threshold):
-        return [
+        miss_ops = [
             ops.message(f"{actor.name} misses {target.name}."),
             ops.message(hit_math, "math"),
         ]
+        if wrath_fumble:
+            miss_ops.extend(_wrath_fumble_ops(actor, ctx.rng, a_div))
+        return miss_ops
     raw = ctx.rng.randint(ad["dmg_min"], max(ad["dmg_min"], ad["dmg_max"]))
-    is_crit = roll >= int(ad.get("crit_threshold", 20))
-    math = f"{hit_math} | {raw} dmg ({_damage_range(actor, ad)})"
+    crit_thr = int(ad.get("crit_threshold", 20))
+    is_crit = roll >= crit_thr
+    div_dmg = int(a_div.get("dmg", 0) or 0)
+    dmg_note = f" [{div_dmg:+d} {a_div.get('favor_short', 'god')}]" if div_dmg else ""
+    math = f"{hit_math} | {raw} dmg ({_damage_range(actor, ad)}){dmg_note}"
     if is_crit:
         raw = int(raw * 1.5) + 1
-        math += f" x1.5+1 crit ={raw}"
+        crit_note = (
+            f" ({crit_thr}+ {a_div.get('favor_short', 'god')})"
+            if int(a_div.get("crit_shift", 0) or 0) > 0
+            else ""
+        )
+        math += f" x1.5+1 crit{crit_note} ={raw}"
     blocked, block_math = _roll_block(ctx.rng, td["armor"] * 0.4)
+    if float(t_div.get("armor", 0.0) or 0.0):
+        t_lbl = (
+            t_div.get("favor_short", "god")
+            if float(t_div.get("armor", 0.0)) > 0
+            else t_div.get("wrath_short", "god")
+        )
+        block_math += f" [{float(t_div['armor']):+g} {t_lbl}]"
     mitigated, left_math = _after_armor(raw, blocked)
     math += block_math + left_math
     if is_crit:
@@ -429,6 +579,8 @@ def ranged(ctx: Ctx) -> list[dict]:
     target = ctx.target
     if actor is None or target is None:
         return []
+    a_div = _divine(actor)
+    t_div = _divine(target)
     proj = ctx.item or ctx.weapon or {}
     pst = proj.get("stats", {})
     ad = derive(actor)
@@ -438,23 +590,48 @@ def ranged(ctx: Ctx) -> list[dict]:
     hi = max(lo, int(pst.get("dmg_max", 5)))
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
     ranged_bonus = eff["finesse"] // 2
-    roll = ctx.rng.roll(1, 20)
-    hit_math = _hit_math(roll, ad["to_hit"], td["defense"] + 7.0)
+    div_dmg = int(a_div.get("dmg", 0) or 0)
+    roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
+    hit_math = _hit_math(
+        roll,
+        ad["to_hit"],
+        td["defense"] + 7.0,
+        roll_expr=roll_expr,
+        actor_div=a_div,
+        target_div=t_div,
+    )
     if roll == 1 or (roll < 20 and roll < td["defense"] - ad["to_hit"] + 7.0):
-        return [
+        miss_ops = [
             ops.message(f"{actor.name}'s shot misses {target.name}."),
             ops.message(hit_math, "math"),
         ]
+        if wrath_fumble:
+            miss_ops.extend(_wrath_fumble_ops(actor, ctx.rng, a_div))
+        return miss_ops
     rolled = ctx.rng.randint(lo, hi)
-    raw = rolled + dex_bonus + ranged_bonus
+    raw = max(1, rolled + dex_bonus + ranged_bonus + div_dmg)
     blocked, block_math = _roll_block(ctx.rng, td["armor"] * 0.3)
+    if float(t_div.get("armor", 0.0) or 0.0):
+        t_lbl = (
+            t_div.get("favor_short", "god")
+            if float(t_div.get("armor", 0.0)) > 0
+            else t_div.get("wrath_short", "god")
+        )
+        block_math += f" [{float(t_div['armor']):+g} {t_lbl}]"
     dmg, left_math = _after_armor(raw, blocked)
-    math = f"{hit_math} | {rolled} dmg ({lo}-{hi}) +{dex_bonus + ranged_bonus}"
+    dmg_note = f" [{div_dmg:+d} {a_div.get('favor_short', 'god')}]" if div_dmg else ""
+    math = f"{hit_math} | {rolled} dmg ({lo}-{hi}) +{dex_bonus + ranged_bonus}{dmg_note}"
     math += block_math + left_math
-    is_crit = roll >= int(ad.get("crit_threshold", 20))
+    crit_thr = int(ad.get("crit_threshold", 20))
+    is_crit = roll >= crit_thr
     if is_crit:
         dmg = int(dmg * 1.5) + 1
-        math += f" x1.5+1 crit ={dmg}"
+        crit_note = (
+            f" ({crit_thr}+ {a_div.get('favor_short', 'god')})"
+            if int(a_div.get("crit_shift", 0) or 0) > 0
+            else ""
+        )
+        math += f" x1.5+1 crit{crit_note} ={dmg}"
         msg = f"{actor.name} lands a critical shot on {target.name} for {dmg}!"
     else:
         msg = f"{actor.name} strikes {target.name} from afar for {dmg}."
@@ -472,11 +649,16 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if adef is None:
         return [ops.message("Unknown ability.")]
     eff = skill_effect_ranks(actor.state)
+    div = _divine(actor)
+    heal_pct = int(div.get("heal_pct", 0) or 0)
+    sp_div = float(div.get("spell_power", 0.0) or 0.0)
+    sp_note = f" [{sp_div:+g} {div.get('favor_short', 'god')}]" if sp_div else ""
     label = adef["name"]
     cost_stat = str(adef["cost"]["stat"])
     cost_amt = float(adef["cost"]["amount"])
     if cost_stat == "pp" and cost_amt > 1.0:
-        cost_amt = max(1.0, cost_amt - (eff["arcana"] // 4))
+        pp_disc = int(div.get("pp_discount", 0) or 0)
+        cost_amt = max(1.0, cost_amt - (eff["arcana"] // 4) - pp_disc)
     if actor.stat(cost_stat, 0.0) < cost_amt:
         return [ops.message(f"Not enough {cost_stat.upper()} for {label}.")]
 
@@ -491,14 +673,18 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         ad = derive(actor)
         rolled = ctx.rng.randint(ad["dmg_min"], ad["dmg_max"])
         dmg = int(rolled * 1.6) + 2
-        math = f"always hits | {rolled} dmg ({_damage_range(actor, ad)}) x1.6+2 ={dmg}, no armor"
+        div_dmg = int(div.get("dmg", 0) or 0)
+        d_note = f" [{div_dmg:+d} {div.get('favor_short', 'god')}]" if div_dmg else ""
+        math = f"always hits | {rolled} dmg ({_damage_range(actor, ad)}){d_note} x1.6+2 ={dmg}, no armor"
         out.append(ops.message(f"{actor.name} uses {label} on {t.name} for {dmg}!"))
         out.append(ops.damage(t.id, max(1, dmg), "physical", actor.id, math))
     elif aid == "second_wind":
-        heal_amt = int(8 + actor.stat("con", 10) * 0.6)
-        heal_amt = int(round(heal_amt * (1.0 + eff["recovery"] * 0.10)))
+        base_heal = int(8 + actor.stat("con", 10) * 0.6)
+        heal_amt = int(round(base_heal * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
+        h_note = f" +{heal_pct}%({div.get('favor_short', 'god')})" if heal_pct else ""
+        out.append(ops.message(f"{label}: base {base_heal}{h_note} = +{heal_amt} HP", "math"))
     elif aid == "piercing_shot":
         if not targets:
             return [ops.message("No target in sight.")]
@@ -516,7 +702,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         base = 5 + sp * 0.75
         rolled = ctx.rng.randint(1, 5)
         dmg = max(3, int(base + rolled))
-        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spell power ={dmg}, no armor"
+        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spl{sp_note} ={dmg}, no armor"
         out.append(ops.message(f"{actor.name}'s {label} sears {t.name} for {dmg}!"))
         out.append(ops.damage(t.id, dmg, "arcane", actor.id, math))
     elif aid == "cinder_burst":
@@ -525,15 +711,17 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         for t in targets:
             rolled = ctx.rng.randint(1, 6)
             dmg = max(3, int(base + rolled))
-            math = f"{t.name}: {rolled} dmg (1-6) +{base:.1f} spell power ={dmg}, no armor"
+            math = f"{t.name}: {rolled} dmg (1-6) +{base:.1f} spl{sp_note} ={dmg}, no armor"
             out.append(ops.damage(t.id, dmg, "fire", actor.id, math))
             out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
     elif aid == "mend_wounds":
-        heal_amt = int(10 + actor.stat("wil", 10) * 0.8)
-        heal_amt = int(round(heal_amt * (1.0 + eff["recovery"] * 0.10)))
+        base_heal = int(10 + actor.stat("wil", 10) * 0.8)
+        heal_amt = int(round(base_heal * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.remove_status(actor.id, "bleeding"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
+        h_note = f" +{heal_pct}%({div.get('favor_short', 'god')})" if heal_pct else ""
+        out.append(ops.message(f"{label}: base {base_heal}{h_note} = +{heal_amt} HP", "math"))
     elif aid == "smite":
         if not targets:
             return [ops.message("No target in sight.")]
@@ -543,7 +731,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         rolled = ctx.rng.randint(1, 5)
         dmg = max(3, int((base + rolled) * mult))
         weak = f" x{mult:g} weakness" if mult > 1 else ""
-        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spell power{weak} ={dmg}, no armor"
+        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spl{sp_note}{weak} ={dmg}, no armor"
         out.append(ops.message(f"{actor.name}'s {label} strikes {t.name} for {dmg}!"))
         out.append(ops.damage(t.id, dmg, "holy", actor.id, math))
     return out
@@ -557,15 +745,35 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
         return []
     st = item.get("stats", {})
     eff = skill_effect_ranks(actor.state)
+    div = _divine(actor)
+    heal_pct = int(div.get("heal_pct", 0) or 0)
     out: list[dict] = []
     if "heal_hp" in st:
-        amt = max(1, int(round(int(st["heal_hp"]) * (1.0 + eff["recovery"] * 0.10))))
+        base_hp = int(st["heal_hp"])
+        amt = max(1, int(round(base_hp * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0))))
         out.append(ops.heal(actor.id, amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} HP)."))
+        if heal_pct:
+            out.append(
+                ops.message(
+                    f"Heal roll: base {base_hp} +{heal_pct}%({div.get('favor_short', 'god')}) "
+                    f"= +{amt} HP",
+                    "math",
+                )
+            )
     if "heal_pp" in st:
-        amt = max(1, int(round(int(st["heal_pp"]) * (1.0 + eff["recovery"] * 0.10))))
+        base_pp = int(st["heal_pp"])
+        amt = max(1, int(round(base_pp * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0))))
         out.append(ops.heal(actor.id, amt, "pp"))
         out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} PP)."))
+        if heal_pct:
+            out.append(
+                ops.message(
+                    f"PP roll: base {base_pp} +{heal_pct}%({div.get('favor_short', 'god')}) "
+                    f"= +{amt} PP",
+                    "math",
+                )
+            )
     if "cure" in st:
         out.append(ops.remove_status(actor.id, "poisoned"))
         out.append(ops.remove_status(actor.id, "bleeding"))
@@ -669,10 +877,11 @@ def is_dead(e: Snapshot) -> bool:
 
 
 def skill_check(ctx: Ctx) -> dict:
-    """Resolve a d20 skill check against ``ctx.difficulty`` including trained skill rank."""
+    """Resolve a d20 skill check against ``ctx.difficulty`` with skills and divine odds."""
     actor = ctx.actor
+    dc = int(ctx.difficulty)
     if actor is None:
-        return {"success": False, "margin": -ctx.difficulty, "rank": 0}
+        return {"success": False, "margin": -dc, "rank": 0, "math": ""}
     stat_key = ctx.stat_or_skill or "wil"
     data = define()
     sdef = _find_by_id(data["skills"], stat_key)
@@ -684,9 +893,33 @@ def skill_check(ctx: Ctx) -> dict:
     mod = int((actor.stat(gov, 10.0) - 10.0) * 0.5)
     actor_skills = actor.state.get("skills", {})
     rank = int(clamp(actor_skills.get(stat_key, 0), 0, 10)) if isinstance(actor_skills, dict) else 0
-    roll = ctx.rng.roll(1, 20) + mod + rank
-    margin = roll - int(ctx.difficulty)
-    return {"success": margin >= 0, "margin": margin, "rank": rank}
+    div = _divine(actor)
+    div_mod = int(div.get("skill_mod", 0) or 0)
+    raw_roll, roll_expr, _ = _roll_divine_d20(ctx.rng, div)
+    total = raw_roll + mod + rank + div_mod
+    margin = total - dc
+    div_note = ""
+    if div_mod or div.get("favor_god_id") or div.get("wrath_god_id"):
+        f_tag = f"{div.get('favor_short', '')}:{div.get('favor_tier', '')}" if div.get("favor_god_id") else ""
+        w_tag = f"{div.get('wrath_short', '')}:{div.get('wrath_tier', '')}" if div.get("wrath_god_id") else ""
+        lbl = "/".join(x for x in (f_tag, w_tag) if x)
+        if div_mod:
+            div_note = f" {div_mod:+d}({lbl})"
+    rank_note = f" {rank:+d}(rank)" if rank else ""
+    outcome = "PASS" if margin >= 0 else "FAIL"
+    math = (
+        f"Check {stat_key}: {roll_expr} {mod:+d}({gov.upper()}){rank_note}{div_note}"
+        f" ={total} vs DC {dc} -> {outcome} ({margin:+d})"
+    )
+    return {
+        "success": margin >= 0,
+        "margin": margin,
+        "rank": rank,
+        "roll": raw_roll,
+        "total": total,
+        "divine_mod": div_mod,
+        "math": math,
+    }
 
 
 def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
@@ -718,5 +951,6 @@ def price(ctx: Ctx) -> int:
             float(i.get("stats", {}).get("cha_bonus", 0.0)) for i in worn
         )
     fortune = skill_effect_ranks(ctx.actor.state)["fortune"] if ctx.actor is not None else 0
-    factor = clamp(1.15 - (cha - 10.0) * 0.02 - fortune * 0.04, 0.55, 1.5)
+    price_pct = int(_divine(ctx.actor).get("price_pct", 0) or 0)
+    factor = clamp(1.15 - (cha - 10.0) * 0.02 - fortune * 0.04 + price_pct / 100.0, 0.45, 1.75)
     return max(1, int(round(base * factor)))

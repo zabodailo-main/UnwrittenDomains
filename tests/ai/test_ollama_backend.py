@@ -1,0 +1,286 @@
+"""Tests for zero-dependency Ollama backend, hybrid routing, and per-aspect /model switching."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from udom.ai.agy_info import model_context_window, model_display_name, model_quota_group
+from udom.ai.cli_backend import ImageResult
+from udom.ai.ollama_backend import (
+    OllamaBackend,
+    RoutingAIProvider,
+    _extract_json_object,
+    _strip_think_blocks,
+    check_ollama_health,
+    pick_default_local_model,
+)
+from udom.ai.provider import AIRequest, AIResponse
+from udom.config import ROLE_DEFAULTS, apply_hybrid_local_defaults, load_settings
+from udom.engine.game import new_game
+from udom.gm.chat import format_role_models
+from udom.rules.client import InProcessRules
+from udom.ui.screen import BufferScreen
+from udom.ui.views.gm_chat import render_gm_chat, run_gm_chat
+
+
+class _FakeHTTPResponse:
+    def __init__(self, body: dict[str, Any]) -> None:
+        self._data = json.dumps(body).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._data
+
+    def close(self) -> None:
+        pass
+
+    def __enter__(self) -> _FakeHTTPResponse:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        pass
+
+
+class _StubAgyBackend:
+    def __init__(self) -> None:
+        self.calls: list[AIRequest] = []
+        self.cancelled = False
+
+    async def generate(self, req: AIRequest) -> AIResponse:
+        self.calls.append(req)
+        return AIResponse(
+            data={"reply": "from agy"},
+            raw='{"reply": "from agy"}',
+            model=req.model or "gemini-4-neon-medium",
+            latency_s=0.05,
+        )
+
+    def generate_image(self, prompt: str, **kwargs: Any) -> ImageResult:
+        return ImageResult(data=b"PNGDATA")
+
+    def cancel(self) -> None:
+        self.cancelled = True
+
+
+def test_ollama_helpers_and_model_metadata(monkeypatch) -> None:
+    def _ok_urlopen(req, timeout=1.0):
+        assert req.full_url.endswith("/api/tags")
+        return _FakeHTTPResponse({"models": [{"name": "qwen3.5:4b"}, {"name": "phi4-mini:latest"}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _ok_urlopen)
+    ok, models, err = check_ollama_health("http://localhost:11434")
+    assert ok is True and err == ""
+    assert pick_default_local_model(models, "phi4-mini") == "phi4-mini:latest"
+    assert pick_default_local_model(["llama3.2:3b"], "phi4-mini") == "llama3.2:3b"
+
+    def _down_urlopen(req, timeout=1.0):
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _down_urlopen)
+    ok2, models2, err2 = check_ollama_health("http://localhost:11434")
+    assert ok2 is False and models2 == [] and "connection refused" in err2
+
+    cleaned, thought = _strip_think_blocks('<think>step 1</think>\n{"reply":"hi"}')
+    assert cleaned == '{"reply":"hi"}' and thought == "step 1"
+    assert _extract_json_object('Here: ```json\n{"reply": "ok"}\n```') == {"reply": "ok"}
+    assert _extract_json_object('prefix {"a": 1} suffix') == {"a": 1}
+
+    assert model_context_window("ollama:phi4-mini") == 8_192
+    assert model_quota_group("ollama:phi4-mini") == ("local", "Local")
+    assert model_display_name("ollama:phi4-mini") == "Local: phi4-mini"
+
+
+def test_ollama_backend_generate_sessions_schema_retry_and_errors(monkeypatch) -> None:
+    seen_payloads: list[dict[str, Any]] = []
+    mode = {"val": "ok"}
+
+    def _fake_urlopen(req, timeout=15.0):
+        payload = json.loads(req.data.decode("utf-8"))
+        seen_payloads.append(payload)
+        if mode["val"] == "schema400" and isinstance(payload.get("format"), dict):
+            raise urllib.error.HTTPError(
+                req.full_url, 400, "Bad Request", None, io.BytesIO(b"bad schema")
+            )
+        if mode["val"] == "notfound":
+            raise urllib.error.HTTPError(
+                req.full_url, 404, "Not Found", None, io.BytesIO(b"missing")
+            )
+        if mode["val"] == "timeout":
+            raise TimeoutError("timed out")
+        return _FakeHTTPResponse(
+            {
+                "message": {
+                    "content": '<think>quick plan</think>{"reply": "Lanterns flicker."}',
+                },
+                "prompt_eval_count": 42,
+                "eval_count": 11,
+            }
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    backend = OllamaBackend(host="http://localhost:11434", default_model="phi4-mini")
+
+    req1 = AIRequest(
+        role="gm",
+        kind="gm_chat",
+        schema_id="gm_chat",
+        prompt="First turn",
+        model="ollama:phi4-mini",
+        conversation_id="c1",
+        keep_session=True,
+    )
+    res1 = asyncio.run(backend.generate(req1))
+    assert res1.error is None and res1.data is not None
+    assert res1.data["reply"] == "Lanterns flicker."
+    assert res1.data["reasoning"] == "quick plan"
+    assert res1.usage == {
+        "input_tokens": 42,
+        "output_tokens": 11,
+        "thinking_tokens": 0,
+        "cache_read_tokens": 0,
+    }
+    assert isinstance(seen_payloads[0]["format"], dict)
+
+    # Second turn keeps prior history in messages.
+    req2 = AIRequest(
+        role="gm",
+        kind="gm_chat",
+        schema_id="gm_chat",
+        prompt="Second turn",
+        model="ollama:phi4-mini",
+        conversation_id="c1",
+        keep_session=True,
+    )
+    asyncio.run(backend.generate(req2))
+    assert len(seen_payloads[1]["messages"]) == 3
+
+    # HTTP 400 with dict format retries once with format="json".
+    mode["val"] = "schema400"
+    res3 = asyncio.run(
+        backend.generate(AIRequest(role="flavor", kind="flavor", schema_id="flavor", prompt="Hi"))
+    )
+    assert res3.data is not None and seen_payloads[-1]["format"] == "json"
+
+    # HTTP 404 yields clear ollama pull hint.
+    mode["val"] = "notfound"
+    res4 = asyncio.run(
+        backend.generate(AIRequest(role="gm", kind="gm_chat", schema_id="gm_chat", prompt="Hi"))
+    )
+    assert res4.data is None and "ollama pull phi4-mini" in (res4.error or "")
+
+    # Timeout returns clean error without raising.
+    mode["val"] = "timeout"
+    res5 = asyncio.run(
+        backend.generate(AIRequest(role="gm", kind="gm_chat", schema_id="gm_chat", prompt="Hi"))
+    )
+    assert res5.data is None and "timed out" in (res5.error or "")
+
+
+def test_routing_provider_hybrid_fallback_and_pure_local(monkeypatch) -> None:
+    def _ok_urlopen(req, timeout=15.0):
+        return _FakeHTTPResponse({"message": {"content": '{"reply": "from ollama"}'}})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _ok_urlopen)
+    roles = {k: dict(v) for k, v in ROLE_DEFAULTS.items()}
+    roles["gm"]["model"] = "ollama:phi4-mini"
+    roles["flavor"]["model"] = "ollama:qwen3.5:4b"
+
+    agy = _StubAgyBackend()
+    oll = OllamaBackend(default_model="phi4-mini", role_config=roles)
+    router = RoutingAIProvider(agy_backend=agy, ollama_backend=oll, role_config=roles)
+
+    gm_res = asyncio.run(
+        router.generate(AIRequest(role="gm", kind="gm_chat", schema_id="gm_chat", prompt="hi"))
+    )
+    assert gm_res.data == {"reply": "from ollama"} and agy.calls == []
+
+    gen_res = asyncio.run(
+        router.generate(
+            AIRequest(role="genesis", kind="genesis", schema_id="world_concept", prompt="w")
+        )
+    )
+    assert gen_res.data == {"reply": "from agy"} and len(agy.calls) == 1
+    assert router.generate_image("goblin").data == b"PNGDATA"
+
+    # When default Ollama role fails to connect, fall back to agy fallback_model.
+    def _down_urlopen(req, timeout=15.0):
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _down_urlopen)
+    fb_res = asyncio.run(
+        router.generate(AIRequest(role="gm", kind="gm_chat", schema_id="gm_chat", prompt="hi"))
+    )
+    assert fb_res.data == {"reply": "from agy"}
+    assert agy.calls[-1].model == roles["gm"]["fallback_model"]
+
+    # Pure local mode (no agy backend): image generation reports clean error.
+    local_only = RoutingAIProvider(agy_backend=None, ollama_backend=oll, role_config=roles)
+    assert local_only.generate_image("goblin").data is None
+
+
+def test_apply_hybrid_defaults_respects_pinned_roles(tmp_path: Path) -> None:
+    settings = load_settings(tmp_path / "missing.json")
+    chosen = apply_hybrid_local_defaults(settings, ["phi4-mini"], user_pinned_roles={"gm"})
+    assert chosen == "ollama:phi4-mini"
+    assert settings["roles"]["gm"]["model"] == ROLE_DEFAULTS["gm"]["model"]
+    assert settings["roles"]["flavor"]["model"] == "ollama:phi4-mini"
+
+
+def test_per_aspect_model_commands_and_local_header(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "udom.ui.views.gm_chat.save_settings", lambda s: Path("/tmp/udom-test-settings.json")
+    )
+    monkeypatch.setattr(
+        "udom.gm.chat.check_ollama_health",
+        lambda host, timeout_s=0.6: (True, ["phi4-mini", "qwen3.5:4b"], ""),
+    )
+    rules = InProcessRules()
+    state = new_game(rules, seed=55, offline_mode=True)
+    settings = load_settings(Path("/tmp/nonexistent-udom-settings.json"))
+
+    scr = BufferScreen(
+        130,
+        35,
+        keys=[
+            *"/model roles",
+            "ENTER",
+            *"/model flavor ollama:qwen3.5:4b",
+            "ENTER",
+            *"/model illustration ollama:phi4-mini",
+            "ENTER",
+            *"/model gm local",
+            "ENTER",
+            *"/model all agy",
+            "ENTER",
+            "ESC",
+        ],
+    )
+    run_gm_chat(scr, state, rules, model="gemini-helium-low", settings=settings)
+    hist = "\n".join(m["text"] for m in state.gm_chat_history)
+    assert "Model routing by aspect:" in hist
+    assert "Cannot assign local LLM" in hist
+    assert "Switched all text aspects" in hist
+    assert settings["roles"]["gm"]["model"] == ROLE_DEFAULTS["gm"]["model"]
+    assert settings["roles"]["flavor"]["model"] == ROLE_DEFAULTS["flavor"]["model"]
+
+    table = format_role_models(
+        {
+            **settings,
+            "roles": {
+                **settings["roles"],
+                "gm": {"model": "ollama:phi4-mini"},
+            },
+        }
+    )
+    assert "[LOCAL] ollama:phi4-mini" in table
+    assert "[AGY  ]" in table
+
+    # Local status header replaces Gemini/Claude 5h quota bar.
+    s_hdr = BufferScreen(130, 35)
+    render_gm_chat(s_hdr, state, rules, model="ollama:phi4-mini", focused=True)
+    assert "Local · phi4-mini" in s_hdr.render_text()

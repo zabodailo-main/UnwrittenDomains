@@ -336,7 +336,27 @@ def move_or_bump(
         elif tid == "town_gate":
             state.add_message("A gate leads into a settlement (>).")
         elif tid == "altar":
-            state.add_message("An ancient silent altar stands here.")
+            from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
+            from udom.gods.religion import piety_tier
+
+            if is_altar_shattered(state.altar_overrides, level.id, nx, ny):
+                state.add_message(
+                    "A shattered altar lies in ruins here. Press P to re-consecrate."
+                )
+            else:
+                god = altar_god_for_pos(
+                    state.pantheon, level.id, nx, ny, overrides=state.altar_overrides
+                )
+                if god is not None:
+                    gid = str(god.get("id", ""))
+                    fav = int(state.piety.get(gid, 0))
+                    tier = piety_tier(fav).label
+                    state.add_message(
+                        f"An altar of {god.get('name', gid)} ({tier}, favor {fav:+d}) stands here."
+                        " Press P to commune."
+                    )
+                else:
+                    state.add_message("An ancient silent altar stands here. Press P to commune.")
 
     return ActionResult(True, max(50, move_cost))
 
@@ -743,6 +763,20 @@ def look_at(state: GameState, x: int, y: int, rules_def: dict[str, Any]) -> dict
         return {"in_bounds": True, "seen": False, "summary": "Unseen darkness."}
     tdef = next((t for t in rules_def.get("terrain", ()) if t["id"] == tid), {})
     parts = [str(tdef.get("name") or tid.replace("_", " "))]
+    if tid == "altar":
+        from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
+        from udom.gods.religion import piety_tier
+
+        if is_altar_shattered(state.altar_overrides, level.id, x, y):
+            parts.append("shattered")
+        else:
+            god = altar_god_for_pos(
+                state.pantheon, level.id, x, y, overrides=state.altar_overrides
+            )
+            if god is not None:
+                gid = str(god.get("id", ""))
+                fav = int(state.piety.get(gid, 0))
+                parts.append(f"{god.get('name', gid)} ({piety_tier(fav).label} {fav:+d})")
     actor = state.entities.actor_at(level.id, x, y) if visible else None
     items = state.entities.at(level.id, x, y, kind="item") if visible else []
     if actor is not None:

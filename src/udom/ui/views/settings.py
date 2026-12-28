@@ -30,6 +30,10 @@ def render_settings(
     auto_art = bool(settings.get("auto_illustrate_mentions", True))
     art_style = str(settings.get("art_style", "ascii"))
     narrator_ai = bool(settings.get("gm_narrator_ai", True))
+    local_ai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
+    local_on = bool(local_ai.get("enabled", True))
+    local_model = str(local_ai.get("model", "phi4-mini"))
+    local_host = str(local_ai.get("host", "http://localhost:11434"))
 
     screen.put(2, 2, f"[t] Color Theme   : {theme}", "white")
     screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
@@ -40,20 +44,24 @@ def render_settings(
         2, 7, f"[r] Pixel Art     : {'ON' if art_style == 'blocks' else 'OFF'}", "white"
     )
     screen.put(2, 8, f"[n] Narrator AI   : {'ON' if narrator_ai else 'OFF'}", "white")
+    local_line = (
+        f"[l] Local Ollama  : {'ON' if local_on else 'OFF'} ({local_model} @ {local_host})"
+    )
+    screen.put(2, 9, local_line[: max(20, screen.width - 4)], "white")
 
-    screen.put(2, 10, "--- AI Budget Dashboard ---", "yellow", bold=True)
+    screen.put(2, 11, "--- AI Budget Dashboard ---", "yellow", bold=True)
     if budget is None:
-        screen.put(2, 11, "Offline / no active AI budget tracked.", "grey")
+        screen.put(2, 12, "Offline / no active AI budget tracked.", "grey")
     else:
         screen.put(
             2,
-            11,
+            12,
             f"Mode: {'OFFLINE (Old Law)' if budget.offline else 'LIVE'}  "
             f"Meter: {budget.divine_attention_bar()}",
             "cyan",
         )
         max_line = max(20, screen.width - 4)
-        row = 13 if screen.height >= 27 else 12
+        row = 14 if screen.height >= 28 else 13
         for role in sorted(budget.caps.keys()):
             if row >= screen.height - 3:
                 break
@@ -101,6 +109,7 @@ def render_settings(
                 "[ESC/q/=] close",
                 "[n] narrator",
                 "[r] style",
+                "[l] local",
                 "[+/-] limit",
             ),
             screen.width,
@@ -145,6 +154,10 @@ def run_settings_view(
             )
         elif key == "n":
             settings["gm_narrator_ai"] = not bool(settings.get("gm_narrator_ai", True))
+        elif key == "l":
+            lai = settings.setdefault("local_ai", {})
+            if isinstance(lai, dict):
+                lai["enabled"] = not bool(lai.get("enabled", True))
         elif key == "+":
             settings["mists_timeout_s"] = min(
                 120.0, float(settings.get("mists_timeout_s", 20.0)) + 5.0

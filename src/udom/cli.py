@@ -14,8 +14,19 @@ from udom import __version__
 from udom.ai.budget import BudgetManager
 from udom.ai.cache import CachedAIProvider
 from udom.ai.cli_backend import CliBackend, is_agy_available
+from udom.ai.ollama_backend import (
+    OllamaBackend,
+    RoutingAIProvider,
+    ensure_local_ollama_running,
+    format_local_model_id,
+)
 from udom.ai.sessions import SESSIONS_DIR, SessionArchive
-from udom.config import load_settings, saves_dir
+from udom.config import (
+    apply_hybrid_local_defaults,
+    load_settings,
+    load_user_pinned_roles,
+    saves_dir,
+)
 from udom.engine.game import GameEngine, GameState, new_game, run_character_creation
 from udom.engine.save import (
     archive_dead_run,
@@ -89,6 +100,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Play offline using The Old Law stock ruleset.",
     )
     parser.add_argument(
+        "--local-gm",
+        nargs="?",
+        const="phi4-mini",
+        default=None,
+        metavar="MODEL",
+        help="Use a local Ollama model for GM chat and narrator (default: phi4-mini).",
+    )
+    parser.add_argument(
+        "--ollama-host",
+        type=str,
+        default=None,
+        metavar="URL",
+        help="Override the Ollama server URL (default: http://localhost:11434).",
+    )
+    parser.add_argument(
+        "--no-local-ai",
+        action="store_true",
+        help="Disable local Ollama discovery/routing for this run.",
+    )
+    parser.add_argument(
         "--god-mode",
         action="store_true",
         help="Start with God Mode enabled (omniscient map & GM chat editing).",
@@ -113,12 +144,72 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _prepare_live_backend(
+    settings: dict[str, Any],
+    args: argparse.Namespace,
+    sessions: SessionArchive | None,
+) -> tuple[RoutingAIProvider | None, str | None]:
+    """Build ``RoutingAIProvider`` combining ``agy`` and local Ollama when available."""
+    lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
+    host = str(lai.get("host") or "http://localhost:11434")
+    pref_model = str(lai.get("model") or "phi4-mini")
+    timeout_s = float(lai.get("timeout_s") or 15.0)
+    num_ctx = int(lai.get("num_ctx") or 8192)
+    note: str | None = None
+
+    ollama_backend: OllamaBackend | None = None
+    if bool(lai.get("enabled", True)) or args.local_gm is not None:
+        ok, pulled, _ = ensure_local_ollama_running(host, wait_s=2.0)
+        if ok or args.local_gm is not None:
+            ollama_backend = OllamaBackend(
+                host=host,
+                default_model=(args.local_gm or pref_model),
+                role_config=settings["roles"],
+                timeout_s=timeout_s,
+                num_ctx=num_ctx,
+            )
+            if args.local_gm is not None:
+                local_id = format_local_model_id(args.local_gm)
+                lai["model"] = args.local_gm
+                for rname in ("gm", "flavor"):
+                    rcfg = settings["roles"].get(rname)
+                    if isinstance(rcfg, dict):
+                        rcfg["model"] = local_id
+                if not ok:
+                    note = (
+                        f"Ollama unreachable at {host}; start it or run "
+                        f"`ollama pull {args.local_gm}`."
+                    )
+            elif pulled:
+                apply_hybrid_local_defaults(
+                    settings, pulled, user_pinned_roles=load_user_pinned_roles()
+                )
+            else:
+                note = f"Ollama is running with no models pulled. Run: ollama pull {pref_model}"
+
+    agy_backend: CliBackend | None = None
+    if is_agy_available():
+        agy_backend = CliBackend(
+            role_config=settings["roles"], max_retries=1, sessions=sessions
+        )
+    if agy_backend is None and ollama_backend is None:
+        return None, note
+    return (
+        RoutingAIProvider(
+            agy_backend=agy_backend,
+            ollama_backend=ollama_backend,
+            role_config=settings["roles"],
+        ),
+        note,
+    )
+
+
 def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     screen = CursesScreen(stdscr)
     saves = list_saves()
     rules = None
     warning: str | None = None
-    live_backend: CliBackend | None = None
+    live_backend: RoutingAIProvider | None = None
     sessions: SessionArchive | None = None
     run_id = ""
     illustrator: Illustrator | None = None
@@ -126,6 +217,13 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     universe_sync: UniverseSync | None = None
     live_budget: BudgetManager | None = None
     settings = load_settings()
+    if args.ollama_host:
+        settings["local_ai"]["host"] = args.ollama_host.strip().rstrip("/")
+    if args.no_local_ai:
+        settings["local_ai"]["enabled"] = False
+    if args.local_gm is not None:
+        settings["local_ai"]["enabled"] = True
+        settings["local_ai"]["model"] = args.local_gm
 
     try:
         state = None
@@ -181,20 +279,21 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
 
         if state is None:
             seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
-            use_live_ai = not args.offline and is_agy_available()
             run_id = f"run_{seed}"
+            if not args.offline:
+                sessions = SessionArchive(saves_dir() / run_id / SESSIONS_DIR)
+                live_backend, local_note = _prepare_live_backend(settings, args, sessions)
+                if local_note and not warning:
+                    warning = local_note
+            use_live_ai = live_backend is not None
             if universe_sync is not None:
                 universe_sync.wait(1.5)
             available_universes = list_universes()
 
-            if use_live_ai:
+            if use_live_ai and live_backend is not None:
                 caps = {r: int(c["cap"]) for r, c in settings["roles"].items()}
                 budget = BudgetManager(caps=caps, offline=False)
-                sessions = SessionArchive(saves_dir() / run_id / SESSIONS_DIR)
-                backend = CliBackend(
-                    role_config=settings["roles"], max_retries=1, sessions=sessions
-                )
-                live_backend = backend
+                backend = live_backend
                 live_budget = budget
                 provider = CachedAIProvider(
                     backend,
@@ -456,12 +555,12 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         if args.god_mode:
             state.god_mode = True
             reveal_entire_level(state)
-        if not state.offline_mode and live_backend is None and is_agy_available():
+        if not state.offline_mode and live_backend is None:
             run_id = state.run_id
             sessions = SessionArchive(saves_dir() / run_id / SESSIONS_DIR)
-            live_backend = CliBackend(
-                role_config=settings["roles"], max_retries=1, sessions=sessions
-            )
+            live_backend, local_note = _prepare_live_backend(settings, args, sessions)
+            if local_note and not warning:
+                warning = local_note
         if not state.offline_mode and live_budget is None:
             if state.budget:
                 live_budget = BudgetManager.from_dict(state.budget)

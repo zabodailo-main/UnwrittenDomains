@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -32,11 +33,27 @@ def run_target(target: str, extra: list[str]) -> int:
                 file=sys.stderr,
             )
             return 1
+        skip_local = "--no-local-ai" in extra or os.environ.get("UDOM_SKIP_LOCAL_AI") == "1"
+        pip_extra = [a for a in extra if a != "--no-local-ai"]
         if not VENV.is_dir():
             rc = _run([sys.executable, "-m", "venv", str(VENV)])
             if rc != 0:
                 return rc
-        return _run([str(VENV_PIP), "install", "-e", ".[dev]", *extra])
+        rc = _run([str(VENV_PIP), "install", "-e", ".[dev]", *pip_extra])
+        if rc != 0:
+            return rc
+        if not skip_local:
+            return _run([str(VENV_PY), "tools/install_local_ai.py", "--best-effort"])
+        return 0
+    if target == "update":
+        rc = _run(["git", "pull", "--ff-only"])
+        if rc != 0:
+            return rc
+        return run_target("setup", extra)
+    if target == "local-ai":
+        return _run([str(VENV_PY), "tools/install_local_ai.py", *extra])
+    if target == "bench-local":
+        return _run([str(VENV_PY), "tools/bench_local_ai.py", *extra])
     if target == "play":
         return _run([str(VENV_UDOM), *extra])
     if target == "test":
@@ -57,6 +74,9 @@ def run_target(target: str, extra: list[str]) -> int:
 
 TARGETS = (
     "setup",
+    "update",
+    "local-ai",
+    "bench-local",
     "play",
     "test",
     "lint",

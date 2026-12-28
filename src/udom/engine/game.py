@@ -53,8 +53,15 @@ from udom.gm.dialogue import run_dialogue_turn
 from udom.gm.illustrator import Illustrator, subject_key
 from udom.gm.narrator import GMNarrator, _latest_slain_name, render_commentary_strip
 from udom.gods.codex import Codex
-from udom.gods.pantheon import altar_god_for_pos
+from udom.gods.pantheon import (
+    altar_god_for_pos,
+    convert_altar,
+    desecrate_altar,
+    is_altar_shattered,
+    swear_patron,
+)
 from udom.gods.piety import PietyTracker
+from udom.gods.religion import sync_player_divine_state
 from udom.legacy.legends import load_legends
 from udom.rules.api import Rng as ApiRng
 from udom.rules.api import chebyshev
@@ -64,7 +71,7 @@ from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
-from udom.ui.views.altar import run_altar_prompt, run_altar_wait
+from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.console import console_height, console_rows, render_console
@@ -134,6 +141,8 @@ class GameState:
     messages: list[GameMessage] = field(default_factory=list)
     chronicle: list[dict[str, Any]] = field(default_factory=list)
     piety: dict[str, int] = field(default_factory=dict)
+    patron_god_id: str | None = None
+    altar_overrides: dict[str, str] = field(default_factory=dict)
     alive: bool = True
     cause_of_death: str = ""
     rules_version: int = 0
@@ -471,6 +480,7 @@ class GameEngine:
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)
+        sync_player_divine_state(state)
         self.narrator = GMNarrator()
         self.agy_status = AgyStatusCache()
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
@@ -943,7 +953,9 @@ class GameEngine:
                 subj = look_subject(self.state, cx, cy, rdef)
                 if subj is not None and not self._gm_chat_draft:
                     self._gm_chat_draft[:] = list(f"Tell me about {subj[0]}")
-                self._run_gm_chat()
+                cost = self._run_gm_chat()
+                if cost > 0:
+                    return cost
                 continue
             if key == "T":
                 actor = (
@@ -976,6 +988,8 @@ class GameEngine:
             self.rules.laws_metadata(),
             self.state.pantheon,
             self.state.codex_history,
+            piety=self.state.piety,
+            patron_god_id=self.state.patron_god_id,
         )
         tab = 0
         offset = 0
@@ -1209,8 +1223,8 @@ class GameEngine:
             return str(roles["gm"].get("model", "gemini-helium-low"))
         return "gemini-helium-low"
 
-    def _run_gm_chat(self) -> None:
-        run_gm_chat(
+    def _run_gm_chat(self) -> int:
+        handoff = run_gm_chat(
             self.screen,
             self.state,
             self.rules,
@@ -1228,6 +1242,9 @@ class GameEngine:
             walk=self._run_autopilot,
             universe_sync=self.universe_sync,
         )
+        if handoff is not None:
+            return self.handle_player_key(handoff)
+        return 0
 
     def _run_autopilot(self, order: Order, draw: Callable[[str], None]) -> str:
         """Execute an autopilot order or sequence turn by turn until done or interrupted."""
@@ -1276,7 +1293,7 @@ class GameEngine:
         tick_needs(self.state, self.rules, asleep=asleep)
         spend_energy(player, cost)
 
-    def _handle_window_cmd(self) -> None:
+    def _handle_window_cmd(self) -> int:
         self.screen.put(
             max(0, self.screen.width - 18),
             max(0, self.screen.height - 1),
@@ -1289,9 +1306,10 @@ class GameEngine:
         mode, _, _ = compute_chat_layout(self.screen.width, self.screen.height)
         cmd = resolve_vim_window_cmd(nxt, mode=mode, in_chat=False)
         if cmd == "focus_chat":
-            self._run_gm_chat()
+            return self._run_gm_chat()
         elif cmd == "close_chat" and self._gm_chat_pinned():
             self._toggle_gm_chat_pinned()
+        return 0
 
     def _run_gm_action(self) -> int:
         text = self._prompt_line("Describe your action:")
@@ -1381,10 +1399,54 @@ class GameEngine:
         if tile != "altar":
             self.state.add_message("You must stand at an altar to pray.")
             return 0
-        god = altar_god_for_pos(self.state.pantheon, lid, px, py)
+        shattered = is_altar_shattered(self.state.altar_overrides, lid, px, py)
+        god = (
+            None
+            if shattered
+            else altar_god_for_pos(
+                self.state.pantheon, lid, px, py, overrides=self.state.altar_overrides
+            )
+        )
         god_id = str(god["id"]) if god else "the_old_law"
         rdef = self.rules.define()
         art_style = str(self.settings.get("art_style", "ascii"))
+        choice, payload = run_altar_menu(
+            self.screen,
+            self.state,
+            rdef,
+            god,
+            shattered=shattered,
+            tracker=self.piety_tracker,
+            illustrator=self.illustrator,
+            art_style=art_style,
+        )
+        if choice == "cancel":
+            return 0
+        if choice == "sacrifice":
+            ok, _, _ = self.piety_tracker.sacrifice_item(self.state, god_id, int(payload))
+            return ACTION_COST if ok else 0
+        if choice == "patron":
+            res_p = swear_patron(self.state, god_id)
+            if not res_p.ok:
+                self.state.add_message(res_p.message)
+                return 0
+            return ACTION_COST
+        if choice == "convert":
+            target_gid = str(payload)
+            res_c = convert_altar(
+                self.state,
+                target_gid,
+                previous_god_id=None if shattered else god_id,
+                altar_pos=(lid, px, py),
+            )
+            if not res_c.ok:
+                self.state.add_message(res_c.message)
+                return 0
+            return ACTION_COST
+        if choice == "desecrate":
+            desecrate_altar(self.state, god_id, altar_pos=(lid, px, py))
+            return ACTION_COST
+
         prayer_text = run_altar_prompt(
             self.screen,
             self.state,
@@ -1496,14 +1558,12 @@ class GameEngine:
             self._run_character_sheet()
             return 0
         if action == "gm_chat":
-            self._run_gm_chat()
-            return 0
+            return self._run_gm_chat()
         if action == "toggle_gm_chat":
             self._toggle_gm_chat_pinned()
             return 0
         if action == "window_cmd":
-            self._handle_window_cmd()
-            return 0
+            return self._handle_window_cmd()
         if action == "gm_action":
             return self._run_gm_action()
         if action == "talk":

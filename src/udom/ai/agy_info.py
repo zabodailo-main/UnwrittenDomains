@@ -43,6 +43,10 @@ FALLBACK_MODELS: tuple[tuple[str, str], ...] = (
 
 def model_context_window(model_id: str) -> int:
     """Return nominal context window tokens for ``model_id``."""
+    from udom.ai.ollama_backend import is_local_model
+
+    if is_local_model(model_id):
+        return 8_192
     low = (model_id or "").lower()
     if low.startswith(("claude", "gpt")):
         return 200_000
@@ -51,6 +55,10 @@ def model_context_window(model_id: str) -> int:
 
 def model_quota_group(model_id: str) -> tuple[str, str]:
     """Return ``(bucket_id, display_group)`` for the 5-hour quota bucket of ``model_id``."""
+    from udom.ai.ollama_backend import is_local_model
+
+    if is_local_model(model_id):
+        return "local", "Local"
     low = (model_id or "").lower()
     if low.startswith(("claude", "gpt")):
         return "3p-5h", "Claude"
@@ -62,12 +70,16 @@ def model_display_name(
     catalog: list[tuple[str, str]] | tuple[tuple[str, str], ...] | None = None,
 ) -> str:
     """Return human-readable label for ``model_id``."""
+    from udom.ai.ollama_backend import is_local_model, strip_local_prefix
+
     if not model_id or model_id == "offline":
         return "Offline"
     source = catalog or FALLBACK_MODELS
     for mid, label in source:
         if mid == model_id:
             return label
+    if is_local_model(model_id):
+        return f"Local: {strip_local_prefix(model_id)}"
     return model_id
 
 

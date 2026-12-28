@@ -8,7 +8,7 @@ from udom.engine.actions import look_at, terrain_map
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
 from udom.gm.illustrator import _template_subject
-from udom.gods.pantheon import altar_god_for_pos
+from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
 from udom.rules.api import chebyshev
 from udom.ui.screen import Screen
 from udom.ui.views.map import render_map
@@ -98,7 +98,11 @@ def look_subject(
     tid = lvl.tile_at(x, y)
     if tid in _LOOK_ART_TILES:
         if tid == "altar":
-            god = altar_god_for_pos(state.pantheon, lvl.id, x, y)
+            if is_altar_shattered(state.altar_overrides, lvl.id, x, y):
+                return "Shattered Altar", "Shattered Altar: ruined stone altar", None
+            god = altar_god_for_pos(
+                state.pantheon, lvl.id, x, y, overrides=state.altar_overrides
+            )
             if god and god.get("name"):
                 name = str(god["name"])
                 return name, f"{name}: carved stone altar with candles", None

@@ -58,6 +58,8 @@ class Codex:
     classes: list[dict[str, Any]] = field(default_factory=list)
     history: list[dict[str, Any]] = field(default_factory=list)
     abilities: list[dict[str, Any]] = field(default_factory=list)
+    piety: dict[str, int] = field(default_factory=dict)
+    patron_god_id: str | None = None
 
     def record_change(self, entry: CodexEntry) -> None:
         self.history.append(entry.to_dict())
@@ -69,6 +71,9 @@ class Codex:
         laws_meta: list[dict[str, Any]],
         pantheon: list[dict[str, Any]],
         history: list[dict[str, Any]] | None = None,
+        *,
+        piety: dict[str, int] | None = None,
+        patron_god_id: str | None = None,
     ) -> Codex:
         return cls(
             laws=list(laws_meta),
@@ -77,4 +82,6 @@ class Codex:
             classes=list(rules_def.get("classes", ())),
             history=list(history or ()),
             abilities=list(rules_def.get("abilities", ())),
+            piety=dict(piety or {}),
+            patron_god_id=patron_god_id,
         )

@@ -1,0 +1,596 @@
+"""Zero-dependency Ollama REST backend and hybrid ``RoutingAIProvider``."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from udom.ai.cli_backend import ImageResult
+from udom.ai.provider import AIRequest, AIResponse
+from udom.ai.schemas import load_schema
+
+LOCAL_PREFIX = "ollama:"
+DEFAULT_LOCAL_HOST = "http://localhost:11434"
+DEFAULT_LOCAL_MODELS: tuple[str, ...] = ("phi4-mini", "qwen3.5:4b")
+DEFAULT_LOCAL_CTX = 8192
+TEXT_ROLES: tuple[str, ...] = (
+    "gm",
+    "flavor",
+    "law_patch",
+    "genesis",
+    "arc",
+    "map",
+    "content",
+    "summarize",
+)
+IMAGE_ROLES: frozenset[str] = frozenset({"illustration", "loading_art"})
+_MAX_SESSION_MESSAGES = 10
+_THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
+_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+
+_ROLE_NUM_PREDICT: dict[str, int] = {
+    "flavor": 160,
+    "gm": 512,
+    "summarize": 256,
+    "law_patch": 768,
+}
+
+
+def is_local_model(model_id: str | None) -> bool:
+    """Return ``True`` when ``model_id`` targets the local Ollama backend."""
+    return bool(model_id) and str(model_id).lower().startswith(LOCAL_PREFIX)
+
+
+def strip_local_prefix(model_id: str) -> str:
+    """Return the bare Ollama model tag without ``ollama:``."""
+    raw = str(model_id or "").strip()
+    if raw.lower().startswith(LOCAL_PREFIX):
+        return raw[len(LOCAL_PREFIX) :].strip()
+    return raw
+
+
+def format_local_model_id(tag: str) -> str:
+    """Normalize an Ollama model tag into a canonical ``ollama:<tag>`` model id."""
+    bare = strip_local_prefix(tag)
+    return f"{LOCAL_PREFIX}{bare}"
+
+
+def check_ollama_health(
+    host: str = DEFAULT_LOCAL_HOST,
+    *,
+    timeout_s: float = 1.2,
+) -> tuple[bool, list[str], str]:
+    """Check whether Ollama is reachable at ``host`` and list pulled model tags."""
+    url = f"{host.rstrip('/')}/api/tags"
+    req = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=max(0.2, float(timeout_s))) as resp:
+            body = resp.read().decode("utf-8", errors="replace")
+        payload = json.loads(body) if body else {}
+        models_raw = payload.get("models") if isinstance(payload, dict) else []
+        names: list[str] = []
+        if isinstance(models_raw, list):
+            for entry in models_raw:
+                if isinstance(entry, dict) and entry.get("name"):
+                    names.append(str(entry["name"]))
+        return True, names, ""
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        return False, [], str(exc)
+
+
+def is_localhost_url(host: str) -> bool:
+    """Return ``True`` when ``host`` points to the local machine."""
+    try:
+        parsed = urllib.parse.urlparse(host if "://" in host else f"http://{host}")
+        hostname = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    return hostname in ("localhost", "127.0.0.1", "::1")
+
+
+def find_ollama_bin() -> str | None:
+    """Return the path to the ``ollama`` executable across Linux, SteamOS, and macOS."""
+    found = shutil.which("ollama")
+    if found:
+        return found
+    candidates = [os.path.expanduser("~/.local/bin/ollama")]
+    if sys.platform == "darwin":
+        candidates.extend(
+            (
+                "/opt/homebrew/bin/ollama",
+                "/usr/local/bin/ollama",
+                "/Applications/Ollama.app/Contents/Resources/ollama",
+            )
+        )
+    for path in candidates:
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def _ollama_env() -> dict[str, str]:
+    """Build subprocess environment with local bin and library paths for macOS/Linux."""
+    env = dict(os.environ)
+    extra_bins = [os.path.expanduser("~/.local/bin")]
+    if sys.platform == "darwin":
+        extra_bins.extend(("/opt/homebrew/bin", "/usr/local/bin"))
+    cur_path = env.get("PATH", "")
+    prefix = os.pathsep.join(extra_bins)
+    env["PATH"] = f"{prefix}{os.pathsep}{cur_path}" if cur_path else prefix
+    local_lib_dir = os.path.expanduser("~/.local/lib/ollama")
+    if os.path.isdir(local_lib_dir):
+        lib_var = "DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"
+        prev_lib = env.get(lib_var, "")
+        env[lib_var] = f"{local_lib_dir}{os.pathsep}{prev_lib}" if prev_lib else local_lib_dir
+    return env
+
+
+def ensure_local_ollama_running(
+    host: str = DEFAULT_LOCAL_HOST,
+    *,
+    wait_s: float = 2.5,
+) -> tuple[bool, list[str], str]:
+    """Ensure local Ollama daemon is reachable; auto-start ``ollama serve`` on localhost."""
+    ok, models, err = check_ollama_health(host, timeout_s=0.8)
+    if ok:
+        return True, models, ""
+    if not is_localhost_url(host):
+        return False, [], err
+    ollama_bin = find_ollama_bin()
+    if not ollama_bin:
+        return False, [], "ollama not installed"
+
+    env = _ollama_env()
+    log_path = Path(tempfile.gettempdir()) / "udom-ollama.log"
+    try:
+        with open(log_path, "ab") as log_fh:
+            subprocess.Popen(
+                [ollama_bin, "serve"],
+                stdin=subprocess.DEVNULL,
+                stdout=log_fh,
+                stderr=log_fh,
+                start_new_session=True,
+                env=env,
+            )
+    except OSError as exc:
+        return False, [], str(exc)
+
+    deadline = time.monotonic() + max(0.5, float(wait_s))
+    last_err = err
+    while time.monotonic() < deadline:
+        time.sleep(0.25)
+        ok, models, last_err = check_ollama_health(host, timeout_s=0.4)
+        if ok:
+            return True, models, ""
+    return False, [], last_err or "ollama serve did not become ready in time"
+
+
+def _match_tag(available: Sequence[str], target: str) -> str | None:
+    low = target.lower()
+    for name in available:
+        nl = name.lower()
+        if nl == low or nl == f"{low}:latest" or nl.split(":", 1)[0] == low:
+            return name
+    return None
+
+
+def pick_default_local_model(
+    available: Sequence[str],
+    preferred: str = "phi4-mini",
+) -> str:
+    """Pick the best pulled model matching ``preferred``, ``DEFAULT_LOCAL_MODELS``, or first."""
+    if not available:
+        return preferred
+    hit = _match_tag(available, preferred)
+    if hit is not None:
+        return hit
+    for cand in DEFAULT_LOCAL_MODELS:
+        hit = _match_tag(available, cand)
+        if hit is not None:
+            return hit
+    return str(available[0])
+
+
+def list_local_model_catalog(
+    host: str = DEFAULT_LOCAL_HOST,
+    *,
+    preferred: str = "phi4-mini",
+    timeout_s: float = 1.0,
+) -> list[tuple[str, str]]:
+    """Return ``(model_id, label)`` entries for pulled Ollama models or suggested tags."""
+    ok, models, _ = check_ollama_health(host, timeout_s=timeout_s)
+    if ok and models:
+        return [(format_local_model_id(m), f"Local: {m}") for m in models]
+    suggested = (preferred, *(m for m in DEFAULT_LOCAL_MODELS if m != preferred))
+    return [(format_local_model_id(m), f"Local: {m} (pull)") for m in suggested]
+
+
+def _strip_think_blocks(text: str) -> tuple[str, str]:
+    """Remove ``<think>...</think>`` sections and return ``(cleaned, thinking)``."""
+    thoughts = [m.group(1).strip() for m in _THINK_RE.finditer(text) if m.group(1).strip()]
+    cleaned = _THINK_RE.sub("", text).strip()
+    return cleaned, "\n".join(thoughts)
+
+
+def _extract_json_object(text: str) -> dict[str, Any] | None:
+    """Parse a JSON object directly, from a fenced code block, or outermost braces."""
+    raw = text.strip()
+    if not raw:
+        return None
+    for candidate in (raw,):
+        try:
+            obj = json.loads(candidate)
+            if isinstance(obj, dict):
+                return obj
+        except ValueError:
+            pass
+    for match in _FENCE_RE.finditer(raw):
+        block = match.group(1).strip()
+        try:
+            obj = json.loads(block)
+            if isinstance(obj, dict):
+                return obj
+        except ValueError:
+            continue
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start != -1 and end > start:
+        try:
+            obj = json.loads(raw[start : end + 1])
+            if isinstance(obj, dict):
+                return obj
+        except ValueError:
+            return None
+    return None
+
+
+def _is_connection_error(err: str | None) -> bool:
+    if not err:
+        return False
+    low = err.lower()
+    return any(
+        tok in low
+        for tok in (
+            "connection refused",
+            "failed to connect",
+            "urlopen error",
+            "name or service not known",
+            "network is unreachable",
+            "timed out",
+            "timeout",
+            "not pulled",
+        )
+    )
+
+
+class OllamaBackend:
+    """``AIProvider`` calling Ollama's ``/api/chat`` REST endpoint using stdlib urllib."""
+
+    def __init__(
+        self,
+        *,
+        host: str = DEFAULT_LOCAL_HOST,
+        default_model: str = "phi4-mini",
+        role_config: Mapping[str, Mapping[str, Any]] | None = None,
+        timeout_s: float = 15.0,
+        num_ctx: int = DEFAULT_LOCAL_CTX,
+        temperature: float = 0.7,
+        keep_alive: str = "5m",
+    ) -> None:
+        self.host = host.rstrip("/")
+        self.default_model = strip_local_prefix(default_model) or "phi4-mini"
+        self.role_config = dict(role_config or {})
+        self.timeout_s = max(1.0, float(timeout_s))
+        self.num_ctx = max(1024, int(num_ctx))
+        self.temperature = float(temperature)
+        self.keep_alive = keep_alive
+        self._sessions: dict[str, list[dict[str, str]]] = {}
+        self._lock = threading.Lock()
+        self._cancel_event = threading.Event()
+        self._active_resp: Any = None
+
+    def cancel(self) -> None:
+        """Signal any in-flight Ollama request to abort."""
+        self._cancel_event.set()
+        with self._lock:
+            resp = self._active_resp
+            self._active_resp = None
+        if resp is not None:
+            try:
+                resp.close()
+            except OSError:
+                pass
+
+    def reset_cancel(self) -> None:
+        """Clear the cancel flag before starting a new request."""
+        self._cancel_event.clear()
+
+    def _resolve_tag(self, req: AIRequest) -> str:
+        if req.model:
+            return strip_local_prefix(req.model)
+        rcfg = self.role_config.get(req.role) or {}
+        rm = str(rcfg.get("model") or "")
+        if is_local_model(rm):
+            return strip_local_prefix(rm)
+        return self.default_model
+
+    def _load_format_schema(self, schema_id: str) -> dict[str, Any] | str:
+        if not schema_id:
+            return "json"
+        try:
+            schema = load_schema(schema_id)
+            if isinstance(schema, dict) and schema:
+                return schema
+        except (OSError, ValueError):
+            pass
+        return "json"
+
+    def _post_chat(
+        self,
+        payload: dict[str, Any],
+        timeout_s: float,
+    ) -> dict[str, Any]:
+        url = f"{self.host}/api/chat"
+        data = json.dumps(payload).encode("utf-8")
+        http_req = urllib.request.Request(
+            url,
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(http_req, timeout=timeout_s) as resp:
+            with self._lock:
+                self._active_resp = resp
+            try:
+                raw = resp.read().decode("utf-8", errors="replace")
+            finally:
+                with self._lock:
+                    if self._active_resp is resp:
+                        self._active_resp = None
+        parsed = json.loads(raw) if raw else {}
+        return parsed if isinstance(parsed, dict) else {}
+
+    def _generate_sync(self, req: AIRequest) -> AIResponse:
+        t0 = time.monotonic()
+        self._cancel_event.clear()
+        tag = self._resolve_tag(req)
+        model_id = format_local_model_id(tag)
+        conv_id = req.conversation_id or (uuid.uuid4().hex[:12] if req.keep_session else None)
+
+        with self._lock:
+            history = (
+                list(self._sessions.get(conv_id, ()))
+                if (req.keep_session and conv_id)
+                else []
+            )
+        messages: list[dict[str, str]] = [*history, {"role": "user", "content": req.prompt}]
+        fmt: dict[str, Any] | str = self._load_format_schema(req.schema_id)
+        num_predict = _ROLE_NUM_PREDICT.get(req.role, 1024)
+        timeout_s = max(self.timeout_s, float(req.max_latency_s or self.timeout_s))
+
+        payload: dict[str, Any] = {
+            "model": tag,
+            "messages": messages,
+            "stream": False,
+            "format": fmt,
+            "keep_alive": self.keep_alive,
+            "options": {
+                "temperature": self.temperature,
+                "num_ctx": self.num_ctx,
+                "num_predict": num_predict,
+            },
+        }
+
+        try:
+            try:
+                res = self._post_chat(payload, timeout_s)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 400 and isinstance(fmt, dict):
+                    payload["format"] = "json"
+                    res = self._post_chat(payload, timeout_s)
+                else:
+                    raise
+        except urllib.error.HTTPError as exc:
+            dt = time.monotonic() - t0
+            if exc.code == 404:
+                return AIResponse(
+                    data=None,
+                    raw="",
+                    model=model_id,
+                    latency_s=dt,
+                    error=f"Local model {tag!r} not pulled. Run: ollama pull {tag}",
+                    conversation_id=conv_id,
+                )
+            return AIResponse(
+                data=None,
+                raw="",
+                model=model_id,
+                latency_s=dt,
+                error=f"Ollama HTTP {exc.code}: {exc.reason}",
+                conversation_id=conv_id,
+            )
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            dt = time.monotonic() - t0
+            if self._cancel_event.is_set():
+                return AIResponse(
+                    data=None,
+                    raw="",
+                    model=model_id,
+                    latency_s=dt,
+                    error="Cancelled",
+                    conversation_id=conv_id,
+                )
+            return AIResponse(
+                data=None,
+                raw="",
+                model=model_id,
+                latency_s=dt,
+                error=f"Ollama request failed: {exc}",
+                conversation_id=conv_id,
+            )
+
+        dt = time.monotonic() - t0
+        if self._cancel_event.is_set():
+            return AIResponse(
+                data=None,
+                raw="",
+                model=model_id,
+                latency_s=dt,
+                error="Cancelled",
+                conversation_id=conv_id,
+            )
+
+        msg = res.get("message") if isinstance(res.get("message"), dict) else {}
+        content = str(msg.get("content") or "")
+        extra_thinking = str(msg.get("thinking") or "").strip()
+        cleaned, tag_thinking = _strip_think_blocks(content)
+        thinking = "\n".join(x for x in (extra_thinking, tag_thinking) if x).strip()
+        data = _extract_json_object(cleaned)
+        if data is not None and thinking and not data.get("reasoning"):
+            data["reasoning"] = thinking[:600]
+
+        usage = {
+            "input_tokens": int(res.get("prompt_eval_count") or 0),
+            "output_tokens": int(res.get("eval_count") or 0),
+            "thinking_tokens": 0,
+            "cache_read_tokens": 0,
+        }
+
+        if req.keep_session and conv_id and data is not None:
+            new_hist = [
+                *history,
+                {"role": "user", "content": req.prompt},
+                {"role": "assistant", "content": cleaned},
+            ]
+            with self._lock:
+                self._sessions[conv_id] = new_hist[-_MAX_SESSION_MESSAGES:]
+
+        err = None if data is not None else "Invalid JSON returned by local model"
+        return AIResponse(
+            data=data,
+            raw=cleaned,
+            model=model_id,
+            latency_s=dt,
+            usage=usage,
+            error=err,
+            conversation_id=conv_id,
+        )
+
+    async def generate(self, req: AIRequest) -> AIResponse:
+        """Send ``req`` to Ollama asynchronously without blocking the event loop."""
+        return await asyncio.to_thread(self._generate_sync, req)
+
+
+class RoutingAIProvider:
+    """Hybrid ``AIProvider`` routing each request to Ollama or ``agy`` by role/model."""
+
+    def __init__(
+        self,
+        *,
+        agy_backend: Any = None,
+        ollama_backend: OllamaBackend | None = None,
+        role_config: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
+        self.agy_backend = agy_backend
+        self.ollama_backend = ollama_backend
+        self.role_config = dict(role_config or {})
+
+    def _effective_model(self, req: AIRequest) -> str:
+        if req.model:
+            return req.model
+        rcfg = self.role_config.get(req.role) or {}
+        return str(rcfg.get("model") or "")
+
+    def _non_local_fallback(self, role: str) -> str:
+        rcfg = self.role_config.get(role) or {}
+        fb = str(rcfg.get("fallback_model") or "")
+        if fb and not is_local_model(fb):
+            return fb
+        return ""
+
+    def cancel(self) -> None:
+        """Cancel in-flight requests on both backends."""
+        if self.agy_backend is not None and callable(getattr(self.agy_backend, "cancel", None)):
+            self.agy_backend.cancel()
+        if self.ollama_backend is not None:
+            self.ollama_backend.cancel()
+
+    def reset_cancel(self) -> None:
+        """Reset cancel flags on both backends when supported."""
+        if self.agy_backend is not None and callable(
+            getattr(self.agy_backend, "reset_cancel", None)
+        ):
+            self.agy_backend.reset_cancel()
+        if self.ollama_backend is not None:
+            self.ollama_backend.reset_cancel()
+
+    def generate_image(
+        self,
+        prompt: str,
+        **kwargs: Any,
+    ) -> ImageResult:
+        """Delegate image generation to ``agy_backend`` (local LLMs cannot draw)."""
+        if self.agy_backend is not None and callable(
+            getattr(self.agy_backend, "generate_image", None)
+        ):
+            return self.agy_backend.generate_image(prompt, **kwargs)
+        return ImageResult(
+            data=None,
+            error="Local LLM cannot generate images; agy is required for illustrations.",
+        )
+
+    async def generate(self, req: AIRequest) -> AIResponse:
+        """Route ``req`` to local Ollama or cloud ``agy`` with graceful fallback."""
+        model = self._effective_model(req)
+        if is_local_model(model):
+            if self.ollama_backend is None:
+                return AIResponse(
+                    data=None,
+                    raw="",
+                    model=model,
+                    latency_s=0.0,
+                    error="Local Ollama backend is not running or disabled.",
+                )
+            resp = await self.ollama_backend.generate(req)
+            if (
+                resp.data is None
+                and not req.model
+                and self.agy_backend is not None
+                and _is_connection_error(resp.error)
+            ):
+                fb = self._non_local_fallback(req.role)
+                if fb:
+                    return await self.agy_backend.generate(
+                        replace(req, model=fb, conversation_id=None)
+                    )
+            return resp
+
+        if self.agy_backend is not None:
+            return await self.agy_backend.generate(req)
+
+        if self.ollama_backend is not None and req.role not in IMAGE_ROLES:
+            return await self.ollama_backend.generate(replace(req, model=""))
+
+        return AIResponse(
+            data=None,
+            raw="",
+            model=model or "offline",
+            latency_s=0.0,
+            error="No AI backend available for this role.",
+        )

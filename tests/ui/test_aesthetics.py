@@ -530,6 +530,53 @@ def test_altar_screen_animation_picture_and_aesthetics(tmp_path) -> None:
     assert run_altar_prompt(inp, state, rdef, god, illustrator=ill) == "Stren"
 
 
+def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
+    from udom.gods.piety import PietyTracker
+    from udom.gods.religion import sync_player_divine_state
+    from udom.ui.views.altar import render_altar_menu, run_altar_menu
+    from udom.ui.views.levelup import render_character_sheet
+
+    rules, state, _ = _sample_world()
+    rdef = rules.define()
+    state.pantheon = [
+        {"id": "korr", "name": "Korr the Pale Hound", "domain": "war", "altar_color": "magenta"},
+        {"id": "solen", "name": "Solen the Lantern", "domain": "mercy", "altar_color": "yellow"},
+    ]
+    state.piety = {"korr": 55, "solen": -30}
+    sync_player_divine_state(state)
+    tracker = PietyTracker(rdef)
+
+    for w, h in ((80, 25), (106, 30), (140, 40)):
+        for mode in ("menu", "sacrifice", "convert", "desecrate"):
+            scr = BufferScreen(w, h)
+            render_altar_menu(
+                scr,
+                state,
+                rdef,
+                state.pantheon[0],
+                mode=mode,
+                tracker=tracker,
+                tick=0,
+            )
+            txt = scr.render_text()
+            assert "Altar of Korr the Pale Hound" in txt
+            _assert_balanced_delimiters(scr.row_text(h - 1), f"altar {mode} footer {w}x{h}")
+
+        shattered = BufferScreen(w, h)
+        render_altar_menu(shattered, state, rdef, None, shattered=True, mode="menu", tick=1)
+        assert "Shattered Altar" in shattered.render_text()
+
+        cs = BufferScreen(w, h)
+        render_character_sheet(cs, state, rules, tick=0)
+        cs_txt = cs.render_text()
+        assert "Faith:" in cs_txt and "Korr:Devoted" in cs_txt
+        _assert_balanced_delimiters(cs.row_text(h - 1), f"char sheet footer {w}x{h}")
+
+    inp = BufferScreen(80, 25, keys=["c", "a", "ENTER"])
+    action, payload = run_altar_menu(inp, state, rdef, state.pantheon[0], tracker=tracker)
+    assert (action, payload) == ("convert", "solen")
+
+
 def test_trade_screen_pictures_and_aesthetics() -> None:
     import base64
 

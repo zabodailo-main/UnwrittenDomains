@@ -318,6 +318,9 @@ def _apply_one(
             return "piety delta must be numeric"
         cur = state.piety.get(god_id, 0)
         state.piety[god_id] = max(piety_min, min(piety_max, cur + int(delta)))
+        from udom.gods.religion import sync_player_divine_state
+
+        sync_player_divine_state(state)
         return None
 
     if op_name == "spawn":

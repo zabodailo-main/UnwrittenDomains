@@ -19,6 +19,7 @@ from udom.engine.skills import (
     spend_stat_point,
     trainable_stats,
 )
+from udom.gods.religion import compute_divine_effects
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
@@ -376,6 +377,11 @@ def render_character_sheet(
     for i, line in enumerate(lines):
         screen.put(2, 6 + i, line, "white")
     top = 7 + len(lines)
+    div = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
+    if div.get("summary") and top < screen.height - 4:
+        faith_color = "red" if div.get("wrath_god_id") and not div.get("favor_god_id") else "cyan"
+        screen.put(2, top, f"Faith: {div['summary']}"[: screen.width - 4], faith_color)
+        top += 1
 
     screen.put(
         2,

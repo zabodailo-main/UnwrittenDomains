@@ -1,11 +1,20 @@
-"""Pantheon helpers, altar alignment, conversion, and desecration."""
+"""Pantheon helpers, altar alignment, conversion, desecration, and patron oaths."""
 
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.gods.religion import (
+    PATRON_MIN_PIETY,
+    SHATTERED_ALTAR,
+    altar_key,
+    piety_tier,
+    short_god_name,
+    sync_player_divine_state,
+)
 from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
@@ -14,7 +23,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class AltarActionResult:
-    """Outcome of converting or desecrating an altar."""
+    """Outcome of converting, desecrating, or swearing an oath at an altar."""
 
     ok: bool
     god_id: str
@@ -31,15 +40,41 @@ def get_god(pantheon: list[dict[str, Any]], god_id: str) -> dict[str, Any] | Non
     return None
 
 
+def is_altar_shattered(
+    overrides: Mapping[str, str] | None,
+    level_id: str,
+    x: int,
+    y: int,
+) -> bool:
+    """Return whether the altar at ``(level_id, x, y)`` has been desecrated."""
+    if not overrides:
+        return False
+    return overrides.get(altar_key(level_id, x, y)) == SHATTERED_ALTAR
+
+
 def altar_god_for_pos(
     pantheon: list[dict[str, Any]],
     level_id: str,
     x: int,
     y: int,
+    *,
+    overrides: Mapping[str, str] | None = None,
 ) -> dict[str, Any] | None:
-    """Deterministically assign an altar tile ``(level_id, x, y)`` to a god in ``pantheon``."""
+    """Deterministically assign an altar tile ``(level_id, x, y)`` to a god in ``pantheon``.
+
+    Respects persisted ``overrides`` from ``convert_altar`` and ``desecrate_altar``.
+    """
     if not pantheon:
         return None
+    if overrides:
+        key = altar_key(level_id, x, y)
+        if key in overrides:
+            assigned = overrides[key]
+            if assigned == SHATTERED_ALTAR:
+                return None
+            found = get_god(pantheon, assigned)
+            if found is not None:
+                return found
     digest = hashlib.sha256(f"{level_id}:{x}:{y}".encode()).digest()
     idx = int.from_bytes(digest[:4], "big") % len(pantheon)
     return pantheon[idx]
@@ -63,19 +98,35 @@ def convert_altar(
     previous_god_id: str | None = None,
     piety_gain: int = 12,
     wrath_penalty: int = 10,
+    altar_pos: tuple[str, int, int] | None = None,
 ) -> AltarActionResult:
     """Consecrate an altar to ``god_id``, angering the former owner if any."""
     god = get_god(state.pantheon, god_id)
     if god is None:
         return AltarActionResult(False, god_id, "No such deity answers.")
-    state.piety[god_id] = max(-100, min(100, int(state.piety.get(god_id, 0)) + piety_gain))
+    before = int(state.piety.get(god_id, 0))
+    after = max(-100, min(100, before + piety_gain))
+    state.piety[god_id] = after
     wrath: dict[str, int] = {}
+    math_parts = [
+        f"Altar consecrated: {short_god_name(god)} {before:+d}->{after:+d} "
+        f"({piety_tier(after).label}, {piety_gain:+d})"
+    ]
     if previous_god_id and previous_god_id != god_id:
-        cur = int(state.piety.get(previous_god_id, 0))
-        state.piety[previous_god_id] = max(-100, min(100, cur - wrath_penalty))
+        p_before = int(state.piety.get(previous_god_id, 0))
+        p_after = max(-100, min(100, p_before - wrath_penalty))
+        state.piety[previous_god_id] = p_after
         wrath[previous_god_id] = -wrath_penalty
+        prev_god = get_god(state.pantheon, previous_god_id) or previous_god_id
+        math_parts.append(
+            f"{short_god_name(prev_god)} {p_before:+d}->{p_after:+d} ({-wrath_penalty:+d})"
+        )
+    if altar_pos is not None:
+        state.altar_overrides[altar_key(*altar_pos)] = god_id
+    sync_player_divine_state(state)
     msg = f"The altar flares as it is consecrated to {god.get('name', god_id)}."
     state.add_message(msg, importance="high")
+    state.add_message(" | ".join(math_parts), importance="math")
     append_event(
         state,
         "pray",
@@ -93,17 +144,34 @@ def desecrate_altar(
     *,
     piety_loss: int = 25,
     rival_gain: int = 6,
+    altar_pos: tuple[str, int, int] | None = None,
 ) -> AltarActionResult:
     """Desecrate an altar, incurring severe piety loss and wrath from ``god_id``."""
     god = get_god(state.pantheon, god_id)
     gname = str(god.get("name", god_id)) if god else god_id
-    state.piety[god_id] = max(-100, min(100, int(state.piety.get(god_id, 0)) - piety_loss))
+    before = int(state.piety.get(god_id, 0))
+    after = max(-100, min(100, before - piety_loss))
+    state.piety[god_id] = after
     wrath: dict[str, int] = {god_id: -piety_loss}
+    math_parts = [
+        f"Altar desecrated: {short_god_name(god or gname)} {before:+d}->{after:+d} "
+        f"({piety_tier(after).label}, {-piety_loss:+d})"
+    ]
     for rid in rival_gods(state.pantheon, god_id):
-        state.piety[rid] = max(-100, min(100, int(state.piety.get(rid, 0)) + rival_gain))
+        r_before = int(state.piety.get(rid, 0))
+        r_after = max(-100, min(100, r_before + rival_gain))
+        state.piety[rid] = r_after
         wrath[rid] = rival_gain
+        rgod = get_god(state.pantheon, rid) or rid
+        math_parts.append(f"{short_god_name(rgod)} {r_before:+d}->{r_after:+d} ({rival_gain:+d})")
+    if altar_pos is not None:
+        state.altar_overrides[altar_key(*altar_pos)] = SHATTERED_ALTAR
+    if state.patron_god_id == god_id:
+        state.patron_god_id = None
+    sync_player_divine_state(state)
     msg = f"You shatter the offerings! The wrath of {gname} weighs upon you."
     state.add_message(msg, importance="high")
+    state.add_message(" | ".join(math_parts), importance="math")
     append_event(
         state,
         "betray",
@@ -113,3 +181,50 @@ def desecrate_altar(
         tags=["altar", "desecrate", god_id],
     )
     return AltarActionResult(True, god_id, msg, piety_delta=-piety_loss, rival_wrath=wrath)
+
+
+def swear_patron(state: GameState, god_id: str) -> AltarActionResult:
+    """Swear an oath making ``god_id`` the hero's primary patron deity."""
+    god = get_god(state.pantheon, god_id)
+    if god is None:
+        return AltarActionResult(False, god_id, "No such deity answers.")
+    gname = str(god.get("name", god_id))
+    cur = int(state.piety.get(god_id, 0))
+    if state.patron_god_id == god_id:
+        return AltarActionResult(False, god_id, f"You are already sworn to {gname}.")
+    if cur < PATRON_MIN_PIETY:
+        return AltarActionResult(
+            False,
+            god_id,
+            f"{gname} demands at least {PATRON_MIN_PIETY} favor "
+            f"for a patron oath ({cur}/{PATRON_MIN_PIETY}).",
+        )
+    old_id = state.patron_god_id
+    wrath: dict[str, int] = {}
+    after = max(-100, min(100, cur + 5))
+    state.piety[god_id] = after
+    math_parts = [
+        f"Patron oath: {short_god_name(god)} {cur:+d}->{after:+d} "
+        f"({piety_tier(after).label}, +5, +1 rank boost)"
+    ]
+    if old_id and old_id != god_id:
+        o_before = int(state.piety.get(old_id, 0))
+        o_after = max(-100, min(100, o_before - 15))
+        state.piety[old_id] = o_after
+        wrath[old_id] = -15
+        ogod = get_god(state.pantheon, old_id) or old_id
+        math_parts.append(f"forsaken {short_god_name(ogod)} {o_before:+d}->{o_after:+d} (-15)")
+    state.patron_god_id = god_id
+    sync_player_divine_state(state)
+    msg = f"You swear yourself to {gname}! Their favor now burns stronger."
+    state.add_message(msg, importance="high")
+    state.add_message(" | ".join(math_parts), importance="math")
+    append_event(
+        state,
+        "oath",
+        f"Swore patron oath to {gname}.",
+        actors=[f"e:{state.player_id}", f"god:{god_id}"],
+        weight=0.90,
+        tags=["altar", "oath", "patron", god_id],
+    )
+    return AltarActionResult(True, god_id, msg, piety_delta=5, rival_wrath=wrath)

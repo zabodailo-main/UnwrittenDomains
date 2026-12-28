@@ -9,19 +9,35 @@ A terminal roguelike in the spirit of ADOM. There is no pre-made world. At start
 Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). The only runtime dependency is Pillow, used for illustrations. After pulling an update, run setup again to install new dependencies. macOS ships Python 3.9, so install a newer one first (`brew install python@3.12`) and run setup with `python3.12`.
 
 ```sh
-python3 tools/dev.py setup   # create .venv and install editable package + dev tools
-.venv/bin/udom --offline     # play offline with The Old Law stock ruleset
-.venv/bin/udom --deck        # launch with the Steam Deck keymap preset
-.venv/bin/udom               # live AI Genesis (when agy is available)
+python3 tools/dev.py setup     # create .venv, install deps, and best-effort local Ollama setup
+python3 tools/dev.py update    # git pull --ff-only + rerun setup (updates deps + local LLM)
+python3 tools/dev.py local-ai  # install/check Ollama (~/.local) and pull phi4-mini
+.venv/bin/udom --offline       # play offline with The Old Law stock ruleset
+.venv/bin/udom --local-gm      # force local Ollama for GM chat + narrator
+.venv/bin/udom --deck          # launch with the Steam Deck keymap preset
+.venv/bin/udom                 # live AI Genesis (hybrid: local GM/narrator + agy when available)
 ```
 
-> On systems with GNU `make`, `make setup`, `make test`, `make lint`, and `make play` mirror `tools/dev.py`.
+Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `update`) to skip local Ollama installation.
+
+> On systems with GNU `make`, `make setup`, `make update`, `make local-ai`, `make bench-local`, `make test`, `make lint`, and `make play` mirror `tools/dev.py`.
+
+### Local LLM (Ollama) Resource Requirements
+
+`phi4-mini` (default) and `qwen3.5:4b` run at Q4 quantization via Ollama (`~/.local/bin/ollama` on Linux/SteamOS — no `sudo` needed, safe on read-only rootfs):
+
+- **Disk:** ~2.5 GB (`phi4-mini`) to ~3.3 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
+- **RAM / VRAM:** ~2.5–3.5 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5 GB total while loaded; unloads automatically after 5 min idle).
+- **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any role (`gm`, `flavor`, `genesis`, `law_patch`, etc.) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
 
 ## CLI Flags
 
 | Flag | Purpose |
 |---|---|
 | `--offline` | Play offline using **The Old Law** stock ruleset |
+| `--local-gm [MODEL]` | Route GM chat and narrator to a local Ollama model (default: `phi4-mini`) |
+| `--ollama-host URL` | Override the Ollama server URL (default: `http://localhost:11434`) |
+| `--no-local-ai` | Disable local Ollama probing/routing for this run |
 | `--deck` | Use the Steam Deck controller-friendly keymap preset |
 | `--god-mode` | Start with God Mode enabled (omniscient map & GM chat editing) |
 | `--seed N` | Specify a deterministic world seed for a new run |

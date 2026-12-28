@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,15 @@ DUNGEON_WIDTH = 80
 DUNGEON_HEIGHT = 21
 DEFAULT_FOV_RADIUS = 8
 DEFAULT_MISTS_TIMEOUT_S = 20.0
+
+LOCAL_AI_DEFAULTS: dict[str, Any] = {
+    "enabled": True,
+    "host": "http://localhost:11434",
+    "model": "phi4-mini",
+    "timeout_s": 15.0,
+    "num_ctx": 8192,
+    "default_roles": ["gm", "flavor"],
+}
 
 ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "genesis": {
@@ -127,6 +137,10 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "art_style": "ascii",
         "share_pictures": False,
         "share_universes": True,
+        "local_ai": {
+            **LOCAL_AI_DEFAULTS,
+            "default_roles": list(LOCAL_AI_DEFAULTS["default_roles"]),
+        },
     }
     if target.is_file():
         try:
@@ -157,12 +171,85 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["share_universes"] = bool(raw["share_universes"])
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
+            user_local = raw.get("local_ai")
+            if isinstance(user_local, dict):
+                lai = out["local_ai"]
+                if "enabled" in user_local:
+                    lai["enabled"] = bool(user_local["enabled"])
+                if isinstance(user_local.get("host"), str) and user_local["host"].strip():
+                    lai["host"] = user_local["host"].strip().rstrip("/")
+                if isinstance(user_local.get("model"), str) and user_local["model"].strip():
+                    lai["model"] = user_local["model"].strip()
+                if "timeout_s" in user_local:
+                    try:
+                        lai["timeout_s"] = max(1.0, float(user_local["timeout_s"]))
+                    except (TypeError, ValueError):
+                        pass
+                if "num_ctx" in user_local:
+                    try:
+                        lai["num_ctx"] = max(1024, int(user_local["num_ctx"]))
+                    except (TypeError, ValueError):
+                        pass
+                if isinstance(user_local.get("default_roles"), list):
+                    valid_roles = [
+                        str(r)
+                        for r in user_local["default_roles"]
+                        if isinstance(r, str) and r in out["roles"]
+                    ]
+                    if valid_roles:
+                        lai["default_roles"] = valid_roles
             user_roles = raw.get("roles")
             if isinstance(user_roles, dict):
                 for rname, rcfg in user_roles.items():
                     if rname in out["roles"] and isinstance(rcfg, dict):
                         out["roles"][rname].update(rcfg)
     return out
+
+
+def load_user_pinned_roles(path: Path | None = None) -> set[str]:
+    """Return role names whose ``model`` was explicitly set in ``settings.json``."""
+    target = settings_path() if path is None else Path(path)
+    if not target.is_file():
+        return set()
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    user_roles = raw.get("roles") if isinstance(raw, dict) else None
+    if not isinstance(user_roles, dict):
+        return set()
+    return {
+        str(rname)
+        for rname, rcfg in user_roles.items()
+        if isinstance(rcfg, dict) and isinstance(rcfg.get("model"), str) and rcfg["model"].strip()
+    }
+
+
+def apply_hybrid_local_defaults(
+    settings: dict[str, Any],
+    available_models: Sequence[str],
+    *,
+    user_pinned_roles: set[str] | None = None,
+) -> str | None:
+    """Route default local roles (``gm``, ``flavor``) to Ollama when unpinned."""
+    from udom.ai.ollama_backend import format_local_model_id, pick_default_local_model
+
+    lai = settings.get("local_ai")
+    if not isinstance(lai, dict) or not lai.get("enabled", True) or not available_models:
+        return None
+    tag = pick_default_local_model(available_models, str(lai.get("model") or "phi4-mini"))
+    lai["model"] = tag
+    local_id = format_local_model_id(tag)
+    pinned = user_pinned_roles or set()
+    roles = settings.setdefault("roles", {})
+    if isinstance(roles, dict):
+        for rname in lai.get("default_roles", ("gm", "flavor")):
+            if rname in pinned or rname not in roles or not isinstance(roles[rname], dict):
+                continue
+            default_model = str((ROLE_DEFAULTS.get(rname) or {}).get("model", ""))
+            if str(roles[rname].get("model", "")) == default_model:
+                roles[rname]["model"] = local_id
+    return local_id
 
 
 def save_settings(settings: dict[str, Any], path: Path | None = None) -> Path:

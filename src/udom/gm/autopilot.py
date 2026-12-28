@@ -54,6 +54,15 @@ from udom.engine.skills import (
 from udom.engine.trade import buy as trade_buy
 from udom.engine.trade import buy_price, is_merchant
 from udom.engine.trade import sell as trade_sell
+from udom.gods.pantheon import (
+    altar_god_for_pos,
+    convert_altar,
+    desecrate_altar,
+    get_god,
+    is_altar_shattered,
+    swear_patron,
+)
+from udom.gods.piety import PietyTracker
 from udom.rules.api import chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
 
@@ -98,11 +107,13 @@ AUTOPILOT_INSTRUCTION = (
     "normal player actions (equipping, using items, trading, walking, etc.) as cheating. "
     "For one action set `action` to one of: `go`, `pickup`, `explore`, `equip`, `unequip`, "
     "`drop`, `use`, `drink`, `wait`, `sleep`, `descend`, `ascend`, `attack`, `shoot`, "
-    "`ability`, `buy`, `sell`, `train_stat`, `train_skill`. "
+    "`ability`, `buy`, `sell`, `train_stat`, `train_skill`, `sacrifice`, `swear_patron`, "
+    "`convert_altar`, `desecrate_altar`. "
     "For multiple steps set `{\"action\": \"sequence\", \"actions\": [...]}` (up to 20 steps). "
     "Use exact ids from context: `inventory` (`item_id`), `in_sight` (`target`/`pos`), "
     "`nearby_merchants` (`target` merchant id, `item_id` stock id), `ability_defs` "
-    "(`ability_id`), `player.skills` (`skill`), `level_up_pending` (`stat`). "
+    "(`ability_id`), `player.skills` (`skill`), `level_up_pending` (`stat`), "
+    "`pantheon_status` / `current_altar` (`god_id`). "
     "`go`/`explore` take `direction` (n, ne, e, se, s, sw, w, nw); `go`/`wait` take `steps`; "
     "`unequip` takes `slot` or `item_id`; `shoot` takes ranged `item_id` plus `target` or `pos`. "
     "The engine executes real turns right after your reply, stops for danger, and prints the "
@@ -126,6 +137,7 @@ class Order:
     ability_id: str = ""
     stat_id: str = ""
     skill_id: str = ""
+    god_id: str = ""
     steps: int = 0
     queue: tuple[Order, ...] = ()
 
@@ -919,6 +931,52 @@ def _validate_step(
         sim.used_skill_pts += 1
         return Order("train_skill", f"training {sdef.get('name', skill_id)}", skill_id=skill_id)
 
+    if action in ("sacrifice", "swear_patron", "convert_altar", "desecrate_altar"):
+        if player.pos is None or level.tile_at(player.pos[1], player.pos[2]) != "altar":
+            return None
+        _, ax, ay = player.pos
+        shattered = is_altar_shattered(state.altar_overrides, level.id, ax, ay)
+        agod = (
+            None
+            if shattered
+            else altar_god_for_pos(
+                state.pantheon, level.id, ax, ay, overrides=state.altar_overrides
+            )
+        )
+        if action == "convert_altar":
+            gid = str(raw.get("god_id") or "").strip()
+            god = get_god(state.pantheon, gid)
+            if god is None:
+                return None
+            return Order(
+                "convert_altar",
+                f"consecrating altar to {god.get('name', gid)}",
+                god_id=gid,
+            )
+        if shattered or agod is None:
+            return None
+        agid = str(agod.get("id", ""))
+        agname = str(agod.get("name", agid))
+        if action == "sacrifice":
+            iid = _item_id_arg(raw)
+            if iid is None or not sim.has_item(state, iid):
+                return None
+            item = state.entities.get(iid)
+            if item is None:
+                return None
+            sim.pending_removed.add(iid)
+            sim.pending_equipped.pop(iid, None)
+            return Order(
+                "sacrifice",
+                f"sacrificing {item.name} to {agname}",
+                item_id=iid,
+                god_id=agid,
+            )
+        if action == "swear_patron":
+            return Order("swear_patron", f"swearing oath to {agname}", god_id=agid)
+        if action == "desecrate_altar":
+            return Order("desecrate_altar", f"desecrating altar of {agname}", god_id=agid)
+
     return None
 
 
@@ -1261,6 +1319,67 @@ class Autopilot:
             self._last_message = state.messages[-1] if state.messages else None
             self._finish_step(msg)
             return 0
+
+        if kind in ("sacrifice", "swear_patron", "convert_altar", "desecrate_altar"):
+            if player.pos is None:
+                return self._abort(state, rules, "You are not on the map. What next?")
+            lid, ax, ay = player.pos
+            level = state.current_level()
+            if level.tile_at(ax, ay) != "altar":
+                return self._abort(state, rules, "You must stand at an altar for that. What next?")
+            shattered = is_altar_shattered(state.altar_overrides, lid, ax, ay)
+            agod = (
+                None
+                if shattered
+                else altar_god_for_pos(
+                    state.pantheon, lid, ax, ay, overrides=state.altar_overrides
+                )
+            )
+            agid = str(agod.get("id", "")) if agod is not None else ""
+            if kind == "sacrifice":
+                if shattered or not agid:
+                    return self._abort(state, rules, "This altar is shattered. What next?")
+                iid = self.order.item_id or 0
+                item = state.entities.get(iid)
+                name = item.name if item is not None else "item"
+                ok, gain, msg = PietyTracker(rdef).sacrifice_item(state, agid, iid)
+                if not ok:
+                    return self._abort(state, rules, f"{msg} {_ASK}")
+                self._had_stat_change = True
+                self._last_message = state.messages[-1] if state.messages else None
+                self._finish_step(f"Sacrificed {name} (+{gain} favor)")
+                return 100
+            if kind == "swear_patron":
+                if shattered or not agid:
+                    return self._abort(state, rules, "This altar is shattered. What next?")
+                res_p = swear_patron(state, agid)
+                if not res_p.ok:
+                    return self._abort(state, rules, f"{res_p.message} {_ASK}")
+                self._had_stat_change = True
+                self._last_message = state.messages[-1] if state.messages else None
+                sworn = agod.get("name", agid) if agod else agid
+                self._finish_step(f"Swore patron oath to {sworn}")
+                return 100
+            if kind == "convert_altar":
+                res_c = convert_altar(
+                    state,
+                    self.order.god_id,
+                    previous_god_id=None if shattered else agid,
+                    altar_pos=(lid, ax, ay),
+                )
+                if not res_c.ok:
+                    return self._abort(state, rules, f"{res_c.message} {_ASK}")
+                self._had_stat_change = True
+                self._last_message = state.messages[-1] if state.messages else None
+                self._finish_step(res_c.message)
+                return 100
+            if shattered or not agid:
+                return self._abort(state, rules, "This altar is already shattered. What next?")
+            res_d = desecrate_altar(state, agid, altar_pos=(lid, ax, ay))
+            self._had_stat_change = True
+            self._last_message = state.messages[-1] if state.messages else None
+            self._finish_step(res_d.message)
+            return 100
 
         return self._abort(state, rules, "I don't know how to do that. What next?")
 

@@ -6,6 +6,12 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from udom.gods.pantheon import get_god
+from udom.gods.religion import (
+    offering_affinity,
+    piety_tier,
+    short_god_name,
+    sync_player_divine_state,
+)
 from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
@@ -76,6 +82,7 @@ class PietyTracker:
     def adjust(self, state: GameState, god_id: str, delta: int) -> int:
         new_val = self.clamp(int(state.piety.get(god_id, 0)) + int(delta))
         state.piety[god_id] = new_val
+        sync_player_divine_state(state)
         return new_val
 
     def cooldown_remaining(self, god_id: str, current_turn: int) -> int:
@@ -175,10 +182,18 @@ class PietyTracker:
             del player.equipment[slot]
         state.entities.remove(item_id)
         base_val = max(1, int(item.stats.get("value", 10) or 10))
-        gain = max(3, min(25, base_val // 4))
-        self.adjust(state, god_id, gain)
+        god = get_god(state.pantheon, god_id)
+        gain, affinity_note = offering_affinity(item, god)
+        before = int(state.piety.get(god_id, 0))
+        after = self.adjust(state, god_id, gain)
+        gname = short_god_name(god or god_id)
         msg = f"You offer {item.name} upon the altar (+{gain} piety)."
         state.add_message(msg)
+        state.add_message(
+            f"Offering {item.name} (val {base_val}, {affinity_note}) | "
+            f"{gname}: {before:+d}->{after:+d} ({piety_tier(after).label})",
+            importance="math",
+        )
         append_event(
             state,
             "gift",

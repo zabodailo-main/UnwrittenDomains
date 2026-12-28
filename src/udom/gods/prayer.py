@@ -16,6 +16,7 @@ from udom.gm.adjudicator import _call_provider
 from udom.gods.codex import CodexEntry
 from udom.gods.pantheon import get_god, rival_gods
 from udom.gods.piety import PietyTracker
+from udom.gods.religion import piety_tier, short_god_name
 from udom.rules.client import RulesInterface
 from udom.rules.content import CONTENT_NAME
 from udom.rules.contract import run_contract_on_dir
@@ -255,12 +256,28 @@ def pray_at_altar(
         )
 
     # Accept: commit rules version, Codex entry, piety cost, rival wrath, and chronicle.
-    piety_cost = max(0, int(patch.get("piety_cost", 10) or 10))
+    raw_cost = max(0, int(patch.get("piety_cost", 10) or 10))
+    before_piety = int(state.piety.get(god_id, 0))
+    cur_tier = piety_tier(before_piety)
+    if raw_cost > 0 and cur_tier.rank >= 3:
+        piety_cost = max(4, int(round(raw_cost * 0.6)))
+    elif raw_cost > 0 and cur_tier.rank >= 2:
+        piety_cost = max(5, int(round(raw_cost * 0.75)))
+    else:
+        piety_cost = raw_cost
     if piety_cost:
-        pt.adjust(state, god_id, -piety_cost)
+        after_piety = pt.adjust(state, god_id, -piety_cost)
+    else:
+        after_piety = before_piety
     for rid in rival_gods(state.pantheon, god_id):
         pt.adjust(state, rid, -4)
     pt.mark_prayed(god_id, state.turn, halved=False)
+    disc = f", tier discount from {raw_cost}" if piety_cost < raw_cost else ""
+    state.add_message(
+        f"Prayer to {short_god_name(god)} ({cur_tier.label}): "
+        f"favor {before_piety:+d}->{after_piety:+d} (cost -{piety_cost}{disc})",
+        importance="math",
+    )
 
     old_law = next((lw for lw in active_laws if lw.get("id") == guard.sanitized_id), None)
     state.rules_version = new_version

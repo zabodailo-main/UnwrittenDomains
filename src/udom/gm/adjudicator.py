@@ -217,12 +217,16 @@ def apply_gm_ops(
             chk = rules.skill_check(ctx)
             ok = bool(chk.get("success", False))
             margin = int(chk.get("margin", 0))
+            chk_math = str(chk.get("math", "") or "")
+            if chk_math:
+                state.add_message(chk_math, importance="math")
             out.checks_run.append(
                 {
                     "stat_or_skill": stat_or_skill,
                     "difficulty": dc,
                     "success": ok,
                     "margin": margin,
+                    "math": chk_math,
                 }
             )
             out.ops_applied += 1

@@ -18,13 +18,23 @@ from udom.ai.agy_info import (
     render_block_bar,
 )
 from udom.ai.budget import BudgetManager
-from udom.ai.provider import AIProvider
-from udom.config import save_settings
+from udom.ai.ollama_backend import (
+    DEFAULT_LOCAL_HOST,
+    IMAGE_ROLES,
+    TEXT_ROLES,
+    format_local_model_id,
+    is_local_model,
+    list_local_model_catalog,
+    strip_local_prefix,
+)
+from udom.ai.provider import ROLES, AIProvider
+from udom.config import ROLE_DEFAULTS, save_settings
 from udom.gm.autopilot import Autopilot, Order, WalkFn, looks_like_order, order_from_ai
 from udom.gm.chat import (
     _append_chat,
     _fmt_k,
     estimate_context_tokens,
+    format_role_models,
     pack_chat_context,
     send_chat_message,
 )
@@ -299,7 +309,16 @@ def _render_status_rows(
             max_x=max_x,
         )
         px = _draw_segment(screen, px, cy + 1, " | ", "grey", dim=True, max_x=max_x)
-        if bucket is not None:
+        if is_local_model(model):
+            _draw_segment(
+                screen,
+                px,
+                cy + 1,
+                f"Local · {strip_local_prefix(model)}",
+                "cyan",
+                max_x=max_x,
+            )
+        elif bucket is not None:
             q_frac = float(bucket.get("remaining_fraction", 0.0))
             q_pct = max(0, min(100, int(round(q_frac * 100))))
             reset = format_reset_countdown(str(bucket.get("reset_time", "")))
@@ -333,7 +352,16 @@ def _render_status_rows(
         bar_w=8,
         max_x=max_x,
     )
-    if bucket is not None:
+    if is_local_model(model):
+        _draw_segment(
+            screen,
+            cx,
+            cy + 2,
+            f"Local · {strip_local_prefix(model)}",
+            "cyan",
+            max_x=max_x,
+        )
+    elif bucket is not None:
         q_frac = float(bucket.get("remaining_fraction", 0.0))
         q_pct = max(0, min(100, int(round(q_frac * 100))))
         reset = format_reset_countdown(str(bucket.get("reset_time", "")))
@@ -709,10 +737,40 @@ def render_gm_chat(
     return max_scroll
 
 
+def _combined_model_catalog(
+    agy_catalog: list[tuple[str, str]] | tuple[tuple[str, str], ...],
+    settings: dict[str, Any] | None,
+    *,
+    include_local: bool = True,
+) -> list[tuple[str, str]]:
+    """Combine discovered local Ollama models (first) and ``agy`` models without duplicates."""
+    seen: set[str] = set()
+    out: list[tuple[str, str]] = []
+    if include_local:
+        lai = (settings or {}).get("local_ai")
+        host = (
+            str(lai.get("host") or DEFAULT_LOCAL_HOST)
+            if isinstance(lai, dict)
+            else DEFAULT_LOCAL_HOST
+        )
+        pref = str(lai.get("model") or "phi4-mini") if isinstance(lai, dict) else "phi4-mini"
+        for mid, lbl in list_local_model_catalog(host, preferred=pref):
+            if mid not in seen:
+                seen.add(mid)
+                out.append((mid, lbl))
+    for mid, lbl in agy_catalog:
+        if mid not in seen:
+            seen.add(mid)
+            out.append((mid, lbl))
+    return out
+
+
 def run_model_picker(
     screen: Screen,
     models: list[tuple[str, str]] | tuple[tuple[str, str], ...],
     current_model: str,
+    *,
+    role_label: str = "GM",
 ) -> str | None:
     """Interactive model selector returning chosen ``model_id``, or ``None`` on cancel."""
     catalog = list(models) or list(FALLBACK_MODELS)
@@ -720,7 +778,7 @@ def run_model_picker(
     offset = 0
     while True:
         screen.clear()
-        screen.put(2, 0, "=== Select GM Model ===", "yellow", bold=True)
+        screen.put(2, 0, f"=== Select {role_label} Model ===", "yellow", bold=True)
         screen.put(2, 1, f"Current: {model_display_name(current_model, catalog)}", "cyan")
         page_size = max(1, min(26, screen.height - 5))
         if sel < offset:
@@ -759,6 +817,86 @@ def run_model_picker(
                 return visible[idx][0]
 
 
+def _resolve_model_alias(
+    target_role: str,
+    raw_model: str,
+    settings: dict[str, Any] | None,
+) -> str:
+    low = raw_model.strip().lower()
+    if low == "local":
+        lai = (settings or {}).get("local_ai")
+        pref = str(lai.get("model") or "phi4-mini") if isinstance(lai, dict) else "phi4-mini"
+        return format_local_model_id(pref)
+    if low == "agy":
+        ref_role = "gm" if target_role == "all" else target_role
+        return str((ROLE_DEFAULTS.get(ref_role) or ROLE_DEFAULTS["gm"])["model"])
+    return raw_model.strip()
+
+
+def _apply_role_model_change(
+    state: GameState,
+    role: str,
+    new_model: str,
+    old_gm_model: str,
+    settings: dict[str, Any] | None,
+    status_cache: AgyStatusCache | None,
+    catalog: list[tuple[str, str]],
+) -> str:
+    """Assign ``new_model`` to ``role`` (or all ``TEXT_ROLES`` when ``role == 'all'``)."""
+    resolved = _resolve_model_alias(role, new_model, settings)
+    if role in IMAGE_ROLES and is_local_model(resolved):
+        _append_chat(
+            state,
+            "gm",
+            f"Cannot assign local LLM ({resolved}) to image role '{role}'; "
+            "agy is required for illustrations.",
+            kind="system",
+        )
+        return old_gm_model
+    targets = TEXT_ROLES if role == "all" else (role,)
+    new_gm = old_gm_model
+    if settings is not None:
+        roles = settings.setdefault("roles", {})
+        if isinstance(roles, dict):
+            for rname in targets:
+                rcfg = roles.setdefault(rname, {})
+                if isinstance(rcfg, dict):
+                    if role == "all" and new_model.strip().lower() == "agy":
+                        rcfg["model"] = str(ROLE_DEFAULTS[rname]["model"])
+                    else:
+                        rcfg["model"] = resolved
+                if rname == "gm":
+                    new_gm = str(rcfg["model"]) if isinstance(rcfg, dict) else resolved
+        save_settings(settings)
+    elif role in ("gm", "all"):
+        new_gm = resolved
+
+    if (
+        new_gm != old_gm_model
+        and model_quota_group(new_gm)[0] != model_quota_group(old_gm_model)[0]
+    ):
+        state.gm_conversation_id = None
+        state.gm_last_usage = {}
+    if status_cache is not None and not state.offline_mode and not is_local_model(new_gm):
+        status_cache.refresh_async(force=True)
+    if role == "all":
+        lbl = "default agy models" if new_model.strip().lower() == "agy" else resolved
+        _append_chat(
+            state,
+            "gm",
+            f"Switched all text aspects ({', '.join(TEXT_ROLES)}) to {lbl}.",
+            kind="system",
+        )
+    else:
+        _append_chat(
+            state,
+            "gm",
+            f"Switched {role} model to {model_display_name(resolved, catalog)} ({resolved}).",
+            kind="system",
+        )
+    return new_gm
+
+
 def _apply_model_change(
     state: GameState,
     new_model: str,
@@ -767,25 +905,9 @@ def _apply_model_change(
     status_cache: AgyStatusCache | None,
     catalog: list[tuple[str, str]],
 ) -> str:
-    if settings is not None:
-        roles = settings.setdefault("roles", {})
-        if isinstance(roles, dict):
-            gm_cfg = roles.setdefault("gm", {})
-            if isinstance(gm_cfg, dict):
-                gm_cfg["model"] = new_model
-        save_settings(settings)
-    if model_quota_group(new_model)[0] != model_quota_group(old_model)[0]:
-        state.gm_conversation_id = None
-        state.gm_last_usage = {}
-    if status_cache is not None and not state.offline_mode:
-        status_cache.refresh_async(force=True)
-    _append_chat(
-        state,
-        "gm",
-        f"Switched GM model to {model_display_name(new_model, catalog)} ({new_model}).",
-        kind="system",
+    return _apply_role_model_change(
+        state, "gm", new_model, old_model, settings, status_cache, catalog
     )
-    return new_model
 
 
 def _send_with_spinner(
@@ -883,6 +1005,9 @@ def _send_with_spinner(
     return done_box["result"]
 
 
+_NUMPAD_MOVE_KEYS: frozenset[str] = frozenset("123456789")
+
+
 def run_gm_chat(
     screen: Screen,
     state: GameState,
@@ -901,7 +1026,7 @@ def run_gm_chat(
     autopilot: Autopilot | None = None,
     walk: WalkFn | None = None,
     universe_sync: Any = None,
-) -> None:
+) -> str | None:
     """Run the docked GM chat session loop while keeping the live map visible.
 
     ``walk`` carries out autopilot orders. Without it the GM can't move the hero.
@@ -1031,7 +1156,9 @@ def run_gm_chat(
             if buf:
                 buf.clear()
                 continue
-            return
+            return None
+        if not buf and key in _NUMPAD_MOVE_KEYS:
+            return key
         if key == "ENTER":
             msg = "".join(buf).strip()
             buf.clear()
@@ -1070,14 +1197,60 @@ def run_gm_chat(
 
             if low_cmd == "/model":
                 _append_chat(state, "user", msg, kind="chat")
-                if len(parts) >= 2:
-                    new_m = parts[1].strip()
+                args = parts[1:]
+                if args and args[0].lower() in ("roles", "status", "list"):
+                    _append_chat(state, "gm", format_role_models(settings), kind="system")
+                    scroll = 0
+                    continue
+                valid_aspects = set(ROLES) | {"all"}
+                if args and args[0].lower() in valid_aspects:
+                    target_role = args[0].lower()
+                    chosen_raw = args[1].strip() if len(args) >= 2 else ""
                 else:
-                    picked = run_model_picker(screen, catalog, active_model)
+                    target_role = "gm"
+                    chosen_raw = args[0].strip() if args else ""
+                include_local = target_role not in IMAGE_ROLES
+                merged_catalog = _combined_model_catalog(
+                    catalog, settings, include_local=include_local
+                )
+                if chosen_raw:
+                    new_m = chosen_raw
+                else:
+                    roles_map = (settings or {}).get("roles") or {}
+                    cur_cfg = (
+                        roles_map.get(target_role)
+                        if isinstance(roles_map, dict)
+                        and isinstance(roles_map.get(target_role), dict)
+                        else {}
+                    )
+                    cur_role_model = (
+                        active_model
+                        if target_role in ("gm", "all")
+                        else str(
+                            cur_cfg.get(
+                                "model",
+                                (ROLE_DEFAULTS.get(target_role) or {}).get("model", ""),
+                            )
+                        )
+                    )
+                    lbl = (
+                        "All Text"
+                        if target_role == "all"
+                        else target_role.replace("_", " ").title()
+                    )
+                    picked = run_model_picker(
+                        screen, merged_catalog, cur_role_model, role_label=lbl
+                    )
                     new_m = picked or ""
                 if new_m:
-                    active_model = _apply_model_change(
-                        state, new_m, active_model, settings, status_cache, catalog
+                    active_model = _apply_role_model_change(
+                        state,
+                        target_role,
+                        new_m,
+                        active_model,
+                        settings,
+                        status_cache,
+                        merged_catalog,
                     )
                 scroll = 0
                 continue

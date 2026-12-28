@@ -29,7 +29,11 @@
             "buy",
             "sell",
             "train_stat",
-            "train_skill"
+            "train_skill",
+            "sacrifice",
+            "swear_patron",
+            "convert_altar",
+            "desecrate_altar"
           ]
         },
         "target": {"type": "integer"},
@@ -38,6 +42,7 @@
         "ability_id": {"type": "string"},
         "stat": {"type": "string"},
         "skill": {"type": "string"},
+        "god_id": {"type": "string"},
         "pos": {
           "type": "array",
           "items": {"type": "integer"},
@@ -73,7 +78,11 @@
                   "buy",
                   "sell",
                   "train_stat",
-                  "train_skill"
+                  "train_skill",
+                  "sacrifice",
+                  "swear_patron",
+                  "convert_altar",
+                  "desecrate_altar"
                 ]
               },
               "target": {"type": "integer"},
@@ -82,6 +91,7 @@
               "ability_id": {"type": "string"},
               "stat": {"type": "string"},
               "skill": {"type": "string"},
+              "god_id": {"type": "string"},
               "pos": {
                 "type": "array",
                 "items": {"type": "integer"},

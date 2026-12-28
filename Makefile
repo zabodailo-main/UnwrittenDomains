@@ -3,11 +3,22 @@ PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 UDOM := $(VENV)/bin/udom
 
-.PHONY: setup play test lint fmt sim spike-agy
+.PHONY: setup update local-ai bench-local play test lint fmt sim spike-agy
 
 setup:
 	test -d $(VENV) || python3 -m venv $(VENV)
 	$(PIP) install -e ".[dev]"
+	@if [ "$$UDOM_SKIP_LOCAL_AI" != "1" ]; then $(PY) tools/install_local_ai.py --best-effort; fi
+
+update:
+	git pull --ff-only
+	$(MAKE) setup
+
+local-ai:
+	$(PY) tools/install_local_ai.py
+
+bench-local:
+	$(PY) tools/bench_local_ai.py
 
 play:
 	$(UDOM)

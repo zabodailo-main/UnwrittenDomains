@@ -56,6 +56,16 @@ _SPECIAL_KEYS = {
     curses.KEY_HOME: "HOME",
     curses.KEY_END: "END",
 }
+for _attr, _label in (
+    ("KEY_A1", "7"),
+    ("KEY_A3", "9"),
+    ("KEY_B2", "5"),
+    ("KEY_C1", "1"),
+    ("KEY_C3", "3"),
+):
+    _code = getattr(curses, _attr, None)
+    if _code is not None:
+        _SPECIAL_KEYS[_code] = _label
 
 _MOUSE_WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
 # macOS ncurses 6.0 has no button 5: it reports wheel-down as a mouse-position event.

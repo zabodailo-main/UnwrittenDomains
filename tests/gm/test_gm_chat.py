@@ -539,3 +539,58 @@ def test_gm_session_compacts_on_border_commands_and_threshold() -> None:
     assert state.gm_last_usage == {}
     assert len(state.gm_chat_history) == 1
     assert len(state.gm_lore) == 2
+
+
+def test_gm_chat_numpad_handoff_to_map_and_typing_digits() -> None:
+    from udom.engine.game import GameEngine
+    from udom.ui.keymap import Keymap
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=42, offline_mode=True)
+    lvl = state.current_level()
+    player = state.player()
+    assert player.pos is not None
+    lid, px, py = player.pos
+    for dx, dy in ((1, 0), (1, -1), (0, -1)):
+        tx, ty = px + dx, py + dy
+        if lvl.in_bounds(tx, ty):
+            lvl.terrain[lvl.index(tx, ty)] = "floor"
+            for ent in list(state.entities.actors_on(lid)):
+                if ent.id != player.id and ent.pos == (lid, tx, ty):
+                    state.entities.remove(ent.id)
+
+    settings = {"gm_chat_pinned": True}
+
+    # Direct return values on empty input while keeping pinned chat pinned.
+    for key in ("6", "7", "5"):
+        scr = BufferScreen(130, 35, keys=[key])
+        assert run_gm_chat(scr, state, rules, model="offline", settings=settings) == key
+        assert settings["gm_chat_pinned"] is True
+
+    # Opening via '/' and pressing '6' leaves chat and moves east.
+    eng_slash = GameEngine(state, rules, BufferScreen(130, 35, keys=["6"]), settings=settings)
+    cost = eng_slash.handle_player_key("/")
+    assert cost > 0
+    assert player.pos == (lid, px + 1, py)
+    assert settings["gm_chat_pinned"] is True
+
+    # Focusing pinned chat via Ctrl+W l and pressing '9' leaves chat and moves northeast.
+    cur_x, cur_y = player.pos[1], player.pos[2]
+    eng_win = GameEngine(
+        state,
+        rules,
+        BufferScreen(130, 35, keys=["l", "9"]),
+        keymap=Keymap(),
+        settings=settings,
+    )
+    cost2 = eng_win.handle_player_key("\x17")
+    assert cost2 > 0
+    assert player.pos == (lid, cur_x + 1, cur_y - 1)
+
+    # Digits typed mid-message remain in the chat prompt and do not leave chat.
+    before_pos = player.pos
+    scr_msg = BufferScreen(130, 35, keys=[*"buy 3 potions", "ENTER", "ESC"])
+    res = run_gm_chat(scr_msg, state, rules, model="offline", settings=settings)
+    assert res is None
+    assert player.pos == before_pos
+    assert any(m["role"] == "user" and m["text"] == "buy 3 potions" for m in state.gm_chat_history)

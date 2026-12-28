@@ -8,6 +8,11 @@ from typing import TYPE_CHECKING, Any
 
 from udom.ai.agy_info import model_context_window, model_display_name, model_quota_group
 from udom.ai.budget import BudgetManager
+from udom.ai.ollama_backend import (
+    DEFAULT_LOCAL_HOST,
+    check_ollama_health,
+    is_local_model,
+)
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.items import annotate_item_mentions, format_item_label
@@ -17,6 +22,15 @@ from udom.gm.adjudicator import _call_provider
 from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
+from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
+from udom.gods.piety import PietyTracker
+from udom.gods.religion import (
+    DOMAIN_DESCRIPTIONS,
+    PATRON_MIN_PIETY,
+    compute_divine_effects,
+    piety_tier,
+    resolve_domain_profile,
+)
 from udom.rules.client import RulesInterface, snapshot_entity
 
 if TYPE_CHECKING:
@@ -25,7 +39,7 @@ if TYPE_CHECKING:
 CONTEXT_WINDOW_TOKENS = 128_000
 AUTO_COMPACT_THRESHOLD = 0.85
 MAX_CHAT_HISTORY = 60
-MAX_CHAT_CHARS = 2000  # `/help` is the longest text.
+MAX_CHAT_CHARS = 2400  # `/help` is the longest text.
 MAX_LORE_ENTRIES = 40
 MAX_STORED_ILLUSTRATIONS = 5
 _GLOBAL_LORE_KEYWORDS: tuple[str, ...] = (
@@ -78,11 +92,15 @@ UI_CONTROLS_SUMMARY: str = (
     "Gold and containers ('&') on the floor: walk onto them. "
     "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
     "Look: ';'/'x'. Character & Skills Sheet / level-up points: '@'. "
-    "Free-text GM action: '&'. Talk to NPC: 'T'. Pray at altar: 'P'. "
+    "Free-text GM action: '&'. Talk to NPC: 'T'. Altar hub: 'P' (when standing on an altar: "
+    "'p' pray for law, 's' sacrifice item, 'o' swear patron oath at +20 favor, 'c' convert "
+    "altar, 'X' desecrate altar). Favor/wrath tiers strongly shift d20 rolls, combat, magic, "
+    "skill checks, healing, loot, and trade; full roll math appears in cyan in '[M] history'. "
     "Chronicle: 'C'. Codex (laws/gods/races/classes): 'K'. Hall of Legends: 'L'. "
     "Message Log: 'M'. Radial Menu: 'm'/Tab. Settings & AI Budget: '='. "
     "This GM Chat: '/'. Pin/keep GM Chat open: '\\'. "
     "Vim window focus: Ctrl+W w / h / j / k / l / c. "
+    "Pressing numpad 1-9 on an empty GM chat prompt focuses the map and moves immediately. "
     "Scroll GM Chat (when focused): Ctrl+U/Ctrl+D (half-page), Ctrl+B/Ctrl+F (page), "
     "Ctrl+Y/Ctrl+E or Up/Down (1 line), PgUp/PgDn, Home/End. "
     "Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
@@ -141,6 +159,73 @@ def render_ascii_snapshot(
     return "\n".join(lines)
 
 
+def format_role_models(
+    settings: dict[str, Any] | None,
+    *,
+    local_host: str | None = None,
+    probe: bool = True,
+) -> str:
+    """Format a compact per-aspect model routing table showing ``[LOCAL]`` vs ``[AGY]``."""
+    from udom.config import ROLE_DEFAULTS
+
+    roles = (settings or {}).get("roles")
+    if not isinstance(roles, dict):
+        roles = ROLE_DEFAULTS
+    lai = (settings or {}).get("local_ai")
+    host = local_host or (
+        str(lai.get("host") or DEFAULT_LOCAL_HOST) if isinstance(lai, dict) else DEFAULT_LOCAL_HOST
+    )
+    lines: list[str] = ["Model routing by aspect:"]
+    for rname in (
+        "gm",
+        "flavor",
+        "genesis",
+        "law_patch",
+        "arc",
+        "map",
+        "content",
+        "summarize",
+        "illustration",
+        "loading_art",
+    ):
+        rcfg = roles.get(rname) if isinstance(roles.get(rname), dict) else {}
+        mid = str(rcfg.get("model") or (ROLE_DEFAULTS.get(rname) or {}).get("model", ""))
+        tag = "LOCAL" if is_local_model(mid) else "AGY  "
+        lines.append(f"  {rname:<12} [{tag}] {mid}")
+    if probe:
+        ok, pulled, err = check_ollama_health(host, timeout_s=0.6)
+        if ok:
+            pulled_txt = ", ".join(pulled[:5]) if pulled else "none (run: ollama pull phi4-mini)"
+            lines.append(f"Ollama ({host}): online | pulled: {pulled_txt}")
+        else:
+            lines.append(f"Ollama ({host}): offline ({err or 'unreachable'})")
+    lines.append("Switch: /model <aspect|all> <id|local|agy> or /model <aspect>")
+    return "\n".join(lines)
+
+
+def _compact_context_for_local(
+    state: GameState,
+    rules: RulesInterface,
+    ctx: dict[str, Any],
+) -> dict[str, Any]:
+    """Trim context fields for small local models (<=8k context, fast CPU/iGPU latency)."""
+    compact = dict(ctx)
+    compact["ascii_map"] = render_ascii_snapshot(
+        state, rules.define(), god_mode=state.god_mode, radius=5
+    )
+    if isinstance(compact.get("gm_lore"), list):
+        compact["gm_lore"] = compact["gm_lore"][-8:]
+    if isinstance(compact.get("recent_messages"), list):
+        compact["recent_messages"] = compact["recent_messages"][-6:]
+    compact["controls_guide"] = (
+        "Move: hjkl/arrows/numpad 1-9. Wait: . Pickup: , Equip: e Use: q Drop: d "
+        "Drink: D Sleep: Z Ability: z Look: x "
+        "Altar hub: P (pray/sacrifice/patron/convert/desecrate). "
+        "Char: @ Codex: K Log: M Settings: = Chat: / Pin: \\"
+    )
+    return compact
+
+
 def pack_chat_context(
     state: GameState,
     rules: RulesInterface,
@@ -172,6 +257,60 @@ def pack_chat_context(
         }
         for g in state.pantheon[:8]
     ]
+    ctx["patron_god_id"] = state.patron_god_id
+    ctx["pantheon_status"] = [
+        {
+            "id": str(g.get("id", "")),
+            "name": str(g.get("name", "")),
+            "domain": str(g.get("domain", "")),
+            "profile": resolve_domain_profile(g),
+            "perks": DOMAIN_DESCRIPTIONS[resolve_domain_profile(g)],
+            "favor": int(state.piety.get(str(g.get("id", "")), 0)),
+            "tier": piety_tier(int(state.piety.get(str(g.get("id", "")), 0))).label,
+            "is_patron": state.patron_god_id == str(g.get("id", "")),
+        }
+        for g in state.pantheon[:8]
+    ]
+    div_eff = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
+    if div_eff:
+        ctx["divine_effects"] = div_eff
+    if player.pos is not None and level.tile_at(player.pos[1], player.pos[2]) == "altar":
+        _, ax, ay = player.pos
+        shattered = is_altar_shattered(state.altar_overrides, level.id, ax, ay)
+        agod = (
+            None
+            if shattered
+            else altar_god_for_pos(
+                state.pantheon, level.id, ax, ay, overrides=state.altar_overrides
+            )
+        )
+        if shattered:
+            ctx["current_altar"] = {"shattered": True, "actions": ["convert_altar"]}
+        elif agod is not None:
+            agid = str(agod.get("id", ""))
+            afav = int(state.piety.get(agid, 0))
+            pt = PietyTracker(rdef)
+            pray_ok, pray_reason = pt.can_pray(state, agid)
+            ctx["current_altar"] = {
+                "shattered": False,
+                "god_id": agid,
+                "god_name": str(agod.get("name", agid)),
+                "domain": str(agod.get("domain", "")),
+                "profile": resolve_domain_profile(agod),
+                "favor": afav,
+                "tier": piety_tier(afav).label,
+                "is_patron": state.patron_god_id == agid,
+                "can_pray": pray_ok,
+                "pray_reason": pray_reason,
+                "can_swear_patron": afav >= PATRON_MIN_PIETY and state.patron_god_id != agid,
+                "actions": [
+                    "pray",
+                    "sacrifice",
+                    "swear_patron",
+                    "convert_altar",
+                    "desecrate_altar",
+                ],
+            }
     ctx["gm_lore"] = select_lore_for_context(state, limit=20)
     ctx["derived_stats"] = rules.derive(snapshot_entity(player, state.entities))
     ctx["abilities"] = [
@@ -519,7 +658,7 @@ def handle_chat_command(
             "  /library [sync | share on|off]\n"
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off]\n"
             "  /web [subj] makes a prompt for drawing on the web | /import [file] adds the result\n"
-            "  /context | /model [id] | /think [on|off] | /lore | /god [on|off]\n"
+            "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
             "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"
             "  Autopilot: \"explore\", \"pick that axe\", \"equip all this\", \"use potion\", "
             "\"buy ...\", \"continue\" (any key stops)\n"
@@ -838,6 +977,8 @@ def send_chat_message(
                 announce=True,
             )
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
+        if is_local_model(model):
+            ctx = _compact_context_for_local(state, rules, ctx)
         if can_walk:
             ctx["in_sight"] = in_sight(state, rules.define())
             merchants = nearby_merchants(state, rules)
@@ -846,11 +987,12 @@ def send_chat_message(
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
         cur_lid = state.current_level_id
         local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]
+        hist_cap = 6 if is_local_model(model) else 10
         if len(local_msgs) < 3:
             prior_msgs = [m for m in convo_msgs if m.get("level_id") not in (None, "", cur_lid)]
             chosen_msgs = [*prior_msgs[-2:], *local_msgs]
         else:
-            chosen_msgs = local_msgs[-10:]
+            chosen_msgs = local_msgs[-hist_cap:]
         hist_lines = [
             f"{m.get('role', 'user').upper()}: {m.get('text', '')}"
             for m in chosen_msgs
@@ -878,7 +1020,7 @@ def send_chat_message(
             schema_id="gm_chat",
             prompt=prompt,
             model=model,
-            max_latency_s=35.0,
+            max_latency_s=45.0 if is_local_model(model) else 35.0,
             conversation_id=state.gm_conversation_id,
             keep_session=True,
         )

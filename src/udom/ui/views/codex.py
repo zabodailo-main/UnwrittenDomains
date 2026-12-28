@@ -6,6 +6,7 @@ import textwrap
 
 from udom.gods.codex import Codex
 from udom.gods.piety import deed_label
+from udom.gods.religion import DOMAIN_DESCRIPTIONS, piety_tier, resolve_domain_profile
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.status import format_hint_bar
@@ -39,12 +40,21 @@ def _tab_lines(codex: Codex, tab_idx: int, width: int = 78) -> list[str]:
             lines.append("(No gods known.)")
         titles = {law.get("id"): law.get("title") for law in codex.laws}
         for god in codex.gods:
+            gid = str(god.get("id", ""))
+            score = int(codex.piety.get(gid, 0))
+            tier = piety_tier(score)
+            profile = resolve_domain_profile(god)
+            patron = " [PATRON]" if codex.patron_god_id and codex.patron_god_id == gid else ""
             affinities = god.get("law_affinities", ())
             aff = ", ".join(titles.get(a) or a.replace("_", " ") for a in affinities) or "none"
             lines.append(
                 f"{god.get('altar_glyph', '_')} {god.get('name', '?')} — "
                 f"{god.get('domain', '?')} ({god.get('alignment', '?')}, "
-                f"{god.get('temperament', '?')})"
+                f"{god.get('temperament', '?')}){patron}"
+            )
+            lines.append(
+                f"    Standing: {tier.label} ({score:+d}) | "
+                f"Profile: {profile} ({DOMAIN_DESCRIPTIONS[profile]})"
             )
             lines.append(f"    Affinities: {aff}")
             for label, key in (("Likes", "likes"), ("Dislikes", "dislikes")):

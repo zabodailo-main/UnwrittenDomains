@@ -83,6 +83,24 @@ def _weights_for(victim: Entity) -> dict[str, int]:
     return _ANYTHING
 
 
+def _divine_luck(state: GameState) -> tuple[int, int, str]:
+    """Return ``(loot_luck, danger_shift, label)`` from the hero's active divine state."""
+    player = state.entities.get(state.player_id)
+    div = (player.state.get("divine") if player is not None else None) or {}
+    if not isinstance(div, dict):
+        return 0, 0, ""
+    luck = int(div.get("loot_luck", 0) or 0)
+    if luck == 0:
+        return 0, 0, ""
+    shift = 2 if luck >= 35 else (1 if luck >= 20 else (-1 if luck <= -15 else 0))
+    lbl = (
+        str(div.get("favor_short", "god"))
+        if luck > 0
+        else str(div.get("wrath_short", "god"))
+    )
+    return luck, shift, lbl
+
+
 def drop_loot(
     state: GameState, victim: Entity, rules_def: dict[str, Any], *, gold: int = 0
 ) -> list[Entity]:
@@ -90,12 +108,31 @@ def drop_loot(
     if victim.pos is None:
         return []
     rng = Rng(derive_seed(state.seed, f"loot:{victim.id}"))
+    luck, danger_shift, luck_god = _divine_luck(state)
+    chance = max(15, min(85, _DROP_CHANCE + luck // 2))
     dropped: list[Entity] = []
-    if victim.state.get("boss") or rng.randint(1, 100) <= _DROP_CHANCE:
-        danger = int(victim.stats.get("danger", 1))
+    is_boss = bool(victim.state.get("boss"))
+    d100 = 0 if is_boss else rng.randint(1, 100)
+    if is_boss or d100 <= chance:
+        danger = max(1, int(victim.stats.get("danger", 1)) + danger_shift)
         tpl = roll_item(rules_def, rng, danger, _weights_for(victim))
         if tpl is not None:
             dropped.append(_drop(state, tpl, victim.pos))
+    luck_tag = f" {luck // 2:+d}% {luck_god}" if luck else ""
+    tier_tag = f" tier{danger_shift:+d}" if danger_shift else ""
+    outcome = dropped[0].name if dropped else "none"
+    if is_boss:
+        state.add_message(
+            f"Loot roll ({victim.name}): boss drop{luck_tag}{tier_tag} -> {outcome}",
+            importance="math",
+        )
+    else:
+        cmp_op = "<=" if d100 <= chance else ">"
+        state.add_message(
+            f"Loot roll ({victim.name}): d100 {d100}{cmp_op}{chance}%"
+            f" (base {_DROP_CHANCE}%{luck_tag}{tier_tag}) -> {outcome}",
+            importance="math",
+        )
     names = [item.name for item in dropped]
     if gold > 0:
         dropped.append(drop_gold(state, gold, victim.pos, rules_def))
@@ -186,13 +223,21 @@ def _open(state: GameState, box: Entity, rules_def: dict[str, Any]) -> None:
     """Take the gold out of a container and spread its items on the floor below it."""
     assert box.pos is not None
     rng = Rng(derive_seed(state.seed, f"container:{box.id}"))
+    luck, danger_shift, luck_god = _divine_luck(state)
     danger = max(1, int(box.state.get("danger", 1)))
     main = bool(box.state.get("main"))
     gold = danger * (rng.randint(35, 50) if main else rng.randint(3, 8))
     count = 3 if main else rng.randint(0, 2)
+    eff_danger = max(1, danger + (4 if main else 0) + danger_shift)
     # The main chest holds better things than the floor around it.
-    found = [roll_item(rules_def, rng, danger + (4 if main else 0)) for _ in range(count)]
+    found = [roll_item(rules_def, rng, eff_danger) for _ in range(count)]
     items = [_drop(state, tpl, box.pos) for tpl in found if tpl is not None]
+    if luck:
+        state.add_message(
+            f"Container luck ({box.name}): {luck:+d} {luck_god}, "
+            f"danger {danger + (4 if main else 0)}->{eff_danger}",
+            importance="math",
+        )
     _add_gold(state, gold)
     state.entities.remove(box.id)
     names = ", ".join([f"{gold} {stat_name(rules_def, 'gold').lower()}", *(i.name for i in items)])
