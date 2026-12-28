@@ -15,6 +15,7 @@ from pathlib import Path
 
 from udom.ai.local_setup import (
     _download_file,
+    brew_env,
     extract_archive,
     find_brew,
     model_present,
@@ -23,6 +24,7 @@ from udom.ai.local_setup import (
 )
 from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
+    SETUP_START_WAIT_S,
     _ollama_env,
     check_ollama_health,
     ensure_local_ollama_running,
@@ -42,7 +44,7 @@ def _install_ollama_binary() -> str:
     if sys_name == "darwin":
         brew = _find_brew()
         if brew:
-            subprocess.run([brew, "install", "ollama"], check=True)
+            subprocess.run([brew, "install", "ollama"], check=True, env=brew_env())
             found = find_ollama_bin()
             if found:
                 return found
@@ -167,7 +169,7 @@ def install_local_ai(
         if install_service:
             _install_user_service(ollama_bin)
 
-        ok, pulled, err = ensure_local_ollama_running(host, wait_s=5.0)
+        ok, pulled, err = ensure_local_ollama_running(host, wait_s=SETUP_START_WAIT_S)
         if not ok:
             raise RuntimeError(f"Ollama daemon did not start on {host}: {err}")
 

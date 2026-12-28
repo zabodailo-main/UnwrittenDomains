@@ -30,6 +30,8 @@ LOCAL_PREFIX = "ollama:"
 DEFAULT_LOCAL_HOST = "http://localhost:11434"
 DEFAULT_LOCAL_MODELS: tuple[str, ...] = ("phi4-mini", "qwen3.5:4b")
 DEFAULT_LOCAL_CTX = 8192
+# The first start after an install took over 8 seconds on an M3 Pro, mostly to detect the GPU.
+SETUP_START_WAIT_S = 30.0
 TEXT_ROLES: tuple[str, ...] = (
     "gm",
     "flavor",

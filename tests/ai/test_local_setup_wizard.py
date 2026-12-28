@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from udom.ai.local_setup import (
@@ -480,3 +481,44 @@ def test_troubleshoot_agy_fallback_proposal_and_wizard_self_heal(
     assert "42.0 tok/s" in msg
     assert fixed_actions == ["restart_ollama_igpu"]
     assert list((tmp_path / "data" / "udom" / "proposals").glob("local_ai_proposal_*.md"))
+
+
+def test_homebrew_install_keeps_the_python_running_the_game(monkeypatch) -> None:
+    import udom.ai.local_setup as ls
+
+    seen: list[dict[str, str]] = []
+
+    def _fake_run(cmd, *, env, **kwargs):
+        assert cmd == ["/opt/homebrew/bin/brew", "install", "ollama"]
+        seen.append(env)
+        return 1
+
+    monkeypatch.setattr(ls.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(ls, "find_ollama_bin", lambda: None)
+    monkeypatch.setattr(ls, "find_brew", lambda: "/opt/homebrew/bin/brew")
+    monkeypatch.setattr(ls, "_run_streamed", _fake_run)
+    ok, _ = ls.run_local_ai_setup(_sample_report())
+    assert ok is False
+    assert seen[0]["HOMEBREW_NO_INSTALL_CLEANUP"] == "1"
+
+
+def test_failed_setup_is_diagnosed_from_a_fresh_check(monkeypatch, tmp_path: Path) -> None:
+    import udom.ui.views.local_setup as ui_ls
+
+    after = replace(_sample_report(("model:phi4-mini",)), ollama_bin="/bin/ollama")
+    checks = [_sample_report(), after]
+    diagnosed: list[LocalRequirementReport] = []
+
+    def _fake_loop(screen, settings, report, phase, error, **kwargs):
+        diagnosed.append(report)
+        return "failed", error
+
+    monkeypatch.setattr(ui_ls, "check_local_ai_requirements", lambda h, m: checks.pop(0))
+    monkeypatch.setattr(ui_ls, "_install_with_ui", lambda s, r: (False, "did not start"))
+    monkeypatch.setattr(ui_ls, "_troubleshoot_loop", _fake_loop)
+    agy = _StubAgy(AIResponse(data=None, raw="", model="m", latency_s=0.1, error="offline"))
+    cfg = tmp_path / "settings.json"
+    run_local_setup_wizard(
+        BufferScreen(106, 30, keys=["y"]), load_settings(cfg), agy_backend=agy, settings_path=cfg
+    )
+    assert diagnosed == [after]

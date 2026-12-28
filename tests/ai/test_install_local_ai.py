@@ -6,7 +6,9 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+from udom.ai import ollama_backend as ob
 from udom.ai.ollama_backend import is_localhost_url
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -90,6 +92,26 @@ def test_install_local_ai_pull_and_best_effort_failure(monkeypatch) -> None:
     monkeypatch.setattr(inst, "_install_ollama_binary", _boom)
     assert inst.install_local_ai("http://localhost:11434", "phi4-mini", best_effort=True) == 0
     assert inst.install_local_ai("http://localhost:11434", "phi4-mini", best_effort=False) == 1
+
+
+def test_setup_waits_for_a_slow_first_server_start(monkeypatch) -> None:
+    inst = _load_tool("install_local_ai")
+    monkeypatch.delenv("UDOM_SKIP_LOCAL_AI", raising=False)
+    now = [0.0]
+
+    def _sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    def _health(host, timeout_s=1.0):
+        return (True, ["phi4-mini"], "") if now[0] > 9 else (False, [], "timed out")
+
+    monkeypatch.setattr(ob, "time", SimpleNamespace(monotonic=lambda: now[0], sleep=_sleep))
+    monkeypatch.setattr(ob, "check_ollama_health", _health)
+    monkeypatch.setattr(ob, "find_ollama_bin", lambda: "/bin/ollama")
+    monkeypatch.setattr(ob, "_spawn_ollama_serve", lambda *_, **__: (True, ""))
+    monkeypatch.setattr(inst, "find_ollama_bin", lambda: "/bin/ollama")
+    assert inst.install_local_ai("http://localhost:11434", "phi4-mini") == 0
+    assert now[0] < 10
 
 
 def test_macos_and_linux_cross_platform_helpers(monkeypatch, tmp_path: Path) -> None:

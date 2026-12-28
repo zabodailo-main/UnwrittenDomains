@@ -841,7 +841,7 @@ def run_local_setup_wizard(
                 return _troubleshoot_loop(
                     screen,
                     settings,
-                    report,
+                    check_local_ai_requirements(host, model),
                     "setup",
                     msg,
                     agy_backend=agy_backend,

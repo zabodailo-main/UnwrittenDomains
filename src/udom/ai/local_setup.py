@@ -22,6 +22,7 @@ from typing import Any
 
 from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_CTX,
+    SETUP_START_WAIT_S,
     _ollama_env,
     check_ollama_health,
     ensure_local_ollama_running,
@@ -237,6 +238,15 @@ def find_brew() -> str | None:
         if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
             return cand
     return None
+
+
+def brew_env() -> dict[str, str]:
+    """Environment for ``brew install`` that keeps old package versions.
+
+    Installing Ollama can upgrade Python too. Homebrew then deletes the old version, which may
+    be the one running the game.
+    """
+    return {**_ollama_env(), "HOMEBREW_NO_INSTALL_CLEANUP": "1"}
 
 
 def ollama_download_url(system: str | None = None, machine: str | None = None) -> str:
@@ -968,7 +978,7 @@ def run_local_ai_setup(
                 emit("Installing Ollama via Homebrew...")
                 rc = _run_streamed(
                     [brew, "install", "ollama"],
-                    env=_ollama_env(),
+                    env=brew_env(),
                     on_progress=emit,
                     on_update=update,
                     stage="download",
@@ -1079,7 +1089,7 @@ def run_local_ai_setup(
             ok, pulled, err = restart_local_ollama(
                 report.host,
                 env_overrides={"OLLAMA_IGPU_ENABLE": "1"},
-                wait_s=6.0,
+                wait_s=SETUP_START_WAIT_S,
             )
             if not ok:
                 return False, f"Ollama server failed to restart on {report.host}: {err}"
@@ -1094,7 +1104,7 @@ def run_local_ai_setup(
                     detail=report.host,
                 )
             )
-            ok, pulled, err = ensure_local_ollama_running(report.host, wait_s=5.0)
+            ok, pulled, err = ensure_local_ollama_running(report.host, wait_s=SETUP_START_WAIT_S)
             if not ok:
                 return False, f"Ollama server did not start on {report.host}: {err}"
             emit(f"[ok] Server ready on {report.host}")
@@ -1622,7 +1632,7 @@ def apply_safe_fix_action(
         ok, _models, err = restart_local_ollama(
             report.host,
             env_overrides={"OLLAMA_IGPU_ENABLE": "1"},
-            wait_s=6.0,
+            wait_s=SETUP_START_WAIT_S,
         )
         if ok:
             emit("[ok] Restarted Ollama with OLLAMA_IGPU_ENABLE=1")
@@ -1642,7 +1652,7 @@ def apply_safe_fix_action(
         ok, _models, err = restart_local_ollama(
             report.host,
             env_overrides={"OLLAMA_IGPU_ENABLE": "0"},
-            wait_s=6.0,
+            wait_s=SETUP_START_WAIT_S,
         )
         if ok:
             emit("[ok] Restarted Ollama in CPU mode")
