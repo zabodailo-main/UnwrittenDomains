@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {"type": "string"},
+    "steps": {
+      "type": "array",
+      "items": {"type": "string"},
+      "minItems": 1,
+      "maxItems": 6
+    },
+    "disk_impact": {"type": "string"},
+    "ram_impact": {"type": "string"},
+    "cpu_impact": {"type": "string"},
+    "recommendation": {"type": "string"}
+  },
+  "required": [
+    "summary",
+    "steps",
+    "disk_impact",
+    "ram_impact",
+    "cpu_impact",
+    "recommendation"
+  ],
+  "additionalProperties": false
+}

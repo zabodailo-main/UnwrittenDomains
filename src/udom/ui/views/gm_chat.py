@@ -22,6 +22,7 @@ from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
     IMAGE_ROLES,
     TEXT_ROLES,
+    check_ollama_health,
     format_local_model_id,
     is_local_model,
     list_local_model_catalog,
@@ -894,6 +895,37 @@ def _apply_role_model_change(
             f"Switched {role} model to {model_display_name(resolved, catalog)} ({resolved}).",
             kind="system",
         )
+    if is_local_model(resolved):
+        lai = (settings or {}).get("local_ai")
+        host = (
+            str(lai.get("host") or DEFAULT_LOCAL_HOST)
+            if isinstance(lai, dict)
+            else DEFAULT_LOCAL_HOST
+        )
+        tag = strip_local_prefix(resolved)
+        ok, pulled, _ = check_ollama_health(host, timeout_s=0.6)
+        if not ok:
+            _append_chat(
+                state,
+                "gm",
+                f"Warning: Ollama is not running at {host}. "
+                f"Run 'python3 tools/dev.py local-ai --model {tag}' first, "
+                "or switch back with '/model agy'.",
+                kind="system",
+            )
+        elif not any(
+            m.lower() == tag.lower()
+            or m.lower() == f"{tag.lower()}:latest"
+            or m.lower().split(":", 1)[0] == tag.lower()
+            for m in pulled
+        ):
+            _append_chat(
+                state,
+                "gm",
+                f"Warning: '{tag}' is not pulled yet. "
+                f"Run 'ollama pull {tag}' (or 'python3 tools/dev.py local-ai --model {tag}').",
+                kind="system",
+            )
     return new_gm
 
 

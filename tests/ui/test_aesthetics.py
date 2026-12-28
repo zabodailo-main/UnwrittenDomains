@@ -577,6 +577,38 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
     assert (action, payload) == ("convert", "solen")
 
 
+def test_local_setup_wizard_aesthetics() -> None:
+    from udom.ai.local_setup import HostSpecs, LocalRequirementReport, build_fallback_setup_plan
+    from udom.ui.views.local_setup import render_local_setup_plan, render_local_setup_progress
+
+    report = LocalRequirementReport(
+        host="http://localhost:11434",
+        model="phi4-mini",
+        ollama_bin=None,
+        daemon_online=False,
+        pulled_models=(),
+        missing=("ollama_binary", "model:phi4-mini"),
+        specs=HostSpecs("Linux", "x86_64", 8, 14.0, 10.0, 230.0, True, False),
+    )
+    plan = build_fallback_setup_plan(report)
+    for w, h in ((80, 25), (106, 30), (140, 40)):
+        scr = BufferScreen(w, h)
+        render_local_setup_plan(scr, report, plan, tick=0)
+        txt = scr.render_text()
+        assert "Local LLM Setup" in txt
+        assert "What will be done:" in txt
+        assert "Disk impact:" in txt
+        assert "RAM impact:" in txt
+        _assert_balanced_delimiters(scr.row_text(h - 1), f"local setup footer {w}x{h}")
+
+        prog = BufferScreen(w, h)
+        render_local_setup_progress(
+            prog, report, ["Downloading Ollama...", "Pulling phi4-mini..."], tick=1
+        )
+        assert "Installing Local LLM" in prog.render_text()
+        _assert_balanced_delimiters(prog.row_text(h - 1), f"local progress footer {w}x{h}")
+
+
 def test_trade_screen_pictures_and_aesthetics() -> None:
     import base64
 

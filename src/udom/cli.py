@@ -54,6 +54,7 @@ from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.views.genesis import pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
+from udom.ui.views.local_setup import run_local_setup_wizard
 from udom.ui.views.story import show_story
 
 
@@ -199,6 +200,7 @@ def _prepare_live_backend(
             agy_backend=agy_backend,
             ollama_backend=ollama_backend,
             role_config=settings["roles"],
+            local_settings=lai,
         ),
         note,
     )
@@ -224,6 +226,26 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     if args.local_gm is not None:
         settings["local_ai"]["enabled"] = True
         settings["local_ai"]["model"] = args.local_gm
+
+    if (
+        not args.offline
+        and bool(settings["local_ai"].get("enabled", True))
+        and os.environ.get("UDOM_SKIP_LOCAL_AI") != "1"
+    ):
+        consult_backend = (
+            CliBackend(role_config=settings["roles"], max_retries=0)
+            if is_agy_available()
+            else None
+        )
+        try:
+            setup_status, setup_note = run_local_setup_wizard(
+                screen, settings, agy_backend=consult_backend
+            )
+        finally:
+            if consult_backend is not None:
+                consult_backend.cancel()
+        if setup_status == "failed" and setup_note:
+            warning = setup_note
 
     try:
         state = None

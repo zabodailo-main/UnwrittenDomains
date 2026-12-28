@@ -284,3 +284,85 @@ def test_per_aspect_model_commands_and_local_header(monkeypatch) -> None:
     s_hdr = BufferScreen(130, 35)
     render_gm_chat(s_hdr, state, rules, model="ollama:phi4-mini", focused=True)
     assert "Local · phi4-mini" in s_hdr.render_text()
+
+
+def test_local_llm_errors_surface_and_offline_ui_regex_fixed(monkeypatch) -> None:
+    from udom.gm.chat import _offline_reply, send_chat_message
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=77, offline_mode=False)
+
+    # 'equipped' contains 'ui' but must NOT trigger UI_CONTROLS_SUMMARY.
+    off = _offline_reply(state, "sell everything not equipped to the trader", rules)
+    assert "Move: hjkl" not in off["reply"]
+
+    # Local error in send_chat_message surfaces actionable hint instead of offline fallback.
+    class _FailLocalProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            return AIResponse(
+                data=None,
+                raw="",
+                model=req.model,
+                latency_s=0.01,
+                error="Local model 'qwen3.5:4b' not pulled. Run: ollama pull qwen3.5:4b",
+            )
+
+    res = send_chat_message(
+        state,
+        "sell everything not equipped to the trader",
+        rules,
+        provider=_FailLocalProvider(),
+        model="ollama:qwen3.5:4b",
+        can_walk=True,
+    )
+    assert res["used_ai"] is False
+    assert "Local LLM (ollama:qwen3.5:4b) failed:" in res["reply"]
+    assert "Move: hjkl" not in res["reply"]
+    assert "local-ai --model qwen3.5:4b" in res["reply"]
+
+
+def test_routing_lazy_attaches_ollama_and_parses_autopilot_sequence(monkeypatch) -> None:
+    import udom.ai.ollama_backend as ob
+
+    monkeypatch.setattr(
+        ob, "ensure_local_ollama_running", lambda host, wait_s=1.5: (True, ["qwen3.5:4b"], "")
+    )
+    auto_payload = {
+        "reply": "Selling spare gear.",
+        "autopilot": {
+            "action": "sequence",
+            "actions": [
+                {"action": "sell", "target": 2, "item_id": 10},
+                {"action": "sell", "target": 2, "item_id": 11},
+            ],
+        },
+    }
+    seen: list[dict[str, Any]] = []
+
+    def _fake_urlopen(req, timeout=15.0):
+        seen.append(json.loads(req.data.decode("utf-8")))
+        return _FakeHTTPResponse({"message": {"content": json.dumps(auto_payload)}})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    router = RoutingAIProvider(
+        agy_backend=_StubAgyBackend(),
+        ollama_backend=None,
+        local_settings={"host": "http://localhost:11434", "model": "qwen3.5:4b"},
+    )
+    res = asyncio.run(
+        router.generate(
+            AIRequest(
+                role="gm",
+                kind="gm_chat",
+                schema_id="gm_chat",
+                prompt="sell everything not equipped to the trader",
+                model="ollama:qwen3.5:4b",
+            )
+        )
+    )
+    assert res.error is None and res.data is not None
+    assert res.data["autopilot"]["action"] == "sequence"
+    assert len(res.data["autopilot"]["actions"]) == 2
+    assert seen[0]["options"]["num_predict"] == 1536
+    assert router.ollama_backend is not None

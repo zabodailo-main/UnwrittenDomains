@@ -46,7 +46,7 @@ _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 _ROLE_NUM_PREDICT: dict[str, int] = {
     "flavor": 160,
-    "gm": 512,
+    "gm": 1536,
     "summarize": 256,
     "law_patch": 768,
 }
@@ -506,10 +506,37 @@ class RoutingAIProvider:
         agy_backend: Any = None,
         ollama_backend: OllamaBackend | None = None,
         role_config: Mapping[str, Mapping[str, Any]] | None = None,
+        local_settings: Mapping[str, Any] | None = None,
     ) -> None:
         self.agy_backend = agy_backend
         self.ollama_backend = ollama_backend
         self.role_config = dict(role_config or {})
+        self.local_settings = dict(local_settings or {})
+
+    def _try_attach_ollama(self, model: str) -> tuple[OllamaBackend | None, str]:
+        if self.ollama_backend is not None:
+            return self.ollama_backend, ""
+        host = str(self.local_settings.get("host") or DEFAULT_LOCAL_HOST)
+        ok, _, err = ensure_local_ollama_running(host, wait_s=1.5)
+        if not ok:
+            tag = strip_local_prefix(model) or str(self.local_settings.get("model") or "phi4-mini")
+            detail = err or "not running"
+            return (
+                None,
+                f"Ollama unavailable at {host} ({detail}). "
+                f"Run 'python3 tools/dev.py local-ai --model {tag}'.",
+            )
+        pref = str(self.local_settings.get("model") or strip_local_prefix(model) or "phi4-mini")
+        timeout_s = float(self.local_settings.get("timeout_s") or 15.0)
+        num_ctx = int(self.local_settings.get("num_ctx") or DEFAULT_LOCAL_CTX)
+        self.ollama_backend = OllamaBackend(
+            host=host,
+            default_model=pref,
+            role_config=self.role_config,
+            timeout_s=timeout_s,
+            num_ctx=num_ctx,
+        )
+        return self.ollama_backend, ""
 
     def _effective_model(self, req: AIRequest) -> str:
         if req.model:
@@ -559,15 +586,16 @@ class RoutingAIProvider:
         """Route ``req`` to local Ollama or cloud ``agy`` with graceful fallback."""
         model = self._effective_model(req)
         if is_local_model(model):
-            if self.ollama_backend is None:
+            backend, attach_err = self._try_attach_ollama(model)
+            if backend is None:
                 return AIResponse(
                     data=None,
                     raw="",
                     model=model,
                     latency_s=0.0,
-                    error="Local Ollama backend is not running or disabled.",
+                    error=attach_err or "Local Ollama backend is not running or disabled.",
                 )
-            resp = await self.ollama_backend.generate(req)
+            resp = await backend.generate(req)
             if (
                 resp.data is None
                 and not req.model

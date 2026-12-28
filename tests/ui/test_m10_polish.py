@@ -233,6 +233,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
 
     monkeypatch.setattr(cli_mod, "CliBackend", _FakeCliBackend)
     monkeypatch.setattr(cli_mod, "CursesScreen", lambda _stdscr: BufferScreen(100, 30, keys=[" "]))
+    monkeypatch.setattr(cli_mod, "run_local_setup_wizard", lambda *_a, **_kw: ("ready", ""))
     monkeypatch.setattr(
         cli_mod,
         "run_genesis_wizard",

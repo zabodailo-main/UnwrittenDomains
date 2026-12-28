@@ -10,10 +10,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 
+from udom.ai.local_setup import (
+    _download_file,
+    extract_archive,
+    find_brew,
+    model_present,
+    normalize_extracted_ollama,
+    ollama_download_url,
+)
 from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
     _ollama_env,
@@ -24,81 +31,10 @@ from udom.ai.ollama_backend import (
 )
 from udom.config import load_settings
 
-_RELEASES_BASE = "https://github.com/ollama/ollama/releases/latest/download"
-
-
-def ollama_download_url(system: str | None = None, machine: str | None = None) -> str:
-    """Return the official Ollama archive URL for ``system`` / ``machine``."""
-    sys_name = (system or platform.system()).lower()
-    arch = (machine or platform.machine()).lower()
-    if sys_name == "darwin":
-        return f"{_RELEASES_BASE}/ollama-darwin.tgz"
-    if sys_name == "linux":
-        if arch in ("x86_64", "amd64"):
-            return f"{_RELEASES_BASE}/ollama-linux-amd64.tar.zst"
-        if arch in ("aarch64", "arm64"):
-            return f"{_RELEASES_BASE}/ollama-linux-arm64.tar.zst"
-    raise RuntimeError(f"Unsupported platform for automatic Ollama install: {sys_name}/{arch}")
-
-
-def _model_present(pulled: Sequence[str], target: str) -> bool:
-    low = target.lower()
-    return any(
-        m.lower() == low or m.lower() == f"{low}:latest" or m.lower().split(":", 1)[0] == low
-        for m in pulled
-    )
-
-
-def _download_file(url: str, dest: Path) -> None:
-    if shutil.which("curl"):
-        subprocess.run(["curl", "-fSL", url, "-o", str(dest)], check=True)
-        return
-    with urllib.request.urlopen(url, timeout=60.0) as resp, open(dest, "wb") as fh:
-        shutil.copyfileobj(resp, fh)
-
-
-def _extract_archive(archive: Path, target_dir: Path) -> None:
-    target_dir.mkdir(parents=True, exist_ok=True)
-    name = archive.name.lower()
-    if name.endswith(".tgz") or name.endswith(".tar.gz"):
-        subprocess.run(["tar", "-xzf", str(archive), "-C", str(target_dir)], check=True)
-        return
-    if name.endswith(".tar.zst"):
-        tar_probe = subprocess.run(
-            ["tar", "--zstd", "-tf", str(archive)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        if tar_probe.returncode == 0:
-            subprocess.run(
-                ["tar", "--zstd", "-xf", str(archive), "-C", str(target_dir)], check=True
-            )
-            return
-        if shutil.which("unzstd"):
-            raw_tar = archive.with_suffix("")
-            subprocess.run(["unzstd", "-f", str(archive), "-o", str(raw_tar)], check=True)
-            subprocess.run(["tar", "-xf", str(raw_tar), "-C", str(target_dir)], check=True)
-            return
-        raise RuntimeError("Need tar with zstd support or `unzstd` to extract Ollama archive.")
-    raise RuntimeError(f"Unsupported archive format: {archive.name}")
-
-
-def _find_brew() -> str | None:
-    for cand in (shutil.which("brew"), "/opt/homebrew/bin/brew", "/usr/local/bin/brew"):
-        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
-            return cand
-    return None
-
-
-def _normalize_extracted_ollama(local_root: Path) -> None:
-    """Move flat ``<local_root>/ollama`` into ``<local_root>/bin/ollama`` when needed."""
-    flat = local_root / "ollama"
-    target = local_root / "bin" / "ollama"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if flat.is_file() and not target.is_file():
-        shutil.move(str(flat), str(target))
-    if target.is_file():
-        target.chmod(target.stat().st_mode | 0o111)
+_model_present = model_present
+_find_brew = find_brew
+_normalize_extracted_ollama = normalize_extracted_ollama
+_extract_archive = extract_archive
 
 
 def _install_ollama_binary() -> str:
@@ -282,7 +218,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--install-service",
         action="store_true",
-        help="Install a systemd --user service for Ollama on Linux.",
+        help="Install a user service for Ollama (systemd on Linux, LaunchAgent on macOS).",
     )
     args = parser.parse_args(argv)
     return install_local_ai(

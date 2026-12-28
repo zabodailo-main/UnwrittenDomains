@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -12,6 +13,7 @@ from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
     check_ollama_health,
     is_local_model,
+    strip_local_prefix,
 )
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
@@ -886,7 +888,7 @@ def _offline_reply(
             "god_ops": [],
         }
 
-    if any(k in low for k in ("key", "control", "exit", "leave", "ui", "how do i", "level")):
+    if re.search(r"\b(keys?|controls?|exit|leave|ui|how do i|level)\b", low):
         return {"reply": UI_CONTROLS_SUMMARY, "new_lore": [], "god_ops": []}
 
     if any(k in low for k in ("lore", "history", "story", "why", "who", "origin")):
@@ -961,6 +963,7 @@ def send_chat_message(
     used_ai = False
     thinking_tokens = 0
     reasoning_text = ""
+    provider_error = ""
     can_call = provider is not None and not state.offline_mode
     if can_call and provider is not None:
         win = model_context_window(model)
@@ -1041,11 +1044,23 @@ def send_chat_message(
             if resp.error is None and isinstance(resp.data, dict) and resp.data.get("reply"):
                 payload = resp.data
                 used_ai = True
-        except Exception:
+            elif resp.error:
+                provider_error = str(resp.error)
+        except Exception as exc:
             payload = None
+            provider_error = str(exc)
 
     if payload is None:
-        payload = _offline_reply(state, effective_msg, rules)
+        if is_local_model(model) and provider_error:
+            tag = strip_local_prefix(model)
+            msg = (
+                f"Local LLM ({model}) failed: {provider_error} "
+                f"Run 'python3 tools/dev.py local-ai --model {tag}' to install/pull it, "
+                "or switch with '/model agy'."
+            )
+            payload = {"reply": msg, "new_lore": [], "god_ops": []}
+        else:
+            payload = _offline_reply(state, effective_msg, rules)
 
     raw_reply = str(payload.get("reply", "")).strip()
     reply = (
