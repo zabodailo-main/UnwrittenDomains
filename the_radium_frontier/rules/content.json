@@ -1,0 +1,791 @@
+{
+  "abilities": {
+    "arcane_bolt": {
+      "desc": "Focused phosphor-green energy discharge hitting one target",
+      "name": "Cathode Bolt"
+    },
+    "cinder_burst": {
+      "desc": "Incendiary blast engulfing nearby foes in searing flames",
+      "name": "Skyfire Bomb"
+    },
+    "mend_wounds": {
+      "desc": "Pressurized medical foam sealing wounds and halting blood",
+      "name": "Suture Foam"
+    },
+    "piercing_shot": {
+      "desc": "White-hot coil slug punching straight through a line",
+      "name": "Railgun Slug"
+    },
+    "power_strike": {
+      "desc": "Crushing melee blow driven with hydraulic mechanical force",
+      "name": "Piston Slam"
+    },
+    "second_wind": {
+      "desc": "Amber glass vial of clean electrolytes restoring vitality",
+      "name": "Vital Ampoule"
+    },
+    "smite": {
+      "desc": "Purifying solar beam that sears mutated and unnatural foes",
+      "name": "Sunspire Ray"
+    }
+  },
+  "classes": {
+    "archer": {
+      "desc": "Swift frontier sharpshooter striking hard on the move",
+      "name": "Chrome Ranger"
+    },
+    "fighter": {
+      "desc": "Plated frontline fighter built for brutal close quarters",
+      "name": "Rivet Vanguard"
+    },
+    "priest": {
+      "desc": "Field medic carrying patch kits and a heavy shock baton",
+      "name": "Beacon Medic"
+    },
+    "wizard": {
+      "desc": "Wire-rigged specialist firing volatile vacuum-tube beams",
+      "name": "Cathode Savant"
+    }
+  },
+  "items": {
+    "amulet_focus": {
+      "color": "yellow",
+      "desc": "Stamped frontier nameplates strung on a waxed cord",
+      "name": "Memorial Brass Tags"
+    },
+    "amulet_health": {
+      "color": "green",
+      "desc": "A brass radiation gauge hanging from a beaded steel chain",
+      "name": "Dosimeter Locket"
+    },
+    "antidote": {
+      "color": "blue",
+      "desc": "A milky blue bottle labeled with a clean white cross",
+      "name": "Chelation Antitoxin"
+    },
+    "battle_axe": {
+      "color": "grey",
+      "desc": "A massive iron sledgehammer bolted to a flywheel head",
+      "name": "Turbine Crank Sledge"
+    },
+    "bless_potion": {
+      "color": "white",
+      "desc": "A dense silvery flask of metallic chalk suspension",
+      "name": "Barium Skin Draught"
+    },
+    "bread_loaf": {
+      "color": "brown",
+      "desc": "A dry tan square stamped with a subterranean lot code",
+      "name": "Ark Nutrient Biscuit"
+    },
+    "chain_mail": {
+      "color": "grey",
+      "desc": "Overlapping steel chest plates bolted over olive cloth",
+      "name": "Silo Guard Carapace"
+    },
+    "cloth_robe": {
+      "color": "white",
+      "desc": "A bleached canvas duster stitched with a golden star",
+      "name": "Dawnstar Canvas Coat"
+    },
+    "dagger": {
+      "color": "grey",
+      "desc": "A slender brushed-steel blade with a taped wire grip",
+      "name": "Ark-Steel Utility Knife"
+    },
+    "ember_blade": {
+      "color": "red",
+      "desc": "A serrated alloy edge lined with sputtering red jets",
+      "name": "Thermite Cutter Blade"
+    },
+    "gold_pouch": {
+      "color": "yellow",
+      "desc": "A hinged mint tin packed with stamped brass trade discs",
+      "name": "Tin of Frontier Scrip"
+    },
+    "greater_healing": {
+      "color": "magenta",
+      "desc": "A pressurized chrome injector filled with bright red serum",
+      "name": "Sunspire Vita-Injector"
+    },
+    "hand_axe": {
+      "color": "red",
+      "desc": "A red-painted rescue axe with a spiked steel head",
+      "name": "Ark Breaching Hatchet"
+    },
+    "haste_potion": {
+      "color": "yellow",
+      "desc": "A sealed yellow glass ampoule of fizzy golden stimulant",
+      "name": "Turbo-Pulse Ampoule"
+    },
+    "healing_potion": {
+      "color": "red",
+      "desc": "A scored-neck glass vial of clear amber coagulant",
+      "name": "Ark Trauma Ampoule"
+    },
+    "iron_arrow": {
+      "color": "grey",
+      "desc": "A short finned steel dart machined from salvage stock",
+      "name": "Steel Rivet Bolt"
+    },
+    "iron_greaves": {
+      "color": "brown",
+      "desc": "Heavy steel-toed boots with thick vulcanized rubber soles",
+      "name": "Slag-Stomper Boots"
+    },
+    "iron_helm": {
+      "color": "green",
+      "desc": "A rounded steel helmet with a phosphor-tinted faceplate",
+      "name": "Ark-Seal Dome Helm"
+    },
+    "iron_shield": {
+      "color": "grey",
+      "desc": "A thick riveted hatch door with a frosted view slit",
+      "name": "Ark Bulkhead Shield"
+    },
+    "leather_armor": {
+      "color": "yellow",
+      "desc": "A thick rubberized coat with yellow warning chevrons",
+      "name": "Frontier Hazard Jacket"
+    },
+    "leather_cap": {
+      "color": "brown",
+      "desc": "A weathered canvas hood fitted with brass-rimmed lenses",
+      "name": "Pioneer Dust Cowl"
+    },
+    "long_sword": {
+      "color": "white",
+      "desc": "A straight military blade stamped with a sunburst crest",
+      "name": "Solstice Patrol Saber"
+    },
+    "mace": {
+      "color": "brown",
+      "desc": "A heavy cast-iron pipe wrench wrapped in ribbed rubber",
+      "name": "Weighted Valve Wrench"
+    },
+    "oak_staff": {
+      "color": "green",
+      "desc": "A brass baton housing three glowing green glass tubes",
+      "name": "Phosphor Relay Rod"
+    },
+    "plate_armor": {
+      "color": "green",
+      "desc": "Bulky riveted steel armor vented with glowing green fins",
+      "name": "Warden Reactor Plate"
+    },
+    "ration": {
+      "color": "red",
+      "desc": "A dented tin with a faded red chili-pepper label",
+      "name": "Canned Diner Chili"
+    },
+    "ring_grace": {
+      "color": "cyan",
+      "desc": "A spinning chrome gyroscope mounted on a belt clasp",
+      "name": "Gyro-Balance Dial"
+    },
+    "ring_might": {
+      "color": "red",
+      "desc": "A compact brass bracer driven by miniature steel pistons",
+      "name": "Piston-Assist Cuff"
+    },
+    "ring_ward": {
+      "color": "yellow",
+      "desc": "A circular copper coil humming behind a slotted grille",
+      "name": "Deflector Coil Badge"
+    },
+    "scroll_flame": {
+      "color": "red",
+      "desc": "A red steel cylinder capped with a pull-ring igniter",
+      "name": "Sunburst Thermal Charge"
+    },
+    "scroll_reveal": {
+      "color": "cyan",
+      "desc": "A flat green-screened disk ringed with copper aerials",
+      "name": "Radar Pulse Beacon"
+    },
+    "scroll_ward": {
+      "color": "blue",
+      "desc": "A palm-sized vacuum tube unit wrapped in hazard tape",
+      "name": "Static Barrier Relay"
+    },
+    "short_bow": {
+      "color": "yellow",
+      "desc": "A brass-barreled air rifle with an under-slung gauge",
+      "name": "Pneumatic Bolt Carbine"
+    },
+    "short_sword": {
+      "color": "yellow",
+      "desc": "A notched steel chopper painted with worn yellow stripes",
+      "name": "Hazard-Stripe Machete"
+    },
+    "sling_stone": {
+      "color": "brown",
+      "desc": "A crude tapered nail hammered flat at the tail",
+      "name": "Scrap Brass Spike"
+    },
+    "spear": {
+      "color": "cyan",
+      "desc": "A balanced aluminum shaft tipped with a copper spike",
+      "name": "Finned Signal Spear"
+    },
+    "spiced_cider": {
+      "color": "green",
+      "desc": "A thick glass bottle of bubbly pale-green citrus soda",
+      "name": "Neon-Lime Diner Fizz"
+    },
+    "spirit_potion": {
+      "color": "green",
+      "desc": "A corked tube swirling with bright emerald electrolyte",
+      "name": "Phosphor Charge Vial"
+    },
+    "throwing_knife": {
+      "color": "green",
+      "desc": "A heavy tungsten needle with a faintly glowing tip",
+      "name": "Isotope-Tipped Dart"
+    },
+    "travel_boots": {
+      "color": "cyan",
+      "desc": "Light canvas boots with coiled copper springs at the heels",
+      "name": "Dynamo Tread Boots"
+    },
+    "water_flask": {
+      "color": "blue",
+      "desc": "A battered aluminum canteen brimming with clear water",
+      "name": "Purified Aquifer Flask"
+    },
+    "wooden_shield": {
+      "color": "yellow",
+      "desc": "A bent yellow warning sign strapped to an arm brace",
+      "name": "Hazard Sign Buckler"
+    }
+  },
+  "monsters": {
+    "ashen_wyrm": {
+      "color": "red",
+      "desc": "A molten-cored war titan wreathed in roaring atomic flame",
+      "glyph": "G",
+      "kind": "giant",
+      "name": "Skyfire Colossus"
+    },
+    "bandit_cutthroat": {
+      "color": "grey",
+      "desc": "A hunched scavenger bristling with fused metal shards",
+      "glyph": "c",
+      "kind": "mutant",
+      "name": "Shrapnel Hyena"
+    },
+    "bone_knight": {
+      "color": "yellow",
+      "desc": "A towering commander in riveted reactor-grade plate",
+      "glyph": "W",
+      "kind": "person",
+      "name": "Iron Warden Marshal"
+    },
+    "cave_rat": {
+      "color": "red",
+      "desc": "A fist-sized beetle with a glowing orange carapace",
+      "glyph": "i",
+      "kind": "insect",
+      "name": "Cinder Tick"
+    },
+    "cave_troll": {
+      "color": "green",
+      "desc": "A hulking zealot whose veins knit shut in green light",
+      "glyph": "u",
+      "kind": "mutant",
+      "name": "Choir Vessel"
+    },
+    "cave_wolf": {
+      "color": "yellow",
+      "desc": "A hawk-sized winged bug with serrated tin-sheen blades",
+      "glyph": "i",
+      "kind": "insect",
+      "name": "Razorwing Locust"
+    },
+    "cultist_mage": {
+      "color": "white",
+      "desc": "A white-armored silo sniper sighting a vacuum-tube rifle",
+      "glyph": "D",
+      "kind": "person",
+      "name": "Solstice Marksman"
+    },
+    "dark_archer": {
+      "color": "cyan",
+      "desc": "A hovering chrome saucer trailing phosphor-green lenses",
+      "glyph": "m",
+      "kind": "machine",
+      "name": "Beacon Skimmer"
+    },
+    "fire_imp": {
+      "color": "red",
+      "desc": "A nimble Solstice trooper with a strapped thermite lance",
+      "glyph": "D",
+      "kind": "person",
+      "name": "Flareline Scout"
+    },
+    "flame_drake": {
+      "color": "yellow",
+      "desc": "A tall hazard-striped walker mounting a solar-arc cannon",
+      "glyph": "M",
+      "kind": "machine",
+      "name": "Suncoil Strider"
+    },
+    "fungus_crawler": {
+      "color": "green",
+      "desc": "A bloated wanderer weeping luminous toxic brine",
+      "glyph": "u",
+      "kind": "mutant",
+      "name": "Leach Husk"
+    },
+    "ghoul": {
+      "color": "green",
+      "desc": "A glass-shelled arachnid dripping bright green venom",
+      "glyph": "s",
+      "kind": "insect",
+      "name": "Slag Scorpion"
+    },
+    "giant_beetle": {
+      "color": "green",
+      "desc": "A root-walking desert cactus oozing bright radium sap",
+      "glyph": "p",
+      "kind": "plant",
+      "name": "Isotope Bloom"
+    },
+    "goblin_archer": {
+      "color": "brown",
+      "desc": "A dust-cloaked bandit carrying a scoped coil carbine",
+      "glyph": "h",
+      "kind": "person",
+      "name": "Radium Drifter"
+    },
+    "goblin_scout": {
+      "color": "brown",
+      "desc": "A hairless desert canine with patchy copper-tinged hide",
+      "glyph": "c",
+      "kind": "beast",
+      "name": "Scrap Jackal"
+    },
+    "iron_golem": {
+      "color": "grey",
+      "desc": "A boulder-sized reptile clad in ribbed lead-glass plates",
+      "glyph": "T",
+      "kind": "beast",
+      "name": "Reactor Tortoise"
+    },
+    "kobold_slinger": {
+      "color": "cyan",
+      "desc": "A dented chrome waiter with a sparking arc-coil tray",
+      "glyph": "m",
+      "kind": "machine",
+      "name": "Diner Servobot"
+    },
+    "orc_champion": {
+      "color": "brown",
+      "desc": "A massive bighorn crowned in glowing fused steel horns",
+      "glyph": "B",
+      "kind": "beast",
+      "name": "Radium Ram"
+    },
+    "orc_raider": {
+      "color": "red",
+      "desc": "A Solstice soldier in hazard-striped riot plates",
+      "glyph": "D",
+      "kind": "person",
+      "name": "Silo Conscript"
+    },
+    "shadow_hound": {
+      "color": "yellow",
+      "desc": "A lean desert lizard with obsidian-glass talons",
+      "glyph": "r",
+      "kind": "beast",
+      "name": "Vitrified Raptor"
+    },
+    "skeleton": {
+      "color": "green",
+      "desc": "A ragged zealot smeared in glowing phosphor dust",
+      "glyph": "h",
+      "kind": "person",
+      "name": "Choir Initiate"
+    },
+    "void_stalker": {
+      "color": "cyan",
+      "desc": "A plated six-limbed predator with razor-edged glass spines",
+      "glyph": "U",
+      "kind": "mutant",
+      "name": "Glasshide Stalker"
+    },
+    "wight": {
+      "color": "grey",
+      "desc": "An Iron Warden enforcer hefting a hydraulic breaker",
+      "glyph": "W",
+      "kind": "person",
+      "name": "Warden Bailiff"
+    },
+    "wild_dog": {
+      "color": "yellow",
+      "desc": "A gaunt hound with jagged vitrified teeth and split ears",
+      "glyph": "c",
+      "kind": "beast",
+      "name": "Glassfang Coyote"
+    },
+    "wraith": {
+      "color": "white",
+      "desc": "A sleek four-legged pursuit bot with amber optic lenses",
+      "glyph": "m",
+      "kind": "machine",
+      "name": "Chrome Hound"
+    }
+  },
+  "places": {
+    "dungeon_feelings": [
+      "Phosphor tubes buzz along cracked bulkheads, lighting dust that has slept for centuries.",
+      "A slow Geiger tick echoes down the flooded shaft where forgotten machines still wait.",
+      "Hazard stripes peel from blast doors guarding pre-collapse relays and lurking threats.",
+      "Cold drafts carry ozone and rust from buried vaults never meant to be opened again."
+    ],
+    "dungeons": [
+      "Ark Seven Ruin",
+      "Silo Red-Twelve",
+      "Sunspire Deep Four",
+      "Choir Catacombs",
+      "Isotope Foundry",
+      "Solstice Relay",
+      "Crater Turbine",
+      "Sublevel Gamma",
+      "Dead Reactor Six",
+      "Glassed Rail Yard",
+      "Warden Fuel Depot",
+      "Cold Storage Nine",
+      "Bunker Meridian",
+      "Glowpit Refinery",
+      "Sunken Pumpworks",
+      "Skyfire Proving Ground"
+    ],
+    "first_names": [
+      "Harlan",
+      "Vesper",
+      "Mabel",
+      "Cyrus",
+      "Jolene",
+      "Otis",
+      "Nadine",
+      "Boone",
+      "Tamsin",
+      "Gideon",
+      "Etta",
+      "Kestrel",
+      "Rufus",
+      "Clara",
+      "Deacon",
+      "Sylvie"
+    ],
+    "regions": [
+      "The Glass Sea",
+      "Radium Badlands",
+      "Chrome Valley",
+      "Skyfire Scar",
+      "Alkali Wastes",
+      "Phosphor Basin",
+      "Sunbelt Flats",
+      "Cinder Reach",
+      "Vitrified Steppe",
+      "Ashwind Mesa",
+      "Shattered Divide",
+      "Cobalt Flats",
+      "Deadpan Expanse",
+      "Solstice Shelf",
+      "Scorchline Ridge",
+      "The Pale Barrens"
+    ],
+    "senses": {
+      "dungeon": [
+        "the erratic tick of relays and dripping sump water",
+        "stale ozone, wet concrete, and rusted machine oil",
+        "your nerves tighten as buried machinery wakes nearby"
+      ],
+      "foe": [
+        "the sharp whine of charging coils and heavy footsteps",
+        "scorched insulation, acrid coolant, and bitter ash",
+        "cold dread tightens your gut as danger steps into view"
+      ],
+      "person": [
+        "the jingle of brass tags and a steady greeting whistle",
+        "canvas dust, gun oil, and faint purifier steam",
+        "warm relief washes over you at the sight of a friendly face"
+      ],
+      "town": [
+        "the steady hum of water pumps and clinking diner mugs",
+        "hot coffee, solder flux, and sun-warmed brass",
+        "a quiet pride settles in your chest behind these gates"
+      ],
+      "wild": [
+        "gritty wind hissing across sheets of cracked desert glass",
+        "parched alkali dust and the metallic tang of radium",
+        "a fierce resolve rises in you beneath the open sky"
+      ]
+    },
+    "sights": [
+      "Chrome Roadside Diner: A sun-bleached silver train-car cafe patched with scrap steel and glowing green tube signs.",
+      "Sunspire Purifier Tower: A ribbed concrete water spire crowned with spinning brass turbines and hazard-striped intake",
+      "Memorial Pylon Square: A towering iron obelisk blanketed in thousands of stamped brass tags clinking softly in the",
+      "Subterranean Ark Bulkhead: A massive blast door half-buried in dune ash with faded serial stencils and a jammed wheel",
+      "Solstice Command Silo: A bunker dome of slate concrete ringed with radar dishes and stark red-and-yellow warning",
+      "Radium Rail-Crawler: A six-wheeled armored desert rig trailing phosphor-green exhaust from a caged rear fuel cell.",
+      "Chrome Caravan Bus: A riveted silver coach fitted with bolted steel window louvers, roof water barrels, and a",
+      "Warden Fuel Hauler: A heavy tracked tanker painted in scuffed gunmetal with locked atomic battery racks along its flank.",
+      "Dune Skimmer Trike: A stripped three-wheeled frame powered by a humming vacuum-tube engine and balloon tires.",
+      "Ark-Heir Pioneer: A dust-coated traveler wearing riveted leather over an Ark jumpsuit, a brass whistle, and a green-lit",
+      "Iron Warden Enforcer: A broad-shouldered guard in bolted plate armor with a glowing amber visor and an arc-coil carbine.",
+      "Glowing Choir Zealot: A gaunt figure draped in lead-lined robes hung with humming green glass vials and tarnished",
+      "Solstice Directorate Trooper: A crisp soldier in weathered grey flak coat, domed breather helmet, and yellow chevron",
+      "Frontier Circuit Smith: A goggled artisan with tool-stuffed overalls, insulated rubber gauntlets, and a bandolier of",
+      "Atomic Fuel Cell: A ribbed yellow canister with a recessed phosphor-green charge dial and heavy copper terminal prongs.",
+      "Overclocked Tube Rifle: A wood-and-chrome rifle studded with glowing glass vacuum tubes and braided copper jumper wires.",
+      "Hero's Brass Tag: A hand-punched rectangular brass plate stamped with a name, birth Ark number, and worn leather cord.",
+      "Geiger Pocket Lantern: A boxy steel lamp that clicks faster near radiation while casting a steady emerald beam.",
+      "Aquifer Test Kit: A hinged tin case holding glass pipettes, mineral strips, and a brass hand-crank filter pump.",
+      "Vitrified Crater Basin: A miles-wide bowl of rippled green-black desert glass reflecting the pale noon sun.",
+      "Radium Squall Front: A towering wall of rust-red dust threaded with crackling phosphor-green lightning across the flats.",
+      "Dawnstar Night Horizon: A stark desert skyline of jagged slag mesas beneath a single bright silver star gliding",
+      "Alkali Highway Graveyard: A cracked four-lane road lined with sun-bleached tailfin sedans and tilting steel billboards.",
+      "Isotope Runoff Marsh: Shallow pools of luminous green sludge steaming slowly between bleached salt crusts and wirethorn"
+    ],
+    "town_feelings": [
+      "Neon diner signs flicker warmly over brass-tagged pylons and stubborn frontier smiles.",
+      "The hum of clean water pumps keeps every settler hopeful beneath the evening sky.",
+      "Welders spark beside the stockade while the orbiting Dawnstar drifts overhead.",
+      "Tin mugs clink over salvaged stoves as travelers trade maps of safe aquifers."
+    ],
+    "town_roles": [
+      "Town Marshal",
+      "Rad Medic",
+      "Circuit Smith"
+    ],
+    "towns": [
+      "Chrome Oasis",
+      "Beacon Flats",
+      "Copper Well",
+      "Sunspire Junction",
+      "Last Diner",
+      "Rivet Crossing",
+      "Phosphor Creek",
+      "Clearwater Stand",
+      "Relay Nine",
+      "Brass Tag Gulch",
+      "Mercury Springs",
+      "Starlight Depot",
+      "Alkali Bend",
+      "Solace Cistern",
+      "Cathode Hollow",
+      "Dawnwatch Post"
+    ],
+    "wild_feelings": [
+      "Green static crowns the horizon as vitrified glass crunches beneath your boots.",
+      "Sun-bleached highway signs rattle in the hot wind across miles of scorched alkali.",
+      "Far above the hazy dunes, the steady glint of the Dawnstar marks the way forward.",
+      "Every distant dust plume could mean an Iron Warden convoy or a rolling radium squall."
+    ]
+  },
+  "races": {
+    "dwarf": {
+      "desc": "Stout quarry folk hardened by heavy ore and radium dust",
+      "name": "Leadhide"
+    },
+    "elf": {
+      "desc": "Lithe desert scout with sharp eyes and quick reflexes",
+      "name": "Glassrunner"
+    },
+    "human": {
+      "desc": "Versatile pioneer raised inside the subterranean Arks",
+      "name": "Arkborn"
+    },
+    "orc": {
+      "desc": "Towering radium-altered giant of dense bone and raw might",
+      "name": "Craterborn"
+    }
+  },
+  "resources": {
+    "gold": {
+      "desc": "Stamped metal ration chits traded across frontier towns",
+      "name": "Ark Scrip"
+    },
+    "pp": {
+      "desc": "Phosphor-green electrical charge stored in personal cells",
+      "name": "Voltage"
+    }
+  },
+  "skills": {
+    "athletics": {
+      "desc": "Brute melee force for prying hatches and scaling ruins",
+      "name": "Breach and Brawl"
+    },
+    "endurance": {
+      "desc": "Heavy gear mastery and endurance against burns and toxins",
+      "name": "Hazmat Grit"
+    },
+    "lockpicking": {
+      "desc": "Nimble fingers for quick aim, stuck locks, and rare scrap",
+      "name": "Latch and Trigger"
+    },
+    "lore": {
+      "desc": "Reading pre-collapse gauges, atomic relics, and field laws",
+      "name": "Relic Telemetry"
+    },
+    "perception": {
+      "desc": "Keen desert sight for tripwires, stalkers, and true aim",
+      "name": "Rangefinding"
+    },
+    "persuasion": {
+      "desc": "Shrewd negotiation at chrome diners and dusty trade posts",
+      "name": "Caravan Barter"
+    },
+    "stealth": {
+      "desc": "Quiet footing through vitrified ruins for sudden ambushes",
+      "name": "Dust Stalking"
+    },
+    "survival": {
+      "desc": "Patching wounds, mixing clean tonics, and safe camp rest",
+      "name": "Field Triage"
+    }
+  },
+  "statuses": {
+    "bleeding": {
+      "desc": "Bright crimson streaks pulsing from jagged metal wounds",
+      "name": "Hemorrhaging"
+    },
+    "blessed": {
+      "desc": "Pale gold Dawnstar glow steadying aim and warding blows",
+      "name": "Dawnlit"
+    },
+    "burning": {
+      "desc": "Roaring chemical flames licking across clothes and plating",
+      "name": "Ignited"
+    },
+    "cursed": {
+      "desc": "Cracked plates and torn seals leaving vitals wide open",
+      "name": "Breached"
+    },
+    "hasted": {
+      "desc": "Crackling static trails pushing every stride to a blur",
+      "name": "Hypercharged"
+    },
+    "poisoned": {
+      "desc": "Green phosphor haze eating steadily at flesh and marrow",
+      "name": "Irradiated"
+    },
+    "stunned": {
+      "desc": "Ringing ears and frozen limbs after a violent shockwave",
+      "name": "Shellshocked"
+    },
+    "weakened": {
+      "desc": "Seared afterimages blurring targets in harsh desert glare",
+      "name": "Glare Blind"
+    }
+  },
+  "terrain": {
+    "altar": {
+      "color": "yellow",
+      "desc": "brass-tagged memorial spire pointed at the orbiting beacon",
+      "name": "Dawnstar Pylon"
+    },
+    "cave_floor": {
+      "color": "grey",
+      "desc": "broken concrete littered with glass shards and ash",
+      "name": "Scorched Concrete"
+    },
+    "cave_wall": {
+      "color": "brown",
+      "desc": "melted concrete ribs bristling with twisted iron rebar",
+      "name": "Fused Rebar Wall"
+    },
+    "door_closed": {
+      "color": "yellow",
+      "desc": "thick steel airlock door with a rusted locking wheel",
+      "name": "Sealed Blast Door"
+    },
+    "door_open": {
+      "color": "grey",
+      "desc": "heavy steel doorway cranked wide into a dark frame",
+      "name": "Open Blast Door"
+    },
+    "dungeon_entrance": {
+      "color": "red",
+      "desc": "half-buried concrete bunker mouth streaked with hazard tape",
+      "name": "Sunken Silo Entry"
+    },
+    "floor": {
+      "color": "grey",
+      "desc": "scuffed steel plates bolted in neat industrial rows",
+      "name": "Riveted Deckplate"
+    },
+    "forest": {
+      "color": "green",
+      "desc": "tangled grey desert brush with metallic thorn-bright leaves",
+      "glyph": "T",
+      "name": "Wirethorn Brush"
+    },
+    "grass": {
+      "color": "yellow",
+      "desc": "sun-baked desert hardpan dusted with pale grit",
+      "name": "Scorched Hardpan"
+    },
+    "hills": {
+      "color": "grey",
+      "desc": "jagged shards of blast-melted desert glass and gravel",
+      "glyph": ",",
+      "name": "Vitrified Scree"
+    },
+    "lava": {
+      "color": "red",
+      "desc": "cracked basin boiling with searing red-hot reactor fire",
+      "name": "Radium Flare Pit"
+    },
+    "mountain": {
+      "color": "brown",
+      "desc": "sheer ridge of dark fused stone blocking the horizon",
+      "glyph": "^",
+      "name": "Blast-Melted Crag"
+    },
+    "road": {
+      "color": "grey",
+      "desc": "weathered asphalt road marked with faded yellow lanes",
+      "name": "Sunbelt Highway"
+    },
+    "sand": {
+      "color": "white",
+      "desc": "shifting drifts of fine grey ash and bleached sand",
+      "glyph": ":",
+      "name": "Cinder Dunes"
+    },
+    "stairs_down": {
+      "color": "cyan",
+      "desc": "open floor hatch with a steel ladder descending below",
+      "name": "Silo Service Hatch"
+    },
+    "stairs_up": {
+      "color": "white",
+      "desc": "riveted iron rungs climbing up toward pale daylight",
+      "name": "Lift Shaft Ladder"
+    },
+    "swamp": {
+      "color": "green",
+      "desc": "bubbling bog of phosphor-green runoff and toxic mud",
+      "name": "Isotope Mire"
+    },
+    "town_gate": {
+      "color": "yellow",
+      "desc": "scrap-iron town gate strung with humming green tube lamps",
+      "name": "Freehold Gate"
+    },
+    "wall": {
+      "color": "yellow",
+      "desc": "heavy steel wall painted with faded yellow hazard stripes",
+      "name": "Hazard Bulkhead"
+    },
+    "water": {
+      "color": "cyan",
+      "desc": "clear blue water bubbling fresh from a filtered aquifer",
+      "name": "Pure Spring Water"
+    }
+  }
+}

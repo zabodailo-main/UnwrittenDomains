@@ -1,0 +1,172 @@
+{
+  "codex_history": [
+    {
+      "action": "add",
+      "god_id": "korr",
+      "law_id": "pale_hounds_might",
+      "mechanics": "Damaging melee hits deal +2 physical damage against targets below 50% HP, and +1 physical damage when the attacker is below 50% HP.",
+      "new_text": "Under the Pale Hound's gaze, blood draws brutal force: melee strikes bite deeper into wounded prey, and cornered fighters swing with desperate, bone-breaking weight.",
+      "old_text": "",
+      "title": "The Law of the Pale Hound's Might",
+      "turn": 4,
+      "version": 1
+    }
+  ],
+  "counts": {
+    "creatures": 25,
+    "items": 42,
+    "laws": 9,
+    "maps": 8,
+    "pictures": 333
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "The Radium Frontier",
+  "pantheon": [
+    {
+      "alignment": "lawful_good",
+      "altar_color": "yellow",
+      "altar_glyph": "_",
+      "dislikes": [
+        "person",
+        "betray",
+        "theft"
+      ],
+      "domain": "light",
+      "id": "solen",
+      "law_affinities": [
+        "blessed_vigor",
+        "ember_ash"
+      ],
+      "likes": [
+        "undead",
+        "mercy",
+        "heal"
+      ],
+      "name": "Solen the Ash-Lantern",
+      "temperament": "stern"
+    },
+    {
+      "alignment": "chaotic_neutral",
+      "altar_color": "red",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "spare"
+      ],
+      "domain": "blood",
+      "id": "vael",
+      "law_affinities": [
+        "blood_tithe",
+        "iron_momentum"
+      ],
+      "likes": [
+        "kill",
+        "near_death"
+      ],
+      "name": "Vael of the Red Ledger",
+      "temperament": "hungry"
+    },
+    {
+      "alignment": "neutral",
+      "altar_color": "cyan",
+      "altar_glyph": "_",
+      "dislikes": [
+        "machine",
+        "destroy"
+      ],
+      "domain": "arcana",
+      "id": "myrr",
+      "law_affinities": [
+        "arcane_echo"
+      ],
+      "likes": [
+        "discover",
+        "law_change"
+      ],
+      "name": "Myrr the Hollow Weaver",
+      "temperament": "curious"
+    },
+    {
+      "alignment": "neutral_evil",
+      "altar_color": "magenta",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "mercy"
+      ],
+      "domain": "hunt",
+      "id": "korr",
+      "law_affinities": [
+        "pack_fury"
+      ],
+      "likes": [
+        "combat",
+        "beast"
+      ],
+      "name": "Korr the Pale Hound",
+      "temperament": "relentless"
+    },
+    {
+      "alignment": "lawful_neutral",
+      "altar_color": "white",
+      "altar_glyph": "_",
+      "dislikes": [
+        "betray"
+      ],
+      "domain": "endurance",
+      "id": "bren",
+      "law_affinities": [
+        "iron_momentum",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "survival",
+        "pray"
+      ],
+      "name": "Bren Stone-Oath",
+      "temperament": "patient"
+    }
+  ],
+  "saved_at": "2026-12-28T11:40:53+00:00",
+  "seed": 4136911287,
+  "source_run_id": "run_4136911287",
+  "universe_id": "the_radium_frontier",
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Phosphor-green vacuum tubes, sun-bleached chrome diners, and hazard stripes across vitrified desert.",
+      "palette": [
+        "green",
+        "yellow",
+        "grey",
+        "red"
+      ]
+    },
+    "cosmology": "Atomic relics and radium storms mutate wildlife and power salvaged marvels, while settlers look up to the orbiting Dawnstar beacon for hope. Death is final ash, so heroes live on through brass tags riveted to town memorial pylons.",
+    "name": "The Radium Frontier",
+    "premise": "Centuries after the Skyfire Exchange, failing subterranean Arks force their heirs onto the scorched frontier. As clean aquifers dwindle, brave pioneers must reactivate the buried Sunspire purifiers before toxic storms swallow every surviving town.",
+    "seed_conflicts": [
+      "Iron Wardens hoard atomic fuel cells while outer settlements freeze in darkness.",
+      "Zealots of the Glowing Choir sabotage clean aquifers to hasten radiant evolution.",
+      "Solstice Directorate troops emerge from command silos demanding tribute from free towns."
+    ],
+    "tone": "heroic",
+    "world_skills": [
+      {
+        "desc": "Withstand ionizing radium storms, caustic waste, and mutagenic venom through hardened frontier grit.",
+        "effect": "resilience",
+        "governing_stat": "con",
+        "id": "isotope_hardening",
+        "name": "Isotope Hardening"
+      },
+      {
+        "desc": "Hotwire salvaged vacuum-tube weapons and atomic relays to push pre-collapse gear past its limits.",
+        "effect": "finesse",
+        "governing_stat": "int",
+        "id": "circuit_overclocking",
+        "name": "Circuit Overclocking"
+      }
+    ]
+  },
+  "world_name": "The Radium Frontier"
+}

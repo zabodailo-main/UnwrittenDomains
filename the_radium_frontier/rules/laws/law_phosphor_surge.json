@@ -1,0 +1,34 @@
+{
+  "god": null,
+  "great": false,
+  "id": "phosphor_surge",
+  "mechanics": "Damaging ranged attacks have a 35% chance to deal +2 fire damage; scoring a kill restores +2 PP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "fire",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "ranged",
+      "priority": 55,
+      "when": {
+        "chance_pct": 35,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "pp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 50
+    }
+  ],
+  "text": "Under the vitrified sky, salvaged vacuum tubes hum at the edge of meltdown. Fired coils flare with phosphor-green heat, and every downed threat bleeds stray charge back into nearby cells.",
+  "title": "The Law of the Phosphor Surge"
+}

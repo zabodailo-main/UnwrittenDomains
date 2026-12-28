@@ -1,0 +1,38 @@
+{
+  "god": "korr",
+  "great": false,
+  "id": "pale_hounds_might",
+  "mechanics": "Damaging melee hits deal +2 physical damage against targets below 50% HP, and +1 physical damage when the attacker is below 50% HP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 50,
+      "when": {
+        "result_has_op": "damage",
+        "target_hp_pct_lt": 50
+      }
+    },
+    {
+      "effect": {
+        "amount": 1,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 55,
+      "when": {
+        "actor_hp_pct_lt": 50,
+        "result_has_op": "damage"
+      }
+    }
+  ],
+  "text": "Under the Pale Hound's gaze, blood draws brutal force: melee strikes bite deeper into wounded prey, and cornered fighters swing with desperate, bone-breaking weight.",
+  "title": "The Law of the Pale Hound's Might"
+}

@@ -1,0 +1,29 @@
+{
+  "api_version": 1,
+  "created_by": "prayer",
+  "files": {
+    "content.json": "e482a1a763a62224b6100d8f498f56234f280540480658aa2cf9f54d514676c9",
+    "laws/law_arcane_echo.json": "715f473cd46fd59fe6f9e87da0033cf48c17d9737c51c38595ddbd25c544469c",
+    "laws/law_blessed_vigor.json": "87d8f55c9e8d7cc32b3418f8442828b4b780c2c8818fcf76a444849c971d2c87",
+    "laws/law_blood_tithe.json": "043f275c58eec39b9c3c3208b19142d93ee10da4364ec58f9fea89e115aaf3b0",
+    "laws/law_dawnstar_vigil.json": "f4e8df88bc7c626ee29f3b4904e050c419cd8b6b0988d7f00ec4e48fd574af0c",
+    "laws/law_ember_ash.json": "6542733cfe5dcfbffe9b4522302b0cfd23a034bc52677f3c9b60d6c3336ad4a5",
+    "laws/law_iron_momentum.json": "4cbcaef6025eec43339f9a7c36645e14edc86c73397a34e4e9755317db1f0945",
+    "laws/law_pack_fury.json": "982d7eff0fd95fc3f72683c1e8ccad2f513a05de6c6d919264f2efe134b8a9d1",
+    "laws/law_pale_hounds_might.json": "893571c7c5117c1e90c48c2ea800221f6536f5ad5f24ba8c06a485425b22a75b",
+    "laws/law_phosphor_surge.json": "add4342ced281f50106fdd09d489240bd2c0ec3e2ca7a273765a9a1b74daa63c"
+  },
+  "laws": [
+    "arcane_echo",
+    "blessed_vigor",
+    "blood_tithe",
+    "dawnstar_vigil",
+    "ember_ash",
+    "iron_momentum",
+    "pack_fury",
+    "pale_hounds_might",
+    "phosphor_surge"
+  ],
+  "parent": 0,
+  "version": 1
+}

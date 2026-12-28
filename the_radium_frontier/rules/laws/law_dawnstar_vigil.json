@@ -1,0 +1,40 @@
+{
+  "god": null,
+  "great": false,
+  "id": "dawnstar_vigil",
+  "mechanics": "Grants +1 to skill checks while below max HP, and restores 2 HP plus 5 bonus XP whenever an actor scores a kill.",
+  "rules": [
+    {
+      "effect": {
+        "delta": 1,
+        "type": "skill_bonus"
+      },
+      "hook": "skill_check",
+      "priority": 50,
+      "when": {
+        "actor_hp_below_max": true
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 55
+    },
+    {
+      "effect": {
+        "amount": 5,
+        "type": "grant_xp",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 56
+    }
+  ],
+  "text": "Under the Dawnstar's steady overhead sweep, scarred pioneers keep steady hands and draw fresh resolve from every threat put down.",
+  "title": "The Law of the Dawnstar Vigil"
+}
