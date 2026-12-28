@@ -575,6 +575,74 @@ def test_anti_cheat_rejects_unseen_and_invalid_actions() -> None:
     assert order_from_ai(engine.state, RDEF, {"action": "sequence", "actions": []}) is None
 
 
+def _tower(floors: int) -> GameEngine:
+    """Dig down ``floors`` times. Each floor is one room, and the hero ends on the deepest."""
+    engine = _engine(["@..>"])
+    state = engine.state
+    for _ in range(floors):
+        assert "Entered" in _say(engine, "descend")
+        level = state.current_level()
+        for ent in list(state.entities.on_level(level.id)):
+            if ent.id != state.player_id:
+                state.entities.remove(ent.id)
+        _, x, y = state.player().pos
+        for tx in range(1, level.width - 1):
+            for ty in range(1, level.height - 1):
+                if level.exit_at(tx, ty) is None:
+                    level.set_tile(tx, ty, "floor")
+        x += 6 if x < level.width // 2 else -6
+        level.set_tile(x, y, "stairs_down")
+        update_fov(state, RDEF)
+    return engine
+
+
+def test_exit_and_climbing_need_no_ai() -> None:
+    engine = _tower(1)
+    state = engine.state
+    exits = state.current_level().exits
+    (up,) = [tuple(e["pos"]) for e in exits if e["kind"] in ("up", "leave")]
+    level_id, x, y = state.player().pos
+    state.player().pos = (level_id, x, y + 2 if y < 10 else y - 2)
+    update_fov(state, RDEF)
+
+    for text in ("go to exit", "head to the exit", "lets go to the exit"):
+        order = parse_order(state, RDEF, text)
+        assert order is not None and (order.kind, order.pos) == ("go", up), text
+    for text in ("climb back up", "climb the stairs", "take the stairs up", "exit"):
+        order = parse_order(state, RDEF, text)
+        assert order is not None and [o.kind for o in order.queue] == ["go", "ascend"], text
+    for text, bold in (
+        ("lets climb back to surface. Ignore hostiles, just head to exit and climb up", True),
+        ("climb up. Repeat for each level ahead", False),
+        ("get out of the dungeon", False),
+    ):
+        order = parse_order(state, RDEF, text)
+        assert order is not None and order.kind == "climb" and order.surface, text
+        assert order.bold is bold, text
+    for text in ("where is the exit?", "don't climb up", "go to exit and drink", "take all out"):
+        order = parse_order(state, RDEF, text)
+        assert order is None, text
+
+
+@pytest.mark.parametrize("bold", [False, True])
+def test_climbing_to_the_surface_passes_every_floor(bold: bool) -> None:
+    engine = _tower(3)
+    state = engine.state
+    start = state.current_level_id
+    assert state.current_level().kind == "dungeon"
+    way_up = next(e for e in state.current_level().exits if e["kind"] in ("up", "leave"))
+    upper, (x, y) = way_up["to_level"], way_up["to_pos"]
+    foe = _add(engine, "actor", "cave_rat", 1, 1)
+    foe.pos = (upper, x + (4 if x < 30 else -4), y)
+
+    said = _say(engine, "climb to the surface" + (", ignore hostiles" if bold else ""))
+    if not bold:
+        assert "Danger!" in said and state.current_level_id == upper != start
+        said = _say(engine, "climb to surface, ignore enemies")
+    assert "We are in" in said
+    assert state.current_level().kind != "dungeon"
+
+
 def test_parse_order_handles_new_direct_commands_and_skips_questions() -> None:
     engine = _engine(ROOM)
     _give(engine, "travel_boots")

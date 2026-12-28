@@ -96,7 +96,7 @@ _LANDMARK_TAGS = frozenset({"stairs", "altar", "entrance"})
 _DOWN_TERRAIN = frozenset({"stairs_down", "dungeon_entrance", "town_gate"})
 _DOWN_EXIT_KINDS = frozenset({"down", "enter"})
 _UP_EXIT_KINDS = frozenset({"up", "leave"})
-_WALK_KINDS = frozenset({"go", "pickup", "explore"})
+_WALK_KINDS = frozenset({"go", "pickup", "explore", "climb"})
 _MAX_STEPS = 300
 _MAX_SEQUENCE = 20
 _MAX_BLOCKED_TURNS = 5
@@ -140,6 +140,8 @@ class Order:
     god_id: str = ""
     steps: int = 0
     queue: tuple[Order, ...] = ()
+    surface: bool = False  # Climb floor after floor until the dungeon is left.
+    bold: bool = False  # The player said to ignore enemies: only low life stops the walk.
 
 
 def bearing(dx: int, dy: int) -> str:
@@ -482,6 +484,24 @@ _ALL_ORDER_VERBS = (
     | _DESCEND_VERBS
     | _ASCEND_VERBS
 )
+_CLIMB_WORDS = frozenset("climb ascend leave escape up upstairs out".split())
+_SURFACE_WORDS = frozenset("surface outside top".split())
+_EVERY_FLOOR_WORDS = frozenset("each every all repeat".split())
+_IGNORE_WORDS = frozenset({"ignore", "ignoring"})
+# Every word must be known, so that a request for anything else still reaches the model.
+_CLIMB_VOCABULARY = (
+    _FILLER
+    | _CLIMB_WORDS
+    | _SURFACE_WORDS
+    | _EVERY_FLOOR_WORDS
+    | _IGNORE_WORDS
+    | frozenset(
+        "go walk head move run get return come take make exit stairs staircase way ground "
+        "dungeon level levels floor floors ahead back and for until we reach are straight "
+        "directly here again our hostile hostiles enemy enemies monster monsters foe foes "
+        "everything anyone anything".split()
+    )
+)
 _ANY_ITEM_WORDS = frozenset({"it", "item", "thing", "loot"})
 _WATER_WORDS = frozenset({"water", "waterskin", "skin", "flask", "sip"})
 
@@ -573,6 +593,36 @@ def _exit_order(state: GameState, *, down: bool, direction: str = "") -> Order:
     return Order(kind, label)
 
 
+def _climb_order(state: GameState, text: str) -> Order | None:
+    """Understand orders to find the way out, such as "climb back to the surface"."""
+    tokens = [t for t in re.findall(r"[a-z0-9']+", text.lower()) if t != "gm"]
+    words = set(tokens)
+    if "?" in text or not words <= _CLIMB_VOCABULARY:
+        return None
+    first = next((t for t in tokens if t not in _FILLER), "")
+    if first == "take" and not words & {"stairs", "staircase", "exit"}:
+        return None
+    leaves = first in ("exit", "leave", "escape") or "out" in words
+    climbs = bool(words & _CLIMB_WORDS) or first == "exit"
+    bold = bool(words & _IGNORE_WORDS)
+    surface = (
+        bool(words & _SURFACE_WORDS)
+        or (climbs and bool(words & _EVERY_FLOOR_WORDS))
+        or (leaves and "dungeon" in words)
+    )
+    if surface:
+        return Order("climb", "climbing to the surface", surface=True, bold=bold)
+    if climbs:
+        return Order("climb", "climbing up", bold=True) if bold else _exit_order(state, down=False)
+    if "exit" not in words:
+        return None
+    exits = _known_exit_tiles(state, down=False)
+    if not exits:
+        return _exit_order(state, down=False)
+    pos = _nearest(state, [(t, t) for t in exits], "")
+    return Order("go", "walking to the exit", pos=pos, bold=bold)
+
+
 def _has_non_direct_phrasing(text: str) -> bool:
     low = text.lower()
     if "?" in low or "do not" in low or "->" in low:
@@ -583,6 +633,9 @@ def _has_non_direct_phrasing(text: str) -> bool:
 
 def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
     """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
+    climb = _climb_order(state, text)
+    if climb is not None:
+        return climb
     verb, rest, direction = _read(text)
     if verb in _EXPLORE_VERBS and set(rest) <= _EXPLORE_WORDS:
         return Order("explore", "exploring", direction=direction)
@@ -1109,6 +1162,7 @@ class Autopilot:
         self._sleep_turns = 0
         self._sleep_needs: dict[str, float] = {}
         self._intentional_transition = False
+        self._floors = 0
         # Peaceful folk move about, so each one is announced only once per session.
         self._met: set[int] = set()
         self._origin: Tile = (0, 0)
@@ -1154,6 +1208,7 @@ class Autopilot:
         self._had_stat_change = False
         self._rules = None
         self._intentional_transition = False
+        self._floors = 0
         self._prepare_step(state)
         self._origin = _player_tile(state)
         self._level_id = state.current_level_id
@@ -1250,6 +1305,9 @@ class Autopilot:
         kind = self.order.kind
         rdef = rules.define()
         player = state.player()
+
+        if kind == "climb":
+            return self._act_climb(state, rules, rdef)
 
         if kind in _WALK_KINDS:
             return self._act_walk(state, rules, rdef)
@@ -1455,6 +1513,26 @@ class Autopilot:
 
         return self._abort(state, rules, "I don't know how to do that. What next?")
 
+    def _act_climb(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        """Take one step to the way up, or climb it. The way is planned anew on every floor."""
+        if _standing_on_exit(state, down=False):
+            res = ascend_or_leave(state, state.player_id, rules)
+            if not res.ok:
+                return f"{state.messages[-1].text} {_ASK}"
+            self._intentional_transition = True
+            self._floors += 1
+            self._steps = 0
+            return res.cost
+        if self.order.surface and state.current_level().kind != "dungeon":
+            return "We are already out of the dungeon. What next?"
+        exits = _known_exit_tiles(state, down=False)
+        if not exits:
+            return f"I haven't seen a way up here yet. {_ASK}"
+        self.order = replace(self.order, pos=_nearest(state, [(t, t) for t in exits], ""))
+        return self._act_walk(state, rules, rdef)
+
     def _act_walk(
         self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
     ) -> int | str:
@@ -1635,12 +1713,16 @@ class Autopilot:
             return self._notice_sleep(state, rules_def)
 
         moved = state.current_level_id != self._level_id
+        if moved and self._intentional_transition and self.order.kind == "climb":
+            return self._notice_floor(state, rules_def)
         if self._intentional_transition:
             self._intentional_transition = False
             self._level_id = state.current_level_id
             found = ""
         else:
             found = "" if moved else self._news(state, rules_def)
+            if found and self.order.bold:
+                found = self._low_life(state, rules_def)
         self._remember(state, rules_def)
         if moved:
             reason = f"We are in {state.current_level().name} now. {_ASK}"
@@ -1648,9 +1730,10 @@ class Autopilot:
 
         if found:
             if self._queue:
-                self.last = Order(
-                    "sequence", f"{len(self._queue)} actions", queue=tuple(self._queue)
-                )
+                # An unfinished walk is still needed to reach what comes next.
+                walk = [self.order] if self.order.kind == "go" else []
+                queue = (*walk, *self._queue)
+                self.last = Order("sequence", f"{len(queue)} actions", queue=queue)
             return self._abort(state, self._rules, found)
 
         if self.order.kind == "done":
@@ -1669,6 +1752,31 @@ class Autopilot:
             return self._finish_text(state, self._rules)
 
         return ""
+
+    def _notice_floor(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        """Decide after a climb whether to go on to the next floor."""
+        self._intentional_transition = False
+        self._level_id = state.current_level_id
+        level = state.current_level()
+        self._met.update(e.id for e in _visible(state, "actor"))
+        self._remember(state, rules_def)
+        floors = f"Climbed {self._floors} floor{'s' if self._floors != 1 else ''}."
+        if not self.order.surface or level.kind != "dungeon":
+            self.last = None
+            return f"{floors} We are in {level.name} now. {_ASK}"
+        foes = self._hostiles(state)
+        if foes and not self.order.bold:
+            return f"{floors} Danger! {foes[0].name} is here in {level.name}. {_ASK}"
+        return ""
+
+    def _low_life(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        stat = str(rules_def.get("life_stat", "hp"))
+        stats = state.player().stats
+        life = float(stats.get(stat, 0))
+        top = float(stats.get(f"{stat}_max", life))
+        if life >= self._life or life * 3 > top:
+            return ""
+        return f"We are badly hurt ({int(life)}/{int(top)}). {_ASK}"
 
     def _notice_sleep(self, state: GameState, rules_def: dict[str, Any]) -> str:
         self._sleep_turns += 1

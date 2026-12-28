@@ -87,7 +87,9 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 
 - Every step is a normal turn, so monsters move too. A walk to a known place takes about three seconds. Exploring lasts until something turns up.
 - The GM stops and asks what to do when an enemy appears or reaches you, you are hurt, or an item, a person, stairs, an altar or an entrance comes into view. Any key stops the walk. `continue` resumes it.
-- It uses only tiles you have seen and avoids hazards. It never attacks, uses items or takes stairs.
+- It uses only tiles you have seen and avoids hazards. A walk never attacks.
+- `go to exit` walks to the known way up, and `climb up` also climbs it. `climb to the surface` repeats that on every floor until you are out of the dungeon.
+- Add `ignore hostiles` to keep going past enemies, finds and wounds. The GM then stops only when you are hit with a third of your life or less left, or when an enemy blocks the way.
 - Plain orders like these cost no AI call and work offline. Other wordings go to the GM model, which can start the same walk.
 
 ### Fight math

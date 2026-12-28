@@ -12,6 +12,9 @@ Examples:
 Player: "dive into the dungeon nearby"
 JSON: {"reply": "Heading down into the entrance.", "autopilot": {"action": "descend"}}
 
+Player: "I want to get out, find the way back up"
+JSON: {"reply": "Heading for the way up.", "autopilot": {"action": "ascend"}}
+
 Player: "pick up that dagger"
 JSON: {"reply": "Walking over to pick up the dagger.", "autopilot": {"action": "pickup", "target": 12}}
 
