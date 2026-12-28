@@ -550,6 +550,55 @@ def test_gm_can_sell_in_bulk() -> None:
 
 
 @pytest.mark.parametrize(
+    ("keys", "sells"),
+    [
+        (["ENTER"], True),
+        ([*"yes", "ENTER"], True),
+        (["ESC"], False),
+        (["ESC", "ENTER"], False),
+        ([*"no", "ENTER"], False),
+    ],
+)
+def test_a_bulk_sale_waits_for_a_yes(keys: list[str], sells: bool) -> None:
+    order = {"action": "sell_all", "only": ["everything"]}
+    provider = _Provider({"reply": "Selling.", "autopilot": order})
+    engine = _engine(ROOM, ai_provider=provider)
+    state = engine.state
+    state.player().inventory.clear()
+    state.player().equipment.clear()
+    state.entities.create(
+        "actor",
+        "Otis the Merchant",
+        "t",
+        "magenta",
+        pos=(state.current_level_id, 10, 5),
+        template_id="npc_merchant",
+        tags={"npc", "peaceful", "merchant"},
+        stats={"hp": 30.0, "hp_max": 30.0, "cha": 10.0, "level": 1.0},
+        faction="peaceful",
+        ai="peaceful",
+    )
+    goods = [_give(engine, t).id for t in ("hand_axe", "hand_axe", "travel_boots")]
+    update_fov(state, RDEF)
+    asked: list[str] = []
+
+    class _Screen(BufferScreen):
+        def get_key(self) -> str:
+            last = str(state.gm_chat_history[-1]["text"]) if state.gm_chat_history else ""
+            if last.startswith("Sell 3 items") and not asked:
+                asked.append(last)
+                assert state.player().inventory == goods
+                provider.data = {"reply": "All right."}
+                self.push_keys(*keys)
+            return super().get_key()
+
+    engine.screen = _Screen(100, 30)
+    _say(engine, "Otis may have my things")
+    assert "to Otis the Merchant for about " in asked[0] and " x2, " in asked[0]
+    assert (state.player().inventory == []) is sells
+
+
+@pytest.mark.parametrize(
     "answer",
     [
         {"reply": "Selling.", "autopilot": {"action": "sell", "item_id": 9999}},

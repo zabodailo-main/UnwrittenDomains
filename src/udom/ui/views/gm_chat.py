@@ -31,6 +31,7 @@ from udom.ai.ollama_backend import (
 )
 from udom.ai.provider import ROLES, AIProvider
 from udom.config import ROLE_DEFAULTS, save_settings
+from udom.engine.trade import sell_price
 from udom.gm.autopilot import Autopilot, Order, WalkFn, looks_like_order, order_from_ai
 from udom.gm.chat import (
     _append_chat,
@@ -42,10 +43,12 @@ from udom.gm.chat import (
 )
 from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
+from udom.rules.content import stat_name
 from udom.ui.art import ART_FRAME_MS, ArtRow, current_frame, is_moving, render_art
 from udom.ui.screen import Screen
 from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.frame import wait_animated_key
+from udom.ui.views.inventory import pack_sections
 from udom.ui.views.log import render_message_bar
 from udom.ui.views.map import render_map
 from udom.ui.views.status import (
@@ -64,6 +67,8 @@ if TYPE_CHECKING:
 _SPINNER = "|/-\\"
 # Below this pane height an inline picture is too small to recognize.
 _MIN_INLINE_ART_ROWS = 14
+# A sale of at most this many kinds of items is spelled out before it happens.
+_MAX_NAMED_GOODS = 6
 _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/pin",
     "/draw",
@@ -1092,6 +1097,34 @@ def _send_with_spinner(
 _NUMPAD_MOVE_KEYS: frozenset[str] = frozenset("123456789")
 
 
+def _sale_question(state: GameState, order: Order, rules: RulesInterface) -> str:
+    """Return what to ask before ``order`` sells several items, or an empty string."""
+    sale = next((o for o in (order, *order.queue) if o.kind == "sell_many"), None)
+    merchant = state.entities.get(sale.entity_id or 0) if sale is not None else None
+    if sale is None or merchant is None:
+        return ""
+    player = state.player()
+    prices = {
+        i: price
+        for i in sale.items
+        if i in player.inventory and (price := sell_price(state, state.entities.require(i), rules))
+    }
+    if len(prices) < 2:
+        return ""
+    rdef = rules.define()
+    sections = pack_sections(state, player, rdef, item_filter=lambda e: e.id in prices)
+    piles = [pile for _, _, part in sections for pile in part]
+    if len(piles) <= _MAX_NAMED_GOODS:
+        parts = [p[0].name + (f" x{len(p)}" if len(p) > 1 else "") for p in piles]
+    else:
+        parts = [f"{name} ({sum(map(len, part))})" for name, _, part in sections]
+    money = stat_name(rdef, "gold").lower()
+    return (
+        f"Sell {len(prices)} items to {merchant.name} for about {sum(prices.values())} {money}? "
+        f"{', '.join(parts)}. ENTER sells, ESC cancels."
+    )
+
+
 def run_gm_chat(
     screen: Screen,
     state: GameState,
@@ -1119,6 +1152,7 @@ def run_gm_chat(
     poll_fn = getattr(screen, "poll_key", None)
     buf = draft_buf if draft_buf is not None else []
     scroll = 0
+    unconfirmed: Order | None = None  # A sale that waits for the player's yes.
     active_model = model
     show_reasoning = bool((settings or {}).get("show_reasoning", False))
     pinned = bool((settings or {}).get("gm_chat_pinned", False))
@@ -1207,6 +1241,22 @@ def run_gm_chat(
             key = polled
         else:
             key = screen.get_key()
+        if unconfirmed is not None:
+            typed = "".join(buf).strip().lower()
+            if key == "ENTER":
+                order, unconfirmed = unconfirmed, None
+                if typed in ("", "y", "yes"):
+                    buf.clear()
+                    _walk(order)
+                    scroll = 0
+                    continue
+            elif key in ("ESC", "\t", "\x17") or (not buf and key in _NUMPAD_MOVE_KEYS):
+                unconfirmed = None
+                _append_chat(state, "gm", "Nothing sold.", kind="system")
+                scroll = 0
+                if key == "ESC":
+                    buf.clear()
+                    continue
         if key == "\t":
             return
         if key == "\x17":
@@ -1566,7 +1616,11 @@ def run_gm_chat(
             if status_cache is not None and provider is not None and not state.offline_mode:
                 status_cache.refresh_async()
             if walk is not None and result.get("autopilot"):
-                if order is not None:
+                question = _sale_question(state, order, rules) if order is not None else ""
+                if question:
+                    unconfirmed = order
+                    _append_chat(state, "gm", question, kind="system")
+                elif order is not None:
                     _walk(order)
                 else:
                     _append_chat(
