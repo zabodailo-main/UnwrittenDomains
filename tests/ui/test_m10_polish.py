@@ -158,6 +158,84 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert saved_path.is_file()
 
 
+def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Path) -> None:
+    from udom.config import ROLE_DEFAULTS, SMART_LOCAL_ROLES, compute_smart_role_models
+
+    cfg_path = tmp_path / "settings.json"
+    settings = load_settings(cfg_path)
+    budget = BudgetManager(caps={k: int(v["cap"]) for k, v in ROLE_DEFAULTS.items()})
+    budget.record("arc", {"total_tokens": 400})
+    budget.record("flavor", {"total_tokens": 900, "cache_read_tokens": 300})
+    budget.record("gm", {"total_tokens": 500})
+
+    # Smart allocation puts SMART_LOCAL_ROLES on local Ollama and keeps heavy/image roles on agy.
+    smart_map = compute_smart_role_models(settings, ["phi4-mini:latest"])
+    for r in SMART_LOCAL_ROLES:
+        assert smart_map[r] == "ollama:phi4-mini:latest"
+    for r in ("genesis", "law_patch", "arc", "illustration", "loading_art"):
+        assert smart_map[r] == ROLE_DEFAULTS[r]["model"]
+
+    # Press 'd' to apply smart defaults, 'x' to clear 'arc' (first sorted role),
+    # 'ENTER' + 'b' to switch 'arc' to a custom model (flips smart_model_defaults False),
+    # then 'c' to clear all counters and 's' to save.
+    catalog = [
+        ("gemini-4-neon-medium", "Gemini Neon (Medium)"),
+        ("gemini-4-carbon-medium", "Gemini Carbon (Medium)"),
+    ]
+    scr = _FakeScreen(["d", "x", "ENTER", "b", "c", "s", "ESC"])
+    run_settings_view(
+        scr,
+        settings,
+        budget=budget,
+        path=cfg_path,
+        models_catalog=catalog,
+        local_models=["phi4-mini:latest"],
+    )
+    assert settings["roles"]["flavor"]["model"] == "ollama:phi4-mini:latest"
+    assert settings["roles"]["gm"]["model"] == "ollama:phi4-mini:latest"
+    assert settings["roles"]["genesis"]["model"] == ROLE_DEFAULTS["genesis"]["model"]
+    assert settings["roles"]["arc"]["model"] == "ollama:phi4-mini:latest"
+    assert settings["smart_model_defaults"] is False
+    assert budget.total_tokens_all() == 0
+
+    # Image role picker must NOT offer local Ollama models.
+    from udom.ui.views.settings import _picker_entries_for_role
+
+    img_entries = _picker_entries_for_role(
+        "illustration", ROLE_DEFAULTS["illustration"]["model"], ["phi4-mini:latest"], catalog
+    )
+    assert img_entries[0][0] == "__smart_default__"
+    assert all(not mid.startswith("ollama:") for mid, _ in img_entries)
+
+    # Toggling 'l' OFF while smart_model_defaults is True moves all roles back to cloud defaults.
+    run_settings_view(
+        _FakeScreen(["d", "l", "ESC"]),
+        settings,
+        budget=budget,
+        path=cfg_path,
+        models_catalog=catalog,
+        local_models=["phi4-mini:latest"],
+    )
+    assert settings["local_ai"]["enabled"] is False
+    assert settings["smart_model_defaults"] is True
+    for r, cfg in ROLE_DEFAULTS.items():
+        assert settings["roles"][r]["model"] == cfg["model"]
+
+    # Verify per-task 'x' clears only the selected role.
+    budget.record("arc", {"total_tokens": 250})
+    budget.record("gm", {"total_tokens": 600})
+    run_settings_view(
+        _FakeScreen(["x", "ESC"]),
+        settings,
+        budget=budget,
+        path=cfg_path,
+        models_catalog=catalog,
+        local_models=[],
+    )
+    assert budget.tokens["arc"] == 0
+    assert budget.tokens["gm"] == 600
+
+
 def test_cli_version_and_legends(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

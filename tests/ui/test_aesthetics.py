@@ -203,6 +203,7 @@ def test_all_screen_footers_and_headers_have_balanced_delimiters_and_exit_hints(
     ftr80 = s_set80.row_text(24)
     assert "[s] save" in ftr80
     assert "close" in ftr80.lower()
+    assert "Smart Models" in s_set80.render_text()
 
 
 def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:

@@ -82,6 +82,20 @@ class BudgetManager:
         """Return cumulative non-cached tokens consumed across all roles."""
         return max(0, self.total_tokens_all() - self.total_cached_tokens_all())
 
+    def reset_counters(self, role: str | None = None) -> None:
+        """Zero call and token counters for one ``role``, or all roles when ``None``."""
+        if role is None:
+            all_roles = set(self.caps) | set(self.used) | set(self.tokens) | set(self.cached_tokens)
+            for rname in all_roles:
+                self.used[rname] = 0
+                self.tokens[rname] = 0
+                self.cached_tokens[rname] = 0
+            self.last_usage = {}
+            return
+        self.used[role] = 0
+        self.tokens[role] = 0
+        self.cached_tokens[role] = 0
+
     def remaining_summary(self, role: str) -> str:
         """Compact ``rem/cap`` string for ``role`` (or ``used`` count if unlimited)."""
         cap = int(self.caps.get(role, 0))

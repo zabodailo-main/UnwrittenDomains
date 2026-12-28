@@ -27,6 +27,8 @@ LOCAL_AI_DEFAULTS: dict[str, Any] = {
     "default_roles": ["gm", "flavor"],
 }
 
+SMART_LOCAL_ROLES: tuple[str, ...] = ("flavor", "gm", "summarize", "content", "map")
+
 ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "genesis": {
         "model": "gemini-4-neon-medium",
@@ -137,6 +139,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "art_style": "ascii",
         "share_pictures": False,
         "share_universes": True,
+        "smart_model_defaults": True,
         "local_ai": {
             **LOCAL_AI_DEFAULTS,
             "default_roles": list(LOCAL_AI_DEFAULTS["default_roles"]),
@@ -169,6 +172,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["share_pictures"] = bool(raw["share_pictures"])
             if "share_universes" in raw:
                 out["share_universes"] = bool(raw["share_universes"])
+            if "smart_model_defaults" in raw:
+                out["smart_model_defaults"] = bool(raw["smart_model_defaults"])
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
             user_local = raw.get("local_ai")
@@ -250,6 +255,61 @@ def apply_hybrid_local_defaults(
             if str(roles[rname].get("model", "")) == default_model:
                 roles[rname]["model"] = local_id
     return local_id
+
+
+def compute_smart_role_models(
+    settings: dict[str, Any],
+    available_local_models: Sequence[str] = (),
+) -> dict[str, str]:
+    """Compute recommended ``role -> model_id`` allocation across local Ollama and ``agy``."""
+    from udom.ai.ollama_backend import format_local_model_id, pick_default_local_model
+
+    lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
+    local_on = bool(lai.get("enabled", True)) and bool(available_local_models)
+    local_id = ""
+    if local_on:
+        preferred = str(lai.get("model") or "phi4-mini")
+        picked_tag = pick_default_local_model(available_local_models, preferred)
+        local_id = format_local_model_id(picked_tag)
+
+    out: dict[str, str] = {}
+    for rname, rcfg in ROLE_DEFAULTS.items():
+        if local_on and rname in SMART_LOCAL_ROLES:
+            out[rname] = local_id
+        else:
+            out[rname] = str(rcfg["model"])
+    return out
+
+
+def apply_smart_role_defaults(
+    settings: dict[str, Any],
+    available_local_models: Sequence[str] = (),
+) -> dict[str, str]:
+    """Write smart ``(default)`` model allocation into ``settings['roles']``."""
+    smart_map = compute_smart_role_models(settings, available_local_models)
+    roles = settings.setdefault("roles", {})
+    if isinstance(roles, dict):
+        for rname, mid in smart_map.items():
+            rcfg = roles.setdefault(rname, dict(ROLE_DEFAULTS.get(rname) or {}))
+            if isinstance(rcfg, dict):
+                rcfg["model"] = mid
+    settings["smart_model_defaults"] = True
+    return smart_map
+
+
+def roles_match_smart_defaults(
+    settings: dict[str, Any],
+    available_local_models: Sequence[str] = (),
+) -> bool:
+    """Return ``True`` when every role matches ``compute_smart_role_models``."""
+    smart_map = compute_smart_role_models(settings, available_local_models)
+    roles = settings.get("roles") if isinstance(settings.get("roles"), dict) else {}
+    for rname, expected in smart_map.items():
+        rcfg = roles.get(rname) if isinstance(roles.get(rname), dict) else {}
+        cur = str(rcfg.get("model") or "")
+        if cur != expected:
+            return False
+    return True
 
 
 def save_settings(settings: dict[str, Any], path: Path | None = None) -> Path:

@@ -1051,10 +1051,45 @@ class GameEngine:
                 offset -= 1
 
     def _run_settings(self) -> None:
+        from udom.ai.agy_info import model_quota_group
         from udom.ai.budget import BudgetManager
 
-        budget = BudgetManager.from_dict(self.state.budget) if self.state.budget else None
-        run_settings_view(self.screen, self.settings, budget=budget)
+        budget = (
+            self.budget
+            if self.budget is not None
+            else (BudgetManager.from_dict(self.state.budget) if self.state.budget else None)
+        )
+        old_gm = str(((self.settings.get("roles") or {}).get("gm") or {}).get("model", ""))
+        models_catalog = self.agy_status.snapshot()[1] if self.agy_status is not None else None
+        run_settings_view(
+            self.screen,
+            self.settings,
+            budget=budget,
+            models_catalog=models_catalog,
+        )
+        if budget is not None:
+            self.state.budget = budget.to_dict()
+        roles = self.settings.get("roles")
+        if isinstance(roles, dict) and self.ai_provider is not None:
+            for target in (
+                self.ai_provider,
+                getattr(self.ai_provider, "agy_backend", None),
+                getattr(self.ai_provider, "ollama_backend", None),
+            ):
+                if target is not None and hasattr(target, "role_config"):
+                    target.role_config = roles
+            if hasattr(self.ai_provider, "local_settings") and isinstance(
+                self.settings.get("local_ai"), dict
+            ):
+                self.ai_provider.local_settings = self.settings["local_ai"]
+        new_gm = str(((self.settings.get("roles") or {}).get("gm") or {}).get("model", ""))
+        if (
+            new_gm
+            and new_gm != old_gm
+            and model_quota_group(new_gm)[0] != model_quota_group(old_gm)[0]
+        ):
+            self.state.gm_conversation_id = None
+            self.state.gm_last_usage = {}
 
     def _run_radial_menu(self) -> int:
         chosen = run_radial_menu(self.screen)
