@@ -1240,6 +1240,9 @@ def run_gm_chat(
                 _append_chat(state, "user", msg, kind="chat")
                 _walk(order)
                 scroll = 0
+                est_ctx = estimate_context_tokens(
+                    pack_chat_context(state, rules, god_mode=state.god_mode)
+                )
                 continue
             if walk is not None and state.offline_mode and looks_like_order(msg):
                 _append_chat(state, "user", msg, kind="chat")
@@ -1288,7 +1291,12 @@ def run_gm_chat(
                 if order is not None:
                     _walk(order)
                 else:
-                    _append_chat(state, "gm", "I see no way there from here.", kind="system")
+                    _append_chat(
+                        state,
+                        "gm",
+                        "Autopilot could not carry out that order from here.",
+                        kind="system",
+                    )
             scroll = 0
             est_ctx = estimate_context_tokens(
                 pack_chat_context(state, rules, god_mode=state.god_mode)

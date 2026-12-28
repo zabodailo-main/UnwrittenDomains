@@ -1230,7 +1230,7 @@ class GameEngine:
         )
 
     def _run_autopilot(self, order: Order, draw: Callable[[str], None]) -> str:
-        """Walk the hero turn by turn until the order is done, a key is pressed or news comes."""
+        """Execute an autopilot order or sequence turn by turn until done or interrupted."""
         state, pilot = self.state, self.autopilot
         rdef = self.rules.define()
         update_fov(state, rdef)
@@ -1240,24 +1240,29 @@ class GameEngine:
         animate = getattr(self.screen, "supports_animation", False) and callable(poll_fn)
         steps = 0
         while True:
-            draw(f"Autopilot: {order.label} [any key] stop")
+            draw(f"Autopilot: {pilot.order.label} [any key] stop")
             if animate and poll_fn is not None:
-                if planned is not None:
+                if not pilot.is_walk_step:
+                    delay = 60 if pilot.order.kind in ("sleep", "wait") else 120
+                elif planned is not None:
                     delay = max(_WALK_MIN_MS, min(_WALK_MAX_MS, _WALK_TOTAL_MS // max(1, planned)))
                 else:
                     delay = _EXPLORE_MS if steps < _EXPLORE_SLOW_STEPS else _EXPLORE_FAST_MS
                 if poll_fn(delay) is not None:
-                    return "Stopped. What next?"
+                    return pilot.pause_for_key(state, self.rules)
+            sleeping = pilot.is_sleeping
             outcome = pilot.act(state, self.rules)
             if isinstance(outcome, str):
                 return outcome
             steps += 1
-            self._spend_turn(outcome)
-            self._run_world_until_player()
+            if outcome > 0:
+                self._spend_turn(outcome, asleep=sleeping)
+                self._run_world_until_player()
             if not state.alive or not self.running:
                 return ""
             self.piety_tracker.observe_new_events(state)
             update_fov(state, rdef)
+            self._sync_gm_location_context()
             news = pilot.notice(state, rdef)
             if news:
                 return news

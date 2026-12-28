@@ -12,8 +12,9 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
+from udom.engine.skills import pending_points, trainable_stats
 from udom.gm.adjudicator import _call_provider
-from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight
+from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
 from udom.rules.client import RulesInterface, snapshot_entity
@@ -176,6 +177,25 @@ def pack_chat_context(
     ctx["abilities"] = [
         a["name"] for a in rdef["abilities"] if a["id"] in player.state.get("abilities", ())
     ]
+    known_ab_ids = set(player.state.get("abilities", ()))
+    ctx["ability_defs"] = [
+        {
+            "id": str(a["id"]),
+            "name": str(a.get("name", a["id"])),
+            "targeting": str(a.get("targeting", "self")),
+            "range": int(a.get("range", 0) or 0),
+            "cost": dict(a.get("cost", {})),
+        }
+        for a in rdef.get("abilities", ())
+        if a.get("id") in known_ab_ids
+    ]
+    sp, kp = pending_points(player)
+    if sp > 0 or kp > 0:
+        ctx["level_up_pending"] = {
+            "stat_points": sp,
+            "skill_points": kp,
+            "trainable_stats": [str(s["id"]) for s in trainable_stats(rdef)],
+        }
     ctx["controls_guide"] = UI_CONTROLS_SUMMARY
     if god_mode:
         ctx["known_item_templates"] = {
@@ -501,8 +521,8 @@ def handle_chat_command(
             "  /web [subj] makes a prompt for drawing on the web | /import [file] adds the result\n"
             "  /context | /model [id] | /think [on|off] | /lore | /god [on|off]\n"
             "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"
-            "  Autopilot: \"explore the dark areas\", \"pick that axe north-west\", "
-            "\"continue\" (any key stops)\n"
+            "  Autopilot: \"explore\", \"pick that axe\", \"equip all this\", \"use potion\", "
+            "\"buy ...\", \"continue\" (any key stops)\n"
             "God Mode only:\n"
             "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
             "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"
@@ -820,6 +840,9 @@ def send_chat_message(
         ctx = pack_chat_context(state, rules, god_mode=state.god_mode)
         if can_walk:
             ctx["in_sight"] = in_sight(state, rules.define())
+            merchants = nearby_merchants(state, rules)
+            if merchants:
+                ctx["nearby_merchants"] = merchants
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
         cur_lid = state.current_level_id
         local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]

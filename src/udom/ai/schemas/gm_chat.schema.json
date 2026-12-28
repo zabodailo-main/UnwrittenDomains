@@ -7,8 +7,37 @@
     "autopilot": {
       "type": "object",
       "properties": {
-        "action": {"type": "string", "enum": ["go", "pickup", "explore"]},
+        "action": {
+          "type": "string",
+          "enum": [
+            "sequence",
+            "go",
+            "pickup",
+            "explore",
+            "equip",
+            "unequip",
+            "drop",
+            "use",
+            "drink",
+            "wait",
+            "sleep",
+            "descend",
+            "ascend",
+            "attack",
+            "shoot",
+            "ability",
+            "buy",
+            "sell",
+            "train_stat",
+            "train_skill"
+          ]
+        },
         "target": {"type": "integer"},
+        "item_id": {"type": "integer"},
+        "slot": {"type": "string"},
+        "ability_id": {"type": "string"},
+        "stat": {"type": "string"},
+        "skill": {"type": "string"},
         "pos": {
           "type": "array",
           "items": {"type": "integer"},
@@ -16,7 +45,56 @@
           "maxItems": 2
         },
         "direction": {"type": "string", "enum": ["n", "ne", "e", "se", "s", "sw", "w", "nw"]},
-        "steps": {"type": "integer"}
+        "steps": {"type": "integer"},
+        "actions": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "go",
+                  "pickup",
+                  "explore",
+                  "equip",
+                  "unequip",
+                  "drop",
+                  "use",
+                  "drink",
+                  "wait",
+                  "sleep",
+                  "descend",
+                  "ascend",
+                  "attack",
+                  "shoot",
+                  "ability",
+                  "buy",
+                  "sell",
+                  "train_stat",
+                  "train_skill"
+                ]
+              },
+              "target": {"type": "integer"},
+              "item_id": {"type": "integer"},
+              "slot": {"type": "string"},
+              "ability_id": {"type": "string"},
+              "stat": {"type": "string"},
+              "skill": {"type": "string"},
+              "pos": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "direction": {"type": "string", "enum": ["n", "ne", "e", "se", "s", "sw", "w", "nw"]},
+              "steps": {"type": "integer"}
+            },
+            "required": ["action"],
+            "additionalProperties": false
+          }
+        }
       },
       "required": ["action"],
       "additionalProperties": false

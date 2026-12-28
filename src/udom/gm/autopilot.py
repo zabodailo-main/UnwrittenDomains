@@ -1,7 +1,8 @@
-"""Lets the Game Master walk the hero when the player asks for it in the GM chat.
+"""Lets the Game Master carry out legal player key-actions in the GM chat.
 
-The autopilot plans only over tiles the hero has seen, never attacks and never steps into
-hazards. It stops and asks as soon as something dangerous or important turns up.
+The autopilot plans only over tiles the hero has seen, never cheats, never steps into
+hazards, and pays real turns/energy through the normal engine actions. It stops and asks
+as soon as something dangerous or important turns up, or when any key is pressed.
 """
 
 from __future__ import annotations
@@ -10,15 +11,51 @@ import heapq
 import math
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-from udom.engine.actions import _is_hostile, move_or_bump, pickup, terrain_map, wait
+from udom.engine.actions import (
+    _is_hostile,
+    ascend_or_leave,
+    descend_or_enter,
+    drop,
+    equip,
+    move_or_bump,
+    pickup,
+    terrain_map,
+    throw_or_shoot,
+    unequip,
+    use_ability,
+    use_item,
+    wait,
+)
 from udom.engine.entities import Entity
-from udom.engine.items import format_item_label
+from udom.engine.fov import has_line_of_sight
+from udom.engine.items import (
+    SLOT_LABELS,
+    _fmt_num,
+    format_equip_stat_changes,
+    format_item_label,
+    format_item_stats,
+    is_ranged_item,
+    item_slot,
+)
 from udom.engine.level import Level
+from udom.engine.needs import _SLEEP_HEAL_EVERY, _TOO_AWAKE, CRITICAL, FULL, drink
+from udom.engine.needs import levels as needs_levels
+from udom.engine.ops import apply_ops
+from udom.engine.skills import (
+    collect_available_skills,
+    pending_points,
+    spend_skill_point,
+    spend_stat_point,
+    trainable_stats,
+)
+from udom.engine.trade import buy as trade_buy
+from udom.engine.trade import buy_price, is_merchant
+from udom.engine.trade import sell as trade_sell
 from udom.rules.api import chebyshev
-from udom.rules.client import RulesInterface
+from udom.rules.client import RulesInterface, snapshot_entity
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -47,30 +84,50 @@ _DIRECTION_NAMES = {
     "nw": "north-west",
 }
 _LANDMARK_TAGS = frozenset({"stairs", "altar", "entrance"})
+_DOWN_TERRAIN = frozenset({"stairs_down", "dungeon_entrance", "town_gate"})
+_DOWN_EXIT_KINDS = frozenset({"down", "enter"})
+_UP_EXIT_KINDS = frozenset({"up", "leave"})
+_WALK_KINDS = frozenset({"go", "pickup", "explore"})
 _MAX_STEPS = 300
+_MAX_SEQUENCE = 20
 _MAX_BLOCKED_TURNS = 5
 _ASK = "What do we do?"
 
 AUTOPILOT_INSTRUCTION = (
-    "You can walk the hero for the player. When the player asks to go somewhere, fetch an item, "
-    "or explore, set `autopilot`: `action` is `pickup`, `go`, or `explore`. For `pickup` and `go` "
-    "give `target` (an id) or `pos` from `in_sight`, or for `go` a `direction` "
-    "(n, ne, e, se, s, sw, w, nw) with optional `steps`. `explore` takes an optional "
-    "`direction`. The game walks there after your reply, turn by turn, and stops for danger, so "
-    "`reply` is one short sentence about setting out and never tells what happens on the way. "
-    "The autopilot can't fight, use items, or take stairs. Otherwise omit `autopilot`."
+    "You can run ANY legal player key-action in GAMER mode via `autopilot` — do NOT refuse "
+    "normal player actions (equipping, using items, trading, walking, etc.) as cheating. "
+    "For one action set `action` to one of: `go`, `pickup`, `explore`, `equip`, `unequip`, "
+    "`drop`, `use`, `drink`, `wait`, `sleep`, `descend`, `ascend`, `attack`, `shoot`, "
+    "`ability`, `buy`, `sell`, `train_stat`, `train_skill`. "
+    "For multiple steps set `{\"action\": \"sequence\", \"actions\": [...]}` (up to 20 steps). "
+    "Use exact ids from context: `inventory` (`item_id`), `in_sight` (`target`/`pos`), "
+    "`nearby_merchants` (`target` merchant id, `item_id` stock id), `ability_defs` "
+    "(`ability_id`), `player.skills` (`skill`), `level_up_pending` (`stat`). "
+    "`go`/`explore` take `direction` (n, ne, e, se, s, sw, w, nw); `go`/`wait` take `steps`; "
+    "`unequip` takes `slot` or `item_id`; `shoot` takes ranged `item_id` plus `target` or `pos`. "
+    "The engine executes real turns right after your reply, stops for danger, and prints the "
+    "exact outcome and before->after derived stats itself — so keep `reply` to one short "
+    "sentence about starting the action(s) and do NOT guess outcomes or post-action stats. "
+    "Otherwise omit `autopilot`."
 )
 
 
 @dataclass(frozen=True)
 class Order:
-    """One thing the player asked the autopilot to do."""
+    """One legal action (or queued sequence) the player asked the autopilot to run."""
 
-    kind: str  # "go", "pickup" or "explore"
+    kind: str  # action name, "sequence", or "done"
     label: str
     pos: Tile | None = None
     entity_id: int | None = None
     direction: str = ""
+    item_id: int | None = None
+    slot: str = ""
+    ability_id: str = ""
+    stat_id: str = ""
+    skill_id: str = ""
+    steps: int = 0
+    queue: tuple[Order, ...] = ()
 
 
 def bearing(dx: int, dy: int) -> str:
@@ -86,6 +143,18 @@ def _towards(direction: str, dx: int, dy: int) -> bool:
         return False
     gap = abs(_SECTORS.index(bearing(dx, dy)) - _SECTORS.index(direction))
     return min(gap, 8 - gap) <= 1
+
+
+def _is_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _item_id_arg(raw: dict[str, Any]) -> int | None:
+    for key in ("item_id", "target"):
+        val = raw.get(key)
+        if _is_int(val):
+            return int(val)
+    return None
 
 
 # --- Seeing and path finding --------------------------------------------------------------
@@ -213,14 +282,53 @@ def _terrain_name(tid: str, tdefs: dict[str, dict[str, Any]]) -> str:
     return str(tdefs.get(tid, {}).get("name") or tid.replace("_", " "))
 
 
+def _known_exit_tiles(state: GameState, *, down: bool) -> list[Tile]:
+    """Return remembered tiles that act as down/enter or up/leave exits."""
+    level = state.current_level()
+    found: set[Tile] = set()
+    kinds = _DOWN_EXIT_KINDS if down else _UP_EXIT_KINDS
+    for idx in level.memory:
+        tx, ty = idx % level.width, idx // level.width
+        ex = level.exit_at(tx, ty)
+        if ex is not None and ex.get("kind") in kinds:
+            found.add((tx, ty))
+        elif down and level.terrain[idx] in _DOWN_TERRAIN:
+            found.add((tx, ty))
+        elif not down and level.terrain[idx] == "stairs_up":
+            found.add((tx, ty))
+    return sorted(found)
+
+
+def _standing_on_exit(state: GameState, *, down: bool) -> bool:
+    level = state.current_level()
+    x, y = _player_tile(state)
+    tid = level.tile_at(x, y)
+    ex = level.exit_at(x, y)
+    if down:
+        return tid in _DOWN_TERRAIN or (ex is not None and ex.get("kind") in _DOWN_EXIT_KINDS)
+    if ex is not None and ex.get("kind") in _UP_EXIT_KINDS:
+        return True
+    if level.kind == "town" and (x == 0 or y == 0 or x == level.width - 1 or y == level.height - 1):
+        return any(e.get("kind") == "leave" for e in level.exits)
+    return False
+
+
 def in_sight(state: GameState, rules_def: dict[str, Any]) -> list[dict[str, Any]]:
-    """List what the GM model may send the hero to."""
+    """List what the GM model may send the hero to or target."""
+    player = state.player()
     px, py = _player_tile(state)
     out: list[dict[str, Any]] = []
-    for ent in (*_visible(state, "item"), *_visible(state, "actor")):
+    for ent in _visible(state, "item"):
         assert ent.pos is not None
-        x, y = ent.pos[1], ent.pos[2]
-        out.append({"id": ent.id, "name": ent.name, "pos": [x, y]})
+        out.append({"id": ent.id, "name": ent.name, "pos": [ent.pos[1], ent.pos[2]]})
+    for ent in _visible(state, "actor"):
+        assert ent.pos is not None
+        entry: dict[str, Any] = {"id": ent.id, "name": ent.name, "pos": [ent.pos[1], ent.pos[2]]}
+        if _is_hostile(player, ent):
+            entry["hostile"] = True
+        if is_merchant(ent):
+            entry["merchant"] = True
+        out.append(entry)
     for (x, y), name in _landmarks(state, terrain_map(rules_def)).items():
         out.append({"name": name, "pos": [x, y]})
     for entry in out:
@@ -230,6 +338,40 @@ def in_sight(state: GameState, rules_def: dict[str, Any]) -> list[dict[str, Any]
             entry["direction"] = bearing(dx, dy)
     out.sort(key=lambda e: int(e["steps"]))
     return out[:30]
+
+
+def nearby_merchants(state: GameState, rules: RulesInterface) -> list[dict[str, Any]]:
+    """List visible merchants and their stock with exact item ids and prices."""
+    rdef = rules.define()
+    px, py = _player_tile(state)
+    out: list[dict[str, Any]] = []
+    for ent in _visible(state, "actor"):
+        if not is_merchant(ent) or ent.pos is None:
+            continue
+        stock: list[dict[str, Any]] = []
+        for iid in ent.inventory[:24]:
+            item = state.entities.get(iid)
+            if item is None:
+                continue
+            stock.append(
+                {
+                    "id": item.id,
+                    "name": item.name,
+                    "price": buy_price(state, item, rules),
+                    "stats_text": format_item_stats(item, rules_def=rdef, include_slot=True),
+                }
+            )
+        out.append(
+            {
+                "id": ent.id,
+                "name": ent.name,
+                "pos": [ent.pos[1], ent.pos[2]],
+                "steps": max(abs(ent.pos[1] - px), abs(ent.pos[2] - py)),
+                "stock": stock,
+            }
+        )
+    out.sort(key=lambda m: int(m["steps"]))
+    return out
 
 
 # --- Understanding the player -------------------------------------------------------------
@@ -245,7 +387,11 @@ _CONTINUE_RE = re.compile(
 )
 _FILLER = frozenset(
     "please lets let's let us can could you now ok okay gm hey the that this those a an to "
-    "toward towards over there in on at of from up then just some direction side".split()
+    "toward towards over there in on at of from up then just some direction side my".split()
+)
+_NON_DIRECT_WORDS = frozenset(
+    "don't dont not never should could would what why how compare before after all best "
+    "and then if when which show tell list explain help".split()
 )
 _EXPLORE_VERBS = frozenset({"explore", "scout"})
 _EXPLORE_WORDS = frozenset(
@@ -255,7 +401,31 @@ _EXPLORE_WORDS = frozenset(
 )
 _PICKUP_VERBS = frozenset({"pick", "grab", "take", "get", "collect", "fetch", "loot"})
 _GO_VERBS = frozenset({"go", "walk", "head", "move", "run", "step", "travel", "approach"})
+_EQUIP_VERBS = frozenset({"equip", "wear", "wield"})
+_UNEQUIP_VERBS = frozenset({"unequip", "remove"})
+_DROP_VERBS = frozenset({"drop"})
+_USE_VERBS = frozenset({"use", "eat", "quaff", "read"})
+_DRINK_VERBS = frozenset({"drink"})
+_SLEEP_VERBS = frozenset({"sleep", "nap", "rest"})
+_WAIT_VERBS = frozenset({"wait"})
+_DESCEND_VERBS = frozenset({"descend"})
+_ASCEND_VERBS = frozenset({"ascend", "leave"})
+_ALL_ORDER_VERBS = (
+    _EXPLORE_VERBS
+    | _PICKUP_VERBS
+    | _GO_VERBS
+    | _EQUIP_VERBS
+    | _UNEQUIP_VERBS
+    | _DROP_VERBS
+    | _USE_VERBS
+    | _DRINK_VERBS
+    | _SLEEP_VERBS
+    | _WAIT_VERBS
+    | _DESCEND_VERBS
+    | _ASCEND_VERBS
+)
 _ANY_ITEM_WORDS = frozenset({"it", "item", "thing", "loot"})
+_WATER_WORDS = frozenset({"water", "waterskin", "skin", "flask", "sip"})
 
 
 def _words(text: str) -> set[str]:
@@ -278,8 +448,8 @@ def _read(text: str) -> tuple[str, list[str], str]:
 
 
 def looks_like_order(text: str) -> bool:
-    """Whether ``text`` starts like an order to walk, even if its goal is unknown."""
-    return _read(text)[0] in _EXPLORE_VERBS | _PICKUP_VERBS | _GO_VERBS
+    """Whether ``text`` starts like an order to act, even if its goal is unknown."""
+    return _read(text)[0] in _ALL_ORDER_VERBS
 
 
 def _nearest(state: GameState, tiles: Iterable[tuple[Tile, Any]], direction: str) -> Any:
@@ -300,11 +470,57 @@ def _go_direction(
     state: GameState, rules_def: dict[str, Any], direction: str, steps: int
 ) -> Order | None:
     pos = _tile_in_direction(state, terrain_map(rules_def), direction, steps)
-    return Order("go", f"walking {_DIRECTION_NAMES[direction]}", pos=pos) if pos else None
+    label = f"walking {_DIRECTION_NAMES[direction]}"
+    return Order("go", label, pos=pos, steps=steps) if pos else None
+
+
+def _match_pack_item(
+    state: GameState,
+    names: set[str],
+    predicate: Callable[[Entity], bool] | None = None,
+) -> Entity | None:
+    """Match a unique item in the player's pack by name/template/tags."""
+    if not names:
+        return None
+    player = state.player()
+    hits: list[Entity] = []
+    for iid in player.inventory:
+        item = state.entities.get(iid)
+        if item is None:
+            continue
+        if predicate is not None and not predicate(item):
+            continue
+        known = _words(item.name) | _words(item.template_id) | set(item.tags)
+        if names <= known:
+            hits.append(item)
+    if len(hits) == 1 or (hits and all(h.template_id == hits[0].template_id for h in hits)):
+        return hits[0]
+    return None
+
+
+def _exit_order(state: GameState, *, down: bool) -> Order:
+    kind = "descend" if down else "ascend"
+    label = "descending" if down else "ascending"
+    if _standing_on_exit(state, down=down):
+        return Order(kind, label)
+    tiles = _known_exit_tiles(state, down=down)
+    if len(tiles) == 1:
+        go_step = Order("go", "walking to the stairs", pos=tiles[0])
+        act_step = Order(kind, label)
+        return Order("sequence", f"walking to stairs and {label}", queue=(go_step, act_step))
+    return Order(kind, label)
+
+
+def _has_non_direct_phrasing(text: str) -> bool:
+    low = text.lower()
+    if "?" in low or "do not" in low or "->" in low:
+        return True
+    raw_words = set(re.findall(r"[a-z0-9']+", low))
+    return bool(raw_words & _NON_DIRECT_WORDS)
 
 
 def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
-    """Understand a plain order without AI, or return ``None`` when in any doubt."""
+    """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
     verb, rest, direction = _read(text)
     if verb in _EXPLORE_VERBS and set(rest) <= _EXPLORE_WORDS:
         return Order("explore", "exploring", direction=direction)
@@ -317,93 +533,452 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
         # Falling back to index order in `_nearest` keeps entities out of comparisons.
         chosen = _nearest(state, items, direction)
         return _item_order(chosen) if chosen is not None else None
-    if verb not in _GO_VERBS:
-        return None
-    steps = [int(t) for t in rest if t.isdigit()]
-    names = {t for t in rest if not t.isdigit()} - {"step", "steps", "tile", "tiles"}
-    if not names:
-        if not direction or len(steps) > 1 or steps == [0]:
+
+    if verb in _GO_VERBS:
+        low_tokens = re.findall(r"[a-z0-9']+", text.lower())
+        if not direction and rest == ["down"]:
+            return _exit_order(state, down=True)
+        if not direction and ("up" in low_tokens and not rest):
+            return _exit_order(state, down=False)
+        steps = [int(t) for t in rest if t.isdigit()]
+        names = {t for t in rest if not t.isdigit()} - {"step", "steps", "tile", "tiles"}
+        if not names:
+            if not direction or len(steps) > 1 or steps == [0]:
+                return None
+            return _go_direction(state, rules_def, direction, steps[0] if steps else 0)
+        if steps:
             return None
-        return _go_direction(state, rules_def, direction, steps[0] if steps else 0)
-    if steps:
-        return None
-    entities = [
-        ((e.pos[1], e.pos[2]), Order("go", f"walking to {e.name}", entity_id=e.id))
-        for e in (*_visible(state, "item"), *_visible(state, "actor"))
-        if e.pos is not None and names <= _words(e.name)
-    ]
-    chosen = _nearest(state, entities, direction)
-    if chosen is not None:
-        return chosen
-    level = state.current_level()
-    tdefs = terrain_map(rules_def)
-    matching = {
-        tid
-        for tid in set(level.terrain)
-        if names <= _words(_terrain_name(tid, tdefs)) | _words(tid)
-    }
-    here = _player_tile(state)
-    tiles = []
-    for idx in sorted(level.memory):
-        tile = (idx % level.width, idx // level.width)
-        if level.terrain[idx] in matching and tile != here:
-            name = _terrain_name(level.terrain[idx], tdefs)
-            tiles.append((tile, Order("go", f"walking to the {name.lower()}", pos=tile)))
-    return _nearest(state, tiles, direction)
+        entities = [
+            ((e.pos[1], e.pos[2]), Order("go", f"walking to {e.name}", entity_id=e.id))
+            for e in (*_visible(state, "item"), *_visible(state, "actor"))
+            if e.pos is not None and names <= _words(e.name)
+        ]
+        chosen = _nearest(state, entities, direction)
+        if chosen is not None:
+            return chosen
+        level = state.current_level()
+        tdefs = terrain_map(rules_def)
+        matching = {
+            tid
+            for tid in set(level.terrain)
+            if names <= _words(_terrain_name(tid, tdefs)) | _words(tid)
+        }
+        here = _player_tile(state)
+        tiles = []
+        for idx in sorted(level.memory):
+            tile = (idx % level.width, idx // level.width)
+            if level.terrain[idx] in matching and tile != here:
+                name = _terrain_name(level.terrain[idx], tdefs)
+                tiles.append((tile, Order("go", f"walking to the {name.lower()}", pos=tile)))
+        return _nearest(state, tiles, direction)
 
+    if _has_non_direct_phrasing(text) or direction:
+        return None
 
-def order_from_ai(state: GameState, rules_def: dict[str, Any], raw: Any) -> Order | None:
-    """Check the GM model's ``autopilot`` object against what the hero can see."""
-    if not isinstance(raw, dict):
+    if verb in _DESCEND_VERBS and (not rest or set(rest) <= {"stairs", "down"}):
+        return _exit_order(state, down=True)
+    if verb in _ASCEND_VERBS and (not rest or set(rest) <= {"stairs", "level", "area", "town"}):
+        return _exit_order(state, down=False)
+    if verb in _SLEEP_VERBS and (not rest or set(rest) <= {"awhile", "until", "rested"}):
+        return Order("sleep", "sleeping")
+    if verb in _WAIT_VERBS:
+        cleaned = [t for t in rest if t not in {"turn", "turns", "a", "one"}]
+        if not cleaned:
+            return Order("wait", "waiting 1 turn", steps=1)
+        if len(cleaned) == 1 and cleaned[0].isdigit() and 1 <= int(cleaned[0]) <= _MAX_STEPS:
+            n = int(cleaned[0])
+            return Order("wait", f"waiting {n} turn{'s' if n != 1 else ''}", steps=n)
         return None
-    action = raw.get("action")
-    direction = str(raw.get("direction") or "").lower()
-    if direction not in DIRECTIONS:
-        direction = ""
-    if action == "explore":
-        return Order("explore", "exploring", direction=direction)
-    if action not in ("go", "pickup"):
+    if verb in _DRINK_VERBS:
+        if not rest or set(rest) <= _WATER_WORDS:
+            return Order("drink", "drinking")
+        item = _match_pack_item(state, set(rest), lambda it: "drink" in it.tags)
+        return Order("use", f"drinking {item.name}", item_id=item.id) if item is not None else None
+    if verb in _EQUIP_VERBS:
+        item = _match_pack_item(state, set(rest), lambda it: bool(item_slot(it, rules_def)))
+        return Order("equip", f"equipping {item.name}", item_id=item.id) if item else None
+    if verb in _UNEQUIP_VERBS:
+        player = state.player()
+        names = set(rest)
+        for slot, iid in player.equipment.items():
+            ent = state.entities.get(iid)
+            label_words = _words(SLOT_LABELS.get(slot, slot)) | _words(slot)
+            ent_words = (_words(ent.name) | _words(ent.template_id)) if ent is not None else set()
+            if names and names <= label_words | ent_words:
+                nm = ent.name if ent is not None else slot
+                return Order("unequip", f"unequipping {nm}", item_id=iid, slot=slot)
         return None
-    level = state.current_level()
-    raw_pos = raw.get("pos")
-    pos: Tile | None = None
-    if (
-        isinstance(raw_pos, list)
-        and len(raw_pos) == 2
-        and all(isinstance(v, int) for v in raw_pos)
-        and level.is_remembered(*raw_pos)
-    ):
-        pos = (raw_pos[0], raw_pos[1])
-    seen = (*_visible(state, "item"), *_visible(state, "actor"))
-    target = next((e for e in seen if e.id == raw.get("target")), None)
-    if action == "pickup":
-        if target is None and pos is not None:
-            target = next((e for e in seen if e.kind == "item" and e.pos == (level.id, *pos)), None)
-        return _item_order(target) if target is not None and target.kind == "item" else None
-    if target is not None:
-        return Order("go", f"walking to {target.name}", entity_id=target.id)
-    if pos is not None:
-        name = _terrain_name(level.tile_at(*pos), terrain_map(rules_def))
-        return Order("go", f"walking to the {name.lower()}", pos=pos)
-    steps = raw.get("steps")
-    if direction:
-        return _go_direction(
-            state, rules_def, direction, steps if isinstance(steps, int) and steps > 0 else 0
-        )
+    if verb in _DROP_VERBS:
+        item = _match_pack_item(state, set(rest))
+        return Order("drop", f"dropping {item.name}", item_id=item.id) if item else None
+    if verb in _USE_VERBS:
+        item = _match_pack_item(state, set(rest), lambda it: "consumable" in it.tags)
+        return Order("use", f"using {item.name}", item_id=item.id) if item else None
     return None
 
 
-# --- Walking ------------------------------------------------------------------------------
+@dataclass
+class _ValidationSim:
+    """Tracks expected inventory/position changes while validating a multi-step sequence."""
+
+    pending_items: set[int] = field(default_factory=set)
+    pending_equipped: dict[int, str] = field(default_factory=dict)
+    pending_removed: set[int] = field(default_factory=set)
+    pending_stock_taken: set[int] = field(default_factory=set)
+    pending_unequipped_slots: set[str] = field(default_factory=set)
+    will_move: bool = False
+    used_stat_pts: int = 0
+    used_skill_pts: int = 0
+
+    def has_item(self, state: GameState, iid: int) -> bool:
+        if iid in self.pending_removed:
+            return False
+        if iid in self.pending_items:
+            return state.entities.get(iid) is not None
+        return iid in state.player().inventory and state.entities.get(iid) is not None
+
+
+def _validate_step(
+    state: GameState,
+    rules_def: dict[str, Any],
+    raw: Any,
+    sim: _ValidationSim,
+) -> Order | None:
+    if not isinstance(raw, dict):
+        return None
+    action = raw.get("action")
+    if not isinstance(action, str):
+        return None
+    level = state.current_level()
+    player = state.player()
+    direction = str(raw.get("direction") or "").lower()
+    if direction not in DIRECTIONS:
+        direction = ""
+
+    if action == "explore":
+        sim.will_move = True
+        return Order("explore", "exploring", direction=direction)
+
+    if action in ("go", "pickup"):
+        raw_pos = raw.get("pos")
+        pos: Tile | None = None
+        if (
+            isinstance(raw_pos, list)
+            and len(raw_pos) == 2
+            and all(_is_int(v) for v in raw_pos)
+            and level.is_remembered(*raw_pos)
+        ):
+            pos = (raw_pos[0], raw_pos[1])
+        seen = (*_visible(state, "item"), *_visible(state, "actor"))
+        target = next((e for e in seen if e.id == raw.get("target")), None)
+        if action == "pickup":
+            if target is None and pos is not None:
+                target = next(
+                    (e for e in seen if e.kind == "item" and e.pos == (level.id, *pos)), None
+                )
+            if target is None or target.kind != "item":
+                return None
+            sim.pending_items.add(target.id)
+            sim.will_move = True
+            return _item_order(target)
+        if target is not None:
+            sim.will_move = True
+            return Order("go", f"walking to {target.name}", entity_id=target.id)
+        if pos is not None:
+            sim.will_move = True
+            name = _terrain_name(level.tile_at(*pos), terrain_map(rules_def))
+            return Order("go", f"walking to the {name.lower()}", pos=pos)
+        steps = raw.get("steps")
+        if direction:
+            order = _go_direction(
+                state, rules_def, direction, steps if _is_int(steps) and steps > 0 else 0
+            )
+            if order is not None:
+                sim.will_move = True
+            return order
+        return None
+
+    if action == "equip":
+        iid = _item_id_arg(raw)
+        if iid is None or not sim.has_item(state, iid):
+            return None
+        item = state.entities.get(iid)
+        slot = item_slot(item, rules_def) if item is not None else None
+        if item is None or not slot:
+            return None
+        sim.pending_equipped[iid] = slot
+        sim.pending_unequipped_slots.discard(slot)
+        return Order("equip", f"equipping {item.name}", item_id=iid, slot=slot)
+
+    if action == "unequip":
+        iid = _item_id_arg(raw)
+        slot = str(raw.get("slot") or "").strip()
+        if iid is not None:
+            cur_slot = next((s for s, eq in player.equipment.items() if eq == iid), None)
+            if cur_slot is None:
+                cur_slot = sim.pending_equipped.get(iid)
+            if cur_slot is None or cur_slot in sim.pending_unequipped_slots:
+                return None
+            item = state.entities.get(iid)
+            label = f"unequipping {item.name}" if item is not None else f"unequipping {cur_slot}"
+            sim.pending_equipped.pop(iid, None)
+            sim.pending_unequipped_slots.add(cur_slot)
+            return Order("unequip", label, item_id=iid, slot=cur_slot)
+        if slot and (
+            (slot in player.equipment and slot not in sim.pending_unequipped_slots)
+            or slot in sim.pending_equipped.values()
+        ):
+            sim.pending_unequipped_slots.add(slot)
+            return Order("unequip", f"unequipping {SLOT_LABELS.get(slot, slot)}", slot=slot)
+        return None
+
+    if action == "drop":
+        iid = _item_id_arg(raw)
+        if iid is None or not sim.has_item(state, iid):
+            return None
+        item = state.entities.get(iid)
+        if item is None:
+            return None
+        sim.pending_removed.add(iid)
+        sim.pending_equipped.pop(iid, None)
+        return Order("drop", f"dropping {item.name}", item_id=iid)
+
+    if action == "use":
+        iid = _item_id_arg(raw)
+        if iid is None or not sim.has_item(state, iid):
+            return None
+        item = state.entities.get(iid)
+        if item is None or "consumable" not in item.tags:
+            return None
+        sim.pending_removed.add(iid)
+        return Order("use", f"using {item.name}", item_id=iid)
+
+    if action == "drink":
+        return Order("drink", "drinking")
+
+    if action == "wait":
+        raw_steps = raw.get("steps", 1)
+        if not _is_int(raw_steps) or raw_steps < 1:
+            return None
+        n = min(_MAX_STEPS, int(raw_steps))
+        return Order("wait", f"waiting {n} turn{'s' if n != 1 else ''}", steps=n)
+
+    if action == "sleep":
+        return Order("sleep", "sleeping")
+
+    if action in ("descend", "ascend"):
+        down = action == "descend"
+        if _standing_on_exit(state, down=down) or sim.will_move:
+            return Order(action, "descending" if down else "ascending")
+        tiles = _known_exit_tiles(state, down=down)
+        if len(tiles) == 1:
+            sim.will_move = True
+            go_step = Order("go", "walking to the stairs", pos=tiles[0])
+            act_step = Order(action, "descending" if down else "ascending")
+            return Order(
+                "sequence",
+                f"walking to stairs and {act_step.label}",
+                queue=(go_step, act_step),
+            )
+        return None
+
+    if action == "attack":
+        tid = raw.get("target")
+        if not _is_int(tid):
+            return None
+        foe = next((e for e in _visible(state, "actor") if e.id == tid), None)
+        if foe is None or not _is_hostile(player, foe):
+            return None
+        sim.will_move = True
+        return Order("attack", f"attacking {foe.name}", entity_id=foe.id)
+
+    if action == "shoot":
+        raw_iid = raw.get("item_id")
+        if raw_iid is None:
+            raw_iid = player.equipment.get("missile")
+        if not _is_int(raw_iid) or not sim.has_item(state, int(raw_iid)):
+            return None
+        item = state.entities.get(int(raw_iid))
+        if item is None or not is_ranged_item(item, rules_def):
+            return None
+        tid = raw.get("target")
+        raw_pos = raw.get("pos")
+        if _is_int(tid):
+            tgt = next((e for e in _visible(state, "actor") if e.id == tid), None)
+            if tgt is None or tgt.pos is None:
+                return None
+            return Order(
+                "shoot",
+                f"shooting {item.name} at {tgt.name}",
+                entity_id=tgt.id,
+                item_id=item.id,
+            )
+        if (
+            isinstance(raw_pos, list)
+            and len(raw_pos) == 2
+            and all(_is_int(v) for v in raw_pos)
+            and level.is_remembered(*raw_pos)
+        ):
+            return Order(
+                "shoot",
+                f"shooting {item.name}",
+                pos=(raw_pos[0], raw_pos[1]),
+                item_id=item.id,
+            )
+        return None
+
+    if action == "ability":
+        ab_id = str(raw.get("ability_id") or "").strip()
+        known = set(player.state.get("abilities", ()))
+        ab = next((a for a in rules_def.get("abilities", ()) if a.get("id") == ab_id), None)
+        if ab is None or ab_id not in known:
+            return None
+        targeting = str(ab.get("targeting", "self"))
+        name = str(ab.get("name", ab_id))
+        if targeting == "self":
+            return Order("ability", f"using {name}", ability_id=ab_id)
+        tid = raw.get("target")
+        raw_pos = raw.get("pos")
+        if _is_int(tid):
+            tgt = next((e for e in _visible(state, "actor") if e.id == tid), None)
+            if tgt is None or tgt.pos is None:
+                return None
+            return Order(
+                "ability",
+                f"casting {name} on {tgt.name}",
+                entity_id=tgt.id,
+                ability_id=ab_id,
+            )
+        if (
+            isinstance(raw_pos, list)
+            and len(raw_pos) == 2
+            and all(_is_int(v) for v in raw_pos)
+            and level.is_remembered(*raw_pos)
+        ):
+            return Order(
+                "ability", f"casting {name}", pos=(raw_pos[0], raw_pos[1]), ability_id=ab_id
+            )
+        return None
+
+    if action == "buy":
+        mid = raw.get("target")
+        iid = raw.get("item_id")
+        if not _is_int(mid) or not _is_int(iid):
+            return None
+        merch = next(
+            (e for e in _visible(state, "actor") if e.id == mid and is_merchant(e)), None
+        )
+        if merch is None or iid not in merch.inventory or iid in sim.pending_stock_taken:
+            return None
+        item = state.entities.get(iid)
+        if item is None:
+            return None
+        sim.pending_items.add(iid)
+        sim.pending_stock_taken.add(iid)
+        sim.will_move = True
+        return Order("buy", f"buying {item.name}", entity_id=merch.id, item_id=iid)
+
+    if action == "sell":
+        mid = raw.get("target")
+        iid = raw.get("item_id")
+        if not _is_int(mid) or not _is_int(iid):
+            return None
+        merch = next(
+            (e for e in _visible(state, "actor") if e.id == mid and is_merchant(e)), None
+        )
+        if merch is None or not sim.has_item(state, iid):
+            return None
+        item = state.entities.get(iid)
+        if item is None:
+            return None
+        sim.pending_removed.add(iid)
+        sim.pending_equipped.pop(iid, None)
+        sim.will_move = True
+        return Order("sell", f"selling {item.name}", entity_id=merch.id, item_id=iid)
+
+    if action == "train_stat":
+        stat_id = str(raw.get("stat") or "").strip().lower()
+        sp, _ = pending_points(player)
+        if sp - sim.used_stat_pts <= 0:
+            return None
+        sdef = next((s for s in trainable_stats(rules_def) if str(s.get("id")) == stat_id), None)
+        if sdef is None:
+            return None
+        sim.used_stat_pts += 1
+        return Order("train_stat", f"raising {sdef.get('name', stat_id)}", stat_id=stat_id)
+
+    if action == "train_skill":
+        skill_id = str(raw.get("skill") or "").strip().lower()
+        _, kp = pending_points(player)
+        if kp - sim.used_skill_pts <= 0:
+            return None
+        avail = collect_available_skills(rules_def, state.world_concept, player.state)
+        sdef = next((s for s in avail if str(s.get("id")) == skill_id), None)
+        if sdef is None:
+            return None
+        sim.used_skill_pts += 1
+        return Order("train_skill", f"training {sdef.get('name', skill_id)}", skill_id=skill_id)
+
+    return None
+
+
+def _flatten_orders(orders: Iterable[Order]) -> list[Order]:
+    flat: list[Order] = []
+    for o in orders:
+        if o.queue:
+            flat.extend(_flatten_orders(o.queue))
+        else:
+            flat.append(o)
+    return flat
+
+
+def order_from_ai(state: GameState, rules_def: dict[str, Any], raw: Any) -> Order | None:
+    """Validate the GM model's ``autopilot`` object or sequence against legal game state."""
+    sim = _ValidationSim()
+    if isinstance(raw, list):
+        raw_steps = raw[:_MAX_SEQUENCE]
+    elif isinstance(raw, dict) and raw.get("action") == "sequence":
+        steps = raw.get("actions")
+        if not isinstance(steps, list):
+            return None
+        raw_steps = steps[:_MAX_SEQUENCE]
+    else:
+        return _validate_step(state, rules_def, raw, sim)
+
+    built: list[Order] = []
+    for item in raw_steps:
+        step = _validate_step(state, rules_def, item, sim)
+        if step is not None:
+            built.append(step)
+    flat = _flatten_orders(built)
+    if not flat:
+        return None
+    if len(flat) == 1:
+        return flat[0]
+    return Order("sequence", f"{len(flat)} actions", queue=tuple(flat))
+
+
+# --- Execution ----------------------------------------------------------------------------
 
 
 class Autopilot:
-    """Carries out one order at a time and remembers it for "continue"."""
+    """Carries out one order or queued sequence and remembers it for 'continue'."""
 
     def __init__(self) -> None:
         self.last: Order | None = None
         # A detour, such as fetching an item, returns to the exploring it interrupted.
         self._exploring: Order | None = None
         self.order = Order("explore", "")
+        self._queue: list[Order] = []
+        self._is_sequence = False
+        self._completed: list[str] = []
+        self._before_snap: Any = None
+        self._had_stat_change = False
+        self._rules: RulesInterface | None = None
+        self._wait_left = 0
+        self._sleep_turns = 0
+        self._sleep_needs: dict[str, float] = {}
+        self._intentional_transition = False
         # Peaceful folk move about, so each one is announced only once per session.
         self._met: set[int] = set()
         self._origin: Tile = (0, 0)
@@ -417,47 +992,298 @@ class Autopilot:
         self._last_message: Any = None
         self._memory: set[int] = set()
 
+    @property
+    def is_sleeping(self) -> bool:
+        return self.order.kind == "sleep"
+
+    @property
+    def is_walk_step(self) -> bool:
+        return self.order.kind in _WALK_KINDS
+
     def parse(self, state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
-        """Like ``parse_order``, and also understands "continue"."""
+        """Like ``parse_order``, and also understands 'continue'."""
         if self.last is not None and _CONTINUE_RE.fullmatch(text.lower().strip()):
             return self.last
         return parse_order(state, rules_def, text)
 
     def start(self, state: GameState, rules_def: dict[str, Any], order: Order) -> None:
         """Take over the hero. Dangers already in view are the player's own decision."""
-        self.order = self.last = order
-        if order.kind == "explore":
-            self._exploring = order
+        self.last = order
+        if order.queue:
+            self._queue = list(order.queue[1:])
+            self.order = order.queue[0]
+            self._is_sequence = len(order.queue) > 1
+        else:
+            self._queue = []
+            self.order = order
+            self._is_sequence = False
+        if self.order.kind == "explore":
+            self._exploring = self.order
+        self._completed = []
+        self._before_snap = snapshot_entity(state.player(), state.entities)
+        self._had_stat_change = False
+        self._rules = None
+        self._intentional_transition = False
+        self._prepare_step(state)
         self._origin = _player_tile(state)
         self._level_id = state.current_level_id
-        self._steps = 0
-        self._blocked_turns = 0
         self._dangers = {e.id for e in self._hostiles(state)}
         self._met.update(e.id for e in _visible(state, "actor"))
         self._remember(state, rules_def)
+        if self.order.kind == "attack" and self.order.entity_id is not None:
+            self._adjacent.add(self.order.entity_id)
+
+    def _prepare_step(self, state: GameState) -> None:
+        self._steps = 0
+        self._blocked_turns = 0
+        self._wait_left = max(1, self.order.steps) if self.order.kind == "wait" else 0
+        self._sleep_turns = 0
+        self._sleep_needs = needs_levels(state.player()) if self.order.kind == "sleep" else {}
 
     def expected_steps(self, state: GameState, rules_def: dict[str, Any]) -> int | None:
         """Return the length of the planned walk, or ``None`` when it can't be known."""
-        if self.order.kind == "explore":
+        if self.order.kind not in ("go", "pickup"):
             return None
         route = self._plan(state, terrain_map(rules_def))
         return len(route) if isinstance(route, list) else 1
 
+    def pause_for_key(self, state: GameState, rules: RulesInterface) -> str:
+        """Save remaining queued steps on manual interrupt and return closing words."""
+        remaining: list[Order] = []
+        if self.order.kind != "done":
+            cur = self.order
+            if cur.kind == "wait" and self._wait_left > 0:
+                cur = replace(cur, steps=self._wait_left)
+            remaining.append(cur)
+        remaining.extend(self._queue)
+        if self._is_sequence or self._queue or self.order.kind not in _WALK_KINDS:
+            if len(remaining) > 1:
+                self.last = Order("sequence", f"{len(remaining)} actions", queue=tuple(remaining))
+            elif remaining:
+                self.last = remaining[0]
+        if self._completed:
+            return self._finish_text(state, rules, tail="Stopped. What next?")
+        return "Stopped. What next?"
+
+    def _finish_step(self, label: str, *, note: bool = True) -> None:
+        if note and label:
+            self._completed.append(label)
+        self.order = replace(self.order, kind="done", label=label)
+
+    def _abort(self, state: GameState, rules: RulesInterface, reason: str) -> str:
+        if self._completed:
+            return self._finish_text(state, rules, tail=reason)
+        return reason
+
+    def _stat_summary(self, state: GameState, rules: RulesInterface | None) -> str:
+        if not self._had_stat_change or self._before_snap is None:
+            return ""
+        after_snap = snapshot_entity(state.player(), state.entities)
+        changes = format_equip_stat_changes(self._before_snap, after_snap, rules=rules)
+        if rules is not None:
+            drv = rules.derive(after_snap)
+        else:
+            from udom.rules.stock.core import derive as stock_derive
+
+            drv = stock_derive(after_snap)
+        dmin = int(round(float(drv.get("dmg_min", 0))))
+        dmax = int(round(float(drv.get("dmg_max", 0))))
+        hit = _fmt_num(round(float(drv.get("to_hit", 0)), 2))
+        df = _fmt_num(round(float(drv.get("defense", 0)), 2))
+        arm = _fmt_num(round(float(drv.get("armor", 0)), 2))
+        spl = _fmt_num(round(float(drv.get("spell_power", 0)), 2))
+        spd = _fmt_num(round(float(drv.get("speed", 0)), 2))
+        return (
+            f"Stats: {changes}. "
+            f"Now: Dmg {dmin}-{dmax}, Hit {hit}, Def {df}, Arm {arm}, Spl {spl}, Spd {spd}."
+        )
+
+    def _finish_text(
+        self, state: GameState, rules: RulesInterface | None, *, tail: str = "What next?"
+    ) -> str:
+        parts: list[str] = []
+        if self._completed:
+            summary = "; ".join(self._completed)
+            if not summary.endswith((".", "!", "?")):
+                summary += "."
+            parts.append(summary)
+        stat_txt = self._stat_summary(state, rules)
+        if stat_txt:
+            parts.append(stat_txt)
+        if tail:
+            parts.append(tail)
+        return " ".join(parts)
+
     def act(self, state: GameState, rules: RulesInterface) -> int | str:
         """Take one step and return its energy cost, or return the closing words."""
-        route = self._plan(state, terrain_map(rules.define()))
+        self._rules = rules
+        kind = self.order.kind
+        rdef = rules.define()
+        player = state.player()
+
+        if kind in _WALK_KINDS:
+            return self._act_walk(state, rules, rdef)
+
+        if kind == "equip":
+            iid = self.order.item_id or 0
+            item = state.entities.get(iid)
+            if item is None or iid not in player.inventory:
+                return self._abort(state, rules, "That item is no longer in your pack. What next?")
+            if iid in player.equipment.values():
+                self._finish_step(f"{item.name} is already equipped")
+                return 0
+            res = equip(state, player.id, iid, rdef, rules=rules)
+            if not res.ok:
+                return self._abort(state, rules, f"Cannot equip {item.name}. {_ASK}")
+            self._had_stat_change = True
+            self._finish_step(f"Equipped {item.name}")
+            return res.cost
+
+        if kind == "unequip":
+            slot = self.order.slot
+            if self.order.item_id is not None:
+                found = next(
+                    (s for s, eq in player.equipment.items() if eq == self.order.item_id), ""
+                )
+                slot = found or slot
+            if not slot or slot not in player.equipment:
+                return self._abort(state, rules, "Nothing is equipped in that slot. What next?")
+            item = state.entities.get(player.equipment[slot])
+            label = item.name if item is not None else SLOT_LABELS.get(slot, slot)
+            res = unequip(state, player.id, slot, rules=rules)
+            if not res.ok:
+                return self._abort(state, rules, f"Cannot unequip {label}. {_ASK}")
+            self._had_stat_change = True
+            self._finish_step(f"Unequipped {label}")
+            return res.cost
+
+        if kind == "drop":
+            iid = self.order.item_id or 0
+            item = state.entities.get(iid)
+            if item is None or iid not in player.inventory:
+                return self._abort(state, rules, "That item is no longer in your pack. What next?")
+            was_equipped = iid in player.equipment.values()
+            res = drop(state, player.id, iid, rules=rules)
+            if not res.ok:
+                return self._abort(state, rules, f"Cannot drop {item.name}. {_ASK}")
+            if was_equipped:
+                self._had_stat_change = True
+            self._finish_step(f"Dropped {item.name}")
+            return res.cost
+
+        if kind == "use":
+            iid = self.order.item_id or 0
+            item = state.entities.get(iid)
+            if item is None or iid not in player.inventory:
+                return self._abort(state, rules, "That item is no longer in your pack. What next?")
+            name = item.name
+            res = use_item(state, player.id, iid, rules)
+            if not res.ok:
+                msg = state.messages[-1].text if state.messages else f"Cannot use {name}."
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._finish_step(f"Used {name}")
+            return res.cost
+
+        if kind == "drink":
+            ok = drink(state, rules)
+            if not ok:
+                msg = state.messages[-1].text if state.messages else "You cannot drink right now."
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._finish_step("Drank")
+            return 100
+
+        if kind == "wait":
+            res = wait(state, player.id, rules)
+            self._wait_left -= 1
+            if self._wait_left <= 0:
+                n = max(1, self.order.steps)
+                self._finish_step(f"Waited {n} turn{'s' if n != 1 else ''}")
+            return res.cost
+
+        if kind == "sleep":
+            if self._sleep_turns == 0:
+                threats = self._hostiles(state)
+                if threats:
+                    return self._abort(
+                        state, rules, f"You can't sleep with {threats[0].name} so close. {_ASK}"
+                    )
+                if needs_levels(player)["sleep"] > _TOO_AWAKE:
+                    return self._abort(state, rules, "You aren't tired. What next?")
+                self._sleep_needs = needs_levels(player)
+            return wait(state, player.id, rules).cost
+
+        if kind == "descend":
+            from udom.engine.level import provide_location_level
+
+            res = descend_or_enter(state, player.id, rules, level_provider=provide_location_level)
+            if not res.ok:
+                msg = state.messages[-1].text if state.messages else "There is no way down here."
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._intentional_transition = True
+            self._finish_step(f"Entered {state.current_level().name}")
+            return res.cost
+
+        if kind == "ascend":
+            res = ascend_or_leave(state, player.id, rules)
+            if not res.ok:
+                msg = state.messages[-1].text if state.messages else "There is no way up here."
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._intentional_transition = True
+            self._finish_step(f"Returned to {state.current_level().name}")
+            return res.cost
+
+        if kind == "attack":
+            return self._act_attack(state, rules, rdef)
+
+        if kind == "shoot":
+            return self._act_shoot(state, rules, rdef)
+
+        if kind == "ability":
+            return self._act_ability(state, rules, rdef)
+
+        if kind in ("buy", "sell"):
+            return self._act_trade(state, rules, rdef)
+
+        if kind == "train_stat":
+            ok, msg = spend_stat_point(state, self.order.stat_id, rdef)
+            if not ok:
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._had_stat_change = True
+            self._last_message = state.messages[-1] if state.messages else None
+            self._finish_step(msg)
+            return 0
+
+        if kind == "train_skill":
+            ok, msg = spend_skill_point(state, self.order.skill_id, rdef)
+            if not ok:
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._had_stat_change = True
+            self._last_message = state.messages[-1] if state.messages else None
+            self._finish_step(msg)
+            return 0
+
+        return self._abort(state, rules, "I don't know how to do that. What next?")
+
+    def _act_walk(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        route = self._plan(state, terrain_map(rdef))
         if isinstance(route, str):
-            return route
+            return self._abort(state, rules, route)
         player = state.player()
         if not route:
             if self.order.kind == "pickup":
                 res = pickup(state, player.id, self.order.entity_id)
                 item = state.entities.get(self.order.entity_id or 0)
                 if not res.ok or item is None:
-                    return "It is gone. What next?"
-                self.order = replace(self.order, kind="done", label=f"I picked up {item.name}.")
-                self.last = self._exploring
+                    return self._abort(state, rules, "It is gone. What next?")
+                self._finish_step(f"I picked up {item.name}.")
+                if not self._queue and not self._is_sequence:
+                    self.last = self._exploring
                 return res.cost
+            if self._queue or self._is_sequence:
+                self._finish_step(f"Arrived ({self.order.label})", note=False)
+                return 0
             self.last = self._exploring
             return "Here we are. What next?"
         x, y = _player_tile(state)
@@ -465,7 +1291,7 @@ class Autopilot:
         blocker = state.entities.actor_at(state.current_level_id, *nxt)
         if blocker is not None:
             if _is_hostile(player, blocker):
-                return f"{blocker.name} blocks our way. {_ASK}"
+                return self._abort(state, rules, f"{blocker.name} blocks our way. {_ASK}")
             return self._wait(state, rules)
         self._steps += 1
         self._blocked_turns = 0
@@ -473,20 +1299,228 @@ class Autopilot:
         res = move_or_bump(state, player.id, nxt[0] - x, nxt[1] - y, rules)
         if target is not None and state.entities.get(target.id) is None:
             # Gold and containers are taken by stepping on them.
-            self.order = replace(self.order, kind="done", label=f"We got the {target.name}.")
-            self.last = self._exploring
-        return res.cost if res.ok else "The way is blocked. " + _ASK
+            self._finish_step(f"We got the {target.name}.")
+            if not self._queue and not self._is_sequence:
+                self.last = self._exploring
+        if not res.ok:
+            return self._abort(state, rules, "The way is blocked. " + _ASK)
+        return res.cost
+
+    def _step_toward(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any], target: Entity
+    ) -> int | str:
+        """Walk one step toward ``target`` until adjacent; returns 0 if already adjacent."""
+        here = _player_tile(state)
+        assert target.pos is not None
+        goal = (target.pos[1], target.pos[2])
+        if chebyshev(here, goal) <= 1:
+            return 0
+        tdefs = terrain_map(rdef)
+        people = _actor_tiles(state)
+        cost, prev = _paths(state, tdefs, people)
+        route = self._route_to(goal, True, cost, prev)
+        if route is None and people:
+            route = self._route_to(goal, True, *_paths(state, tdefs, ()))
+        if route is None:
+            return self._abort(state, rules, f"I see no safe way to {target.name}. {_ASK}")
+        nxt = route[0]
+        blocker = state.entities.actor_at(state.current_level_id, *nxt)
+        if blocker is not None:
+            if _is_hostile(state.player(), blocker) and blocker.id != target.id:
+                return self._abort(state, rules, f"{blocker.name} blocks our way. {_ASK}")
+            return self._wait(state, rules)
+        self._steps += 1
+        self._blocked_turns = 0
+        res = move_or_bump(state, state.player_id, nxt[0] - here[0], nxt[1] - here[1], rules)
+        return res.cost if res.ok else self._abort(state, rules, "The way is blocked. " + _ASK)
+
+    def _act_attack(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        foe = state.entities.get(self.order.entity_id or 0)
+        if foe is None or foe.pos is None or foe.pos[0] != state.current_level_id:
+            return self._abort(state, rules, "The target is gone. What next?")
+        if (foe.pos[1], foe.pos[2]) not in state.current_level().visible:
+            return self._abort(state, rules, f"I lost sight of {foe.name}. What next?")
+        step_res = self._step_toward(state, rules, rdef, foe)
+        if step_res != 0:
+            return step_res
+        px, py = _player_tile(state)
+        res = move_or_bump(state, state.player_id, foe.pos[1] - px, foe.pos[2] - py, rules)
+        if not res.ok:
+            return self._abort(state, rules, f"Cannot attack {foe.name}. {_ASK}")
+        self._finish_step(f"Attacked {foe.name}")
+        return res.cost
+
+    def _act_shoot(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        player = state.player()
+        iid = self.order.item_id or 0
+        item = state.entities.get(iid)
+        if item is None or iid not in player.inventory:
+            return self._abort(
+                state, rules, "That weapon/ammo is no longer in your pack. What next?"
+            )
+        tpos = self._resolve_target_pos(state)
+        if tpos is None:
+            return self._abort(state, rules, "Target is gone or out of sight. What next?")
+        tdefs = terrain_map(rdef)
+        level = state.current_level()
+        origin = _player_tile(state)
+        max_range = int(item.stats.get("range", 6))
+        if chebyshev(origin, tpos) > max_range:
+            return self._abort(state, rules, f"Out of range ({max_range}). {_ASK}")
+        if not has_line_of_sight(level, origin, tpos, tdefs):
+            return self._abort(state, rules, f"No clear line of sight. {_ASK}")
+        res = throw_or_shoot(state, player.id, iid, tpos, rules)
+        if not res.ok:
+            msg = state.messages[-1].text if state.messages else f"Cannot shoot {item.name}."
+            return self._abort(state, rules, f"{msg} {_ASK}")
+        self._finish_step(f"Shot {item.name}")
+        return res.cost
+
+    def _act_ability(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        ab_id = self.order.ability_id
+        ab = next((a for a in rdef.get("abilities", ()) if a.get("id") == ab_id), None)
+        if ab is None:
+            return self._abort(state, rules, "Unknown ability. What next?")
+        targeting = str(ab.get("targeting", "self"))
+        tpos: Tile | None = None
+        if targeting != "self":
+            tpos = self._resolve_target_pos(state)
+            if tpos is None:
+                return self._abort(state, rules, "Target is gone or out of sight. What next?")
+        res = use_ability(state, state.player_id, ab_id, tpos, rules)
+        if not res.ok:
+            fallback = f"Cannot use {ab.get('name', ab_id)}."
+            msg = state.messages[-1].text if state.messages else fallback
+            return self._abort(state, rules, f"{msg} {_ASK}")
+        self._finish_step(f"Used {ab.get('name', ab_id)}")
+        return res.cost
+
+    def _act_trade(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        merch = state.entities.get(self.order.entity_id or 0)
+        if merch is None or merch.pos is None or merch.pos[0] != state.current_level_id:
+            return self._abort(state, rules, "The merchant is gone. What next?")
+        if not is_merchant(merch):
+            return self._abort(state, rules, f"{merch.name} does not trade. What next?")
+        step_res = self._step_toward(state, rules, rdef, merch)
+        if step_res != 0:
+            return step_res
+        iid = self.order.item_id or 0
+        if self.order.kind == "buy":
+            if iid not in merch.inventory:
+                return self._abort(state, rules, "That item is no longer for sale. What next?")
+            msg = trade_buy(state, merch, iid, rules)
+            if iid not in state.player().inventory:
+                return self._abort(state, rules, f"{msg} {_ASK}")
+            self._finish_step(msg.rstrip("."))
+            return 0
+        if iid not in state.player().inventory:
+            return self._abort(state, rules, "You don't have that item anymore. What next?")
+        msg = trade_sell(state, merch, iid, rules)
+        if iid in state.player().inventory:
+            return self._abort(state, rules, f"{msg} {_ASK}")
+        self._finish_step(msg.rstrip("."))
+        return 0
+
+    def _resolve_target_pos(self, state: GameState) -> Tile | None:
+        if self.order.entity_id is not None:
+            ent = state.entities.get(self.order.entity_id)
+            if ent is None or ent.pos is None or ent.pos[0] != state.current_level_id:
+                return None
+            pos = (ent.pos[1], ent.pos[2])
+            return pos if pos in state.current_level().visible else None
+        return self.order.pos
 
     def notice(self, state: GameState, rules_def: dict[str, Any]) -> str:
         """Return what the player must hear about after this turn, or an empty string."""
-        found = "" if state.current_level_id != self._level_id else self._news(state, rules_def)
+        if self.order.kind == "sleep":
+            return self._notice_sleep(state, rules_def)
+
         moved = state.current_level_id != self._level_id
+        if self._intentional_transition:
+            self._intentional_transition = False
+            self._level_id = state.current_level_id
+            found = ""
+        else:
+            found = "" if moved else self._news(state, rules_def)
         self._remember(state, rules_def)
         if moved:
-            return f"We are in {state.current_level().name} now. {_ASK}"
+            reason = f"We are in {state.current_level().name} now. {_ASK}"
+            return self._abort(state, self._rules, reason)
+
+        if found:
+            if self._queue:
+                self.last = Order(
+                    "sequence", f"{len(self._queue)} actions", queue=tuple(self._queue)
+                )
+            return self._abort(state, self._rules, found)
+
         if self.order.kind == "done":
-            return f"{self.order.label} {found or 'What next?'}"
-        return found
+            if self._queue:
+                self.order = self._queue.pop(0)
+                self._prepare_step(state)
+                if self.order.kind == "explore":
+                    self._exploring = self.order
+                if self.order.kind == "attack" and self.order.entity_id is not None:
+                    self._adjacent.add(self.order.entity_id)
+                self._remember(state, rules_def)
+                return ""
+            if not self._is_sequence and self.order.kind == "done" and not self._had_stat_change:
+                if self.order.label.startswith(("I picked up ", "We got the ")):
+                    return f"{self.order.label} What next?"
+            return self._finish_text(state, self._rules)
+
+        return ""
+
+    def _notice_sleep(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        self._sleep_turns += 1
+        player = state.player()
+        life = str(rules_def.get("life_stat", "hp"))
+        cur_hp = float(player.stats.get(life, 0.0))
+        if cur_hp < self._life:
+            self._remember(state, rules_def)
+            return self._abort(
+                state,
+                self._rules,
+                f"Pain wakes you after {self._sleep_turns} turns. {_ASK}",
+            )
+        threats = self._hostiles(state)
+        if threats:
+            self._remember(state, rules_def)
+            return self._abort(
+                state,
+                self._rules,
+                f"You wake with a start: {threats[0].name} after {self._sleep_turns} turns. {_ASK}",
+            )
+        now = needs_levels(player)
+        if any(now[k] <= CRITICAL < self._sleep_needs.get(k, FULL) for k in ("food", "water")):
+            self._remember(state, rules_def)
+            return self._abort(
+                state,
+                self._rules,
+                f"Hunger or thirst wakes you after {self._sleep_turns} turns. {_ASK}",
+            )
+        if state.turn % _SLEEP_HEAL_EVERY == 0:
+            heal = {"op": "heal", "target": player.id, "amount": 1.0, "stat": life}
+            apply_ops(state, [heal], rules_def)
+        self._remember(state, rules_def)
+        if now["sleep"] >= FULL:
+            label = f"Woke up rested after {self._sleep_turns} turns (sleep {now['sleep']:.0f})"
+            self._finish_step(label)
+            if self._queue:
+                self.order = self._queue.pop(0)
+                self._prepare_step(state)
+                self._remember(state, rules_def)
+                return ""
+            return self._finish_text(state, self._rules)
+        return ""
 
     # Planning
 
@@ -546,7 +1580,7 @@ class Autopilot:
     def _wait(self, state: GameState, rules: RulesInterface) -> int | str:
         self._blocked_turns += 1
         if self._blocked_turns > _MAX_BLOCKED_TURNS:
-            return "Someone is standing in our way. " + _ASK
+            return self._abort(state, rules, "Someone is standing in our way. " + _ASK)
         return wait(state, state.player_id, rules).cost
 
     # Watching

@@ -243,3 +243,348 @@ def test_unusable_model_orders_are_refused() -> None:
     unseen = {"action": "go", "pos": [60, 25]}
     for raw in ("go", {}, {"action": "attack"}, unseen, {"action": "go"}):
         assert order_from_ai(engine.state, RDEF, raw) is None
+
+
+def _give(engine: GameEngine, template: str) -> Entity:
+    item = _add(engine, "item", template, 1, 1)
+    item.pos = None
+    engine.state.player().inventory.append(item.id)
+    return item
+
+
+def test_equip_sequence_via_ai_reports_before_after_stats_and_spends_turns() -> None:
+    engine = _engine(
+        ROOM, ai_provider=_Provider({}), budget=BudgetManager(caps={"gm": 5}, offline=False)
+    )
+    player = engine.state.player()
+    # Equip starting dagger and cloth robe first so swaps recalculate derived stats.
+    old_wpn = _give(engine, "dagger")
+    old_arm = _give(engine, "cloth_robe")
+    player.equipment["main_hand"] = old_wpn.id
+    player.equipment["body"] = old_arm.id
+
+    boots = _give(engine, "travel_boots")
+    ring = _give(engine, "ring_might")
+    armor = _give(engine, "chain_mail")
+    spear = _give(engine, "spear")
+
+    provider = engine.ai_provider
+    assert isinstance(provider, _Provider)
+    provider.data = {
+        "reply": "Equipping your four upgrades now.",
+        "autopilot": {
+            "action": "sequence",
+            "actions": [
+                {"action": "equip", "item_id": boots.id},
+                {"action": "equip", "item_id": ring.id},
+                {"action": "equip", "item_id": armor.id},
+                {"action": "equip", "item_id": spear.id},
+            ],
+        },
+    }
+    turn_before = engine.state.turn
+    prompt = "could you help equipping all this and showing me the before -> after stats?"
+    assert parse_order(engine.state, RDEF, prompt) is None
+
+    words = _say(engine, prompt)
+    assert engine.state.turn == turn_before + 4
+    assert player.equipment["feet"] == boots.id
+    assert player.equipment["ring_l"] == ring.id
+    assert player.equipment["body"] == armor.id
+    assert player.equipment["main_hand"] == spear.id
+    assert "Equipped Travel Boots" in words
+    assert "Equipped Ash Spear" in words
+    assert "Stats:" in words
+    assert "STR:" in words and "Arm:" in words
+    assert "Now: Dmg " in words and "Def " in words and "Spd " in words
+
+
+def test_unequip_drop_use_and_drink_actions() -> None:
+    engine = _engine(["....w..", "...@..."])
+    level = engine.state.current_level()
+    level.set_tile(5, 1, "water")
+    update_fov(engine.state, RDEF)
+    player = engine.state.player()
+    player.stats["hp"] = 100
+    player.stats["hp_max"] = 200
+    player.state["needs"] = {"food": 80.0, "water": 40.0, "sleep": 100.0}
+    player.state["waterskin"] = 2
+
+    axe = _give(engine, "hand_axe")
+    potion = _give(engine, "healing_potion")
+    potions_before = sum(
+        1
+        for iid in player.inventory
+        if engine.state.entities.get(iid).template_id == "healing_potion"
+    )
+
+    assert "Equipped Hand Axe" in _say(engine, "equip hand axe")
+    assert player.equipment["main_hand"] == axe.id
+
+    # Unequip by slot via AI, and drop by item_id.
+    un_order = order_from_ai(engine.state, RDEF, {"action": "unequip", "slot": "main_hand"})
+    assert un_order is not None
+    assert "Unequipped Hand Axe" in engine._run_autopilot(un_order, lambda _s: None)
+    assert "main_hand" not in player.equipment
+
+    assert "Dropped Hand Axe" in _say(engine, "drop hand axe")
+    assert axe.id not in player.inventory and axe.pos is not None
+
+    assert "Used Healing Potion" in _say(engine, "use healing potion")
+    potions_after = sum(
+        1
+        for iid in player.inventory
+        if engine.state.entities.get(iid).template_id == "healing_potion"
+    )
+    assert potions_after == potions_before - 1
+    assert potion.template_id == "healing_potion"
+    assert player.stats["hp"] > 100
+
+    assert "Drank" in _say(engine, "drink water")
+    assert player.state["needs"]["water"] > 99.0
+    assert player.state["waterskin"] == 3
+
+
+def test_wait_and_sleep_with_interruptions() -> None:
+    engine = _engine(["@" + "." * 10])
+    turn = engine.state.turn
+    assert "Waited 3 turns" in _say(engine, "wait 3 turns")
+    assert engine.state.turn == turn + 3
+
+    # Wait stops early if hurt.
+    order = parse_order(engine.state, RDEF, "wait 5")
+    assert order is not None
+    steps = 0
+
+    def hurt_on_second(_status: str) -> None:
+        nonlocal steps
+        steps += 1
+        if steps == 2:
+            engine.state.player().stats["hp"] = 180
+
+    assert "We are hurt" in engine._run_autopilot(order, hurt_on_second)
+    assert engine.state.turn < turn + 8
+
+    # Sleep rests until full and heals periodically.
+    player = engine.state.player()
+    player.stats["hp"] = 150
+    player.state["needs"] = {"food": 90.0, "water": 90.0, "sleep": 88.0}
+    res = _say(engine, "sleep")
+    assert "Woke up rested" in res
+    assert player.state["needs"]["sleep"] == 100.0
+    assert player.stats["hp"] > 150
+
+    # Sleep wakes on hostile appearing.
+    player.state["needs"]["sleep"] = 50.0
+    sl = parse_order(engine.state, RDEF, "sleep")
+    assert sl is not None
+    ticks = 0
+
+    def spawn_foe(_status: str) -> None:
+        nonlocal ticks
+        ticks += 1
+        if ticks == 2:
+            rat = _add(engine, "actor", "cave_rat", 5, 1)
+            rat.ai = None
+
+    assert "You wake with a start: Cave Rat" in engine._run_autopilot(sl, spawn_foe)
+
+
+def test_descend_and_ascend_sequence_and_refusal() -> None:
+    engine = _engine(["@..>"])
+    assert _say(engine, "ascend").startswith("There is no way up")
+
+    level_id = engine.state.current_level_id
+    res = _say(engine, "descend")
+    assert "Entered" in res
+    assert engine.state.current_level_id != level_id
+
+    back = _say(engine, "ascend")
+    assert "Returned to" in back
+    assert engine.state.current_level_id == level_id
+
+
+def test_attack_shoot_and_ability_actions() -> None:
+    engine = _engine(ROOM)
+    player = engine.state.player()
+    player.state["abilities"] = ["second_wind", "arcane_bolt"]
+    player.stats["pp"] = 30
+    foe = _add(engine, "actor", "cave_rat", 9, 5)
+    foe.ai = None
+    foe.stats["hp"] = foe.stats["hp_max"] = 50
+    bow = _give(engine, "short_bow")
+    sword = _give(engine, "short_sword")
+    update_fov(engine.state, RDEF)
+
+    # Non-ranged item cannot be shot.
+    assert order_from_ai(
+        engine.state, RDEF, {"action": "shoot", "item_id": sword.id, "target": foe.id}
+    ) is None
+    # Unknown ability is rejected.
+    assert order_from_ai(
+        engine.state, RDEF, {"action": "ability", "ability_id": "meteor_swarm", "target": foe.id}
+    ) is None
+
+    shoot_order = order_from_ai(
+        engine.state, RDEF, {"action": "shoot", "item_id": bow.id, "target": foe.id}
+    )
+    assert shoot_order is not None
+    assert "Shot Short Bow" in engine._run_autopilot(shoot_order, lambda _s: None)
+
+    bolt_order = order_from_ai(
+        engine.state, RDEF, {"action": "ability", "ability_id": "arcane_bolt", "target": foe.id}
+    )
+    assert bolt_order is not None
+    assert "Used Arcane Bolt" in engine._run_autopilot(bolt_order, lambda _s: None)
+
+    heal_order = order_from_ai(
+        engine.state, RDEF, {"action": "ability", "ability_id": "second_wind"}
+    )
+    assert heal_order is not None
+    assert "Used Second Wind" in engine._run_autopilot(heal_order, lambda _s: None)
+
+    if engine.state.entities.get(foe.id) is not None:
+        atk_order = order_from_ai(engine.state, RDEF, {"action": "attack", "target": foe.id})
+        assert atk_order is not None
+        assert "Attacked Cave Rat" in engine._run_autopilot(atk_order, lambda _s: None)
+
+
+def test_buy_then_equip_and_sell_with_visible_merchant() -> None:
+    engine = _engine(ROOM)
+    player = engine.state.player()
+    player.stats["gold"] = 500
+    merch = engine.state.entities.create(
+        "actor",
+        "Otis the Merchant",
+        "t",
+        "magenta",
+        pos=(engine.state.current_level_id, 9, 5),
+        template_id="npc_merchant",
+        tags={"npc", "peaceful", "merchant"},
+        stats={"hp": 30.0, "hp_max": 30.0, "cha": 10.0, "level": 1.0},
+        faction="peaceful",
+        ai="peaceful",
+    )
+    boots = _add(engine, "item", "travel_boots", 1, 1)
+    boots.pos = None
+    merch.inventory.append(boots.id)
+    spare = _give(engine, "dagger")
+    update_fov(engine.state, RDEF)
+
+    seq = order_from_ai(
+        engine.state,
+        RDEF,
+        {
+            "action": "sequence",
+            "actions": [
+                {"action": "buy", "target": merch.id, "item_id": boots.id},
+                {"action": "equip", "item_id": boots.id},
+                {"action": "sell", "target": merch.id, "item_id": spare.id},
+            ],
+        },
+    )
+    assert seq is not None
+    words = engine._run_autopilot(seq, lambda _s: None)
+    assert boots.id in player.inventory and player.equipment["feet"] == boots.id
+    assert spare.id not in player.inventory and spare.id in merch.inventory
+    assert "You buy Travel Boots" in words
+    assert "Equipped Travel Boots" in words
+    assert "You sell Rusty Dagger" in words
+    assert "Stats:" in words
+
+
+def test_train_stat_and_skill_cost_zero_turns_and_enforce_points() -> None:
+    engine = _engine(ROOM)
+    player = engine.state.player()
+    player.state["pending_stat_pts"] = 0
+    player.state["pending_skill_pts"] = 0
+    assert order_from_ai(engine.state, RDEF, {"action": "train_stat", "stat": "str"}) is None
+    assert (
+        order_from_ai(engine.state, RDEF, {"action": "train_skill", "skill": "athletics"}) is None
+    )
+
+    player.state["pending_stat_pts"] = 1
+    player.state["pending_skill_pts"] = 1
+    # Asking for 2 stat points when only 1 is pending rejects the 2nd step.
+    one_only = order_from_ai(
+        engine.state,
+        RDEF,
+        {
+            "action": "sequence",
+            "actions": [
+                {"action": "train_stat", "stat": "str"},
+                {"action": "train_stat", "stat": "dex"},
+                {"action": "train_skill", "skill": "athletics"},
+            ],
+        },
+    )
+    assert one_only is not None and len(one_only.queue) == 2
+    turn_before = engine.state.turn
+    str_before = player.stats["str"]
+    words = engine._run_autopilot(one_only, lambda _s: None)
+    assert engine.state.turn == turn_before
+    assert player.stats["str"] == str_before + 1
+    assert player.state["skills"]["athletics"] >= 1
+    assert "Stats:" in words
+
+
+def test_mid_sequence_danger_interrupt_resumes_with_continue() -> None:
+    engine = _engine(["@" + "." * 15])
+    boots = _give(engine, "travel_boots")
+    rat_holder: list[Entity] = []
+    seq = order_from_ai(
+        engine.state,
+        RDEF,
+        {
+            "action": "sequence",
+            "actions": [
+                {"action": "go", "direction": "e", "steps": 6},
+                {"action": "equip", "item_id": boots.id},
+            ],
+        },
+    )
+    assert seq is not None
+
+    def ambush(_status: str) -> None:
+        if not rat_holder and _tile(engine)[0] >= 3:
+            rat = _add(engine, "actor", "cave_rat", 12, 1)
+            rat.ai = None
+            rat_holder.append(rat)
+
+    words = engine._run_autopilot(seq, ambush)
+    assert "Danger! Cave Rat" in words
+    assert "feet" not in engine.state.player().equipment
+
+    again = engine.autopilot.parse(engine.state, RDEF, "continue")
+    assert again is not None
+    done = engine._run_autopilot(again, lambda _s: None)
+    assert "Equipped Travel Boots" in done
+    assert engine.state.player().equipment["feet"] == boots.id
+
+
+def test_anti_cheat_rejects_unseen_and_invalid_actions() -> None:
+    engine = _engine(ROOM)
+    unseen_item = _add(engine, "item", "hand_axe", 60, 25)
+    unseen_foe = _add(engine, "actor", "cave_rat", 60, 25)
+    potion = _give(engine, "healing_potion")
+    axe = _give(engine, "hand_axe")
+    assert order_from_ai(engine.state, RDEF, {"action": "equip", "item_id": potion.id}) is None
+    assert order_from_ai(engine.state, RDEF, {"action": "equip", "item_id": unseen_item.id}) is None
+    assert order_from_ai(engine.state, RDEF, {"action": "use", "item_id": axe.id}) is None
+    assert order_from_ai(engine.state, RDEF, {"action": "attack", "target": unseen_foe.id}) is None
+    assert order_from_ai(engine.state, RDEF, {"action": "sequence", "actions": []}) is None
+
+
+def test_parse_order_handles_new_direct_commands_and_skips_questions() -> None:
+    engine = _engine(ROOM)
+    _give(engine, "travel_boots")
+    _give(engine, "healing_potion")
+    assert parse_order(engine.state, RDEF, "equip boots") is not None
+    assert parse_order(engine.state, RDEF, "use healing potion") is not None
+    assert parse_order(engine.state, RDEF, "wait 4 turns") is not None
+    assert parse_order(engine.state, RDEF, "sleep") is not None
+    assert parse_order(engine.state, RDEF, "drink") is not None
+    assert parse_order(engine.state, RDEF, "should I equip boots?") is None
+    assert parse_order(engine.state, RDEF, "equip boots and wait 2") is None
+    assert parse_order(engine.state, RDEF, "don't drop boots") is None
+
