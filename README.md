@@ -156,11 +156,14 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - You can rename or move the files, or add your own `.webp` files.
 - The game downloads shared pictures from the `pictures` branch of this repository when it starts. `/library sync` does it at once. `/library share on` also uploads yours, which needs push rights to the repository. **Everything uploaded is as public as the repository**, including the names you typed after `/draw`.
 - All amounts of your world's money share one set of designs, shown in turn. Pictures that older versions drew for single amounts are among them.
-- You can also draw on the web, for example while the picture quota is used up. `/web <subject>` makes the prompt for a full sheet and copies it. Paste it into an image tool such as gemini.google.com, download the picture and type `/import`. That adds the newest fitting picture from `~/Downloads`; `/import <file>` takes another one. `/web` alone fills the sheet with what your world still lacks. `/import` always belongs to the last `/web` prompt of the same world, and one prompt can be used for several pictures. Both work offline.
+- You can also draw on the web. If a drawing fails, or `/draw` is refused because the picture quota is used up, the game copies a prompt for a full sheet to your clipboard. `/web <subject>` does the same at any time and uses no tokens; `/web` alone fills the sheet with what your world still lacks. Paste the prompt into an image tool such as gemini.google.com and download the picture. The game watches `~/Downloads` for an hour and adds the picture by itself, also after a restart.
+- After that the game stops watching. `/import` adds further pictures made from the same prompt, and `/import <file>` takes one from another folder. A picture always belongs to the last prompt of the same world. A failed automatic drawing never replaces a prompt that still waits for its picture; `/web` and `/draw` do. `/web` and `/import` also work offline.
 - `/view` shows the latest picture full screen. On small terminals, pictures open full screen by themselves.
 - The animated scene on the world-creation screen is drawn for your theme and appears after about 20 seconds. For richer art that takes about 50 seconds, set the `loading_art` model to `gemini-4-neon-medium` in `settings.json`. The scene is saved, so the same theme shows it at once next time.
 - Each run allows 40 drawing calls (`illustration` role in `settings.json`). Drawing new ones needs live AI.
 - Pictures have their own Google quota, and AI credits don't cover it. When it runs out, drawing pauses until it resets and the GM chat tells you when that is.
+- If Google's picture server is busy, automatic pictures stop for 30 minutes. `/draw` still tries at once. A failed try also uses tokens, because `agy` plans the picture first.
+- The token counts in Settings are new tokens. Cached ones are shown separately. Drawing includes the helper agent that `agy` starts for it.
 - Colors look best on a 256-color terminal.
 
 ### AI credits

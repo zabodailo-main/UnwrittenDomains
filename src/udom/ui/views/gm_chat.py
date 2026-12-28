@@ -1145,7 +1145,10 @@ def run_gm_chat(
                     buf.append(key)
                 continue
         moving = has_moving_art(screen, state)
-        if (illustrator.pending or moving) and callable(poll_fn):
+        waiting = illustrator.pending or (
+            illustrator.watching and getattr(screen, "supports_animation", False)
+        )
+        if (waiting or moving) and callable(poll_fn):
             polled = poll_fn(ART_FRAME_MS if moving else 250)
             if polled is None:
                 continue

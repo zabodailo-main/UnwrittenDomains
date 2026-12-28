@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import io
 import os
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 from PIL import Image, ImageDraw
 
-from udom.engine.game import GameState, new_game
+from udom.ai.cli_backend import ImageResult
+from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.loot import drop_gold
 from udom.gm import illustrator as illustrator_mod
 from udom.gm.illustrator import SHEET_GRID, Illustrator
@@ -127,3 +129,105 @@ def test_more_sheets_from_one_prompt_respect_the_limit_per_name(
         assert "Added" in _import(art, state, str(path).replace(" ", "\\ "))
     counts = {p.name: art._library.count(p.name) for p in art._library.pictures()}
     assert counts["Moon Drake"] > 4 and max(counts.values()) <= MAX_PER_NAME
+
+
+class _Refusing:
+    def __init__(self, **result: Any) -> None:
+        self.result = ImageResult(None, "agy did not create an image", **result)
+
+    def generate_image(self, prompt: str, *, cancel_event: Any) -> ImageResult:
+        return self.result
+
+
+def _watch(art: Illustrator, state: GameState, scans: int = 3) -> bool:
+    """Look at the downloads ``scans`` times, and finish an import that this starts."""
+    shown = False
+    for _ in range(scans):
+        art._next_scan = 0.0
+        shown = art.collect(state) or shown
+        if art._thread is not None:
+            art._thread.join(20)
+    return shown
+
+
+@pytest.mark.parametrize("result", [{"busy": True}, {"quota_reset_s": 7590}, {}])
+def test_a_failed_drawing_copies_a_prompt_and_adds_the_download(
+    tmp_path: Path, downloads: Path, monkeypatch: pytest.MonkeyPatch, result: dict[str, Any]
+) -> None:
+    copied: list[str] = []
+    monkeypatch.setattr(illustrator_mod, "copy_text", lambda text: not copied.append(text))
+    state = new_game(RULES, seed=3, offline_mode=False)
+    art = Illustrator(_Refusing(**result), gallery_dir=tmp_path / "gallery")
+    art.request(state, RDEF, "Moon Drake: silver")
+    _watch(art, state, 1)
+    art.collect(state)
+    assert len(copied) == 1 and "\n1. Moon Drake: silver\n" in copied[0]
+    assert "on your clipboard" in state.messages[-1].text
+
+    # The game may be restarted while the player draws.
+    art = Illustrator(_Refusing(), gallery_dir=tmp_path / "gallery")
+    sheet = _sheet()
+    _save(downloads / "sheet.png", sheet[:200])
+    art._next_scan = 0.0
+    art.collect(state)
+    _save(downloads / "sheet.png", sheet, age=-6)
+    art._next_scan = 0.0
+    art.collect(state)
+    assert art.watching and not art.pending, "a growing file was read"
+    assert _watch(art, state)
+    assert "Illustration: Moon Drake" in state.gm_chat_history[-1]["text"]
+
+    count = len(state.gm_chat_history)
+    _save(downloads / "another.png", _sheet(30), age=-60)
+    assert not _watch(art, state) and not art.watching
+    assert len(state.gm_chat_history) == count
+
+
+def test_only_the_player_can_replace_a_prompt_that_waits_for_its_picture(
+    tmp_path: Path, downloads: Path
+) -> None:
+    state = new_game(RULES, seed=3, offline_mode=False)
+    art = Illustrator(_Refusing(), gallery_dir=tmp_path / "gallery")
+    art.make_web_prompt(state, RDEF, "Moon Drake")
+    plan = art._web_sheets(state).plan(state.seed)
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    assert art.pending
+    _watch(art, state, 2)
+    art.make_web_prompt(state, RDEF, "Moon Drake")
+    assert art._web_sheets(state).plan(state.seed) == plan
+
+    unrelated = io.BytesIO()
+    Image.new("RGB", (900, 900), (200, 180, 160)).save(unrelated, "PNG")
+    _save(downloads / "photo.png", unrelated.getvalue())
+    _watch(art, state, 6)
+    texts = [m["text"] for m in state.gm_chat_history]
+    assert sum("photo.png is not a clean" in t for t in texts) == 1 and art.watching
+
+    art.request(state, RDEF, "Sun Drake")
+    _watch(art, state, 2)
+    assert "replaces the prompt for Moon Drake" in state.gm_chat_history[-1]["text"]
+
+
+def test_a_download_is_added_while_the_player_idles_on_the_map(
+    tmp_path: Path, state: GameState, downloads: Path
+) -> None:
+    class _Screen(BufferScreen):
+        supports_animation = True
+        polls = 0
+
+        def poll_key(self, timeout_ms: int = 0) -> str | None:
+            self.polls += 1
+            assert self.polls < 1000
+            time.sleep(0.02)
+            art._next_scan = 0.0
+            return "x" if any("is ready" in m.text for m in state.messages) else None
+
+        def get_key(self) -> str:
+            return "x"
+
+    art = Illustrator(gallery_dir=tmp_path / "gallery")
+    engine = GameEngine(state, RULES, _Screen(100, 40), illustrator=art)
+    art.make_web_prompt(state, RDEF, "Moon Drake")
+    _save(downloads / "sheet.png", _sheet())
+    assert engine._wait_for_key() == "x"
+    assert "Illustration: Moon Drake" in state.gm_chat_history[-1]["text"]

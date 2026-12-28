@@ -14,18 +14,15 @@ def test_budget_caps_tokens_and_serialization() -> None:
     assert mgr.divine_attention_ratio() == 1.0
     mgr.record("genesis", {"total_tokens": 1400, "cache_read_tokens": 1000})
     mgr.record("genesis", {"total_tokens": 1200, "cache_read_tokens": 900})
-    # Clamp cache_read_tokens so it can never exceed total_tokens.
+    # agy leaves cached input out of its total, so there can be more of it.
     mgr.record("flavor", {"total_tokens": 500, "cache_read_tokens": 900})
     assert not mgr.can_spend("genesis")
     assert mgr.remaining("genesis") == 0
     assert mgr.tokens["genesis"] == 2600
     assert mgr.cached_tokens["genesis"] == 1900
-    assert mgr.uncached_tokens("genesis") == 700
-    assert mgr.cached_tokens["flavor"] == 500
-    assert mgr.uncached_tokens("flavor") == 0
+    assert mgr.cached_tokens["flavor"] == 900
     assert mgr.total_tokens_all() == 3100
-    assert mgr.total_cached_tokens_all() == 2400
-    assert mgr.total_uncached_tokens_all() == 700
+    assert mgr.total_cached_tokens_all() == 2800
     assert mgr.divine_attention_bar(6) == "Div:[###---]"
 
     rebuilt = BudgetManager.from_dict(mgr.to_dict())
@@ -36,7 +33,7 @@ def test_budget_caps_tokens_and_serialization() -> None:
     legacy.pop("cached_tokens")
     rebuilt_legacy = BudgetManager.from_dict(legacy)
     assert rebuilt_legacy.total_cached_tokens_all() == 0
-    assert rebuilt_legacy.total_uncached_tokens_all() == 3100
+    assert rebuilt_legacy.total_tokens_all() == 3100
 
 
 def test_status_line_shows_old_law_or_divine_meter() -> None:

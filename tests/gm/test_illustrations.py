@@ -245,6 +245,85 @@ def test_picture_quota_wait_is_read_from_the_agy_log(
     assert backend.generate_image("p", cancel_event=threading.Event()).quota_reset_s == wait
 
 
+_BUSY = "error generating image: (Unavailable, HTTP 503): No capacity available for model x"
+_QUOTA = "error generating image: You have exhausted your capacity. reset after 2h6m30s."
+
+
+def test_busy_image_server_is_read_from_the_agy_log(tmp_path: Path) -> None:
+    lines = [_QUOTA, _BUSY]
+
+    def _runner(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        Path(cmd[cmd.index("--log-file") + 1]).write_text("\n".join(lines))
+        return subprocess.CompletedProcess(cmd, 0, stdout='{"status": "SUCCESS"}', stderr="")
+
+    backend = CliBackend(runner=_runner, image_root=tmp_path)
+    result = backend.generate_image("p", cancel_event=threading.Event())
+    assert result.busy and result.quota_reset_s is None
+    lines.reverse()
+    result = backend.generate_image("p", cancel_event=threading.Event())
+    assert not result.busy and result.quota_reset_s == 7590
+
+
+def test_busy_image_server_pauses_only_automatic_drawing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = _Provider(ImageResult(None, "agy did not create an image", busy=True))
+    art, state = Illustrator(provider, gallery_dir=tmp_path), _state()
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    _finish(art, state)
+    assert _chat_text(state).count("picture server is busy") == 1
+
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    art.illustrate_grave(state, RDEF, "cave rat")
+    art.request(state, RDEF, "rat", explain=False)
+    later = Illustrator(provider, gallery_dir=tmp_path)
+    assert not later.start_library(RDEF, {})
+    assert not art.pending and len(provider.prompts) == 1
+
+    later.request(state, RDEF, "rat")
+    assert later.pending
+    _finish(later, state)
+    assert len(provider.prompts) == 2
+
+    now = time.time()
+    monkeypatch.setattr(illustrator_mod.time, "time", lambda: now + 1900)
+    art.illustrate_mentions(state, RDEF, "A cave rat bites.")
+    assert art.pending
+    _finish(art, state)
+
+
+def test_tokens_of_the_helper_agent_are_counted(tmp_path: Path) -> None:
+    main, helper = "a469cdb2-68db-48be-b705-23705089335a", "fff6afa2-708e-491d-8cba-b0abb6f2af4c"
+
+    def _log(cid: str, *steps: dict[str, Any]) -> None:
+        logs = tmp_path / cid / ".system_generated" / "logs"
+        logs.mkdir(parents=True)
+        text = "\n".join(map(json.dumps, steps))
+        (logs / "transcript_full.jsonl").write_text(text + "\nnot json\n")
+
+    started = {"type": "GENERIC", "content": f'Created\n{{\n  "conversationId":  "{helper}"\n}}'}
+    _log(main, {"type": "PLANNER_RESPONSE", "input_tokens": 90, "output_tokens": 10}, started)
+    _log(
+        helper,
+        {"type": "PLANNER_RESPONSE", "input_tokens": 50, "output_tokens": 5},
+        {"type": "PLANNER_RESPONSE", "input_tokens": 20, "cache_read_tokens": 40},
+        started,
+    )
+    usage = {"input_tokens": 90, "output_tokens": 10, "cache_read_tokens": 7, "total_tokens": 100}
+    envelope = {"status": "SUCCESS", "conversation_id": main, "usage": usage}
+
+    def _runner(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(envelope), stderr="")
+
+    backend = CliBackend(runner=_runner, image_root=tmp_path)
+    assert backend.generate_image("p", cancel_event=threading.Event()).usage == {
+        "input_tokens": 160,
+        "output_tokens": 15,
+        "cache_read_tokens": 47,
+        "total_tokens": 175,
+    }
+
+
 def test_only_recent_pictures_are_saved(tmp_path: Path) -> None:
     state = _state()
     thumb = slice_sheet(_sheet(1), 1)[0]

@@ -53,6 +53,9 @@ _MOTIONS = {
 MAX_SUBJECT_CHARS = 300
 _MIN_PAUSE_S = 60.0
 _MAX_PAUSE_S = 8 * 86400.0
+_BUSY_PAUSE_S = 1800.0
+# How long the downloads folder is watched for the picture of a web prompt.
+_WATCH_S = 3600.0
 # A new world with this share of creatures and items in the library needs no sheet of its own.
 _ENOUGH_IN_LIBRARY = 0.75
 
@@ -564,6 +567,14 @@ class Illustrator:
         self._thread: threading.Thread | None = None
         self._result: dict[str, Any] = {}
         self._web_plan: dict[str, Any] | None = None  # Set while a web sheet is imported.
+        self._web_auto = False
+        # The subject of a failed drawing, and whether the player had asked for it.
+        self._web_offer: tuple[str, bool] | None = None
+        self._waiting: dict[str, Any] | None = None
+        self._waiting_read = False
+        self._next_scan = 0.0
+        self._sizes: dict[Path, tuple[int, int]] = {}
+        self._tried: set[tuple[Path, tuple[int, int]]] = set()
         self._subject = ""
         self._library_keys: frozenset[str] = frozenset()
         self._started = 0.0
@@ -573,7 +584,7 @@ class Illustrator:
         self._silent_auto = False
         self._quiet = False
         self._grave_attempted: set[str] = set()
-        self._pause_until: float | None = None
+        self._pauses: dict[str, float] | None = None
         self._pending_grave_env = ""
         self._pending_grave_entry: dict[str, Any] | None = None
         self._last_grave_idx = -1
@@ -583,6 +594,12 @@ class Illustrator:
     def pending(self) -> bool:
         """``True`` from the start of a drawing until ``collect`` has delivered it."""
         return self._thread is not None
+
+    @property
+    def watching(self) -> bool:
+        """``True`` while a web prompt waits for its picture to be downloaded."""
+        plan = self._waiting
+        return plan is not None and 0 <= time.time() - float(plan["created"]) < _WATCH_S
 
     @property
     def elapsed_s(self) -> int:
@@ -618,7 +635,7 @@ class Illustrator:
         return (
             not self.pending
             and subject_key(subject) not in self._auto_attempted
-            and not self.unavailable_reason(state)
+            and not self._auto_blocked(state)
             and not self._library.is_full(subject)
         )
 
@@ -644,32 +661,48 @@ class Illustrator:
         if until:
             return (
                 "Google's picture quota is used up, and AI credits don't cover pictures. "
-                f"Drawing is paused until {_clock(until)}. Pictures you already have still work. "
-                "/web makes a prompt for drawing on the web instead."
+                f"Drawing is paused until {_clock(until)}. Pictures you already have still work."
             )
         return ""
+
+    def _auto_blocked(self, state: GameState) -> bool:
+        """Return whether no picture may be drawn without the player asking for it."""
+        return bool(self.unavailable_reason(state) or self._paused_until("busy_until"))
+
+    def _busy_text(self) -> str:
+        return (
+            "Google's picture server is busy, so nothing was drawn. Automatic pictures are off "
+            f"until {_clock(self._paused_until('busy_until'))}. /draw still tries at once, but "
+            "each try uses tokens."
+        )
 
     def _pause_path(self) -> Path:
         # The quota belongs to the account, so every run shares one pause.
         return (self._gallery_dir or data_dir()) / "picture_pause.json"
 
-    def _paused_until(self) -> float:
-        """Return when drawing may resume, or 0 if it is not paused."""
-        if self._pause_until is None:
+    def _paused_until(self, kind: str = "until") -> float:
+        """Return when drawing may resume, or 0 if it is not paused.
+
+        ``until`` is the quota reset and stops all drawing. ``busy_until`` only stops drawing
+        that the player did not ask for.
+        """
+        if self._pauses is None:
+            self._pauses = {}
             try:
                 raw = json.loads(self._pause_path().read_text(encoding="utf-8"))
-                self._pause_until = float(raw["until"])
-            except (OSError, ValueError, TypeError, KeyError):
-                self._pause_until = 0.0
-        left = self._pause_until - time.time()
-        return self._pause_until if 0 < left <= _MAX_PAUSE_S else 0.0
+                self._pauses = {str(k): float(v) for k, v in raw.items()}
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        until = self._pauses.get(kind, 0.0)
+        return until if 0 < until - time.time() <= _MAX_PAUSE_S else 0.0
 
-    def _pause(self, seconds: float) -> None:
-        self._pause_until = time.time() + min(max(seconds, _MIN_PAUSE_S), _MAX_PAUSE_S)
+    def _pause(self, seconds: float, kind: str = "until") -> None:
+        until = time.time() + min(max(seconds, _MIN_PAUSE_S), _MAX_PAUSE_S)
+        self._pauses = {**(self._pauses or {}), kind: until}
         path = self._pause_path()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"until": self._pause_until}), encoding="utf-8")
+            path.write_text(json.dumps(self._pauses), encoding="utf-8")
         except OSError:
             pass
 
@@ -685,7 +718,8 @@ class Illustrator:
         """Show ``subject`` from the gallery or library, or start drawing it.
 
         Asking again shows the subject's next design. ``fresh`` always draws.
-        Without ``explain``, a picture that cannot be had is skipped silently.
+        Without ``explain``, the GM chose the picture. One that cannot be had, or that would
+        need a drawing while the image server is busy, is then skipped silently.
         """
         self._rules_def = rules_def
         asked = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
@@ -705,7 +739,10 @@ class Illustrator:
             self._show(state, asked, thumb, note=note)
             return
         coming = self.pending and key in self._library_keys
-        loose = bool(self.unavailable_reason(state))
+        reason = self.unavailable_reason(state)
+        if not reason and not explain and self._paused_until("busy_until"):
+            reason = self._busy_text()
+        loose = bool(reason)
         if not fresh and not coming and self._show_borrowed(state, asked, loose=loose):
             return
         if self._library.is_full(key):
@@ -720,11 +757,12 @@ class Illustrator:
                 text = "One drawing at a time, please wait."
             _append_chat(state, "gm", text, kind="system")
             return
-        reason = self.unavailable_reason(state)
         if reason:
             if fresh or not self._show_borrowed(state, asked, loose=True):
                 if explain:
                     _append_chat(state, "gm", reason, kind="system")
+                    if reason != _OFFLINE_REASON:
+                        self._offer_web_prompt(state, subject, asked=True)
             return
 
         self._start_for(state, rules_def, subject)
@@ -773,6 +811,7 @@ class Illustrator:
         slain_name: str,
     ) -> bool:
         """Show an environment-matched grave portrait, upgrading via a cached 4x4 AI canvas."""
+        self._rules_def = rules_def
         clean_name = slain_name.strip() or "Fallen Foe"
         env_key, env_desc, wall_rgb, floor_rgb, accent_rgb = grave_env_info(state, rules_def)
         gallery = self._load_gallery(state)
@@ -780,7 +819,7 @@ class Illustrator:
         cached = [gallery[k] for k in sorted(gallery) if k.startswith(prefix)]
         if not cached:
             cached = self._library_graves(state, prefix)
-        if not cached and (self.unavailable_reason(state) or self._library.is_full(_grave_name(0))):
+        if not cached and (self._auto_blocked(state) or self._library.is_full(_grave_name(0))):
             cached = self._library_graves(
                 state, f"grave:{env_key.split('_', 1)[0]}_"
             ) or self._library_graves(state, "grave:")
@@ -803,7 +842,7 @@ class Illustrator:
         entry = self._replace_or_show_grave(state, clean_name, fallback)
         if (
             not self.pending
-            and not self.unavailable_reason(state)
+            and not self._auto_blocked(state)
             and env_key not in self._grave_attempted
         ):
             self._grave_attempted.add(env_key)
@@ -889,7 +928,7 @@ class Illustrator:
         Returns ``False`` if it cannot, or if the library already covers most of the world.
         """
         self._rules_def = rules_def
-        if self.pending or self._blocked_reason():
+        if self.pending or self._blocked_reason() or self._paused_until("busy_until"):
             return False
         if self._library_covers(rules_def):
             self._notice = (
@@ -938,16 +977,52 @@ class Illustrator:
         path = self._gallery_path(state)
         return WebSheets(path.parent, path.stem)
 
-    def make_web_prompt(self, state: GameState, rules_def: dict[str, Any], subject: str) -> None:
-        """Save a prompt that the player can paste into an image tool on the web."""
+    def _waiting_plan(self, state: GameState) -> dict[str, Any] | None:
+        """Return the plan of the web prompt whose picture is still to come, if any."""
+        if not self._waiting_read:
+            self._waiting_read = True
+            plan = self._web_sheets(state).plan(state.seed)
+            self._waiting = plan if plan is not None and not plan["imported"] else None
+        return self._waiting if self.watching else None
+
+    def _offer_web_prompt(self, state: GameState, subject: str, *, asked: bool) -> None:
+        """After a failed drawing, make a prompt for drawing the same thing on the web.
+
+        One that the player did not ask for must not replace a prompt that may already be in
+        use, because the picture made from that would then get the wrong names.
+        """
+        if self._rules_def is None or not pillow_available():
+            return
+        if asked or self._waiting_plan(state) is None:
+            self.make_web_prompt(state, self._rules_def, subject, failed=True)
+
+    def make_web_prompt(
+        self, state: GameState, rules_def: dict[str, Any], subject: str, *, failed: bool = False
+    ) -> None:
+        """Copy a prompt for an image tool on the web, and wait for its picture.
+
+        ``failed`` means that a drawing failed, and not that the player typed ``/web``.
+        """
         self._rules_def = rules_def
         subject = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
         subject = money_subject(subject, rules_def) or subject
         name = subject.split(":", 1)[0]
+        web = self._web_sheets(state)
+        waiting = self._waiting_plan(state)
+        if waiting is not None and waiting.get("subject") == subject:
+            try:
+                prompt = web.prompt_path.read_text(encoding="utf-8")
+            except OSError:
+                pass
+            else:
+                self._tell_web_prompt(state, name, prompt, failed=failed)
+                return
         cells = []
         if not subject or not self._library.is_full(subject):
             cells = self._plan(state, rules_def, subject)
         if not cells:
+            if failed:
+                return
             what = name or "Everything in this world"
             text = f"{what} already has {MAX_PER_NAME} pictures, and no more are kept."
             _append_chat(state, "gm", text, kind="system")
@@ -955,18 +1030,59 @@ class Illustrator:
         prompt = _sheet_prompt(
             "illustration_web", cells, state.world_name, state.world_concept, SHEET_GRID
         )
-        web = self._web_sheets(state)
         plan = {"seed": state.seed, "subject": subject, "cells": [asdict(c) for c in cells]}
         if not web.save(prompt, plan):
             text = f"The prompt could not be saved in {web.prompt_path.parent}."
-        else:
-            copied = "is on your clipboard and" if copy_text(prompt) else "is"
-            text = (
-                f"The prompt for {name or 'your world'} {copied} in {web.prompt_path}. "
-                "Paste it into an image tool on the web, such as gemini.google.com, "
-                "download the picture and type /import."
-            )
+            _append_chat(state, "gm", text, kind="system")
+            return
+        self._waiting_read = False
+        self._waiting_plan(state)
+        old = ""
+        if waiting is not None:
+            old = str(waiting.get("subject", "")).split(":", 1)[0] or "your world"
+        self._tell_web_prompt(state, name, prompt, failed=failed, replaced=old)
+
+    def _tell_web_prompt(
+        self, state: GameState, name: str, prompt: str, *, failed: bool, replaced: str = ""
+    ) -> None:
+        what = name or "your world"
+        copied = copy_text(prompt)
+        where = "on your clipboard" if copied else f"in {self._web_sheets(state).prompt_path}"
+        text = "You can draw this on the web instead. " if failed else ""
+        text += (
+            f"The prompt for {what} is {where}. Paste it into an image tool such as "
+            "gemini.google.com and download the picture. The game watches "
+            f"{downloads_dir()} for an hour and adds it by itself."
+        )
+        if replaced:
+            text += f" This replaces the prompt for {replaced}, so don't download that one."
         _append_chat(state, "gm", text, kind="system")
+        if failed:
+            state.add_message(f"The picture was not drawn. A prompt for {what} is {where}.")
+
+    def _check_downloads(self, state: GameState) -> None:
+        """Start adding a new download, once its size has stopped changing."""
+        now = time.monotonic()
+        if now < self._next_scan:
+            return
+        self._next_scan = now + 1.0
+        plan = self._waiting_plan(state)
+        if plan is None or not pillow_available():
+            return
+        try:
+            found = {p: p.stat() for p in new_downloads(float(plan["created"]))}
+        except OSError:
+            return  # A file may vanish while it is being downloaded.
+        sizes = {p: (s.st_size, s.st_mtime_ns) for p, s in found.items()}
+        done = [
+            p
+            for p, size in sizes.items()
+            if size[0] and self._sizes.get(p) == size and (p, size) not in self._tried
+        ]
+        self._sizes = sizes
+        if done:
+            self._tried |= {(p, sizes[p]) for p in done}
+            self._start_import(plan, done, auto=True)
 
     def import_web_sheet(self, state: GameState, rules_def: dict[str, Any], file: str) -> None:
         """Start adding a picture made from the last web prompt. Without ``file``, find it."""
@@ -996,8 +1112,14 @@ class Illustrator:
         if text or plan is None:
             _append_chat(state, "gm", text, kind="system")
             return
+        self._start_import(plan, files)
+
+    def _start_import(
+        self, plan: dict[str, Any], files: list[Path], *, auto: bool = False
+    ) -> None:
         cells = [Cell(**c) for c in plan["cells"]]
         self._web_plan = plan
+        self._web_auto = auto
         self._texts = {c.key: c.text for c in cells if not c.look}
         self._library_keys = frozenset()
         self._started = time.monotonic()
@@ -1049,6 +1171,8 @@ class Illustrator:
     ) -> bool:
         if "digest" not in result:
             text = str(result.get("error") or "The picture could not be added.")
+            if self._web_auto:
+                text += " Still waiting for the picture of your prompt."
             _append_chat(state, "gm", text, kind="system")
             return False
         room: dict[str, int] = {}
@@ -1063,6 +1187,8 @@ class Illustrator:
         self._add_pictures(state, gallery, thumbs, looks)
         self._save_gallery(state, gallery)
         self._web_sheets(state).mark_imported(plan, result["digest"])
+        self._waiting_read = False
+        self._waiting_plan(state)
         if self.sync is not None and self.sync.share:
             self.sync.start()
         added = [*thumbs.values(), *(t for _, t in looks)]
@@ -1072,6 +1198,8 @@ class Illustrator:
         subject = str(plan.get("subject", ""))
         thumb = thumbs.get(subject_key(subject))
         if thumb is None:
+            if self._web_auto:
+                state.add_message(text)
             return False
         self._show(state, subject, thumb)
         self._times_shown[subject_key(subject)] = 1
@@ -1098,6 +1226,7 @@ class Illustrator:
             image = self._generate(prompt, cancel_event=self._cancel)
             self._result["usage"] = image.usage
             self._result["quota_reset_s"] = image.quota_reset_s
+            self._result["busy"] = image.busy
             if image.data is None:
                 self._result["error"] = image.error or "no image"
                 return
@@ -1108,24 +1237,42 @@ class Illustrator:
 
     def collect(self, state: GameState) -> bool:
         """Store a finished sheet. Returns ``True`` if it put a requested picture in the chat."""
-        quiet = self._quiet
         if self.sync is not None and self.sync.take_changed():
             self._library = PictureLibrary(self._gallery_dir or data_dir() / "gallery")
         if self._notice:
             _append_chat(state, "gm", self._notice, kind="system")
             self._notice = ""
-        if self._thread is None or self._thread.is_alive():
+        if self._thread is None:
+            self._check_downloads(state)
+            return False
+        if self._thread.is_alive():
             return False
         self._thread = None
         result, self._result = self._result, {}
         if self._web_plan is not None:
             plan, self._web_plan = self._web_plan, None
             return self._collect_web_sheet(state, plan, result)
+        shown = self._collect_drawing(state, result)
+        if self._web_offer is not None:
+            (subject, asked), self._web_offer = self._web_offer, None
+            self._offer_web_prompt(state, subject, asked=asked)
+        return shown
+
+    def _collect_drawing(self, state: GameState, result: dict[str, Any]) -> bool:
+        quiet = self._quiet
+        subject = "" if self._pending_grave_env else self._subject
+        asked = bool(subject) and not quiet and not self._silent_auto
+        if not (result.get("thumbs") or result.get("looks")):
+            self._web_offer = subject, asked
         if self._budget is not None:
             self._budget.record("illustration", result.get("usage"))
             state.budget = self._budget.to_dict()
-        if result.get("quota_reset_s") is not None:
-            self._pause(float(result["quota_reset_s"]))
+        busy = bool(result.get("busy"))
+        if busy or result.get("quota_reset_s") is not None:
+            if busy:
+                self._pause(_BUSY_PAUSE_S, "busy_until")
+            else:
+                self._pause(float(result["quota_reset_s"]))
             # These were never drawn, so they may be tried again after the pause.
             waiting = "" if self._pending_grave_env else self._subject
             silent = self._silent_auto
@@ -1135,7 +1282,8 @@ class Illustrator:
             self._pending_grave_env = ""
             self._pending_grave_entry = None
             self._silent_auto = False
-            _append_chat(state, "gm", self._blocked_reason(), kind="system")
+            text = self._busy_text() if busy else self._blocked_reason()
+            _append_chat(state, "gm", text, kind="system")
             return bool(waiting) and not quiet and self._show_borrowed(
                 state, waiting, loose=True, mark_unseen=not silent
             )
@@ -1179,6 +1327,7 @@ class Illustrator:
                 _append_chat(
                     state, "gm", f"The drawing failed ({error}). Try /draw again.", kind="system"
                 )
+                self._web_offer = subject, asked
             return self._show_borrowed(
                 state, self._subject, loose=True, mark_unseen=not silent_auto
             )

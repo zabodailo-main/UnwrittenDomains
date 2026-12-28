@@ -142,17 +142,20 @@ def test_without_drawing_the_type_alone_is_enough(tmp_path: Path, offline: bool)
     if not offline:
         # The refused drawing is replaced by the closest picture there is.
         assert _finish(art, state)
-        assert "Drawing is paused" in str(state.gm_chat_history[-2]["text"])
+        assert "Drawing is paused" in str(state.gm_chat_history[-3]["text"])
+        assert "on the web instead" in str(state.gm_chat_history.pop()["text"])
     assert _last(state) == "Illustration: Cave Rat (library: Frost Hog)"
     art.request(state, RDEF, "an old gate")
     assert _last(state).endswith("(library: Sun Gate)")
 
-    # Nothing fits: the player is told why, but a picture the GM offered is just skipped.
+    # Nothing fits: the player is told why and, if online, gets a web prompt.
+    # A picture the GM offered is just skipped.
     shown = len(state.gm_chat_history)
     art.request(state, RDEF, "Iron Helm", explain=False)
     assert len(state.gm_chat_history) == shown
     art.request(state, RDEF, "Iron Helm")
-    assert len(state.gm_chat_history) == shown + 1 and "art" not in state.gm_chat_history[-1]
+    assert len(state.gm_chat_history) == shown + (1 if offline else 2)
+    assert "art" not in state.gm_chat_history[-1]
 
 
 def test_a_world_covered_by_the_library_needs_no_sheet(tmp_path: Path) -> None:

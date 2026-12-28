@@ -36,7 +36,9 @@ class WebSheets:
         return plan if plan.get("cells") and plan.get("seed") == seed else None
 
     def mark_imported(self, plan: dict[str, Any], digest: str) -> None:
-        write_json(self._plan_path, {**plan, "imported": [*plan["imported"], digest]})
+        # A newer prompt may have been made meanwhile.
+        if read_json(self._plan_path).get("created") == plan["created"]:
+            write_json(self._plan_path, {**plan, "imported": [*plan["imported"], digest]})
 
 
 def downloads_dir() -> Path:

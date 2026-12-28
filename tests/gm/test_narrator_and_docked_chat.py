@@ -630,4 +630,4 @@ def test_narrator_skips_periodic_ai_respects_cooldown_and_toggle() -> None:
     assert disabled_text is not None and "Bone Sentinel" in disabled_text
     assert len(calls) == 2
     assert budget.cached_tokens["flavor"] == 160
-    assert budget.uncached_tokens("flavor") == 40
+    assert budget.tokens["flavor"] == 200

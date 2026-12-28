@@ -1676,12 +1676,23 @@ class GameEngine:
             self.illustrator.cancel()
 
     def _wait_for_key(self) -> str:
-        """Wait for a key. A moving picture in the pinned chat keeps moving meanwhile."""
+        """Wait for a key. Pictures in the pinned chat keep moving, and new ones are collected."""
         poll = getattr(self.screen, "poll_key", None)
-        while callable(poll) and self._gm_chat_pinned() and has_moving_art(self.screen, self.state):
-            key = poll(ART_FRAME_MS)
+        live = callable(poll) and getattr(self.screen, "supports_animation", False)
+        while callable(poll):
+            pinned = self._gm_chat_pinned()
+            moving = pinned and has_moving_art(self.screen, self.state)
+            waiting = self.illustrator.pending or self.illustrator.watching
+            if not moving and not (live and waiting):
+                break
+            key = poll(ART_FRAME_MS if moving else 250)
             if key is not None:
                 return str(key)
+            if not moving:
+                before = self.state.gm_chat_history[-1:]
+                self._collect_pictures(pinned)
+                if self.state.gm_chat_history[-1:] == before:
+                    continue
             self.render()
         return self.screen.get_key()
 

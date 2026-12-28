@@ -223,7 +223,6 @@ def render_settings(
             used = budget.used.get(role, 0)
             toks = budget.tokens.get(role, 0)
             cached = budget.cached_tokens.get(role, 0)
-            uncached = budget.uncached_tokens(role)
             rcfg = roles_cfg.get(role) if isinstance(roles_cfg.get(role), dict) else {}
             mid = str(rcfg.get("model") or (ROLE_DEFAULTS.get(role) or {}).get("model", ""))
             is_def = mid == effective_smart.get(role)
@@ -235,12 +234,11 @@ def render_settings(
             if cached > 0:
                 candidates = (
                     f"{marker} {role:<12} {mtag:<16}{def_tag} {stats_full}  "
-                    f"({uncached} uncached, {cached} cached)",
+                    f"(+{cached} cached)",
                     f"{marker} {role:<12} {mtag:<15} {stats_short}  "
-                    f"({uncached} uncached, {cached} cached)",
-                    f"{marker} {role:<12} {stats_short}  ({uncached} uncached, {cached} cached)",
-                    f"{marker} {role:<12} {stats_short}  ({uncached} new, {cached} cached)",
-                    f"{marker} {role:<12} {stats_short} ({uncached}u/{cached}c)",
+                    f"(+{cached} cached)",
+                    f"{marker} {role:<12} {stats_short}  (+{cached} cached)",
+                    f"{marker} {role:<12} {stats_short} (+{cached}c)",
                 )
             else:
                 candidates = (
@@ -261,11 +259,8 @@ def render_settings(
         if total_all > 0:
             summary_row = row + 1 if row + 1 <= screen.height - 3 else row
             if summary_row <= screen.height - 3:
-                uncached_all = budget.total_uncached_tokens_all()
                 cached_all = budget.total_cached_tokens_all()
-                summary = (
-                    f"Total: {total_all} tokens ({uncached_all} uncached, {cached_all} cached)"
-                )
+                summary = f"Total: {total_all} new tokens, plus {cached_all} cached"
                 screen.put(4, summary_row, summary[:max_line], "cyan")
 
     if status_note:

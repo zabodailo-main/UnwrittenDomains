@@ -123,8 +123,8 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     render_settings(scr, settings, budget)
     assert any("AI Budget Dashboard" in c for c in scr.cells)
     assert any("350 tokens" in c for c in scr.cells)
-    assert any("100 uncached, 250 cached" in c for c in scr.cells)
-    assert any("Total: 350 tokens (100 uncached, 250 cached)" in c for c in scr.cells)
+    assert any("350 tokens  (+250 cached)" in c for c in scr.cells)
+    assert any("Total: 350 new tokens, plus 250 cached" in c for c in scr.cells)
     assert any("Pixel Art" in c and "OFF" in c for c in scr.cells)
     assert any("Narrator AI" in c and "ON" in c for c in scr.cells)
 

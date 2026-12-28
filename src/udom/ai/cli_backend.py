@@ -46,6 +46,7 @@ IMAGE_TIMEOUT_S = 120.0
 DEFAULT_QUOTA_PAUSE_S = 900.0
 _MAX_IMAGE_BYTES = 20 * 1024 * 1024
 _CONVERSATION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
+_HELPER_ID = re.compile(r'"conversationId":\s*"([0-9A-Za-z][0-9A-Za-z-]{7,63})"')
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +58,8 @@ class ImageResult:
     usage: dict[str, Any] | None = None
     # Seconds until the picture quota resets, when the image tool refused for that reason.
     quota_reset_s: float | None = None
+    # The image server had no free capacity. This has nothing to do with the player's quota.
+    busy: bool = False
 
 
 def default_image_root() -> Path:
@@ -86,6 +89,12 @@ def _picture_quota_reset_s(log: str) -> float | None:
             return DEFAULT_QUOTA_PAUSE_S
         return float(parts[0] * 3600 + parts[1] * 60 + parts[2])
     return None
+
+
+def _image_server_busy(log: str) -> bool:
+    """Return whether the last image error in an ``agy`` log is a server without capacity."""
+    errors = [line for line in log.splitlines() if "error generating image" in line]
+    return bool(errors) and "no capacity available" in errors[-1].lower()
 
 
 def _is_availability_error(message: str) -> bool:
@@ -317,6 +326,54 @@ def _read_generated_image(root: Path, conversation_id: Any) -> bytes | None:
         return max(files)[1].read_bytes() if files else None
     except OSError:
         return None
+
+
+def _read_transcript(root: Path, conversation_id: str) -> list[dict[str, Any]]:
+    logs = root / conversation_id / ".system_generated" / "logs"
+    for name in ("transcript_full.jsonl", "transcript.jsonl"):
+        try:
+            lines = (logs / name).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        steps = []
+        for line in lines:
+            try:
+                step = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(step, dict):
+                steps.append(step)
+        return steps
+    return []
+
+
+def _with_helper_usage(
+    root: Path, conversation_id: str | None, usage: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """Add the tokens of the helper agents that ``agy`` started, which its own total leaves out."""
+    if usage is None or not conversation_id or not _CONVERSATION_ID.fullmatch(conversation_id):
+        return usage
+    total = dict(usage)
+    seen = {conversation_id}
+    waiting = [conversation_id]
+    while waiting:
+        cid = waiting.pop()
+        for step in _read_transcript(root, cid):
+            if cid != conversation_id:
+                counts = {
+                    k: n if isinstance(n := step.get(k), int) else 0
+                    for k in ("input_tokens", "output_tokens", "cache_read_tokens")
+                }
+                counts["total_tokens"] = counts["input_tokens"] + counts["output_tokens"]
+                for key, count in counts.items():
+                    total[key] = int(total.get(key) or 0) + count
+            if step.get("type") != "GENERIC":
+                continue
+            for helper in _HELPER_ID.findall(str(step.get("content", ""))):
+                if helper not in seen:
+                    seen.add(helper)
+                    waiting.append(helper)
+    return total
 
 
 class CliBackend:
@@ -633,8 +690,10 @@ class CliBackend:
                 if self._sessions is not None:
                     self._sessions.finish(empty_cwd, cid)
             if result.data is None and log.is_file():
-                reset_s = _picture_quota_reset_s(log.read_text(encoding="utf-8", errors="replace"))
-                result = replace(result, quota_reset_s=reset_s)
+                text = log.read_text(encoding="utf-8", errors="replace")
+                busy = _image_server_busy(text)
+                reset_s = None if busy else _picture_quota_reset_s(text)
+                result = replace(result, quota_reset_s=reset_s, busy=busy)
         return result
 
     def _run_image(
@@ -672,6 +731,7 @@ class CliBackend:
         cid = env.get("conversation_id")
         cid = cid if isinstance(cid, str) else None
         usage = env.get("usage") if isinstance(env.get("usage"), dict) else None
+        usage = _with_helper_usage(self._image_root, cid, usage)
         if env.get("status") == "ERROR" or proc.returncode != 0:
             detail = "timeout" if proc.returncode == 3 else str(env.get("error") or "agy failed")
             return ImageResult(None, detail[:300], usage), cid

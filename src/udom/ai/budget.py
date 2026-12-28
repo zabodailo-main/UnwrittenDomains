@@ -22,6 +22,7 @@ class BudgetManager:
             else {role: int(cfg["cap"]) for role, cfg in ROLE_DEFAULTS.items()}
         )
         self.used: dict[str, int] = {role: 0 for role in self.caps}
+        # Like agy's totals, these leave out cached input, which is counted on its own.
         self.tokens: dict[str, int] = {role: 0 for role in self.caps}
         self.cached_tokens: dict[str, int] = {role: 0 for role in self.caps}
         self.last_usage: dict[str, int] = {}
@@ -50,8 +51,6 @@ class BudgetManager:
             self.tokens[role] = int(self.tokens.get(role, 0)) + tot
             raw_cached = usage.get("cache_read_tokens", usage.get("cached_tokens", 0))
             cached = max(0, int(raw_cached or 0))
-            if tot > 0:
-                cached = min(cached, tot)
             self.cached_tokens[role] = int(self.cached_tokens.get(role, 0)) + cached
             detail: dict[str, int] = {}
             for key in (
@@ -66,21 +65,13 @@ class BudgetManager:
             if detail:
                 self.last_usage = detail
 
-    def uncached_tokens(self, role: str) -> int:
-        """Return cumulative non-cached tokens consumed by ``role``."""
-        return max(0, int(self.tokens.get(role, 0)) - int(self.cached_tokens.get(role, 0)))
-
     def total_tokens_all(self) -> int:
-        """Return cumulative tokens consumed across all roles."""
+        """Return cumulative new (not cached) tokens consumed across all roles."""
         return sum(max(0, int(v)) for v in self.tokens.values())
 
     def total_cached_tokens_all(self) -> int:
         """Return cumulative cached input tokens consumed across all roles."""
         return sum(max(0, int(v)) for v in self.cached_tokens.values())
-
-    def total_uncached_tokens_all(self) -> int:
-        """Return cumulative non-cached tokens consumed across all roles."""
-        return max(0, self.total_tokens_all() - self.total_cached_tokens_all())
 
     def reset_counters(self, role: str | None = None) -> None:
         """Zero call and token counters for one ``role``, or all roles when ``None``."""
