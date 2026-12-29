@@ -203,20 +203,30 @@ def has_active_damage_alert(state: GameState) -> bool:
     )
 
 
-def console_rows(screen_height: int, *, include_gm: bool = True) -> tuple[int, int] | None:
-    """Return ``(log_rows, gm_rows)`` scaled up from ``MIN_TERM_HEIGHT``, or ``None``."""
+def console_rows(
+    screen_height: int, *, include_gm: bool = True, reserved: int | None = None
+) -> tuple[int, int] | None:
+    """Return ``(log_rows, gm_rows)`` scaled up from ``MIN_TERM_HEIGHT``, or ``None``.
+
+    ``reserved`` is what the whole map and the status rows need. The log takes all rows beyond it.
+    """
     if screen_height < MIN_CONSOLE_HEIGHT:
         return None
     if screen_height >= MIN_TERM_HEIGHT:
         log_rows = min(12, 6 + (screen_height - MIN_TERM_HEIGHT) // 5)
         gm_rows = 0 if not include_gm else (3 if screen_height >= MIN_TERM_HEIGHT + 2 else 2)
+        if reserved is not None:
+            rulers = 3 if gm_rows else 2
+            log_rows = max(log_rows, screen_height - reserved - gm_rows - rulers)
         return log_rows, gm_rows
     return 4, (0 if not include_gm else 2)
 
 
-def console_height(screen_height: int, *, include_gm: bool = True) -> int:
+def console_height(
+    screen_height: int, *, include_gm: bool = True, reserved: int | None = None
+) -> int:
     """Total rows (rules + text rows) used by the console, ``0`` if unavailable."""
-    rows = console_rows(screen_height, include_gm=include_gm)
+    rows = console_rows(screen_height, include_gm=include_gm, reserved=reserved)
     if rows is None:
         return 0
     if rows[1] <= 0:

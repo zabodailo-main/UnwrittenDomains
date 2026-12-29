@@ -9,7 +9,7 @@ from pathlib import Path
 from udom.ai.budget import BudgetManager
 from udom.ai.cli_backend import _parse_agy_output, build_agy_cmd
 from udom.ai.provider import AIRequest, AIResponse
-from udom.config import MIN_MAP_PANE_WIDTH
+from udom.config import ROOMY_MAP_PANE_WIDTH
 from udom.engine.game import GameEngine, new_game
 from udom.engine.save import load_game, save_game
 from udom.gm.chat import (
@@ -330,8 +330,8 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
     run_gm_chat(scr_focus, state, rules, model="offline", settings=settings)
     assert settings["gm_chat_pinned"] is True
     assert "> _" in scr_focus.render_text()
-    assert scr_focus._cells[5][MIN_MAP_PANE_WIDTH].color == "cyan"
-    assert scr_focus._cells[5][MIN_MAP_PANE_WIDTH].bold is True
+    assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].color == "cyan"
+    assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].bold is True
 
     # '/pin off' unpins and persists; ESC returns to map and restores bottom GM section.
     scr_unpin = BufferScreen(130, 35, keys=[*"/pin off", "ENTER", "ESC"])

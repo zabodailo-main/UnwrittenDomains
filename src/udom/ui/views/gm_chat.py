@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from udom.ai.agy_info import (
     FALLBACK_MODELS,
@@ -32,10 +32,11 @@ from udom.ai.ollama_backend import (
 )
 from udom.ai.provider import ROLES, AIProvider
 from udom.config import (
-    MIN_MAP_PANE_WIDTH,
+    MIN_CHAT_PANE_WIDTH,
     MIN_TERM_WIDTH,
     PANE_DIVIDER_WIDTH,
     ROLE_DEFAULTS,
+    ROOMY_MAP_PANE_WIDTH,
     save_settings,
 )
 from udom.engine.trade import sell_price
@@ -98,6 +99,10 @@ if TYPE_CHECKING:
 _SPINNER = "|/-\\"
 # Below this pane height an inline picture is too small to recognize.
 _MIN_INLINE_ART_ROWS = 14
+# Text and picture share the rows only if both keep at least this many columns.
+_MIN_TEXT_BESIDE_ART = 28
+_MIN_ART_BESIDE_TEXT = 48
+_ART_GAP = 2
 # A sale of at most this many kinds of items is spelled out before it happens.
 _MAX_NAMED_GOODS = 6
 _CHAT_SLASH_CMDS: tuple[str, ...] = (
@@ -153,7 +158,17 @@ def _format_focused_chat_footer(cw: int, *, drawing_s: int | None = None) -> str
             out = f"{out} {extra}"
     return out
 
-ChatLine = tuple[str | ArtRow, str, bool, bool]
+
+class ChatLine(NamedTuple):
+    """One chat row: text, a slice of a picture, or text with a picture to its right."""
+
+    text: str = ""
+    color: str = "white"
+    bold: bool = False
+    dim: bool = False
+    art: ArtRow = ()
+    art_x: int = 0
+
 
 _WHEEL_ROWS = {"SCROLL_UP": 3, "SCROLL_DOWN": -3}
 
@@ -189,9 +204,12 @@ def compute_chat_layout(
     screen_w: int,
     screen_h: int,
 ) -> tuple[str, tuple[int, int, int, int], tuple[int, int, int, int]]:
-    """Compute ``(mode, map_rect, chat_rect)``. All width beyond the minimum goes to the chat."""
+    """Compute ``(mode, map_rect, chat_rect)``.
+
+    Beyond the minimum, the map pane grows first, up to its roomy width. The chat gets the rest.
+    """
     if screen_w >= MIN_TERM_WIDTH:
-        map_w = MIN_MAP_PANE_WIDTH
+        map_w = min(ROOMY_MAP_PANE_WIDTH, screen_w - PANE_DIVIDER_WIDTH - MIN_CHAT_PANE_WIDTH)
         chat_w = screen_w - map_w - PANE_DIVIDER_WIDTH
         return (
             "side",
@@ -491,6 +509,77 @@ def _render_status_rows(
     return 3 + agy_row
 
 
+def _message_style(msg: dict[str, Any]) -> tuple[str, str, bool]:
+    """Return ``(prefix, color, bold)`` for a chat message."""
+    if str(msg.get("role", "gm")) == "user":
+        return "You: ", "cyan", True
+    return {
+        "god": ("[God] ", "magenta", True),
+        "lore": ("[Lore] ", "green", False),
+        "narrator": ("GM: ", "yellow", False),
+        "system": ("[Sys] ", "yellow", False),
+        "art": ("[Art] ", "green", False),
+    }.get(str(msg.get("kind", "chat")), ("GM: ", "white", False))
+
+
+def _wrap_message(
+    msg: dict[str, Any], raw: str, wide: int, narrow: int = 0, full_rows: int = 0
+) -> list[ChatLine]:
+    """Wrap a message to ``wide`` columns, or to ``narrow`` from row ``full_rows`` on."""
+    prefix, color, bold = _message_style(msg)
+    wide = max(8, wide - len(prefix))
+    narrow = max(8, narrow - len(prefix)) if narrow else wide
+    lines: list[str] = []
+    for para in raw.splitlines() or [""]:
+        rest = para.expandtabs()
+        room = full_rows - len(lines)
+        if room > 0:
+            wrapped = textwrap.wrap(rest, width=wide) or [""]
+            lines += wrapped[:room]
+            if len(wrapped) <= room:
+                continue
+            for line in wrapped[:room]:
+                rest = rest[rest.index(line) + len(line) :]
+            rest = rest.lstrip()
+        lines += textwrap.wrap(rest, width=narrow) or [""]
+    return [
+        ChatLine(f"{' ' * len(prefix) if i else prefix}{line}", color, bold and not i)
+        for i, line in enumerate(lines)
+    ]
+
+
+def _illustrates(msg: dict[str, Any], following: dict[str, Any] | None) -> bool:
+    """Return whether ``following`` is a picture that belongs beside the GM message ``msg``."""
+    return (
+        following is not None
+        and "art" in following
+        and "art" not in msg
+        and str(msg.get("role", "gm")) == "gm"
+        and str(msg.get("kind", "chat")) not in ("system", "art")
+    )
+
+
+def _wrap_around_art(msg: dict[str, Any], art: tuple[ArtRow, ...], width: int) -> list[ChatLine]:
+    """Set a message to the left of a picture, as in a newspaper article.
+
+    A message longer than the picture starts above it in full width, so that both end together
+    and the whole picture is on screen with the end of the text.
+    """
+    art_x = width - max(sum(len(text) for text, _ in row) for row in art)
+    raw = str(msg.get("text", ""))
+    above = 0
+    while True:
+        lines = _wrap_message(msg, raw, width - 2, art_x - _ART_GAP, above)
+        if len(lines) <= above + len(art):
+            break
+        above += 1
+    lines += [ChatLine()] * (above + len(art) - len(lines))
+    return lines[:above] + [
+        line._replace(art=row, art_x=art_x)
+        for line, row in zip(lines[above:], art, strict=True)
+    ]
+
+
 def _wrap_history(
     state: GameState,
     width: int,
@@ -500,24 +589,26 @@ def _wrap_history(
     art_style: str = "blocks",
     frame: int = 0,
 ) -> list[ChatLine]:
-    """Return ``(text, color, bold, dim)`` wrapped chat lines.
-
-    Picture lines hold ``(text, color)`` runs instead of plain text.
-    """
+    """Return the wrapped chat. Wide panes set a GM message beside the picture that follows it."""
     out: list[ChatLine] = []
     wrap_w = max(16, width - 2)
     if not state.gm_chat_history:
         return [
-            ("GM Session ready. Ask UI/lore or /god on.", "yellow", True, False),
-            ("Try: /model, /think, /comment, /context, /lore", "cyan", False, False),
+            ChatLine("GM Session ready. Ask UI/lore or /god on.", "yellow", True),
+            ChatLine("Try: /model, /think, /comment, /context, /lore", "cyan"),
         ]
 
-    for msg in state.gm_chat_history:
-        role = str(msg.get("role", "gm"))
-        kind = str(msg.get("kind", "chat"))
+    def _art(msg: dict[str, Any], cols: int) -> tuple[ArtRow, ...]:
+        return render_art(msg["art"], cols, art_rows, style=art_style, frame=frame)
+
+    show_art = art_rows >= _MIN_INLINE_ART_ROWS
+    beside_cols = width - _ART_GAP - _MIN_TEXT_BESIDE_ART
+    history = list(state.gm_chat_history)  # The GM thread may add a message meanwhile.
+    caption_x: int | None = None
+    for msg, following in zip(history, [*history[1:], None], strict=True):
         raw = str(msg.get("text", ""))
 
-        if show_reasoning and role == "gm":
+        if show_reasoning and str(msg.get("role", "gm")) == "gm":
             reasoning = str(msg.get("reasoning", "")).strip()
             t_toks = int(msg.get("thinking_tokens", 0) or 0)
             if reasoning or t_toks > 0:
@@ -526,40 +617,34 @@ def _wrap_history(
                 first_t = True
                 for line in textwrap.wrap(body, width=max(8, wrap_w - len(head))) or [""]:
                     lead = head if first_t else " " * len(head)
-                    out.append((f"{lead}{line}", "magenta", False, True))
+                    out.append(ChatLine(f"{lead}{line}", "magenta", dim=True))
                     first_t = False
 
-        if role == "user":
-            prefix, color, bold = "You: ", "cyan", True
-        elif kind == "god":
-            prefix, color, bold = "[God] ", "magenta", True
-        elif kind == "lore":
-            prefix, color, bold = "[Lore] ", "green", False
-        elif kind == "narrator":
-            prefix, color, bold = "GM: ", "yellow", False
-        elif kind == "system":
-            prefix, color, bold = "[Sys] ", "yellow", False
-        elif kind == "art":
-            prefix, color, bold = "[Art] ", "green", False
-        else:
-            prefix, color, bold = "GM: ", "white", False
+        if caption_x is not None:
+            caption = _wrap_message(msg, raw, wrap_w)
+            if len(caption) == 1:
+                left = min(caption_x, width - len(caption[0].text))
+                caption = [caption[0]._replace(text=" " * left + caption[0].text)]
+            out += caption
+            caption_x = None
+            continue
+        if (
+            show_art
+            and beside_cols >= _MIN_ART_BESIDE_TEXT
+            and following is not None
+            and _illustrates(msg, following)
+        ):
+            art = _art(following, beside_cols)
+            if art:
+                out += _wrap_around_art(msg, art, width)
+                caption_x = out[-1].art_x
+                continue
         if "art" in msg:
-            if art_rows >= _MIN_INLINE_ART_ROWS:
-                out.extend(
-                    (row, "white", False, False)
-                    for row in render_art(
-                        msg["art"], width, art_rows, style=art_style, frame=frame
-                    )
-                )
+            if show_art:
+                out += [ChatLine(art=row) for row in _art(msg, width)]
             else:
                 raw += " (/view to see it)"
-        first = True
-        for para in raw.splitlines() or [""]:
-            wrapped = textwrap.wrap(para, width=max(8, wrap_w - len(prefix))) or [""]
-            for line in wrapped:
-                lead = prefix if first else " " * len(prefix)
-                out.append((f"{lead}{line}", color, bold and first, False))
-                first = False
+        out += _wrap_message(msg, raw, wrap_w)
     return out
 
 
@@ -659,9 +744,11 @@ def render_gm_chat(
     deco = get_active_deco()
     is_tech_deco = deco is not None and deco.theme == "tech"
     if mode == "side":
-        rows = console_rows(mh, include_gm=False)
+        # One row more than the level, for the header of look mode.
+        reserved = state.current_level().height + 1 + hud_rows(mh)
+        rows = console_rows(mh, include_gm=False, reserved=reserved)
         if rows is not None:
-            box_h = console_height(mh, include_gm=False)
+            box_h = console_height(mh, include_gm=False, reserved=reserved)
             map_view_h = max(1, mh - hud_rows(mh) - box_h)
             map_top = my
             if map_header is not None:
@@ -846,11 +933,12 @@ def render_gm_chat(
     )
     end = len(lines) - scroll
     start = max(0, end - body_h)
-    for i, (txt, col, bld, dm) in enumerate(lines[start:end]):
-        if isinstance(txt, str):
-            screen.put(cx, body_top + i, txt[:cw], col, bold=bld, dim=dm)
-        else:
-            _put_art_row(screen, cx, body_top + i, txt)
+    for i, line in enumerate(lines[start:end]):
+        if line.text:
+            screen.put(
+                cx, body_top + i, line.text[:cw], line.color, bold=line.bold, dim=line.dim
+            )
+        _put_art_row(screen, cx + line.art_x, body_top + i, line.art)
 
     input_y = cy + ch - 2
     if thinking:

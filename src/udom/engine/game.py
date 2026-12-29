@@ -668,12 +668,13 @@ class GameEngine:
                 art_style=str(self.settings.get("art_style", "blocks")),
             )
             return
-        rows = console_rows(self.screen.height)
         hud = hud_rows(self.screen.height)
+        reserved = self.state.current_level().height + 1 + hud
+        rows = console_rows(self.screen.height, reserved=reserved)
         self.screen.clear()
         if rows is not None:
             # Unified Log + Game Master console replaces the old top message bar.
-            box_h = console_height(self.screen.height)
+            box_h = console_height(self.screen.height, reserved=reserved)
             map_h = max(1, self.screen.height - hud - box_h)
             render_map(
                 self.screen,

@@ -8,7 +8,7 @@ from typing import Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
-from udom.config import MIN_MAP_PANE_WIDTH
+from udom.config import ROOMY_MAP_PANE_WIDTH
 from udom.engine.game import GameEngine, new_game, update_fov
 from udom.gm.narrator import (
     AI_COOLDOWN_TURNS,
@@ -454,8 +454,8 @@ def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     echo_col = scr_wide.row_text(echo_row).index("GM:")
     assert scr_wide._cells[echo_row][echo_col].color == "yellow"
     # Vertical divider is dim grey when map has focus.
-    assert scr_wide._cells[5][MIN_MAP_PANE_WIDTH].color == "grey"
-    assert scr_wide._cells[5][MIN_MAP_PANE_WIDTH].dim is True
+    assert scr_wide._cells[5][ROOMY_MAP_PANE_WIDTH].color == "grey"
+    assert scr_wide._cells[5][ROOMY_MAP_PANE_WIDTH].dim is True
 
     # Narrow layout (80x25): keeps map, HP status, and pinned chat visible.
     scr_small = BufferScreen(80, 25)

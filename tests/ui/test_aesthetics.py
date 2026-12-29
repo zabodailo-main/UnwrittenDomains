@@ -388,7 +388,7 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     stat_line, _ = format_status_lines(state, rdef)
     render_status(s80, state, rdef, tick=0)
     bars, row80 = s80.row_text(21), s80.row_text(22)
-    assert stat_line[:35] in row80
+    assert stat_line[:35].split() == row80.split()[:6]
     assert "Au:" in row80
     for label, color in (
         ("HP:30/30 █", "green"),
@@ -931,6 +931,7 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
         MIN_TERM_HEIGHT,
         MIN_TERM_WIDTH,
         PANE_DIVIDER_WIDTH,
+        ROOMY_MAP_PANE_WIDTH,
     )
     from udom.ui.views.console import console_rows
     from udom.ui.views.gm_chat import _header_rows
@@ -945,8 +946,9 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
     for w, h in ((120, 30), (149, 39), (180, 45)):
         mode, (_, _, mw, mh), (_, _, cw, ch) = compute_chat_layout(w, h)
         assert mode == "side"
-        # The chat gets every column beyond the minimum.
-        assert mw == MIN_MAP_PANE_WIDTH and cw >= MIN_CHAT_PANE_WIDTH
+        # The map pane grows to its roomy width first, then the chat gets every column.
+        assert mw == min(ROOMY_MAP_PANE_WIDTH, MIN_MAP_PANE_WIDTH + w - MIN_TERM_WIDTH)
+        assert cw >= MIN_CHAT_PANE_WIDTH
         assert mw + PANE_DIVIDER_WIDTH + cw == w
         crows = console_rows(mh, include_gm=False)
         assert crows is not None and crows[0] >= 6
@@ -967,3 +969,80 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
     assert "[MAP FOCUS]" not in scr.render_text()
 
 
+
+
+def _art_message(width: int = 80, height: int = 60) -> dict:
+    import base64
+
+    rgb = base64.b64encode(bytes([200, 40, 40]) * (width * height)).decode()
+    return {
+        "role": "gm",
+        "kind": "art",
+        "text": "Illustration: Rusted Shield",
+        "art": {"w": width, "h": height, "pixel_aspect": 1, "rgb": rgb},
+    }
+
+
+def test_gm_message_wraps_around_its_picture() -> None:
+    from udom.ui.views.gm_chat import _wrap_history
+
+    _, state, _ = _sample_world()
+    words = [f"word{i}" for i in range(400)]
+
+    def _lines(count: int, width: int, kind: str = "narrator"):
+        text = " ".join(words[:count])
+        state.gm_chat_history = [{"role": "gm", "kind": kind, "text": text}, _art_message()]
+        lines = _wrap_history(state, width, art_rows=30)
+        *body, caption = lines
+        assert "Illustration: Rusted Shield" in caption.text
+        shown = " ".join(line.text for line in body).split()
+        assert shown == ["GM:" if kind == "narrator" else "[Sys]", *words[:count]]
+        rows = [i for i, line in enumerate(body) if line.art]
+        # The picture is whole, and nothing separates it from its caption.
+        assert rows == list(range(rows[0], len(body)))
+        return body, rows
+
+    body, rows = _lines(10, 110)
+    assert rows[0] == 0 and body[0].text
+    for line in body:
+        assert len(line.text) < line.art_x
+
+    # A longer message starts above the picture in full width and ends beside it.
+    body, rows = _lines(400, 110)
+    assert rows[0] > 0 and any(line.text for line in body[-5:])
+    assert max(len(line.text) for line in body[: rows[0]]) > body[-1].art_x
+    assert all(len(line.text) < line.art_x for line in body[rows[0] :])
+
+    # Narrow panes and system notices keep the picture below the text.
+    for args in ((10, 70), (10, 110, "system")):
+        body, _ = _lines(*args)
+        assert not any(line.text and line.art for line in body)
+
+
+def test_log_takes_the_rows_the_map_leaves_free() -> None:
+    from udom.ui.views.console import console_rows
+
+    rules, state, _ = _sample_world()
+    level_h = state.current_level().height
+    h = level_h + 40
+    scr = BufferScreen(150, h)
+    render_gm_chat(scr, state, rules, focused=False, pinned=True)
+    log_y = next(y for y in range(h) if "Log" in scr.row_text(y)[:12])
+    assert log_y == level_h + 1
+    # A small screen keeps the log it had.
+    assert console_rows(30, include_gm=False, reserved=level_h + 5) == (6, 0)
+
+
+def test_status_rows_get_wider_gaps_in_a_roomy_pane() -> None:
+    from udom.ui.views.status import render_stats, render_vitals
+
+    rules, state, _ = _sample_world()
+    for width, gap in ((70, 1), (80, 2)):
+        scr = BufferScreen(width, 30)
+        render_vitals(scr, state, rules.define(), 0, width)
+        render_stats(scr, state, rules.define(), 1, width)
+        vitals, stats = scr.row_text(0), scr.row_text(1)
+        assert "Sleep:" in vitals and len(vitals.rstrip()) <= width
+        for text, label in ((vitals, "PP:"), (stats, "Dx:")):
+            before = text[: text.index(label)]
+            assert len(before) - len(before.rstrip()) >= gap

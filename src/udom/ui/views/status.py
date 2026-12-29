@@ -159,6 +159,9 @@ def ranged_hud_tag(
 
 _HINTS_FROM_HEIGHT = 16
 _BAR_MIN, _BAR_MAX = 3, 10
+# Bars longer than this give their space to wider gaps between the entries.
+_BAR_COMFORT = 4
+_GAP_MAX = 3
 
 _HUD_GLITTER: tuple[str, ...] = (
     ". * . + ",
@@ -278,13 +281,14 @@ def render_vitals(
             )
         )
 
-    def _room(names: list[str]) -> int:
-        return (max_w - sum(map(len, names)) + 1) // len(names) - 2
+    def _room(names: list[str], gap: int = 1) -> int:
+        return (max_w - sum(map(len, names)) + gap) // len(names) - 1 - gap
 
     labels = [bar[0] for bar in bars]
     if _room(labels) < _BAR_MIN:
         labels = [bar[1] for bar in bars]
-    room = _room(labels)
+    gap = next((g for g in range(_GAP_MAX, 1, -1) if _room(labels, g) >= _BAR_COMFORT), 1)
+    room = _room(labels, gap)
     bar_w = min(_BAR_MAX, room) if room >= _BAR_MIN else 0
     x = 0
     for label, (_, _, frac, color, glitter, bold) in zip(labels, bars, strict=True):
@@ -295,7 +299,7 @@ def render_vitals(
             filled, empty = _mini_bar(shown, bar_w, glitter=glitter, tick=tick)
             x = put_seg(screen, x + 1, y, filled, color, bold=bold, max_x=max_w)
             x = put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_w)
-        x += 1
+        x += gap
 
 
 def render_stats(
@@ -303,7 +307,12 @@ def render_stats(
 ) -> None:
     """Draw the stats that have no bar in the row above, and leave out what doesn't fit."""
     tokens = [t for t in _build_stat_tokens(state, rules_def) if t[0] not in ("hp", "pp")]
-    spare = max_w - sum(len(label) + 1 for _, label, _ in tokens)
+    used = sum(len(label) for _, label, _ in tokens)
+    bar_room = _BAR_COMFORT + 1 if any(frac is not None for _, _, frac in tokens) else 0
+    gap = next(
+        (g for g in range(_GAP_MAX, 1, -1) if used + g * len(tokens) + bar_room <= max_w), 1
+    )
+    spare = max_w - used - gap * len(tokens)
     x = 0
     for sid, label, frac in tokens:
         if x + len(label) > max_w:
@@ -317,7 +326,7 @@ def render_stats(
             filled, empty = _mini_bar(frac, bar_w, glitter=frac >= 0.85, tick=tick)
             x = put_seg(screen, x + 1, y, filled, color, bold=True, max_x=max_w)
             x = put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_w)
-        x += 1
+        x += gap
 
 
 def meta_without_needs(player: Entity, meta_line: str) -> str:

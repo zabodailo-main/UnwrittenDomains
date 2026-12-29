@@ -10,6 +10,8 @@ from typing import Any
 
 APP_NAME = "udom"
 MIN_MAP_PANE_WIDTH = 70
+# Wide enough for airy status rows and a whole dungeon level (DUNGEON_WIDTH).
+ROOMY_MAP_PANE_WIDTH = 80
 PANE_DIVIDER_WIDTH = 2
 MIN_CHAT_PANE_WIDTH = 48
 MIN_TERM_WIDTH = MIN_MAP_PANE_WIDTH + PANE_DIVIDER_WIDTH + MIN_CHAT_PANE_WIDTH
