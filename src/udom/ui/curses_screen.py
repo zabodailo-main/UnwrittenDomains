@@ -6,11 +6,14 @@ import curses
 import os
 import sys
 from collections import OrderedDict
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
 from udom.ui.themes import map_color_for_theme
+
+if TYPE_CHECKING:
+    from udom.ui.quest_marker import QuestMarker
 
 _COLOR_MAP = {
     "black": curses.COLOR_BLACK,
@@ -119,6 +122,7 @@ class CursesScreen:
     """Wraps a ``curses`` window to satisfy the ``Screen`` protocol."""
 
     supports_animation: bool = True
+    quest_marker: QuestMarker | None = None
     background_art: bool = True
 
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:

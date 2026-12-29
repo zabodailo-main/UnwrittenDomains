@@ -74,6 +74,7 @@ from udom.gm.dialogue import (
 )
 from udom.gm.illustrator import Illustrator, find_mentioned_subjects, hero_subject
 from udom.gm.narrator import GMNarrator, render_commentary_strip
+from udom.gm.quests import choose, current_quest, open_quests
 from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
 from udom.gods.pantheon import (
@@ -131,6 +132,7 @@ from udom.ui.views.log import render_message_bar, render_message_history
 from udom.ui.views.look import format_look_header, look_subject, look_targets, render_look
 from udom.ui.views.map import render_map
 from udom.ui.views.needs import render_sleep
+from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
 from udom.ui.views.status import format_hint_bar, hud_rows, render_status
@@ -427,6 +429,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn hist, Ctrl+W/U/K/A/E edit)",
         "&                      : free-text GM action",
         "T                      : talk to adjacent NPC (walk into a merchant to trade)",
+        "J                      : open quests, and which one glitters on the map",
         "P                      : pray at an altar",
         "C                      : view Chronicle",
         "K                      : view Codex (laws, gods, races, classes)",
@@ -1173,6 +1176,27 @@ class GameEngine:
                     cx, cy = nx, ny
                     note = ""
 
+    def _run_quests(self) -> None:
+        tick = 0
+        while True:
+            key, tick = wait_animated_key(
+                self.screen,
+                lambda t: render_quest_log(self.screen, self.state, tick=t),
+                start_tick=tick,
+            )
+            mine = open_quests(self.state)
+            if key in ("ESC", "ENTER", "q", " ") or self.keymap.resolve(key) == "quests":
+                return
+            if not mine:
+                continue
+            at = next(i for i, q in enumerate(mine) if q is current_quest(self.state))
+            if key.isdigit() and 1 <= int(key) <= len(mine):
+                choose(self.state, mine[int(key) - 1])
+            elif key in ("j", "DOWN", "SCROLL_DOWN"):
+                choose(self.state, mine[min(at + 1, len(mine) - 1)])
+            elif key in ("k", "UP", "SCROLL_UP"):
+                choose(self.state, mine[max(at - 1, 0)])
+
     def _run_codex(self) -> None:
         codex = Codex.from_game(
             self.rules.define(),
@@ -1866,6 +1890,9 @@ class GameEngine:
             return self._run_talk()
         if action == "pray":
             return self._run_pray()
+        if action == "quests":
+            self._run_quests()
+            return 0
         if action == "chronicle":
             self._run_chronicle()
             return 0
@@ -1956,12 +1983,16 @@ class GameEngine:
             damage_pulse = live and has_active_damage_alert(self.state)
             waiting = self.illustrator.pending or self.illustrator.watching
             painting = pinned and art_pending()
-            if not moving and not damage_pulse and not painting and not (live and waiting):
+            marker = self.screen.quest_marker if live else None
+            if not (moving or damage_pulse or painting or marker or (live and waiting)):
                 break
             timeout_ms = ART_FRAME_MS if moving else (350 if damage_pulse else 250)
             key, art_ready = poll_key_or_art(poll, timeout_ms)
             if key is not None:
                 return str(key)
+            if marker is not None and not moving and not damage_pulse:
+                marker.draw(self.screen, self.state)
+                self.screen.refresh()
             if not moving and not damage_pulse and not art_ready:
                 before = self.state.gm_chat_history[-1:]
                 self._collect_pictures(pinned)

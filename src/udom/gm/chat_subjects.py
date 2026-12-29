@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 ART_MARKER = "Illustration: "
 GRAVE_MARKER = "Grave of "
 _PICKED_UP_TURNS = 10
+_GRAVE_TURNS = 2
 
 
 def caption_name(entry: dict[str, Any]) -> str:
@@ -23,6 +24,15 @@ def caption_name(entry: dict[str, Any]) -> str:
 def is_picture(entry: dict[str, Any]) -> bool:
     """Return whether ``entry`` is a picture, or was one until it expired."""
     return entry.get("kind") == "art" or "art" in entry
+
+
+def expire_graves(state: GameState) -> None:
+    """Remove the pictures of graves after two turns. Their captions stay."""
+    for entry in state.gm_chat_history:
+        if "art" in entry and caption_name(entry).startswith(GRAVE_MARKER):
+            since = int(entry.setdefault("grave_turn", entry.get("turn", state.turn)))
+            if state.turn - since >= _GRAVE_TURNS:
+                del entry["art"]
 
 
 # --- Characters ---------------------------------------------------------------------------

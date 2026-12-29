@@ -166,6 +166,25 @@ def test_the_grave_keeps_the_messages_of_the_dead_apart_from_a_namesake(tmp_path
     assert [m["npc"] for m in state.gm_chat_history if "art" in m] == [first.id, second.id]
 
 
+def test_a_grave_disappears_after_two_turns_and_other_pictures_stay(tmp_path) -> None:
+    state = _state()
+    rat = _add(state, "Cave Rat")
+    _add(state, "Bat", dx=3)
+    met = _picture(state, "Cave Rat")
+    other = _picture(state, "Bat")
+    state.turn += 50  # A grave counts from the kill, also where a picture was there before.
+    art = _art(tmp_path)
+    art.illustrate_grave(state, RDEF, "Cave Rat", rat.id)
+    grave = next(m for m in state.gm_chat_history if "Grave of" in m["text"])
+    assert grave is met
+
+    for left in (True, True, False):
+        art.show_graves(state, RDEF, show=True, always=True)
+        assert ("art" in grave) is left and "art" in other
+        state.turn += 1
+    assert grave["text"] == "Illustration: Grave of Cave Rat"
+
+
 def test_a_real_kill_tells_who_died() -> None:
     from udom.engine.actions import handle_post_effects
     from udom.gm.narrator import latest_slain

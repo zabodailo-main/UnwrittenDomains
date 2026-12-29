@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.level import Level
-from udom.ui.screen import Screen
+from udom.gm.quests import pointer
+from udom.ui.quest_marker import QuestMarker, marker_tile
+from udom.ui.screen import Cell, Screen
 from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
 from udom.ui.views.status import hud_rows
 
@@ -45,6 +47,20 @@ def render_map(
     cam_x = max(0, min(max(0, level.width - width), focus[0] - width // 2))
     cam_y = max(0, min(max(0, level.height - height), focus[1] - height // 2))
 
+    screen.quest_marker = None
+    marker: QuestMarker | None = None
+    lead = pointer(state)
+    if lead is not None and player is not None and player.pos is not None:
+        shown = (cam_x, cam_y, min(width, level.width), min(height, level.height))
+        mx, my = marker_tile((player.pos[1], player.pos[2]), *lead, shown)
+        if (mx, my) != (player.pos[1], player.pos[2]):
+            marker = QuestMarker(left + mx - cam_x, top + my - cam_y)
+
+    def _put(x: int, y: int, ch: str, color: str, bold: bool = False, dim: bool = False) -> None:
+        screen.put(x, y, ch, color, bold=bold, dim=dim)
+        if marker is not None and (x, y) == (marker.x, marker.y):
+            marker.under = Cell(ch, color, bold, dim)
+
     tdefs = {t["id"]: t for t in rules_def.get("terrain", ())}
     for sy in range(height):
         wy = cam_y + sy
@@ -63,7 +79,7 @@ def render_map(
             glyph = resolve_terrain_glyph(tid, str(td.get("glyph", "?")), glyph_mode)
             col, fbold = map_color_for_theme(str(td.get("color", "white")), theme)
             tile_bold = vis and (fbold or tid in _LIT_BOLD_TERRAIN)
-            screen.put(
+            _put(
                 left + sx,
                 top + sy,
                 glyph,
@@ -82,7 +98,7 @@ def render_map(
             and cam_x <= wx < cam_x + width
             and cam_y <= wy < cam_y + height
         ):
-            screen.put(left + wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
+            _put(left + wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
 
     # Draw actors (visible only; player always visible; all in God Mode).
     for actor in state.entities.actors_on(level.id):
@@ -95,13 +111,17 @@ def render_map(
             and cam_x <= wx < cam_x + width
             and cam_y <= wy < cam_y + height
         ):
-            screen.put(
+            _put(
                 left + wx - cam_x,
                 top + (wy - cam_y),
                 actor.glyph,
                 actor.color,
                 bold=is_player,
             )
+
+    if marker is not None:
+        marker.draw(screen, state, steady=cursor is not None)
+        screen.quest_marker = marker
 
     if cursor is not None:
         cx, cy = cursor

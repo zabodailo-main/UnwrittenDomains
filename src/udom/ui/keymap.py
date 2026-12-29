@@ -36,6 +36,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "toggle_gm_chat": ["\\"],
     "gm_action": ["&"],
     "talk": ["T"],
+    "quests": ["J"],
     "pray": ["P"],
     "chronicle": ["C"],
     "codex": ["K"],

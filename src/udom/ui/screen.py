@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from udom.ui.quest_marker import QuestMarker
 
 
 @dataclass
@@ -17,6 +20,8 @@ class Cell:
 
 class Screen(Protocol):
     """Minimal terminal abstraction implemented by ``CursesScreen`` and ``BufferScreen``."""
+
+    quest_marker: QuestMarker | None  # Set by the map, for its animation.
 
     @property
     def width(self) -> int: ...
@@ -41,6 +46,7 @@ class BufferScreen:
     """In-memory text screen with scripted key queue for snapshot and flow tests."""
 
     supports_animation: bool = False
+    quest_marker: QuestMarker | None = None
 
     def __init__(self, width: int = 80, height: int = 25, keys: list[str] | None = None) -> None:
         self._width = width

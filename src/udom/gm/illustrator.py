@@ -27,6 +27,7 @@ from udom.gm.chat_subjects import (
     ART_MARKER,
     GRAVE_MARKER,
     caption_name,
+    expire_graves,
     has_picture,
     is_picture,
     just_taken,
@@ -847,6 +848,7 @@ class Illustrator:
                 continue  # Another creature of the same name.
             entry["text"] = f"{ART_MARKER}{name}"
             entry["art"] = thumb
+            entry["grave_turn"] = state.turn
             entry.pop("full", None)
             if slain_id is not None:
                 entry["npc"] = slain_id
@@ -859,8 +861,10 @@ class Illustrator:
     ) -> None:
         """Turn the pictures of creatures killed since the last call into graves.
 
-        With ``always``, the last one gets a grave without having had a picture.
+        With ``always``, the last one gets a grave without having had a picture. Older graves
+        disappear.
         """
+        expire_graves(state)
         kills = int(state.player().state.get("kills", 0) or 0)
         before, self._kills = self._kills, kills
         if before is None or kills <= before:
@@ -1360,12 +1364,14 @@ class Illustrator:
             self._pending_grave_entry = None
             self._silent_auto = False
             if thumbs and grave_entry is not None:
-                grave = self._next_grave(state, state.rng.stream("graves"))
-                grave_entry["art"] = grave or next(iter(thumbs.values()))
-                text = (
-                    f"Drew {len(thumbs)} grave pictures for the library. "
-                    f"{self._subject} above now shows one, and later graves use the others."
-                )
+                text = f"Drew {len(thumbs)} grave pictures for the library. Later graves use them."
+                if "art" in grave_entry:
+                    grave = self._next_grave(state, state.rng.stream("graves"))
+                    grave_entry["art"] = grave or next(iter(thumbs.values()))
+                    text = (
+                        f"Drew {len(thumbs)} grave pictures for the library. "
+                        f"{self._subject} above now shows one, and later graves use the others."
+                    )
                 _append_chat(state, "gm", text, kind="system")
             return False
         if not self._subject:

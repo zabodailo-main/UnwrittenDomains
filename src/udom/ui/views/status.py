@@ -41,6 +41,7 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[>/<] stairs",
     "[P] pray",
     "[T] talk",
+    "[J] quests",
     "[&] act",
     "[M] log",
     "[=] cfg",

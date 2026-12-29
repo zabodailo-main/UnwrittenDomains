@@ -122,7 +122,7 @@ UI_CONTROLS_SUMMARY: str = (
     "Gold and containers ('&') on the floor: walk onto them. "
     "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
     "Look: ';'/'x'. Character & Skills Sheet / level-up points: '@'. "
-    "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'T'. "
+    "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'T'. Open quests: 'J'. "
     "Altar hub: 'P' (when standing on an altar: "
     "'p' pray for law, 's' sacrifice item, 'o' swear patron oath at +20 favor, 'c' convert "
     "altar, 'X' desecrate altar). Favor/wrath tiers strongly shift d20 rolls, combat, magic, "

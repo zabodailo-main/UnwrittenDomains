@@ -25,6 +25,7 @@ from udom.ui.views.levelup import render_character_sheet
 from udom.ui.views.log import render_message_history
 from udom.ui.views.mists import render_mists
 from udom.ui.views.needs import render_sleep
+from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import render_radial_menu
 from udom.ui.views.story import show_story
 
@@ -51,6 +52,12 @@ TALK = [
         "carry one down the Coastal Highway since the blockade. Bring it to him.",
     ),
     Line("note", "Quest from Caleb the Town Warden: bring a Riot Shield to Orin the Rad-Medic."),
+]
+
+
+QUESTS = [
+    ("Heavy Crossbow", "Maren the Salvage Tech", "Chrome Wharf"),
+    ("Riot Shield", "Caleb the Town Warden", "Signal Bluff"),
 ]
 
 
@@ -95,10 +102,33 @@ def sample_world() -> tuple[InProcessRules, Any, BudgetManager]:
     return rules, state, budget
 
 
+def _with_quests(state: Any) -> Any:
+    hero = state.player()
+    for number, (item, to, place) in enumerate(QUESTS, 1):
+        npc = state.entities.create("actor", to, "@", "white", pos=hero.pos)
+        state.quests.append(
+            {
+                "id": number,
+                "status": "open",
+                "from": "Orin the Rad-Medic",
+                "from_id": 0,
+                "to": to,
+                "to_id": npc.id,
+                "place": place,
+                "level": "",
+                "item": item,
+                "template": "none",
+                "source": None,
+            }
+        )
+    return state
+
+
 def gallery() -> dict[str, Callable[[Screen], Any]]:
     """Return a drawing function for every full-screen view, by name."""
     rules, state, _ = sample_world()
     rdef = rules.define()
+    busy = _with_quests(sample_world()[1])
     codex = Codex.from_game(rdef, rules.laws_metadata(), state.pantheon, state.codex_history)
     legends = [
         LegendEntry(
@@ -134,6 +164,7 @@ def gallery() -> dict[str, Callable[[Screen], Any]]:
         "dialog start": lambda s: render_dialogue(
             s, state, Talk("Caleb the Town Warden", "Wanderer", TALK[:1]), LineEditor()
         ),
+        "quests": lambda s: render_quest_log(s, busy),
         "death": lambda s: render_death(s, state),
         "hall of legends": lambda s: render_legends(s, legends),
         "message log": lambda s: render_message_history(s, state),

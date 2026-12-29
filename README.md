@@ -74,6 +74,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | walk into a merchant | Trade |
 | `T` | [Talk](#talking-to-people) to the person next to you, ask for a [quest](#quests) |
+| `J` | Open [quests](#quests) and the way there, without AI |
 | `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `m` / `Tab` | Categorized Quick Action Menu |
@@ -181,6 +182,11 @@ Talk to that person, or walk into them, with the item in your pack; a wielded on
 first. The reward is the XP of ten monsters of your level, times 60% to 150% (1d10). At the highest
 level you also get money. If the recipient dies, the quest fails.
 
+`J` shows your quests and what to do next. It costs no turn and no tokens. The current quest glitters
+on the map: on the exact spot of the dungeon, item or person, even in the dark, or at the edge of the
+map if the way leads further. On a dungeon floor that you have to leave, it marks the stairs up. With
+several quests, `UP`/`DOWN` or `1`-`3` choose the current one; otherwise it is the newest.
+
 `/quests` in the chat lists open quests, `/quests drop <number>` gives one up. You can have three at
 a time, one from each person. It all works offline too.
 
@@ -205,7 +211,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - One picture costs as much as a full sheet, so no cell is left empty. Your subject gets four designs, and the other cells go to creatures and items of your world. Ask for the same subject again to see its next design.
 - Designs can have animation frames, which move in the chat, in `/view` and on item pages. Pictures drawn by older versions stay still.
 - Pictures from all your games form a library that is used before anything new is drawn. A creature or item reuses a picture with the same name, or of the same type and color, and the caption says so: `Cave Rat (library: Pendulum Ram)`. An item whose name says what it is only takes a picture of the same thing, so a sling never shows a bow. Its page stays without a picture until one is drawn. People only borrow pictures of people, so Caleb the Town Warden is never shown as a town. If the library covers most of a new world, its first sheet isn't drawn either.
-- Graves of slain monsters come from the whole library, whatever place they were drawn for. None repeats until all were shown. The game draws a sheet of 16 only while the library has no graves.
+- Graves of slain monsters come from the whole library, whatever place they were drawn for. A grave leaves the chat after 2 turns. None repeats until all were shown. The game draws a sheet of 16 only while the library has no graves.
 - Offline, or while drawing is paused, you get the best match in the library, even if that is only something of the same sort. While drawing is paused, `/draw` says so and names the `/web` command that gets you a real one. `/library` counts the pictures by type and color.
 - Each picture is a small WebP file in `~/.local/share/udom/gallery/library/<folder>/`, about 7 KB, and more if it moves. Folder and file name say what it shows: `elves/dark_elf-grey-hooded-archer_0.webp`. `/draw dark elf` finds it by those words without drawing.
 - A name holds up to 10 pictures, `_0` to `_9`. After that nothing new is drawn for it, not even with `/draw new`, and you see the existing ones in turn.

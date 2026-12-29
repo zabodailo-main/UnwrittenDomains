@@ -71,6 +71,92 @@ def _hero_spot(state: GameState) -> Spot | None:
     return world_spot(state, pos[0], (pos[1], pos[2])) if pos is not None else None
 
 
+def current_quest(state: GameState) -> dict[str, Any] | None:
+    """Return the open quest that the map points to: the chosen one, or else the newest."""
+    mine = [
+        q for q in state.quests if q["status"] == "open" and state.entities.get(q["to_id"])
+    ]
+    return max(mine, key=lambda q: (bool(q.get("chosen")), q["id"]), default=None)
+
+
+def choose(state: GameState, quest: dict[str, Any]) -> None:
+    """Make ``quest`` the current one."""
+    for other in state.quests:
+        other.pop("chosen", None)
+    quest["chosen"] = True
+
+
+def _goal_tile(state: GameState, quest: dict[str, Any]) -> tuple[str, int, int] | None:
+    """Return where the next step of ``quest`` leads, in step with ``next_step``."""
+    pack, worn = _copies(state, quest)
+    if pack or worn:
+        target = state.entities.get(quest["to_id"])
+        return target.pos if target is not None else None
+    source = quest["source"]
+    if source is not None:
+        level = state.levels.get(source["map"])
+        ex = level.exit_at(*source["pos"]) if level is not None else None
+        if ex is not None and ex.get("to_level") not in state.levels:
+            return source["map"], int(source["pos"][0]), int(source["pos"][1])
+    here = state.current_level_id
+    lying = [
+        e.pos
+        for e in state.entities.all()
+        if e.kind == "item" and e.template_id == quest["template"] and e.pos is not None
+    ]
+    if lying:
+        return min(lying, key=lambda pos: (pos[0] != here, pos))
+    # Any new floor has one: the next one down, or else the nearest dungeon.
+    for ex in state.current_level().exits:
+        if ex.get("kind") == "down" and ex.get("to_level") not in state.levels:
+            return here, int(ex["pos"][0]), int(ex["pos"][1])
+    start = _hero_spot(state)
+    fresh = [
+        (chebyshev(start, spot), level.id, int(ex["pos"][0]), int(ex["pos"][1]))
+        for level, ex, spot in _entrances(state, "dungeon")
+        if start is not None and ex.get("to_level") not in state.levels
+    ]
+    return min(fresh)[1:] if fresh else None
+
+
+def _ways_in(state: GameState, goal: tuple[str, int, int]) -> dict[str, Spot]:
+    """Return, for the goal's level and all levels around it, the tile that leads there."""
+    ways: dict[str, Spot] = {}
+    level_id, x, y = goal
+    while level_id in state.levels and level_id not in ways:
+        ways[level_id] = (x, y)
+        out = next(
+            (e for e in state.levels[level_id].exits if e.get("kind") in ("up", "leave")), None
+        )
+        if out is None or out.get("to_level") is None:
+            break
+        level_id, x, y = str(out["to_level"]), int(out["to_pos"][0]), int(out["to_pos"][1])
+    return ways
+
+
+def pointer(state: GameState) -> tuple[Spot, bool] | None:
+    """Return the tile of this map that the current quest leads to.
+
+    If the flag is set, the goal is on another map, and the tile only gives the direction.
+    """
+    quest = current_quest(state)
+    hero = state.player().pos
+    goal = _goal_tile(state, quest) if quest is not None else None
+    if goal is None or hero is None:
+        return None
+    level = state.current_level()
+    ways = _ways_in(state, goal)
+    if level.id in ways:
+        return ways[level.id], False
+    if level.kind == "dungeon":
+        up = next((e for e in level.exits if e.get("kind") == "up"), None)
+        return ((int(up["pos"][0]), int(up["pos"][1])), False) if up is not None else None
+    here, there = _hero_spot(state), world_spot(state, goal[0], goal[1:])
+    if here is None or there is None or here == there:
+        return None
+    return (hero[1] + there[0] - here[0], hero[2] + there[1] - here[1]), True
+
+
 def _way(start: Spot | None, goal: Spot | None) -> str:
     if start is None or goal is None:
         return "far from here"
