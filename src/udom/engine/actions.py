@@ -42,7 +42,12 @@ from udom.engine.locks import (
 )
 from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
-from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL, skill_ranks
+from udom.engine.skills import (
+    SKILL_POINTS_PER_LEVEL,
+    STAT_POINTS_PER_LEVEL,
+    ability_cost,
+    skill_ranks,
+)
 from udom.gm.chat_subjects import item_taken
 from udom.gods.piety import is_engine_deed
 from udom.rules.api import Ctx, Rng, chebyshev
@@ -134,6 +139,22 @@ def _is_gold_for(op: dict[str, Any], entity_id: int) -> bool:
     )
 
 
+def _cap_heals(
+    ops: list[dict[str, Any]], actor_id: int, left: dict[str, float]
+) -> list[dict[str, Any]]:
+    """Limit what ``ops`` restore to an actor to what is ``left`` for each stat, and use it up."""
+    out = []
+    for op in ops:
+        stat = op.get("stat")
+        if op.get("op") == "heal" and op.get("target") == actor_id and stat in left:
+            op = {**op, "amount": min(float(op["amount"]), float(int(left[stat])))}
+            left[stat] -= op["amount"]
+            if op["amount"] <= 0:
+                continue
+        out.append(op)
+    return out
+
+
 def handle_post_effects(
     state: GameState,
     rules: RulesInterface,
@@ -141,10 +162,12 @@ def handle_post_effects(
     damaged_ids: list[int],
     *,
     cause: str = "Succumbed to peril",
+    refund: dict[str, float] | None = None,
 ) -> None:
     """Resolve deaths, ``on_kill``, XP level-ups, near-death, and player permadeath.
 
     ``cause`` is the cause of death on the player's grave when nobody dealt the damage.
+    ``refund`` limits what the kills may restore to the killer, by stat.
     """
     rdef = rules.define()
     life_stat = str(rdef.get("life_stat", "hp"))
@@ -187,6 +210,8 @@ def handle_post_effects(
                 kill_ops = rules.on_kill(
                     Ctx(rng=_call_rng(state, "loot"), turn=state.turn, actor=k_snap, target=v_snap)
                 )
+                if refund is not None:
+                    kill_ops = _cap_heals(kill_ops, killer.id, refund)
                 if killer.id == state.player_id:
                     # The gold of a kill lands on the floor instead of in the purse.
                     earned = [op for op in kill_ops if _is_gold_for(op, killer.id)]
@@ -905,7 +930,7 @@ def use_ability(
 
     cost = adef.get("cost", {})
     cost_stat = str(cost.get("stat", "pp"))
-    cost_amt = float(cost.get("amount", 0))
+    cost_amt = ability_cost(adef, actor.state)
     if float(actor.stats.get(cost_stat, 0.0)) < cost_amt:
         if actor.id == state.player_id:
             state.add_message(f"Not enough {cost_stat.upper()} for {adef['name']}.")
@@ -950,9 +975,11 @@ def use_ability(
         targets=tuple(snapshot_entity(t, state.entities) for t in targets),
         ability_id=ability_id,
     )
-    out = rules.ability(ctx)
+    # World laws give energy back, but never more than half of what the ability cost.
+    refund = {cost_stat: cost_amt / 2}
+    out = _cap_heals(rules.ability(ctx), actor.id, refund)
     res = apply_ops(state, out, rdef)
-    handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
+    handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged], refund=refund)
     return ActionResult(True, 100)
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from udom_api import Ctx, Rng, Snapshot, clamp, ops
 
 from udom.engine.skills import (
+    ability_cost,
     crit_threshold,
     find_skill,
     first_aid_chance,
@@ -736,10 +737,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     sp_note = f" [{sp_div:+g} {div.get('favor_short', 'god')}]" if sp_div else ""
     label = adef["name"]
     cost_stat = str(adef["cost"]["stat"])
-    cost_amt = float(adef["cost"]["amount"])
-    if cost_stat == "pp" and cost_amt > 1.0:
-        pp_disc = int(div.get("pp_discount", 0) or 0)
-        cost_amt = max(1.0, cost_amt - (eff["lore"] // 4) - pp_disc)
+    cost_amt = float(ability_cost(adef, actor.state))
     if actor.stat(cost_stat, 0.0) < cost_amt:
         return [ops.message(f"Not enough {cost_stat.upper()} for {label}.")]
 
@@ -770,7 +768,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
-        base = 6 + actor.stat("dex", 10) * 0.7
+        base = 4 + actor.stat("dex", 10) * 0.4 + actor.stat("level", 1) * 0.3
         rolled = ctx.rng.randint(0, 4)
         dmg = max(2, int(base + rolled))
         math = f"always hits | {rolled} dmg (0-4) +{base:.1f} ={dmg}, no armor"
@@ -780,14 +778,14 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
-        base = 5 + sp * 0.75
+        base = 8 + sp * 0.3
         rolled = ctx.rng.randint(1, 5)
         dmg = max(3, int(base + rolled))
         math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spl{sp_note} ={dmg}, no armor"
         out.append(ops.message(f"{actor.name}'s {label} sears {t.name} for {dmg}!"))
         out.append(ops.damage(t.id, dmg, "arcane", actor.id, math))
     elif aid == "cinder_burst":
-        base = 4 + sp * 0.8
+        base = 5 + sp * 0.3
         out.append(ops.message(f"{actor.name} unleashes {label}!"))
         for t in targets:
             rolled = ctx.rng.randint(1, 6)
@@ -827,7 +825,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
             return [ops.message("No target in sight.")]
         t = targets[0]
         mult = 1.4 if any(t.has_tag(x) for x in ("undead", "demon", "smite_weak")) else 1.0
-        base = 6 + sp * 0.7
+        base = 7 + sp * 0.28
         rolled = ctx.rng.randint(1, 5)
         dmg = max(3, int((base + rolled) * mult))
         weak = f" x{mult:g} weakness" if mult > 1 else ""

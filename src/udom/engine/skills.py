@@ -43,6 +43,17 @@ def first_aid_chance(rank: int, intelligence: float) -> int:
     return max(10, min(95, int(40 + 6 * rank + (intelligence - 10.0))))
 
 
+def ability_cost(ability: Mapping[str, Any], actor_state: Mapping[str, Any]) -> int:
+    """Return what an ability costs this actor: skill and god save up to half of it."""
+    cost = ability.get("cost", {})
+    full = int(cost.get("amount", 0))
+    if cost.get("stat", "pp") != "pp":
+        return full
+    divine = actor_state.get("divine") or {}
+    saved = skill_ranks(actor_state)["lore"] // 4 + int(divine.get("pp_discount", 0) or 0)
+    return max((full + 1) // 2, full - saved)
+
+
 def crit_threshold(stealth: int) -> int:
     """Return the lowest d20 roll that is a critical hit."""
     return 20 - stealth // 3

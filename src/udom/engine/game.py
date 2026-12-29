@@ -60,6 +60,7 @@ from udom.engine.needs import drink, drink_label, sleep, tick_needs
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
 from udom.engine.skills import (
+    ability_cost,
     drop_invented_skills,
     init_character_skills,
     pending_points,
@@ -1434,7 +1435,7 @@ class GameEngine:
             for idx, aid in enumerate(ab_ids):
                 ab = ab_map.get(aid, {"name": aid})
                 cost = ab.get("cost", {})
-                c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
+                c_txt = f"{ability_cost(ab, player.state)} {str(cost.get('stat', 'pp')).upper()}"
                 rng = int(ab.get("range", 0) or 0)
                 if rng > 0:
                     c_txt += f", Rng {rng}"

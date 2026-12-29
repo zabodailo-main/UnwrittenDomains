@@ -134,6 +134,8 @@ Numbers in the log have a color of their own, so they are easy to find. Dice rol
 
 Some monsters poison you or make you bleed when they hit: a 30% chance per hit, for 8 turns of poison or 5 of bleeding, at 1 damage per turn (2 from monsters of level 6 and up). The status row shows it in red after the place name. An antidote ends both. A world with its own theme has its own names for them.
 
+Every ability costs PP. Some worlds give PP back for a kill, but one use of an ability never gets back more than half of its cost.
+
 Damage from poison, lava and other effects shows the health left too. Press `[M]` to scroll back through old fights.
 
 ### Food, water and sleep
@@ -177,7 +179,7 @@ Every world has the same 13 skills, up to rank 10. In worlds with guns some have
 | Survival | Faster recovery, less hunger and thirst |
 | Stealth (Sneak) | Foes notice you later and miss more; more critical hits |
 | Perception | Sight, and hits with every weapon |
-| Arcana (Science) | Stronger, cheaper energy abilities |
+| Arcana (Science) | Stronger, cheaper energy abilities (at most half off) |
 | Bargaining (Barter) | Better prices |
 | Scavenging | More loot and money from kills, more ammo to reuse |
 

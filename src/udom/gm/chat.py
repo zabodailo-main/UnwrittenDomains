@@ -19,7 +19,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import MODEL_OFF, AIProvider, AIRequest
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
-from udom.engine.skills import pending_points, trainable_stats
+from udom.engine.skills import ability_cost, pending_points, trainable_stats
 from udom.gm.adjudicator import _call_provider
 from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants, order_context
 from udom.gm.chat_subjects import find_item, find_npc, subject_of
@@ -524,7 +524,7 @@ def pack_chat_context(
             "name": str(a.get("name", a["id"])),
             "targeting": str(a.get("targeting", "self")),
             "range": int(a.get("range", 0) or 0),
-            "cost": dict(a.get("cost", {})),
+            "cost": {**a.get("cost", {}), "amount": ability_cost(a, player.state)},
         }
         for a in rdef.get("abilities", ())
         if a.get("id") in known_ab_ids
