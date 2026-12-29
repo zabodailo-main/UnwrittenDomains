@@ -20,7 +20,7 @@ You are building **Unwritten Domains** (package and command `udom`), a terminal 
 - Runtime dependencies are **stdlib only** unless DECISIONS.md says otherwise. Dev dependencies: pytest, hypothesis, ruff.
 - Tests must **not** need network or a live `agy`. Use `ReplayBackend` with fixtures in `tests/fixtures/ai_responses/`.
 - Determinism: all randomness goes through `udom.engine.rng`. No `random`, no `time` in game logic.
-- **UI changes:** render touched screens across `80x25`, `106x30`, and wide sizes (e.g. `149x39`) to inspect layout/aesthetics, and keep `tests/ui/test_aesthetics.py` green.
+- **UI changes:** render touched screens across `80x25`, `106x30`, and wide sizes (e.g. `149x39`) to inspect layout/aesthetics, and keep `tests/ui/test_aesthetics.py` green. Add new full-screen views to `tests/ui/gallery.py`, so that the balance test covers them. After larger layout changes, `python3 tools/dev.py review-ui` asks `agy` for scores and suggestions (it uses quota; `--show` only prints the views).
 
 ## Security rules (non-negotiable)
 - **Never execute AI-generated Python code.** World Laws and prayer patches are strictly **declarative JSON** interpreted in-process over the trusted bundled `udom/rules/stock/core.py` (`udom/rules/laws.py`).

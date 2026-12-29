@@ -39,6 +39,8 @@ if TYPE_CHECKING:
     from udom.ai.provider import AIProvider
 
 _SPINNER = "|/-\\"
+# Longer lines are hard to read on a wide terminal.
+_READABLE_COLS = 100
 
 
 def _plan_lines(
@@ -102,6 +104,7 @@ def render_local_setup_consult(
         show_crest=(screen.height >= 28),
         footer=format_hint_bar(("[ESC] skip consultation",), screen.width),
     )
+    box = box.centered(_READABLE_COLS)
     spin = _SPINNER[tick % len(_SPINNER)]
     cur_y = box.top + 1
     screen.put(
@@ -150,6 +153,7 @@ def render_local_setup_plan(
         show_crest=False,
         footer=footer,
     )
+    box = box.centered(_READABLE_COLS)
     styled = _plan_lines(report, plan, box.width)
     page_h = max(1, box.height)
     max_off = max(0, len(styled) - page_h)
@@ -255,6 +259,7 @@ def render_local_setup_progress(
         show_crest=False,
         footer=footer,
     )
+    box = box.centered(_READABLE_COLS)
     inner_w = max(1, box.width - 2)
     spin = _SPINNER[tick % len(_SPINNER)]
     if done:
@@ -433,6 +438,7 @@ def render_local_setup_troubleshoot(
         show_crest=False,
         footer=footer,
     )
+    box = box.centered(_READABLE_COLS)
     styled = _troubleshoot_lines(report, diag, box.width, proposal_path=proposal_path)
     page_h = max(1, box.height)
     max_off = max(0, len(styled) - page_h)
@@ -479,7 +485,7 @@ def _consult_troubleshoot_with_ui(
             accent="yellow",
             show_crest=(screen.height >= 28),
             footer=format_hint_bar(("[ESC] skip consultation",), screen.width),
-        )
+        ).centered(_READABLE_COLS)
         spin = _SPINNER[tick % len(_SPINNER)]
         screen.put(
             frame.left + 1,

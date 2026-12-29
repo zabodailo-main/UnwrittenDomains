@@ -13,7 +13,11 @@ def show_story(screen: Screen, title: str, text: str) -> None:
     show_crest = screen.height >= 25
     inner_w = max(20, min(96, screen.width - 6))
     per_page = max(1, screen.height - (8 if show_crest else 4))
-    lines = [ln for para in text.splitlines() for ln in textwrap.wrap(para, inner_w) or [""]]
+    lines = [
+        ln
+        for para in text.splitlines()
+        for ln in textwrap.wrap(para, inner_w, break_on_hyphens=False) or [""]
+    ]
     pages = [lines[i : i + per_page] for i in range(0, len(lines), per_page)] or [[]]
 
     idx = 0
@@ -38,6 +42,7 @@ def show_story(screen: Screen, title: str, text: str) -> None:
                 show_crest=show_crest,
                 footer=_hint,
             )
+            box = box.centered(max(map(len, lines), default=0), len(_page))
             for row, line in enumerate(_page[: box.height]):
                 screen.put(box.left, box.top + row, line[: box.width], "white")
             screen.refresh()

@@ -47,6 +47,7 @@ def test_inventory_stats_line_up_after_long_names() -> None:
     player = state.player()
     state.entities.require(player.inventory[-1]).name = "Leviathan Bone-Dart of Deep"
 
+    starts: set[int] = set()
     # The long name is scrolled out of view in the last case and still sets the column.
     for h, cursor in ((25, None), (7, 0)):
         scr = BufferScreen(120, h)
@@ -55,8 +56,11 @@ def test_inventory_stats_line_up_after_long_names() -> None:
         assert len(rows) > 1
         assert ("Leviathan" in scr.render_text()) is (h == 25)
         lead = len("! Leviathan Bone-Dart of Deep")
-        starts = {r.index("  (", 6) for r in rows}
-        assert starts == {3 + lead}
+        starts |= {r.rindex("  (") for r in rows}
+        if h == 25:
+            longest = next(r for r in rows if "Leviathan" in r)
+            assert starts == {longest.index("Leviathan") - 2 + lead}
+    assert len(starts) == 1
 
 
 def test_inventory_has_sections_and_groups_identical_items() -> None:
@@ -87,6 +91,12 @@ def test_inventory_has_sections_and_groups_identical_items() -> None:
     heads = ["Equipped", "Weapons", "Food and drink", "Potions and scrolls"]
     assert sorted(heads, key=text.index) == heads
     assert "Apparel" not in text
+    # Items are indented below their title.
+    title, item = (
+        next(row for row in text.split("\n") if part in row)
+        for part in ("Food and drink", f"{food.name} x2")
+    )
+    assert item.index(food.glyph) == title.index("Food") + 2
     assert f"{food.name} x2" in text and " each)" in text
     # A worn item never joins a pile, and an item that differs has its own row.
     assert f"{sword.name} x2" not in text
@@ -151,7 +161,7 @@ def test_inventory_and_action_messages_show_item_stats() -> None:
         for y in range(2, h - 1):
             row = scr.row_text(y)
             # Skip the item glyph (e.g. shield ")").
-            body = row[4:]
+            body = row[1:].lstrip()[1:]
             assert body.count("(") == body.count(")"), f"Unbalanced () at {w}x{h}: {row!r}"
             assert body.count("[") == body.count("]"), f"Unbalanced [] at {w}x{h}: {row!r}"
 

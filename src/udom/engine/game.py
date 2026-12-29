@@ -425,6 +425,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         show_crest=(screen.height >= 38),
         footer="Press any key to return.",
     )
+    box = box.centered(max(map(len, lines)), len(lines))
     for i, line in enumerate(lines[: box.height]):
         screen.put(box.left, box.top + i, line[: box.width], "white")
     screen.refresh()
@@ -449,15 +450,14 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
                     show_crest=(screen.height >= 25),
                     footer="Choose a letter (ENTER for first):",
                 )
-                for idx, opt in enumerate(options[: box.height]):
-                    ch = chr(ord("a") + idx)
-                    desc = str(opt.get("desc", ""))
-                    screen.put(
-                        box.left + 1,
-                        box.top + idx,
-                        f"{ch}) {opt['name']} — {desc}"[: box.width - 1],
-                        "white",
-                    )
+                pad = max(len(opt["name"]) for opt in options)
+                lines = [
+                    f"{chr(ord('a') + idx)}) {opt['name']:<{pad}} — {opt.get('desc', '')}"
+                    for idx, opt in enumerate(options)
+                ]
+                box = box.centered(max(map(len, lines)), len(lines))
+                for idx, line in enumerate(lines[: box.height]):
+                    screen.put(box.left, box.top + idx, line[: box.width], "white")
                 screen.refresh()
 
             key, tick = wait_animated_key(screen, _draw, start_tick=tick)
@@ -1266,7 +1266,8 @@ class GameEngine:
                 show_crest=True,
                 footer="[letter/ENTER] use  [UP/DOWN] move  [ESC] cancel",
             )
-            for idx, aid in enumerate(ab_ids[: box.height]):
+            lines = []
+            for idx, aid in enumerate(ab_ids):
                 ab = ab_map.get(aid, {"name": aid})
                 cost = ab.get("cost", {})
                 c_txt = f"{cost.get('amount', 0)} {str(cost.get('stat', 'pp')).upper()}"
@@ -1276,6 +1277,9 @@ class GameEngine:
                 line = f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})"
                 if ab.get("desc"):
                     line += f"  {ab['desc']}"
+                lines.append(line)
+            box = box.centered(max(map(len, lines)), len(lines))
+            for idx, line in enumerate(lines[: box.height]):
                 here = idx == cursor
                 y = box.top + idx
                 self.screen.put(
@@ -1328,6 +1332,7 @@ class GameEngine:
                     show_crest=(self.screen.height >= 25),
                     footer="[ENTER] submit  [ESC] cancel",
                 )
+                box = box.centered(max(len(prompt), len(_buf) + 3, 60), 3)
                 self.screen.put(box.left, box.top, prompt[: box.width], "yellow", bold=True)
                 self.screen.put(box.left, box.top + 2, f"> {_buf}_"[: box.width], "white")
                 self.screen.refresh()

@@ -341,7 +341,8 @@ def test_damage_console_styling_animation_and_palettes() -> None:
     render_message_history(hist, state, tick=0)
     hist_row = next(y for y in range(25) if "bites Wanderer" in hist.row_text(y))
     assert "!" in hist.row_text(hist_row)
-    assert hist._cells[hist_row][10].color in ("x210", "x211")
+    text_x = hist.row_text(hist_row).index("bites Wanderer")
+    assert hist._cells[hist_row][text_x].color in ("x210", "x211")
 
 
 def test_game_message_tag_serialization_backward_compatible() -> None:

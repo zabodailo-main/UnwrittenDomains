@@ -328,14 +328,41 @@ def render_character_sheet(
         f"{player.name} — {state.player_race.title()} {state.player_class.title()} "
         f"(Lv {lvl}, XP {next_xp})"
     )
-    box = render_fairy_frame(screen, title, tick=tick, motif="stars", accent="yellow")
+    hints = ["[j/k/UP/DN] scroll", "[ESC/q/@] close"]
+    spend = stat_pts > 0 or skill_pts > 0
+    if spend:
+        hints.insert(0, f"[+] spend {stat_pts} stat / {skill_pts} skill pts")
+    render_fairy_frame(
+        screen,
+        title,
+        tick=tick,
+        motif="stars",
+        accent="yellow",
+        footer=format_hint_bar(tuple(hints), screen.width),
+        footer_color="yellow" if spend else "cyan",
+    )
+    skills: list[str] = []
+    for sk in rows:
+        rank = int(sk["rank"])
+        gov = str(sk["governing_stat"]).lower()
+        bonus = int((float(player.stats.get(gov, 10.0)) - 10.0) * 0.5) + rank
+        eff_tag = SKILL_EFFECTS[resolve_skill_effect(sk)]["tag"]
+        desc = f" — {sk['desc']}" if sk.get("desc") else ""
+        skills.append(
+            f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{eff_tag}] "
+            f"({gov.upper()} {bonus:+d}){desc}"
+        )
+    # The needs take about 76 columns, and on a small screen one column more than the frame.
+    width = min(screen.width - 4, max(76, *map(len, skills)))
+    left = (screen.width - width) // 2
+    right = left + width
 
     # Core trainable stats on row 2.
     stat_chunks = [
         f"{sd.get('abbr', sd['id'][:3].upper())}:{int(round(player.stats.get(sd['id'], 0)))}"
         for sd in trainable_stats(rdef)
     ]
-    screen.put(2, 2, " ".join(stat_chunks)[: screen.width - 4], "white", bold=True)
+    screen.put(left, 2, " ".join(stat_chunks)[: width], "white", bold=True)
 
     # Derived combat numbers on row 3.
     vis_r = min(14, DEFAULT_FOV_RADIUS + int(derived.get("fov_bonus", 0)))
@@ -348,16 +375,16 @@ def render_character_sheet(
         f"Spd:{derived.get('speed', 100)}  "
         f"Spl:{derived.get('spell_power', 0)}  Vis:{vis_r}{crit_txt}"
     )
-    screen.put(2, 3, drv_line[: screen.width - 4], "cyan")
+    screen.put(left, 3, drv_line[: width], "cyan")
 
     # Abilities on row 4.
     ability_names = {a["id"]: str(a["name"]) for a in rdef.get("abilities", ())}
     known = player.state.get("abilities", ())
     abilities = ", ".join(ability_names.get(a, str(a)) for a in known) or "(none)"
-    screen.put(2, 4, f"Abilities: {abilities}"[: screen.width - 4], "grey")
+    screen.put(left, 4, f"Abilities: {abilities}"[: width], "grey")
 
     # Food, water and sleep as bars, then everything worn.
-    x = 2
+    x = left
     now = levels(player)
     for need in NEEDS:
         value = now[need.id]
@@ -369,13 +396,13 @@ def render_character_sheet(
             (glow * full, color),
             ("░" * (8 - full), "grey"),
         ):
-            x = put_seg(screen, x, 5, text, col, max_x=screen.width - 2)
+            x = put_seg(screen, x, 5, text, col, max_x=right)
         x += 2
-    put_seg(screen, x, 5, f"Skin {sips(player)}/{SKIN_SIPS}", "blue", max_x=screen.width - 2)
+    put_seg(screen, x, 5, f"Skin {sips(player)}/{SKIN_SIPS}", "blue", max_x=right)
     worn = [e.name for e in map(state.entities.get, player.equipment.values()) if e is not None]
-    lines = textwrap.wrap("Wearing: " + (", ".join(worn) or "nothing"), box.width)[:2]
+    lines = textwrap.wrap("Wearing: " + (", ".join(worn) or "nothing"), width)[:2]
     for i, line in enumerate(lines):
-        screen.put(2, 6 + i, line, "white")
+        screen.put(left, 6 + i, line, "white")
     top = 7 + len(lines)
     from udom.engine.items import (
         ammo_type_label,
@@ -393,63 +420,40 @@ def render_character_sheet(
         ready = f" (ready: {eq_m.name} x{item_qty(eq_m)})" if eq_m is not None else ""
         r_col = "red" if have == 0 else ("yellow" if have <= 5 else "green")
         screen.put(
-            2,
+            left,
             top,
-            f"Ranged: {eq_r.name} — {have} {albl}{ready}"[: screen.width - 4],
+            f"Ranged: {eq_r.name} — {have} {albl}{ready}"[: width],
             r_col,
         )
         top += 1
     elif eq_m is not None:
         screen.put(
-            2,
+            left,
             top,
-            f"Ammo: {eq_m.name} x{item_qty(eq_m)}"[: screen.width - 4],
+            f"Ammo: {eq_m.name} x{item_qty(eq_m)}"[: width],
             "cyan",
         )
         top += 1
     div = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
     if div.get("summary") and top < screen.height - 4:
         faith_color = "red" if div.get("wrath_god_id") and not div.get("favor_god_id") else "cyan"
-        screen.put(2, top, f"Faith: {div['summary']}"[: screen.width - 4], faith_color)
+        screen.put(left, top, f"Faith: {div['summary']}"[: width], faith_color)
         top += 1
 
     screen.put(
-        2,
+        left,
         top,
         f"--- Skills ({len(rows)}) — active passive bonuses & d20 checks ---"[
-            : screen.width - 4
+            : width
         ],
         "yellow",
         bold=True,
     )
     page_size = max(1, screen.height - top - 3)
     start = max(0, min(offset, max(0, len(rows) - 1)))
-    for idx, sk in enumerate(rows[start : start + page_size]):
-        rank = int(sk["rank"])
-        gov = str(sk["governing_stat"]).lower()
-        gov_mod = int((float(player.stats.get(gov, 10.0)) - 10.0) * 0.5)
-        bonus = gov_mod + rank
-        eff_tag = SKILL_EFFECTS[resolve_skill_effect(sk)]["tag"]
-        desc = f" — {sk['desc']}" if sk.get("desc") else ""
-        line = (
-            f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{eff_tag}] "
-            f"({gov.upper()} {bonus:+d}){desc}"
-        )
-        screen.put(2, top + 1 + idx, line[: screen.width - 4], "white" if rank > 0 else "grey")
-
-    if stat_pts > 0 or skill_pts > 0:
-        footer = format_hint_bar(
-            (
-                f"[+] spend {stat_pts} stat / {skill_pts} skill pts",
-                "[j/k/UP/DN] scroll",
-                "[ESC/q/@] close",
-            ),
-            screen.width,
-        )
-        screen.put(0, screen.height - 1, footer, "yellow", bold=True)
-    else:
-        footer = format_hint_bar(("[j/k/UP/DN] scroll", "[ESC/q/@] close"), screen.width)
-        screen.put(0, screen.height - 1, footer, "cyan")
+    for idx in range(start, min(len(rows), start + page_size)):
+        color = "white" if int(rows[idx]["rank"]) > 0 else "grey"
+        screen.put(left, top + 1 + idx - start, skills[idx][:width], color)
     screen.refresh()
 
 

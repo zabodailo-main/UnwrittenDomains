@@ -78,6 +78,10 @@ def render_radial_menu(
         footer="[h/l] category  [j/k] select  [ENTER/1-9] run  [ESC] cancel",
     )
 
+    # As large as the largest category, so that nothing moves when you switch.
+    head_w = sum(len(name) + 4 for name, _ in RADIAL_CATEGORIES) - 2
+    box = box.centered(head_w, 2 + max(len(entries) for _, entries in RADIAL_CATEGORIES))
+
     # Category header bar.
     x = box.left
     for idx, (cname, _) in enumerate(RADIAL_CATEGORIES):

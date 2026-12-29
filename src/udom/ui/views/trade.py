@@ -16,6 +16,7 @@ from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import (
     _ICONS,
+    ITEM_INDENT,
     PictureSource,
     _detail_lines,
     _kind,
@@ -170,14 +171,15 @@ def render_trade(
         cost = f"{price:>5}" if price else "    -"
         qty = pile_qty(pile)
         tail = f" x{qty}" if qty > 1 else worn
-        room = list_w - len(cost) - 2 - len(tail)
+        room = list_w - ITEM_INDENT - len(cost) - 2 - len(tail)
         name = f"{item.glyph} {item.name}"[:room] + tail
         here = idx == cursor
         dear = bool(worn) if selling else price > purse
-        screen.put(box.left, y, name, "grey" if dear else item_color(item, rdef, tick), bold=here)
+        left = box.left + ITEM_INDENT
+        screen.put(left, y, name, "grey" if dear else item_color(item, rdef, tick), bold=here)
         screen.put(box.left + list_w - len(cost) - 1, y, cost, "grey" if dear else "yellow")
         if here:
-            screen.put(box.left - 1, y, ">*"[tick % 2], "yellow", bold=True)
+            screen.put(left - 1, y, ">*"[tick % 2], "yellow", bold=True)
 
     bottom = box.top + box.height - 1
     if wide:

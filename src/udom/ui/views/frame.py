@@ -239,6 +239,18 @@ class FrameBox:
     width: int
     height: int
 
+    def centered(self, width: int, height: int | None = None) -> FrameBox:
+        """Return the part in the middle that holds a block of ``width`` columns.
+
+        With ``height`` the block is also centered between top and bottom. Lists that scroll
+        leave it out, so that they start at the top and use all rows.
+        """
+        w = max(1, min(width, self.width))
+        h = self.height if height is None else max(1, min(height, self.height))
+        return FrameBox(
+            self.left + (self.width - w) // 2, self.top + (self.height - h) // 2, w, h
+        )
+
 
 def _sparkle_color(primary: str, phase: int, secondary: str = "cyan") -> str:
     return primary if phase % 2 == 0 else secondary
@@ -350,7 +362,8 @@ def _render_tech_frame(
         box = FrameBox(left=3, top=3, width=max(20, w - 6), height=max(4, bottom_y - 4))
 
     if footer and h >= 2:
-        screen.put(0, h - 1, footer[:w], footer_color, bold=(footer_color == "yellow"))
+        x = max(0, (w - len(footer)) // 2)
+        screen.put(x, h - 1, footer[:w], footer_color, bold=(footer_color == "yellow"))
 
     return box
 
@@ -490,7 +503,8 @@ def render_fairy_frame(
         box = FrameBox(left=3, top=2, width=max(20, w - 6), height=max(4, bottom_y - 2))
 
     if footer and h >= 2:
-        screen.put(0, h - 1, footer[:w], footer_color, bold=(footer_color == "yellow"))
+        x = max(0, (w - len(footer)) // 2)
+        screen.put(x, h - 1, footer[:w], footer_color, bold=(footer_color == "yellow"))
 
     return box
 

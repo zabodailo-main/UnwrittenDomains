@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from udom.ai.budget import BudgetManager
-from udom.config import ROLE_DEFAULTS, load_settings
+import pytest
+from tests.ui.gallery import gallery, sample_world, snapshot
+
+from udom.config import load_settings
 from udom.engine.game import GameEngine, new_game, render_help
 from udom.gods.codex import Codex
 from udom.legacy.legends import LegendEntry
@@ -52,38 +54,8 @@ def _assert_balanced_delimiters(line: str, context: str) -> None:
         assert depth == 0, f"Unclosed {open_ch!r} in {context}: {line!r}"
 
 
-def _sample_world() -> tuple[InProcessRules, object, BudgetManager]:
-    rules = InProcessRules()
-    state = new_game(
-        rules,
-        seed=123,
-        offline_mode=False,
-        world_concept={"name": "The Frostbell Ossuary", "tone": "grim"},
-    )
-    state.gm_conversation_id = "bd5caf99"
-    state.gm_last_usage = {"input_tokens": 90_000, "output_tokens": 120}
-    state.add_message("You see here: Oak Staff.")
-    state.add_message("You pick up the Oak Staff.")
-    state.add_message("You equip the Oak Staff (main_hand).")
-    state.chronicle.append(
-        {"turn": 1, "type": "discover", "summary": "Entered The Frostbell Ossuary."}
-    )
-    state.gm_chat_history = [
-        {"turn": i, "role": "gm", "kind": "chat", "text": f"Past reply {i:02d}."}
-        for i in range(1, 51)
-    ]
-    caps = {r: int(cfg["cap"]) for r, cfg in ROLE_DEFAULTS.items()}
-    budget = BudgetManager(caps=caps, offline=False)
-    for r in caps:
-        budget.record(r, {"total_tokens": 1234})
-    player = state.player()
-    player.state["pending_stat_pts"] = 1
-    player.state["pending_skill_pts"] = 2
-    return rules, state, budget
-
-
 def test_all_screen_footers_and_headers_have_balanced_delimiters_and_exit_hints() -> None:
-    rules, state, budget = _sample_world()
+    rules, state, budget = sample_world()
     rdef = rules.define()
     codex = Codex.from_game(rdef, rules.laws_metadata(), state.pantheon, state.codex_history)
     settings = load_settings()
@@ -207,7 +179,7 @@ def test_all_screen_footers_and_headers_have_balanced_delimiters_and_exit_hints(
 
 
 def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
-    rules, state, budget = _sample_world()
+    rules, state, budget = sample_world()
 
     for w, h in SIDE_SIZES:
         mode, (_, _, mw, _), (_, cy, cw, ch) = compute_chat_layout(w, h)
@@ -266,7 +238,7 @@ def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
 
 
 def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     state.gm_commentary = (
         '```json { "gm_commentary": '
         '"Frost-rimmed iron groans in the dark, smelling of wet copper and pine. '
@@ -323,7 +295,7 @@ def test_fairy_frames_animate_without_corrupting_content() -> None:
     from udom.ui.views.death import render_death
     from udom.ui.views.frame import wait_animated_key
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     rdef = rules.define()
     codex = Codex.from_game(rdef, rules.laws_metadata(), state.pantheon, state.codex_history)
 
@@ -372,7 +344,7 @@ def test_fairy_frames_animate_without_corrupting_content() -> None:
 def test_status_hud_colored_mini_bars_and_glitter() -> None:
     from udom.ui.views.status import format_status_lines, render_status
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     rdef = rules.define()
     player = state.player()
     player.stats["hp"] = 30.0
@@ -478,7 +450,7 @@ def test_altar_screen_animation_picture_and_aesthetics(tmp_path) -> None:
     from udom.gm.illustrator import Illustrator
     from udom.ui.views.altar import render_altar_screen, run_altar_prompt
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     rdef = rules.define()
     god = {
         "id": "korr",
@@ -538,7 +510,7 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
     from udom.ui.views.altar import render_altar_menu, run_altar_menu
     from udom.ui.views.levelup import render_character_sheet
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     rdef = rules.define()
     state.pantheon = [
         {"id": "korr", "name": "Korr the Pale Hound", "domain": "war", "altar_color": "magenta"},
@@ -600,7 +572,6 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
 
 
 def test_ranged_ammo_hud_and_inventory_aesthetics() -> None:
-    from udom.engine.game import new_game
     from udom.ui.views.status import ranged_hud_tag
 
     rules = InProcessRules()
@@ -747,7 +718,7 @@ def test_trade_screen_pictures_and_aesthetics() -> None:
     from udom.ui.views.inventory import _ICONS, _kind
     from udom.ui.views.trade import _MERCHANT_ICON, _goods, render_trade
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     rdef = rules.define()
     ensure_merchants(state, state.current_level(), rdef)
     merchant = next(
@@ -887,7 +858,7 @@ def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
     assert not bad.ok and bad.issues
 
     # Active Tech decoration renders solid inner border + moving outer parallax + section dividers.
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     tech_deco = WorldDeco(theme="tech", inner_color="green", outer_color="yellow")
     try:
         set_active_deco(tech_deco)
@@ -941,7 +912,7 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
     assert MIN_TERM_WIDTH == 120 and MIN_TERM_HEIGHT == 30
     assert MIN_MAP_PANE_WIDTH + PANE_DIVIDER_WIDTH + MIN_CHAT_PANE_WIDTH == MIN_TERM_WIDTH
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     prev_mw = prev_cw = prev_log = 0
     for w, h in ((120, 30), (149, 39), (180, 45)):
         mode, (_, _, mw, mh), (_, _, cw, ch) = compute_chat_layout(w, h)
@@ -986,7 +957,7 @@ def _art_message(width: int = 80, height: int = 60) -> dict:
 def test_gm_message_wraps_around_its_picture() -> None:
     from udom.ui.views.gm_chat import _wrap_history
 
-    _, state, _ = _sample_world()
+    _, state, _ = sample_world()
     words = [f"word{i}" for i in range(400)]
 
     def _lines(count: int, width: int, kind: str = "narrator"):
@@ -1024,7 +995,7 @@ def test_gm_message_wraps_around_its_picture() -> None:
 def test_later_messages_fill_the_space_beside_a_picture() -> None:
     from udom.ui.views.gm_chat import _wrap_history
 
-    _, state, _ = _sample_world()
+    _, state, _ = sample_world()
 
     def _gm(text: str, kind: str = "narrator") -> dict:
         return {"role": "gm", "kind": kind, "text": text}
@@ -1062,7 +1033,7 @@ def test_later_messages_fill_the_space_beside_a_picture() -> None:
 def test_log_takes_the_rows_the_map_leaves_free() -> None:
     from udom.ui.views.console import console_rows
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     level_h = state.current_level().height
     h = level_h + 40
     scr = BufferScreen(150, h)
@@ -1076,7 +1047,7 @@ def test_log_takes_the_rows_the_map_leaves_free() -> None:
 def test_status_rows_get_wider_gaps_in_a_roomy_pane() -> None:
     from udom.ui.views.status import render_stats, render_vitals
 
-    rules, state, _ = _sample_world()
+    rules, state, _ = sample_world()
     for width, gap in ((70, 1), (80, 2)):
         scr = BufferScreen(width, 30)
         render_vitals(scr, state, rules.define(), 0, width)
@@ -1086,3 +1057,20 @@ def test_status_rows_get_wider_gaps_in_a_roomy_pane() -> None:
         for text, label in ((vitals, "PP:"), (stats, "Dx:")):
             before = text[: text.index(label)]
             assert len(before) - len(before.rstrip()) >= gap
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (106, 30), (154, 41)])
+def test_full_screen_views_are_balanced(w: int, h: int) -> None:
+    centered_vertically = {"backstory", "race choice", "death", "sleep", "mists", "quick menu"}
+    top = 6 if h >= 28 else 2  # Below the crest.
+    for name, draw in gallery().items():
+        rows = [row.ljust(w)[2 : w - 2] for row in snapshot(draw, w, h)]
+        used = [y for y in range(top, h - 2) if rows[y].strip()]
+        assert used, f"{name} is empty at {w}x{h}"
+        left = min(len(rows[y]) - len(rows[y].lstrip()) for y in used)
+        right = min(len(rows[y]) - len(rows[y].rstrip()) for y in used)
+        # Ragged text may end a little before the edge of its block.
+        assert abs(left - right) <= max(6, w // 12), f"{name} leans at {w}x{h}: {left} | {right}"
+        if name in centered_vertically and h >= 28:
+            above, below = used[0] - top, h - 3 - used[-1]
+            assert abs(above - below) <= 2, f"{name} is off at {w}x{h}: {above} / {below}"

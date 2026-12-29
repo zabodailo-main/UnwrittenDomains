@@ -34,25 +34,29 @@ def render_legends(
         footer=footer,
     )
     if not legends:
-        screen.put(box.left, box.top, "No fallen heroes recorded yet.", "grey")
+        text = "No fallen heroes recorded yet."
+        box = box.centered(len(text))
+        screen.put(box.left, box.top, text, "grey")
         screen.refresh()
         return
 
-    max_rows = max(1, box.height // 2)
-    start = max(0, min(offset, max(0, len(legends) - 1)))
-    visible = legends[start : start + max_rows]
-    row = box.top
-    for idx, entry in enumerate(visible, start=start + 1):
+    rows: list[tuple[str, str]] = []
+    for idx, entry in enumerate(legends, start=1):
         header = (
             f"{idx}. {entry.player_name} ({entry.player_race} {entry.player_class}) "
             f"— {entry.world_name}, {entry.turn} turns"
         )
-        screen.put(box.left, row, header[: box.width], "white", bold=True)
         detail = f"   Slain by: {entry.cause_of_death}"
         if entry.highlights:
             detail += f" | {entry.highlights[0]}"
-        screen.put(box.left, row + 1, detail[: box.width], "grey")
-        row += 2
+        rows.append((header, detail))
+    box = box.centered(max(len(text) for row in rows for text in row))
+    max_rows = max(1, box.height // 2)
+    start = max(0, min(offset, len(rows) - 1))
+    for i, (header, detail) in enumerate(rows[start : start + max_rows]):
+        y = box.top + 2 * i
+        screen.put(box.left, y, header[: box.width], "white", bold=True)
+        screen.put(box.left, y + 1, detail[: box.width], "grey")
 
     screen.refresh()
 

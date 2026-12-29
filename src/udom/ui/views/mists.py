@@ -7,6 +7,7 @@ from typing import Any
 
 from udom.config import DEFAULT_MISTS_TIMEOUT_S
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame
 
 
 def render_mists(
@@ -18,15 +19,23 @@ def render_mists(
     flavor: str = "Pale mists coil where no footstep has yet fallen...",
 ) -> None:
     """Render the waiting screen while frontier content finishes generating."""
-    screen.clear()
-    screen.put(2, screen.height // 2 - 2, "=== Mists of the Unwritten ===", "cyan", bold=True)
-    screen.put(2, screen.height // 2, f"Shaping: {target_name}", "white")
-    screen.put(2, screen.height // 2 + 1, flavor[: screen.width - 4], "grey")
     pct = max(0, min(100, int((elapsed_s / max(0.1, timeout_s)) * 100)))
     bar_w = 20
     filled = round((pct / 100.0) * bar_w)
     bar = f"[{'#' * filled}{'-' * (bar_w - filled)}] {elapsed_s:.1f}s / {timeout_s:.0f}s"
-    screen.put(2, screen.height // 2 + 3, bar, "yellow")
+    box = render_fairy_frame(
+        screen,
+        "Mists of the Unwritten",
+        tick=int(elapsed_s * 4),
+        motif="portal",
+        accent="cyan",
+        show_crest=(screen.height >= 25),
+    )
+    shaping = f"Shaping: {target_name}"
+    box = box.centered(max(len(shaping), len(flavor), len(bar)), 4)
+    screen.put(box.left, box.top, shaping[: box.width], "white", bold=True)
+    screen.put(box.left, box.top + 1, flavor[: box.width], "grey")
+    screen.put(box.left, box.top + 3, bar[: box.width], "yellow")
     screen.refresh()
 
 

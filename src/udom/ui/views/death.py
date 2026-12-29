@@ -34,42 +34,21 @@ def render_death(
     lvl = int(player.stats.get("level", 1)) if player is not None else 1
     gold = int(player.stats.get("gold", 0)) if player is not None else 0
 
-    y = box.top
-    screen.put(
-        box.left,
-        y,
-        f"Name:  {name} ({state.player_race} {state.player_class})"[: box.width],
-        "white",
-        bold=True,
-    )
-    screen.put(
-        box.left,
-        y + 1,
-        f"Cause: {state.cause_of_death or 'Unknown peril'}"[: box.width],
-        "red",
-    )
-    screen.put(
-        box.left,
-        y + 2,
-        f"Turns: {state.turn}   Level: {lvl}   {money}: {gold}"[: box.width],
-        "cyan",
-    )
-    screen.put(
-        box.left,
-        y + 3,
-        f"World: {state.world_name} (seed {state.seed})"[: box.width],
-        "grey",
-    )
+    lines = [
+        (f"Name:  {name} ({state.player_race} {state.player_class})", "white", True),
+        (f"Cause: {state.cause_of_death or 'Unknown peril'}", "red", False),
+        (f"Turns: {state.turn}   Level: {lvl}   {money}: {gold}", "cyan", False),
+        (f"World: {state.world_name} (seed {state.seed})", "grey", False),
+        ("", "white", False),
+        ("Deeds remembered:", "yellow", True),
+    ]
+    events = top_highlights(state.chronicle, limit=max(1, box.height - 7))
+    for ev in events:
+        lines.append((f"  . T{ev.get('turn', 0)}: {ev.get('summary', '')}", "white", False))
+    if not events:
+        lines.append(("  (A brief tale, soon forgotten.)", "grey", False))
 
-    deeds_y = y + 5
-    screen.put(box.left, deeds_y, "Deeds remembered:", "yellow", bold=True)
-    max_rows = max(1, box.height - 7)
-    top_events = top_highlights(state.chronicle, limit=max_rows)
-    if not top_events:
-        screen.put(box.left + 2, deeds_y + 1, "(A brief tale, soon forgotten.)", "grey")
-    else:
-        for idx, ev in enumerate(top_events[:max_rows]):
-            line = f". T{ev.get('turn', 0)}: {ev.get('summary', '')}"
-            screen.put(box.left + 2, deeds_y + 1 + idx, line[: max(1, box.width - 2)], "white")
-
+    box = box.centered(max(len(text) for text, _, _ in lines), len(lines))
+    for y, (text, color, bold) in enumerate(lines[: box.height], box.top):
+        screen.put(box.left, y, text[: box.width], color, bold=bold)
     screen.refresh()

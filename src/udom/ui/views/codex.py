@@ -107,8 +107,11 @@ def render_codex(
         f"[{i + 1} {name}]" if i != tab_idx else f"*{i + 1} {name}*"
         for i, name in enumerate(TABS)
     )
+    tabs = [_tab_lines(codex, i, max(20, box.width)) for i in range(len(TABS))]
+    # As wide as the widest tab, so that the tabs stay in place when you switch.
+    box = box.centered(max(len(line) for line in [header, *sum(tabs, [])]))
     screen.put(box.left, box.top, header[: box.width], "yellow", bold=True)
-    lines = _tab_lines(codex, tab_idx, max(20, box.width))
+    lines = tabs[tab_idx]
     max_rows = max(1, box.height - 2)
     for row_i, text in enumerate(lines[offset : offset + max_rows]):
         color = "cyan" if text.startswith(("*", "_")) else "white"

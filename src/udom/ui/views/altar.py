@@ -27,6 +27,8 @@ if TYPE_CHECKING:
     from udom.gm.illustrator import Illustrator
 
 _SPINNER = "|/-\\"
+# Text below the picture is wrapped to this width.
+_TEXT_COLS = 80
 
 # 4-frame x 8-row pure-ASCII animated candlelit altar scene (zero hyphens or Unicode).
 _ALTAR_FRAMES: tuple[tuple[str, ...], ...] = (
@@ -183,6 +185,7 @@ def render_altar_screen(
         cur_y += len(shown)
 
     cur_y = min(cur_y + 1, box.top + box.height - 4)
+    box = box.centered(_TEXT_COLS)
     meta = f"Domain: {domain}  |  Favor: {favor}"
     screen.put(box.left + 1, cur_y, meta[: box.width - 2], accent, bold=True)
     cur_y += 1
@@ -438,6 +441,7 @@ def render_altar_menu(
         )
         cur_y += 1
 
+    box = box.centered(_TEXT_COLS)
     max_y = box.top + box.height
     if shattered:
         screen.put(

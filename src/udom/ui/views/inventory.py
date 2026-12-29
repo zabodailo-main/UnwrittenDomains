@@ -139,6 +139,10 @@ def pack_sections(
     return [section for section in sections if section[2]]
 
 
+# Items stand this far to the right of their section title. The cursor uses the last column.
+ITEM_INDENT = 2
+
+
 def section_lines(
     sections: list[tuple[str, str, list[list[Entity]]]], height: int
 ) -> list[tuple[str, str] | int]:
@@ -219,22 +223,45 @@ def render_inventory(
     rdef = rules_def or {}
     sections = pack_sections(state, player, rdef, item_filter=item_filter)
     piles = [pile for _, _, part in sections for pile in part]
-    top, height = box.top, box.height
-    if water:
-        here = cursor == WATER_ROW
-        screen.put(box.left, top, f"~ {water}"[: box.width], "cyan", bold=here)
-        if here:
-            screen.put(box.left - 1, top, ">*"[tick % 2], "yellow", bold=True)
-        top, height = top + 1, height - 1
-    if not piles:
-        screen.put(box.left, top, empty_text[: box.width], "grey")
-
+    room = box.width - ITEM_INDENT
     leads = []
     for pile in piles:
         qty = pile_qty(pile)
         count = f" x{qty}" if qty > 1 else ""
         leads.append(f"{pile[0].glyph} {pile[0].name}{count}")
     pad = max(map(len, leads), default=0)
+
+    def _row(pile: list[Entity], lead: str) -> str:
+        """Return an item's row with as much of its stats as fits."""
+
+        def _stats(slot: bool, value: bool) -> str:
+            stats = format_item_stats(
+                pile[0], rules_def=rules_def, include_slot=slot, include_value=value
+            )
+            return ", ".join(filter(None, (note(pile[0]) if note else "", stats)))
+
+        full, short, bare = _stats(True, True), _stats(True, False), _stats(False, False)
+        if pile_qty(pile) > 1 and full != short:
+            full += " each"
+        choices = [f"{lead:<{pad}}  ({text})" for text in (full, short) if text]
+        choices += [f"{lead} ({text})" for text in (short, bare) if text]
+        return next((c for c in choices if len(c) <= room), lead[:room])
+
+    rows = [_row(pile, lead) for pile, lead in zip(piles, leads, strict=True)]
+    drink = f"~ {water}" if water else ""
+    # As wide as the widest row of the whole list, so that scrolling doesn't move it sideways.
+    wide = max(map(len, (drink, *rows)))
+    box = box.centered(max(ITEM_INDENT + wide, 0 if rows else len(empty_text)))
+    top, height, left = box.top, box.height, box.left + ITEM_INDENT
+    if water:
+        here = cursor == WATER_ROW
+        screen.put(left, top, drink[:room], "cyan", bold=here)
+        if here:
+            screen.put(left - 1, top, ">*"[tick % 2], "yellow", bold=True)
+        top, height = top + 1, height - 1
+    if not piles:
+        screen.put(box.left, top, empty_text[: box.width], "grey")
+
     lines = section_lines(sections, height)
     first = first_line(lines, max(0, cursor or 0), height)
     draw_scrollbar(screen, box.left + box.width, top, height, first, len(lines))
@@ -242,24 +269,11 @@ def render_inventory(
         if isinstance(entry, tuple):
             screen.put(box.left, y, entry[0][: box.width], entry[1], bold=True)
             continue
-        item, lead = piles[entry][0], leads[entry]
-
-        def _stats(slot: bool, value: bool, item: Entity = item) -> str:
-            stats = format_item_stats(
-                item, rules_def=rules_def, include_slot=slot, include_value=value
-            )
-            return ", ".join(filter(None, (note(item) if note else "", stats)))
-
-        full, short, bare = _stats(True, True), _stats(True, False), _stats(False, False)
-        if pile_qty(piles[entry]) > 1 and full != short:
-            full += " each"
-        choices = [f"{lead:<{pad}}  ({text})" for text in (full, short) if text]
-        choices += [f"{lead} ({text})" for text in (short, bare) if text]
-        line = next((c for c in choices if len(c) <= box.width), lead[: box.width])
         here = entry == cursor
-        screen.put(box.left, y, line, item_color(item, rdef, tick), bold=here)
+        color = item_color(piles[entry][0], rdef, tick)
+        screen.put(left, y, rows[entry], color, bold=here)
         if here:
-            screen.put(box.left - 1, y, ">*"[tick % 2], "yellow", bold=True)
+            screen.put(left - 1, y, ">*"[tick % 2], "yellow", bold=True)
 
     screen.refresh()
     return [pile[0].id for pile in piles]

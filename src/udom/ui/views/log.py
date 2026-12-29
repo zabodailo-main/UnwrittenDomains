@@ -13,6 +13,9 @@ from udom.ui.views.status import format_hint_bar
 if TYPE_CHECKING:
     from udom.engine.game import GameState
 
+_HEAD_COLS = 10  # turn number and alert mark before each message
+_READABLE_COLS = 110
+
 
 def render_message_bar(
     screen: Screen,
@@ -86,10 +89,14 @@ def render_message_history(
         footer=footer,
     )
     if not msgs:
-        screen.put(box.left, box.top, "No messages recorded yet.", "grey")
+        text = "No messages recorded yet."
+        box = box.centered(len(text))
+        screen.put(box.left, box.top, text, "grey")
         screen.refresh()
         return
 
+    longest = _HEAD_COLS + max(len(msg.text) for msg in msgs)
+    box = box.centered(min(_READABLE_COLS, longest))
     page_size = box.height
     start = max(0, min(offset, max(0, len(msgs) - 1)))
     deco = get_active_deco()

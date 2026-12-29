@@ -36,9 +36,10 @@ def render_sleep(
     bars = [(n.label, now[n.id], need_color(now[n.id])) for n in NEEDS]
     bars.append((life.upper(), 100 * cur / top, "green"))
     width = max(10, min(50, box.width - 14))
-    screen.put(box.left, box.top + 1, f"{player.name}: {_DREAM[tick % 4]}", "cyan", bold=True)
+    box = box.centered(width + 12, len(bars) + 2)
+    screen.put(box.left, box.top, f"{player.name}: {_DREAM[tick % 4]}", "cyan", bold=True)
     for i, (label, value, color) in enumerate(bars):
-        y = box.top + 3 + i
+        y = box.top + 2 + i
         full = round(max(0.0, min(100.0, value)) / 100 * width)
         screen.put(box.left, y, f"{label:<6}{value:>4.0f}%", "white")
         screen.put(box.left + 12, y, "█" * full, color)

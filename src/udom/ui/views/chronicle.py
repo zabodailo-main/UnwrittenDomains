@@ -32,9 +32,15 @@ def render_chronicle(
     )
     events = list(reversed(state.chronicle))
     if not events:
-        screen.put(box.left, box.top, "(Nothing has been written yet.)", "grey")
+        text = "(Nothing has been written yet.)"
+        box = box.centered(len(text))
+        screen.put(box.left, box.top, text, "grey")
     else:
-        for idx, ev in enumerate(events[offset : offset + box.height]):
-            line = f"T{ev.get('turn', 0):>5} [{ev.get('type', '?'):>10}] {ev.get('summary', '')}"
+        lines = [
+            f"T{ev.get('turn', 0):>5} [{ev.get('type', '?'):>10}] {ev.get('summary', '')}"
+            for ev in events
+        ]
+        box = box.centered(max(map(len, lines)))
+        for idx, line in enumerate(lines[offset : offset + box.height]):
             screen.put(box.left, box.top + idx, line[: box.width], "white")
     screen.refresh()

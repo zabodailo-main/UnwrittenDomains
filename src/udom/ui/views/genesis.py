@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import textwrap
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
@@ -1250,13 +1251,14 @@ def render_genesis_theme_screen(
         footer=format_hint_bar(tuple(hints), screen.width),
     )
     prompt = "Choose a legendary world (games & cinema) or invent one:"
+    lines = [f"{chr(ord('a') + i)}) {name:<22} — {d}" for i, (name, d) in enumerate(themes[:8])]
+    room = box.left + box.width
+    box = box.centered(max(len(prompt) + 6, *(len(line) + 1 for line in lines)))
     screen.put(box.left, box.top, prompt[: box.width], "grey")
     if ai_generated and len(prompt) + 5 <= box.width:
         screen.put(box.left + len(prompt) + 1, box.top, "[AI]", "green", bold=True)
 
-    for idx, (name, desc) in enumerate(themes[:8]):
-        ch = chr(ord("a") + idx)
-        line = f"{ch}) {name:<22} — {desc}"
+    for idx, line in enumerate(lines):
         screen.put(box.left + 1, box.top + 2 + idx, line[: box.width - 1], "white")
 
     extra_y = box.top + 3 + min(len(themes), 8)
@@ -1296,7 +1298,7 @@ def render_genesis_theme_screen(
     if status_note:
         note_y = min(box.top + box.height - 1, next_y + 1)
         if note_y >= box.top:
-            screen.put(box.left + 1, note_y, status_note[: box.width - 1], "cyan")
+            screen.put(box.left + 1, note_y, status_note[: room - box.left - 1], "cyan")
     screen.refresh()
 
 
@@ -1327,40 +1329,10 @@ def render_universe_picker(
         footer=format_hint_bar(tuple(hints), screen.width),
     )
     head = "Choose a saved universe to explore with a fresh hero:"
-    screen.put(box.left, box.top, head[: box.width], "grey")
-    if sync_label and len(head) + 3 < box.width:
-        s_txt = f"Git: {sync_label}"
-        sx = box.left + box.width - len(s_txt)
-        if sx > box.left + len(head) + 1:
-            screen.put(sx, box.top, s_txt, "green" if sync_label == "up to date" else "cyan")
-    elif sync_label and box.height > 3:
-        screen.put(box.left, box.top + 1, f"Git sync: {sync_label}"[: box.width], "cyan")
-
-    list_top = box.top + 2
-    reserve_bottom = 4 if allow_stock else 3
-    list_h = max(1, box.height - 2 - reserve_bottom)
-
-    if not universes:
-        msg = (
-            "Syncing saved universes from git..."
-            if sync_label == "syncing"
-            else "No saved universes yet. Press [U] in-game to save a world."
-        )
-        screen.put(box.left + 1, list_top, msg[: box.width - 1], "grey")
-        if allow_stock:
-            new_y = box.top + box.height - 1
-            screen.put(
-                box.left + 1,
-                new_y,
-                "n) New offline world (The Old Law)"[: box.width - 1],
-                "green",
-            )
-        screen.refresh()
-        return
-
-    first = max(0, cursor - list_h + 1)
-    for row_i, u in enumerate(universes[first : first + list_h]):
-        idx = first + row_i
+    new_line = "n) New offline world (The Old Law)"
+    lines: list[str] = []
+    premises: list[str] = []
+    for idx, u in enumerate(universes):
         ch = chr(ord("a") + idx) if idx < 26 else " "
         counts = u.get("counts") if isinstance(u.get("counts"), dict) else {}
         wc = u.get("world_concept") if isinstance(u.get("world_concept"), dict) else {}
@@ -1370,8 +1342,41 @@ def render_universe_picker(
             f"{counts.get('creatures', 0)} foes, {counts.get('items', 0)} items, "
             f"{counts.get('maps', 0)} maps, {counts.get('pictures', 0)} pics"
         )
-        line = f"{ch}) {u.get('name', u.get('universe_id'))}{tone_tag} — {summary}"
-        here = idx == cursor
+        lines.append(f"{ch}) {u.get('name', u.get('universe_id'))}{tone_tag} — {summary}")
+        premises.append(str(wc.get("premise") or wc.get("tagline") or "").strip())
+    sync_text = f"Git: {sync_label}" if sync_label else ""
+    head_cols = len(head) + (len(sync_text) + 3 if sync_text else 0)
+    # The premise wraps, so a long one doesn't push the list to the side.
+    box = box.centered(max(head_cols, *(len(line) + 1 for line in (*lines, new_line))))
+    screen.put(box.left, box.top, head[: box.width], "grey")
+    if sync_text and head_cols <= box.width:
+        color = "green" if sync_label == "up to date" else "cyan"
+        screen.put(box.left + box.width - len(sync_text), box.top, sync_text, color)
+    elif sync_text and box.height > 3:
+        screen.put(box.left, box.top + 1, f"Git sync: {sync_label}"[: box.width], "cyan")
+
+    list_top = box.top + 2
+    if not universes:
+        msg = (
+            "Syncing saved universes from git..."
+            if sync_label == "syncing"
+            else "No saved universes yet. Press [U] in-game to save a world."
+        )
+        screen.put(box.left + 1, list_top, msg[: box.width - 1], "grey")
+        if allow_stock:
+            screen.put(box.left + 1, list_top + 2, new_line[: box.width - 1], "green")
+        screen.refresh()
+        return
+
+    cursor = max(0, min(cursor, len(universes) - 1))
+    wrapped = [textwrap.wrap(text, box.width - 1)[:3] for text in premises]
+    # Room for the longest premise, so that nothing jumps when the cursor moves.
+    info_h = max(map(len, wrapped))
+    below = (info_h + 1 if info_h else 0) + (2 if allow_stock else 0)
+    list_h = max(1, min(len(lines), box.height - 2 - below))
+    first = max(0, cursor - list_h + 1)
+    for row_i, line in enumerate(lines[first : first + list_h]):
+        here = first + row_i == cursor
         y = list_top + row_i
         screen.put(
             box.left + 1,
@@ -1383,20 +1388,12 @@ def render_universe_picker(
         if here:
             screen.put(box.left, y, ">*"[tick % 2], "yellow", bold=True)
 
-    sel = universes[max(0, min(cursor, len(universes) - 1))]
-    wc = sel.get("world_concept") if isinstance(sel.get("world_concept"), dict) else {}
-    premise = str(wc.get("premise") or wc.get("tagline") or "").strip()
-    info_y = min(box.top + box.height - (2 if allow_stock else 1), list_top + list_h + 1)
-    if premise and info_y < box.top + box.height:
-        screen.put(box.left + 1, info_y, premise[: box.width - 1], "grey")
+    y = list_top + list_h + 1
+    for i, text in enumerate(wrapped[cursor]):
+        screen.put(box.left + 1, y + i, text, "grey")
     if allow_stock:
-        new_y = box.top + box.height - 1
-        screen.put(
-            box.left + 1,
-            new_y,
-            "n) New offline world (The Old Law)"[: box.width - 1],
-            "green",
-        )
+        y += info_h + 1 if info_h else 0
+        screen.put(box.left + 1, y, new_line[: box.width - 1], "green")
     screen.refresh()
 
 
@@ -1588,6 +1585,7 @@ def _prompt_line(screen: Screen, title: str, prompt: str) -> str:
                 show_crest=(screen.height >= 25),
                 footer="[ENTER] confirm  [BACKSPACE] delete  [ESC] cancel",
             )
+            box = box.centered(max(len(prompt), len(_buf) + 3, 60), 3)
             screen.put(box.left, box.top, prompt[: box.width], "white")
             screen.put(box.left, box.top + 2, f"> {_buf}_"[: box.width], "cyan", bold=True)
             screen.refresh()
@@ -1755,8 +1753,9 @@ def run_genesis_wizard(
             show_crest=(screen.height >= 25),
             footer="Choose 1-3 (ENTER for Grim):",
         )
+        box = box.centered(max(map(len, TONES)) + 3, len(TONES))
         for idx, tone_name in enumerate(TONES):
-            screen.put(box.left + 1, box.top + 1 + idx, f"{idx + 1}) {tone_name.title()}", "white")
+            screen.put(box.left, box.top + idx, f"{idx + 1}) {tone_name.title()}", "white")
         screen.refresh()
 
     while True:
@@ -1778,8 +1777,9 @@ def run_genesis_wizard(
             show_crest=(screen.height >= 25),
             footer="Choose 1-3 (ENTER for Standard):",
         )
+        box = box.centered(max(map(len, labels)) + 3, len(labels))
         for idx, label in enumerate(labels):
-            screen.put(box.left + 1, box.top + 1 + idx, f"{idx + 1}) {label}", "white")
+            screen.put(box.left, box.top + idx, f"{idx + 1}) {label}", "white")
         screen.refresh()
 
     while True:
