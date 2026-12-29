@@ -9,6 +9,7 @@ from udom.engine.skills import (
     crit_threshold,
     find_skill,
     first_aid_chance,
+    ranged_skill,
     skill_ranks,
     stock_skills,
 )
@@ -665,8 +666,7 @@ def ranged(ctx: Ctx) -> list[dict]:
         r_hit_bonus = float(pst.get("to_hit", 0.0))
         rng_src = ""
     close = combined and _adjacent(actor, target)
-    heavy = "heavy" in (ctx.weapon or proj).get("tags", ())
-    guns = eff["big_guns" if heavy else "small_guns"]
+    guns = eff[ranged_skill((ctx.weapon or proj).get("tags", ()))]
     r_hit_bonus += guns * _GUNS_HIT - eff["melee"] * _MELEE_HIT
     total_to_hit = ad["to_hit"] + r_hit_bonus + (_POINT_BLANK_TO_HIT if close else 0.0)
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))

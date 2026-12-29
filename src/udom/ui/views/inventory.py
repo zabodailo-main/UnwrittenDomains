@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +24,7 @@ from udom.engine.items import (
     pile_qty,
     total_matching_ammo,
 )
+from udom.engine.skills import player_skill_rows, ranged_skill
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import art_wait, current_frame, render_art
 from udom.ui.cursor_glitter import glitter_frame_index
@@ -420,6 +421,18 @@ def _comparison(state: GameState, item: Entity, slot: str, rules: RulesInterface
     return format_equip_stat_changes(before, after, rules=rules)
 
 
+def _weapon_skills(item: Entity, rdef: Mapping[str, Any]) -> dict[str, str]:
+    """Return the id of the skill that counts for each way to attack with the item."""
+    out: dict[str, str] = {}
+    in_hand = item_slot(item, rdef) == "main_hand"
+    if in_hand:
+        out["Skill"] = "melee"
+    thrown = _kind(item, rdef) == "missile" and not is_weapon_ammo(item, rdef)
+    if thrown or is_launcher(item, rdef) or (in_hand and "throwable" in item.tags):
+        out["Skill when thrown" if in_hand else "Skill"] = ranged_skill(item.tags)
+    return out
+
+
 def _detail_lines(
     state: GameState, item: Entity, rules: RulesInterface, width: int
 ) -> list[tuple[str, str]]:
@@ -440,6 +453,11 @@ def _detail_lines(
     hands = item_hands(item, rdef)
     if hands:
         _add("Two-handed: no shield" if hands == 2 else "One-handed: leaves a shield arm", "cyan")
+    skills = {row["id"]: row for row in player_skill_rows(player, rdef, state.world_concept)}
+    for use, skill in _weapon_skills(item, rdef).items():
+        if row := skills.get(skill):
+            rank = row["rank"]
+            _add(f"{use}: {row['name']}, your rank {rank}", "cyan" if rank else "yellow")
     _add("", "white")
     stats = format_item_stats(item, rules_def=rdef, include_slot=False, include_value=True)
     for part in filter(None, stats.split(", ")):

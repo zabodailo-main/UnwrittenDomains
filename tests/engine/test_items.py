@@ -15,7 +15,13 @@ from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import build_tactical_advice, scan_visible_situation
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
-from udom.ui.views.inventory import ItemPane, draw_scrollbar, pick_item, render_inventory
+from udom.ui.views.inventory import (
+    ItemPane,
+    _detail_lines,
+    draw_scrollbar,
+    pick_item,
+    render_inventory,
+)
 from udom.ui.views.trade import render_trade
 
 
@@ -214,6 +220,31 @@ def test_pane_shows_the_item_under_the_cursor() -> None:
         scr, state, rules_def=rdef, item_filter=lambda _: False, pane=ItemPane(rules)
     )
     assert "(Your pack is empty.)" in scr.render_text()
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        ("hand_cannon", ["Skill: Big Guns, your rank 0"]),
+        ("short_bow", ["Skill: Small Guns, your rank 4"]),
+        ("throwing_knife", ["Skill: Small Guns, your rank 4"]),
+        ("short_sword", ["Skill: Melee, your rank 2"]),
+        ("spear", ["Skill: Melee, your rank 2", "Skill when thrown: Small Guns, your rank 4"]),
+        ("iron_arrow", []),
+        ("healing_potion", []),
+    ],
+)
+def test_the_item_window_names_the_skill_of_a_weapon(template: str, expected: list[str]) -> None:
+    rules = InProcessRules()
+    state = new_game(seed=3, rules=rules, world_concept={"tech_era": "modern"})
+    state.player().state["skills"] = {"small_guns": 4, "melee": 2}
+    tpl = next(t for t in rules.define()["item_templates"] if t["id"] == template)
+    item = state.entities.create(
+        "item", tpl["name"], "}", "white", template_id=template, tags=set(tpl["tags"]),
+        stats=dict(tpl["stats"]),
+    )
+    lines = [text for text, _ in _detail_lines(state, item, rules, 60)]
+    assert [text for text in lines if text.startswith("Skill")] == expected
 
 
 def test_moving_through_the_inventory_starts_no_drawing() -> None:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -52,6 +52,11 @@ def ability_cost(ability: Mapping[str, Any], actor_state: Mapping[str, Any]) -> 
     divine = actor_state.get("divine") or {}
     saved = skill_ranks(actor_state)["lore"] // 4 + int(divine.get("pp_discount", 0) or 0)
     return max((full + 1) // 2, full - saved)
+
+
+def ranged_skill(tags: Collection[str]) -> str:
+    """Return the id of the skill for a ranged weapon, or a thrown thing, with these tags."""
+    return "big_guns" if "heavy" in tags else "small_guns"
 
 
 def crit_threshold(stealth: int) -> int:

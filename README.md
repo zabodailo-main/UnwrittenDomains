@@ -128,6 +128,7 @@ Numbers in the log have a color of their own, so they are easy to find. Dice rol
 ```
 
 - **To hit:** the d20 roll plus the attacker's bonus, against the target's defense. A 1 always misses and a 20 always hits.
+- **Gods:** `[+2 Atom -1 Codex]` after a number means that Atom's favor adds 2 and the wrath of The Codex of Steel takes 1 away.
 - **Damage:** the rolled amount, then its range: the weapon's own dice plus the bonus from strength and the Melee skill. A critical hit adds `x1.5+1 crit`.
 - **Blocked:** what armor takes off, then its range: the dice plus a sure bonus, such as `(0-4 +2)`. Better armor raises both. A hit always does at least 1 damage, and class abilities ignore armor.
 - **Health:** before, after, and maximum.
@@ -165,7 +166,7 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 
 ### Skills and locks
 
-Every world has the same 13 skills, up to rank 10. In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds.
+Every world has the same 13 skills, up to rank 10. In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
 
 | Skill | What it does |
 |---|---|
