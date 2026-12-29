@@ -928,7 +928,7 @@ def _validate_step(
     if action == "shoot":
         raw_iid = raw.get("item_id")
         if raw_iid is None:
-            raw_iid = player.equipment.get("missile")
+            raw_iid = player.equipment.get("ranged") or player.equipment.get("missile")
         if not _is_int(raw_iid) or not sim.has_item(state, int(raw_iid)):
             return None
         item = state.entities.get(int(raw_iid))
@@ -1703,6 +1703,19 @@ class Autopilot:
             return self._abort(state, rules, f"Out of range ({max_range}). {_ASK}")
         if not has_line_of_sight(level, origin, tpos, tdefs):
             return self._abort(state, rules, f"No clear line of sight. {_ASK}")
+        from udom.engine.items import (
+            ammo_type_label,
+            find_matching_ammo,
+            is_launcher,
+            item_ammo_type,
+        )
+
+        if (
+            is_launcher(item, rdef)
+            and find_matching_ammo(player, item, state.entities, rdef) is None
+        ):
+            lbl = ammo_type_label(item_ammo_type(item, rdef), rdef) or "ammo"
+            return self._abort(state, rules, f"Out of {lbl} for your {item.name}. {_ASK}")
         res = throw_or_shoot(state, player.id, iid, tpos, rules)
         if not res.ok:
             msg = state.messages[-1].text if state.messages else f"Cannot shoot {item.name}."

@@ -124,12 +124,12 @@ def test_long_world_concept_splits_into_short_readable_slides() -> None:
     assert compute_read_time_s("word " * 200) == 28.0
     assert 10.0 < compute_read_time_s(" ".join(["word"] * 25)) < 28.0
 
-    # Wide terminal caps story prose width at 84 columns.
+    # Wide terminal caps story prose width at 84 columns (inside frame borders).
     wide = BufferScreen(160, 25)
     render_genesis_screen(wide, cfg, prog, elapsed_s=5.0, page_idx=0, manual_mode=True)
     assert "(manual)" in wide.row_text(24)
     for y in range(13, 21):
-        assert len(wide.row_text(y).strip()) <= 84
+        assert len(wide.row_text(y)[2:-2].strip()) <= 84
 
 
 def test_run_with_genesis_screen_animates_pages_and_skip() -> None:
@@ -321,10 +321,65 @@ def test_generation_log_lists_steps_and_problems() -> None:
     for i in range(40):
         prog.add_log(f"step {i}")
     cfg = GenesisConfig(theme="Clockwork Theocracy", tone="heroic", run_length="short", seed=12)
-    screen = BufferScreen(80, 25)
+    screen = BufferScreen(120, 30)
     render_genesis_screen(screen, cfg, prog, 5.0)
     assert "step 39" in screen.render_text() and "step 20" not in screen.render_text()
     render_genesis_screen(screen, cfg, prog, 5.0, show_log=True)
     assert "step 39" in screen.render_text() and "step 20" in screen.render_text()
     render_genesis_screen(screen, cfg, prog, 5.0, show_log=True, log_back=99)
     assert "Gods named" in screen.render_text() and "step 39" not in screen.render_text()
+
+
+def test_genesis_pipeline_validates_deco_and_loader_renders_tech_parallax(tmp_path: Path) -> None:
+    events: list[tuple[str, dict]] = []
+
+    class _TechProvider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            if req.schema_id == "world_concept":
+                return AIResponse(
+                    data={
+                        "name": "The Radium Frontier",
+                        "premise": "Atomic silos hum across irradiated dunes.",
+                        "tone": "gritty",
+                        "tech_era": "modern",
+                        "cosmology": "Old reactors govern survival.",
+                        "seed_conflicts": ["Vaults vs Drifters"],
+                        "aesthetic": {
+                            "palette": ["green", "yellow", "white"],
+                            "motif": "radium silo",
+                        },
+                    },
+                    raw="{}",
+                    model="fake",
+                    latency_s=0.1,
+                )
+            return AIResponse(data=None, raw="", model="fake", latency_s=0.1, error="skip")
+
+    res = asyncio.run(
+        run_genesis(
+            _TechProvider(),
+            BudgetManager(),
+            GenesisConfig(theme="Radium Frontier", seed=99),
+            tmp_path / "v1",
+            mode="stock",
+            on_progress=lambda ev, payload: events.append((ev, payload)),
+        )
+    )
+    assert res.world_concept["deco_theme"] == "tech"
+    assert res.world_concept["deco_colors"] == ["green", "yellow"]
+    deco_events = [p for ev, p in events if ev == "deco_checked"]
+    assert len(deco_events) == 1 and deco_events[0]["ok"] is True
+
+    prog = GenesisProgress(world_concept=res.world_concept)
+    prog.record("deco_checked", deco_events[0])
+    assert any("tech: green/yellow" in e.text and "verified" in e.text for e in prog.log)
+
+    cfg = GenesisConfig(theme="Radium Frontier", tone="gritty", run_length="short", seed=99)
+    s0, s1 = BufferScreen(80, 25), BufferScreen(80, 25)
+    render_genesis_screen(s0, cfg, prog, 3.0, frame_idx=0)
+    render_genesis_screen(s1, cfg, prog, 3.0, frame_idx=1)
+    # Solid inner border stays stationary & world-colored (green) while outer parallax moves.
+    assert s0._cells[1][1].ch == "╔" and s0._cells[1][1].color == "green"
+    assert s1._cells[1][1].ch == "╔" and s1._cells[1][1].color == "green"
+    assert s0.row_text(0) != s1.row_text(0)
+

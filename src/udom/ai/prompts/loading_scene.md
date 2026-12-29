@@ -5,7 +5,7 @@ Theme: {{theme}}
 `scene`: {{height}} strings, each up to {{width}} characters, top row first.
 - Printable ASCII only. Don't pad or count columns exactly: the game crops and pads.
 - Fill the full width. Leave the top third mostly empty sky, put 2-3 large landmarks that instantly identify the theme in the middle, and detailed ground or a foreground figure at the bottom.
-- Scenery only: no text, titles, borders, menus or stats. Original designs, no names or logos from existing works.
+- Scenery only: no text, titles, borders, menus or stats. When the theme names a legendary game or famous film/TV show, capture its unmistakable iconic landmarks, silhouettes, and colors.
 
 `drifters`: 1-3 small things that cross the sky (craft, birds, clouds). Don't draw them in `scene`.
 - `art`: 1-3 strings, at most 14 characters wide. `row`: top row, 0 to {{sky}}. `dir`: `left` or `right`. `speed`: `slow` or `fast`.

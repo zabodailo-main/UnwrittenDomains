@@ -19,6 +19,7 @@ from udom.engine.actions import (
     descend_or_enter,
     drop,
     equip,
+    fire_equipped_ranged,
     move_or_bump,
     pickup,
     terrain_map,
@@ -31,7 +32,17 @@ from udom.engine.actions import (
 )
 from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
-from udom.engine.items import food_value, is_ranged_item
+from udom.engine.items import (
+    ammo_type_label,
+    food_value,
+    is_ammo_item,
+    is_launcher,
+    is_ranged_item,
+    item_ammo_type,
+    item_qty,
+    migrate_ranged_slots,
+    total_matching_ammo,
+)
 from udom.engine.level import (
     Overworld,
     ensure_overworld_chunk,
@@ -69,19 +80,25 @@ from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_en
 from udom.rules.content import stat_name
 from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS
+from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
+from udom.ui.deco import get_active_deco, resolve_world_deco, set_active_deco
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
-from udom.ui.views.console import console_height, console_rows, render_console
+from udom.ui.views.console import (
+    console_height,
+    console_rows,
+    has_active_damage_alert,
+    render_console,
+)
 from udom.ui.views.death import render_death
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import (
     compute_chat_layout,
     has_moving_art,
     render_gm_chat,
-    resolve_vim_window_cmd,
     run_gm_chat,
 )
 from udom.ui.views.inventory import WATER_ROW, flash_item, pack_ids, pick_item, run_item_detail
@@ -112,9 +129,17 @@ class GameMessage:
     turn: int
     text: str
     importance: str = "normal"
+    tag: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"turn": self.turn, "text": self.text, "importance": self.importance}
+        out: dict[str, Any] = {
+            "turn": self.turn,
+            "text": self.text,
+            "importance": self.importance,
+        }
+        if self.tag:
+            out["tag"] = self.tag
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> GameMessage:
@@ -122,6 +147,7 @@ class GameMessage:
             turn=int(data["turn"]),
             text=str(data["text"]),
             importance=str(data.get("importance", "normal")),
+            tag=str(data.get("tag", "")),
         )
 
 
@@ -168,12 +194,14 @@ class GameState:
     gm_last_usage: dict[str, int] = field(default_factory=dict)
     gm_commentary: str = ""
 
-    def add_message(self, text: str, importance: str = "normal") -> None:
+    def add_message(self, text: str, importance: str = "normal", *, tag: str = "") -> None:
         """Append a message to the log and, unless it is fight math, the unread queue."""
         cleaned = text.strip()
         if not cleaned:
             return
-        self.messages.append(GameMessage(turn=self.turn, text=cleaned, importance=importance))
+        self.messages.append(
+            GameMessage(turn=self.turn, text=cleaned, importance=importance, tag=tag)
+        )
         if importance != "math":
             self.unread_messages.append(cleaned)
         if len(self.messages) > 500:
@@ -221,6 +249,15 @@ def new_game(
     ch = rules.create_character(race_id, class_id, ApiRng(derive_seed(seed, "char")))
     wc = dict(world_concept or {})
     wname = str(wc.get("name") or "The Old Law")
+    if world_concept is None and "cursor_glitter" not in wc:
+        aes = wc.get("aesthetic") if isinstance(wc.get("aesthetic"), dict) else {}
+        wc["cursor_glitter"] = fallback_cursor_glitter(
+            seed,
+            world_name=wname,
+            motif=str(aes.get("motif", "")),
+            palette=list(aes.get("palette", ())),
+            tech_era=str(wc.get("tech_era") or rdef.get("tech_era") or ""),
+        )
     bs = dict(backstory_data or {})
     threads: list[dict[str, Any]] = []
     for idx, ts in enumerate(bs.get("thread_seeds", ())):
@@ -291,6 +328,11 @@ def new_game(
             tags=set(tpl.get("tags", ())),
             stats={k: float(v) for k, v in tpl.get("stats", {}).items()},
             state=dict(tpl.get("state", {})),
+            qty=(
+                max(12, int(tpl.get("stats", {}).get("bundle", 12) or 12) * 2)
+                if is_ammo_item(tpl, rdef)
+                else 1
+            ),
         )
         hero.inventory.append(item.id)
         slot = tpl.get("slot")
@@ -347,16 +389,17 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "q                      : use: eat, drink (waterskin, water beside you), read, ...",
         "D                      : drink at once; next to water it also refills the waterskin",
         "Z                      : sleep until rested",
-        "t                      : throw / shoot item",
+        "f                      : fire equipped ranged weapon (uses matching ammo)",
+        "t                      : throw / shoot item from pack",
         "z / a                  : use class ability",
         ">                      : descend stairs / enter town or dungeon",
         "<                      : ascend stairs / leave location",
-        "X / x                  : look mode (t shoot, z zap, Tab next, d draw, / ask)",
+        "X / x                  : look mode (f/t shoot, z zap, Tab next, d draw, / ask)",
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
         "\\                      : pin / keep big GM chat open while playing",
-        "Ctrl+W w/h/j/k/l/c     : Vim window focus switch / close chat",
-        "Ctrl+U/D/B/F/Y/E       : Vim scroll GM chat (also Up/Dn/PgUp/PgDn/Home/End)",
+        "Tab / ESC              : return from GM chat to map (Tab keeps draft)",
+        "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn hist, Ctrl+W/U/K/A/E edit)",
         "&                      : free-text GM action",
         "T                      : talk to adjacent NPC (walk into a merchant to trade)",
         "P                      : pray at an altar",
@@ -477,6 +520,8 @@ class GameEngine:
         # Worlds from before there were merchants get theirs now.
         for level in list(state.levels.values()):
             ensure_merchants(state, level, rules.define())
+        if state.entities.get(state.player_id) is not None:
+            migrate_ranged_slots(state.player(), state.entities, rules.define())
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)
@@ -484,11 +529,16 @@ class GameEngine:
         self.narrator = GMNarrator()
         self.agy_status = AgyStatusCache()
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
+        self.cursor_glitter = CursorGlitterGenerator(ai_provider, budget)
         self.autopilot = Autopilot()
         self._gm_chat_draft: list[str] = []
+        self._gm_chat_input_history: list[str] = []
         self._hud_tick = 0
         self._last_gm_level_id: str = state.current_level_id
         self._last_grave_kills: int | None = None
+        set_active_deco(
+            resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
+        )
 
     def _flavor_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -499,7 +549,7 @@ class GameEngine:
         return "gemini-4-hydrogen-low"
 
     def _gm_chat_pinned(self) -> bool:
-        return bool(self.settings.get("gm_chat_pinned", False))
+        return bool(self.settings.get("gm_chat_pinned", True))
 
     def _toggle_gm_chat_pinned(self) -> None:
         new_val = not self._gm_chat_pinned()
@@ -577,10 +627,14 @@ class GameEngine:
                 )
         theme = str(self.settings.get("theme", "default"))
         glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
+        set_active_deco(
+            resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
+        )
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
         if pinned:
+            self.cursor_glitter.collect(self.state)
             if self.ai_provider is not None and not self.state.offline_mode:
                 self.agy_status.refresh_async()
             usage_buckets, catalog = self.agy_status.snapshot()
@@ -602,7 +656,7 @@ class GameEngine:
                 focused=False,
                 pinned=True,
                 hud_tick=self._hud_tick,
-                art_style=str(self.settings.get("art_style", "ascii")),
+                art_style=str(self.settings.get("art_style", "blocks")),
             )
             return
         rows = console_rows(self.screen.height)
@@ -629,6 +683,8 @@ class GameEngine:
                 log_rows=rows[0],
                 gm_rows=rows[1],
                 glyph_mode=glyph_mode,
+                deco=get_active_deco(),
+                tick=self._hud_tick,
             )
         else:
             # Very short terminals: legacy single-line message bar + plain GM line.
@@ -675,7 +731,7 @@ class GameEngine:
         )
 
     def _art_style(self) -> str:
-        return str(self.settings.get("art_style", "ascii"))
+        return str(self.settings.get("art_style", "blocks"))
 
     def _run_inventory(self) -> int:
         """Browse the pack and item pages. Returns the energy cost of the action chosen."""
@@ -726,6 +782,50 @@ class GameEngine:
             return 0
         res = throw_or_shoot(state, player.id, iid, tpos, self.rules)
         return res.cost if res.ok else 0
+
+    def _run_fire_equipped(self) -> int:
+        state = self.state
+        player = state.player()
+        rdef = self.rules.define()
+        migrate_ranged_slots(player, state.entities, rdef)
+        eq_r = player.equipment.get("ranged")
+        eq_m = player.equipment.get("missile")
+        wpn = state.entities.get(eq_r) if eq_r is not None else None
+        ammo_ent = state.entities.get(eq_m) if eq_m is not None else None
+        if wpn is not None and is_launcher(wpn, rdef):
+            total = total_matching_ammo(player, wpn, state.entities, rdef)
+            albl = ammo_type_label(item_ammo_type(wpn, rdef), rdef) or "ammo"
+            if total <= 0:
+                state.add_message(f"Out of {albl} for your {wpn.name}.")
+                return 0
+            rng_v = int(wpn.stats.get("range", 7))
+            prompt = (
+                f"Fire {wpn.name} ({total} {albl} left, Rng {rng_v}) "
+                "[move, ENTER fire, ESC cancel]"
+            )
+            tpos = self._pick_target(prompt)
+            if tpos is None:
+                return 0
+            res = fire_equipped_ranged(state, player.id, tpos, self.rules)
+            return res.cost if res.ok else 0
+        if ammo_ent is not None and ammo_ent.id in player.inventory:
+            rng_v = int(ammo_ent.stats.get("range", 6))
+            prompt = (
+                f"Throw {ammo_ent.name} ({item_qty(ammo_ent)} left, Rng {rng_v}) "
+                "[move, ENTER throw, ESC cancel]"
+            )
+            tpos = self._pick_target(prompt)
+            if tpos is None:
+                return 0
+            res = fire_equipped_ranged(state, player.id, tpos, self.rules)
+            return res.cost if res.ok else 0
+        iid = self._pick_inventory_item(
+            "Fire / Throw",
+            "shoot",
+            item_filter=lambda it: is_ranged_item(it, rdef),
+            empty_text="(No ranged weapons or ammo in your pack.)",
+        )
+        return self._act_on_item("throw", iid) if iid is not None else 0
 
     def _run_sleep(self) -> None:
         poll = getattr(self.screen, "poll_key", None)
@@ -905,9 +1005,15 @@ class GameEngine:
                 cx, cy = px, py
                 note = ""
                 continue
-            if key == "t":
+            if key in ("t", "f"):
                 if (cx, cy) == (px, py):
                     note = "Move cursor onto a target first."
+                    continue
+                if key == "f":
+                    res = fire_equipped_ranged(self.state, player.id, (cx, cy), self.rules)
+                    if res.ok:
+                        return res.cost
+                    note = self.state.messages[-1].text if self.state.messages else res.reason
                     continue
                 iid = self._pick_inventory_item(
                     "Shoot at Target",
@@ -1090,6 +1196,9 @@ class GameEngine:
         ):
             self.state.gm_conversation_id = None
             self.state.gm_last_usage = {}
+        set_active_deco(
+            resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
+        )
 
     def _run_radial_menu(self) -> int:
         chosen = run_radial_menu(self.screen)
@@ -1273,6 +1382,9 @@ class GameEngine:
             status_cache=self.agy_status,
             illustrator=self.illustrator,
             draft_buf=self._gm_chat_draft,
+            input_history=self._gm_chat_input_history,
+            cursor_glitter_gen=self.cursor_glitter,
+            flavor_model=self._flavor_model(),
             autopilot=self.autopilot,
             walk=self._run_autopilot,
             universe_sync=self.universe_sync,
@@ -1327,24 +1439,6 @@ class GameEngine:
         tick_actor_turn(self.state, player.id, self.rules)
         tick_needs(self.state, self.rules, asleep=asleep)
         spend_energy(player, cost)
-
-    def _handle_window_cmd(self) -> int:
-        self.screen.put(
-            max(0, self.screen.width - 18),
-            max(0, self.screen.height - 1),
-            "^W [w/h/j/k/l/c]",
-            "yellow",
-            bold=True,
-        )
-        self.screen.refresh()
-        nxt = self.screen.get_key()
-        mode, _, _ = compute_chat_layout(self.screen.width, self.screen.height)
-        cmd = resolve_vim_window_cmd(nxt, mode=mode, in_chat=False)
-        if cmd == "focus_chat":
-            return self._run_gm_chat()
-        elif cmd == "close_chat" and self._gm_chat_pinned():
-            self._toggle_gm_chat_pinned()
-        return 0
 
     def _run_gm_action(self) -> int:
         text = self._prompt_line("Describe your action:")
@@ -1444,7 +1538,7 @@ class GameEngine:
         )
         god_id = str(god["id"]) if god else "the_old_law"
         rdef = self.rules.define()
-        art_style = str(self.settings.get("art_style", "ascii"))
+        art_style = str(self.settings.get("art_style", "blocks"))
         choice, payload = run_altar_menu(
             self.screen,
             self.state,
@@ -1555,10 +1649,12 @@ class GameEngine:
         if action == "wait":
             return wait(self.state, player.id, self.rules).cost
         if action == "pickup":
-            res = pickup(self.state, player.id)
+            res = pickup(self.state, player.id, rules_def=self.rules.define())
             return res.cost if res.ok else 0
         if action == "inventory":
             return self._run_inventory()
+        if action == "fire":
+            return self._run_fire_equipped()
         if action in _ITEM_ACTIONS:
             rdef = self.rules.define()
             if action == "throw":
@@ -1597,8 +1693,6 @@ class GameEngine:
         if action == "toggle_gm_chat":
             self._toggle_gm_chat_pinned()
             return 0
-        if action == "window_cmd":
-            return self._handle_window_cmd()
         if action == "gm_action":
             return self._run_gm_action()
         if action == "talk":
@@ -1676,19 +1770,21 @@ class GameEngine:
             self.illustrator.cancel()
 
     def _wait_for_key(self) -> str:
-        """Wait for a key. Pictures in the pinned chat keep moving, and new ones are collected."""
+        """Wait for a key. Pictures in pinned chat keep moving, and damage pulses."""
         poll = getattr(self.screen, "poll_key", None)
         live = callable(poll) and getattr(self.screen, "supports_animation", False)
         while callable(poll):
             pinned = self._gm_chat_pinned()
             moving = pinned and has_moving_art(self.screen, self.state)
+            damage_pulse = live and has_active_damage_alert(self.state)
             waiting = self.illustrator.pending or self.illustrator.watching
-            if not moving and not (live and waiting):
+            if not moving and not damage_pulse and not (live and waiting):
                 break
-            key = poll(ART_FRAME_MS if moving else 250)
+            timeout_ms = ART_FRAME_MS if moving else (350 if damage_pulse else 250)
+            key = poll(timeout_ms)
             if key is not None:
                 return str(key)
-            if not moving:
+            if not moving and not damage_pulse:
                 before = self.state.gm_chat_history[-1:]
                 self._collect_pictures(pinned)
                 if self.state.gm_chat_history[-1:] == before:

@@ -578,6 +578,30 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
     assert (action, payload) == ("convert", "solen")
 
 
+def test_ranged_ammo_hud_and_inventory_aesthetics() -> None:
+    from udom.engine.game import new_game
+    from udom.ui.views.status import ranged_hud_tag
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=5, class_id="archer")
+    rdef = rules.define()
+    tag, col = ranged_hud_tag(state.player(), state.entities, rdef)
+    assert tag == "Rgd:Short Bow[24]" and col == "green"
+
+    for w, h in ((80, 25), (106, 30), (140, 40)):
+        inv = BufferScreen(w, h)
+        render_inventory(inv, state, rules_def=rdef, prompt="[letter] select  [ESC] close")
+        txt = inv.render_text()
+        assert "Short Bow" in txt
+        assert "Iron Arrow x24" in txt
+        _assert_balanced_delimiters(inv.row_text(h - 1), f"ranged inv footer {w}x{h}")
+
+        cs = BufferScreen(w, h)
+        render_character_sheet(cs, state, rules, tick=0)
+        assert "Ranged: Short Bow" in cs.render_text()
+        _assert_balanced_delimiters(cs.row_text(h - 1), f"ranged char footer {w}x{h}")
+
+
 def test_local_setup_wizard_aesthetics() -> None:
     from udom.ai.local_setup import (
         CodeChangeProposal,
@@ -797,3 +821,127 @@ def test_trade_screen_pictures_and_aesthetics() -> None:
         assert merch_marker in s_mico.render_text()
         for y in range(1, h - 2):
             assert s_mico._cells[y][w - 1].ch in ".:*+"
+
+
+def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
+    from udom.ui.deco import (
+        WorldDeco,
+        infer_deco_theme,
+        normalize_deco_name,
+        resolve_world_deco,
+        set_active_deco,
+        validate_deco_aesthetics,
+    )
+    from udom.ui.views.console import render_console
+    from udom.ui.views.frame import render_fairy_frame
+
+    sizes = ((80, 25), (106, 30), (149, 39))
+
+    # Theme inference from tech_era / world keywords, plus legacy 'fairy' normalization.
+    assert normalize_deco_name("fairy") == "glitter"
+    assert infer_deco_theme({"name": "Radium Frontier", "tech_era": "modern"}) == "tech"
+    assert infer_deco_theme({"name": "Clockwork Theocracy"}) == "tech"
+    assert infer_deco_theme({"name": "Bronze Sea", "tech_era": "ancient"}) == "glitter"
+    assert infer_deco_theme({"deco_theme": "fairy"}) == "glitter"
+
+    # Multiple imagined world palettes validate cleanly across all sizes.
+    palettes = [
+        ("Radium Frontier", ["green", "yellow", "white"], "modern", "tech"),
+        ("Neon Spire", ["cyan", "magenta", "white"], "scifi", "tech"),
+        ("Foundry Citadel", ["red", "yellow"], "blackpowder", "tech"),
+        ("Single Color", ["green"], "scifi", "tech"),
+        ("Drowned Kingdom", ["yellow", "cyan"], "ancient", "glitter"),
+        ("Emerald Fae", ["green", "magenta"], "medieval", "glitter"),
+    ]
+    for title, pal, era, expected_theme in palettes:
+        wc = {"name": title, "tech_era": era, "aesthetic": {"palette": pal, "motif": title}}
+        deco = resolve_world_deco(wc, setting="auto")
+        assert deco.theme == expected_theme
+        assert deco.inner_color != deco.outer_color
+        report = validate_deco_aesthetics(deco, title=title, sizes=sizes)
+        assert report.ok, f"{title} failed deco aesthetics: {report.issues}"
+
+    # Invalid identical colors are flagged by the shared validator.
+    bad = validate_deco_aesthetics(WorldDeco(theme="tech", inner_color="cyan", outer_color="cyan"))
+    assert not bad.ok and bad.issues
+
+    # Active Tech decoration renders solid inner border + moving outer parallax + section dividers.
+    rules, state, _ = _sample_world()
+    tech_deco = WorldDeco(theme="tech", inner_color="green", outer_color="yellow")
+    try:
+        set_active_deco(tech_deco)
+        for w, h in sizes:
+            s0, s1 = BufferScreen(w, h), BufferScreen(w, h)
+            render_fairy_frame(s0, "Radium Terminal", tick=0, show_crest=(h >= 25))
+            render_fairy_frame(s1, "Radium Terminal", tick=1, show_crest=(h >= 25))
+            # Solid inner corners stay identical and inner-colored across ticks.
+            for cx, cy in ((1, 1), (w - 2, 1), (1, h - 3), (w - 2, h - 3)):
+                assert s0._cells[cy][cx].ch == s1._cells[cy][cx].ch
+                assert s0._cells[cy][cx].color == "green"
+            # Outer row 0 moves between ticks (parallax).
+            assert s0.row_text(0) != s1.row_text(0)
+
+            # Section dividers in console use solid '═' in world inner_color.
+            c_scr = BufferScreen(w, h)
+            render_console(c_scr, state, top=h - 10, log_rows=4, gm_rows=2, tick=1)
+            log_y = next(y for y in range(h) if "══ Log " in c_scr.row_text(y))
+            assert c_scr._cells[log_y][0].ch == "═"
+            assert c_scr._cells[log_y][0].color == "green"
+            # Bottom rail has parallax outer_color accents.
+            gm_scr = BufferScreen(w, h)
+            render_gm_chat(
+                gm_scr, state, rules, model="offline", focused=True, pinned=True, hud_tick=1
+            )
+            mode, (_, _, mw, mh), _ = compute_chat_layout(w, h)
+            if mode == "side":
+                assert gm_scr._cells[0][mw].ch == "║"
+                assert gm_scr._cells[0][mw].color == "green"
+                assert gm_scr._cells[0][mw + 1].ch == " "
+            else:
+                assert "[ GM CHAT ]" in gm_scr.row_text(mh)
+    finally:
+        set_active_deco(None)
+
+
+def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -> None:
+    from udom.config import (
+        MIN_CHAT_PANE_WIDTH,
+        MIN_MAP_PANE_WIDTH,
+        MIN_TERM_HEIGHT,
+        MIN_TERM_WIDTH,
+        PANE_DIVIDER_WIDTH,
+    )
+    from udom.ui.views.console import console_rows
+    from udom.ui.views.gm_chat import _header_rows
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+
+    assert MIN_TERM_WIDTH == 120 and MIN_TERM_HEIGHT == 30
+    assert MIN_MAP_PANE_WIDTH + PANE_DIVIDER_WIDTH + MIN_CHAT_PANE_WIDTH == MIN_TERM_WIDTH
+
+    rules, state, _ = _sample_world()
+    prev_mw = prev_cw = prev_log = 0
+    for w, h in ((120, 30), (149, 39), (180, 45)):
+        mode, (_, _, mw, mh), (_, _, cw, ch) = compute_chat_layout(w, h)
+        assert mode == "side"
+        assert mw >= MIN_MAP_PANE_WIDTH and cw >= MIN_CHAT_PANE_WIDTH
+        assert mw + PANE_DIVIDER_WIDTH + cw == w
+        crows = console_rows(mh, include_gm=False)
+        assert crows is not None and crows[0] >= 6
+        hrows = _header_rows(cw, ch, "gemini-4-hydrogen-medium", offline=False)
+        body_h = ch - hrows - 2
+        assert body_h >= 14  # enough room for inline pixel-art + caption
+        assert mw >= prev_mw and cw >= prev_cw and crows[0] >= prev_log
+        prev_mw, prev_cw, prev_log = mw, cw, crows[0]
+
+    # Default GameEngine (no override) renders with GM chat ON by default, removable via '\'.
+    scr = BufferScreen(120, 30)
+    eng = GameEngine(state, rules, scr, settings={})
+    eng.render()
+    assert "[MAP FOCUS]" in scr.render_text()
+    eng.handle_player_key("\\")
+    assert eng.settings["gm_chat_pinned"] is False
+    eng.render()
+    assert "[MAP FOCUS]" not in scr.render_text()
+
+

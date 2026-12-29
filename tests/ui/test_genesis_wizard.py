@@ -5,10 +5,15 @@ from __future__ import annotations
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.rng import Rng
+from udom.gen.pipeline import default_world_concept
+from udom.rules.content import TECH_ERAS, infer_tech_era
 from udom.ui.screen import BufferScreen
 from udom.ui.views.genesis import (
+    LEGENDARY_THEMES,
     SURPRISE_THEME,
+    GenesisConfig,
     check_content_ceiling,
+    lookup_legendary_theme,
     roll_seed_themes,
     run_genesis_wizard,
 )
@@ -142,3 +147,80 @@ def test_long_story_is_shown_in_full() -> None:
     assert len(pages) > 1
     assert [w for w in " ".join(pages).split() if w.startswith("word")] == words
     assert "begin" in pages[-1] and "begin" not in pages[0]
+
+
+def test_legendary_themes_pool_and_constraints() -> None:
+    valid_colors = {"red", "green", "yellow", "blue", "magenta", "cyan", "white", "grey"}
+    names = {entry.name for entry in LEGENDARY_THEMES}
+    for required in (
+        "ADOM: Ancardia",
+        "Civilization",
+        "DOOM: Phobos & Hell",
+        "Quake: Slipgates",
+        "Fallout Wasteland",
+        "Heroes of M&M",
+    ):
+        assert required in names
+    assert any(entry.category == "game" for entry in LEGENDARY_THEMES)
+    assert any(entry.category == "cinema" for entry in LEGENDARY_THEMES)
+    for entry in LEGENDARY_THEMES:
+        assert 1 <= len(entry.name) <= 22, f"name too long: {entry.name!r}"
+        assert 1 <= len(entry.desc) <= 45, f"desc too long: {entry.desc!r}"
+        assert entry.tech_era in TECH_ERAS
+        assert entry.deco_theme in ("glitter", "tech")
+        assert 2 <= len(entry.palette) <= 4 and all(c in valid_colors for c in entry.palette)
+        assert len(entry.conflicts) == 3 and all(c.strip() for c in entry.conflicts)
+        assert entry.premise.strip() and entry.cosmology.strip() and entry.motif.strip()
+
+
+def test_roll_seed_themes_mixes_games_and_cinema_and_overflows() -> None:
+    by_name = {entry.name: entry for entry in LEGENDARY_THEMES}
+    rolled = roll_seed_themes(Rng(77), 8)
+    cats = {by_name[name].category for name, _ in rolled}
+    assert cats == {"game", "cinema"}
+
+    # Exhaust every curated entry across consecutive rerolls, then verify overflow still works.
+    seen: set[str] = set()
+    rng = Rng(5)
+    for _ in range(len(LEGENDARY_THEMES) // 8 + 2):
+        batch = roll_seed_themes(rng, 8, exclude=seen)
+        assert len(batch) == 8
+        assert not ({n.lower() for n, _ in batch} & seen)
+        seen.update(n.lower() for n, _ in batch)
+
+
+def test_lookup_and_default_world_concept_use_legendary_lore() -> None:
+    for query, expected_name in (
+        ("doom", "DOOM: Phobos & Hell"),
+        ("civilisation", "Civilization"),
+        ("heroes of might and magic", "Heroes of M&M"),
+        ("fallout", "Fallout Wasteland"),
+        ("adom", "ADOM: Ancardia"),
+        ("quake", "Quake: Slipgates"),
+        ("dune", "Dune: Arrakis"),
+    ):
+        found = lookup_legendary_theme(query)
+        assert found is not None and found.name == expected_name
+
+    assert infer_tech_era(None, "Civilisation") == "mixed"
+    assert infer_tech_era(None, "DOOM") == "scifi"
+
+    doom_wc = default_world_concept(GenesisConfig(theme="DOOM: Phobos & Hell", seed=1))
+    assert doom_wc["tech_era"] == "scifi"
+    assert doom_wc["deco_theme"] == "tech"
+    assert "red" in doom_wc["aesthetic"]["palette"]
+    assert "UAC" in doom_wc["premise"]
+
+    fo_wc = default_world_concept(GenesisConfig(theme="Fallout Wasteland", seed=2))
+    assert fo_wc["tech_era"] == "modern"
+    assert fo_wc["deco_theme"] == "tech"
+    assert fo_wc["aesthetic"]["palette"][0] == "green"
+
+    adom_wc = default_world_concept(GenesisConfig(theme="ADOM: Ancardia", seed=3))
+    assert adom_wc["tech_era"] == "medieval"
+    assert adom_wc["deco_theme"] == "glitter"
+    assert "Chaos" in adom_wc["premise"]
+
+    civ_wc = default_world_concept(GenesisConfig(theme="Civilisation", seed=4))
+    assert civ_wc["name"] == "Civilization"
+    assert civ_wc["tech_era"] == "mixed"

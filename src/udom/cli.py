@@ -51,6 +51,7 @@ from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.keymap import DECK_KEYMAP, Keymap
+from udom.ui.terminal_check import check_terminal_size, format_terminal_too_small_error
 from udom.ui.views.genesis import pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
@@ -208,6 +209,9 @@ def _prepare_live_backend(
 
 def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     screen = CursesScreen(stdscr)
+    too_small_fn = getattr(screen, "is_too_small", None)
+    if callable(too_small_fn) and too_small_fn():
+        raise SystemExit(format_terminal_too_small_error(screen.width, screen.height))
     saves = list_saves()
     rules = None
     warning: str | None = None
@@ -671,8 +675,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+    ok, size_err = check_terminal_size()
+    if not ok:
+        print(size_err, file=sys.stderr)
+        return 2
     try:
         return curses.wrapper(_curses_main, args)
+    except SystemExit as exc:
+        if isinstance(exc.code, str) and exc.code:
+            print(exc.code, file=sys.stderr)
+            return 2 if "terminal window is too small" in exc.code else 1
+        raise
     except KeyboardInterrupt:
         print("udom: interrupted; progress since the last save was not kept.", file=sys.stderr)
         return 130

@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 CONTEXT_WINDOW_TOKENS = 128_000
 AUTO_COMPACT_THRESHOLD = 0.85
 MAX_CHAT_HISTORY = 60
-MAX_CHAT_CHARS = 2400  # `/help` is the longest text.
+MAX_CHAT_CHARS = 3000  # `/help` is the longest text.
 MAX_LORE_ENTRIES = 40
 MAX_STORED_ILLUSTRATIONS = 5
 _GLOBAL_LORE_KEYWORDS: tuple[str, ...] = (
@@ -104,7 +104,8 @@ ILLUSTRATION_INSTRUCTION: str = (
 
 UI_CONTROLS_SUMMARY: str = (
     "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
-    "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use, eat, drink: 'q'. Throw: 't'. "
+    "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use, eat, drink: 'q'. "
+    "Fire equipped ranged weapon: 'f'. Throw/pick ammo: 't'. "
     "Drink at once: 'D' (from the waterskin; next to water, or by walking into it, the hero drinks "
     "his fill and refills the skin; new dungeon floors have a spring, towns a well). Sleep: 'Z'. "
     "Trade: walk into a merchant (one stands at every dungeon entrance). "
@@ -118,10 +119,12 @@ UI_CONTROLS_SUMMARY: str = (
     "Chronicle: 'C'. Codex (laws/gods/races/classes): 'K'. Hall of Legends: 'L'. "
     "Message Log: 'M'. Radial Menu: 'm'/Tab. Settings & AI Budget: '='. "
     "This GM Chat: '/'. Pin/keep GM Chat open: '\\'. "
-    "Vim window focus: Ctrl+W w / h / j / k / l / c. "
+    "Focus map from GM Chat: Tab (keeps draft) or ESC. "
     "Pressing numpad 1-9 on an empty GM chat prompt focuses the map and moves immediately. "
-    "Scroll GM Chat (when focused): Ctrl+U/Ctrl+D (half-page), Ctrl+B/Ctrl+F (page), "
-    "Ctrl+Y/Ctrl+E or Up/Down (1 line), PgUp/PgDn, Home/End. "
+    "GM Chat input: Up/Down or Ctrl+P/N history, Left/Right or Ctrl+B/F, "
+    "Ctrl+Left/Right or Alt+B/F, Home/Ctrl+A, End/Ctrl+E, Ctrl+W/Alt+Backspace delete word, "
+    "Alt+D, Ctrl+U/K, Ctrl+Y yank, Delete/Ctrl+D, Ctrl+T transpose. "
+    "Scroll GM Chat: PgUp/PgDn, wheel, Ctrl+Up/Down, Ctrl+L. "
     "Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
     "Level-ups trigger automatically on XP threshold (+1 stat & +2 skill pts)."
 )
@@ -243,6 +246,7 @@ def _compact_context_for_local(
         "energy_name",
         "current_altar",
         "level_up_pending",
+        "ranged_loadout",
         "ability_defs",
         "divine_effects",
         "in_sight",
@@ -507,6 +511,33 @@ def pack_chat_context(
             "stat_points": sp,
             "skill_points": kp,
             "trainable_stats": [str(s["id"]) for s in trainable_stats(rdef)],
+        }
+    from udom.engine.items import (
+        ammo_type_label,
+        is_launcher,
+        item_ammo_type,
+        item_qty,
+        total_matching_ammo,
+    )
+
+    eq_r = state.entities.get(player.equipment.get("ranged", -1))
+    eq_m = state.entities.get(player.equipment.get("missile", -1))
+    if eq_r is not None and is_launcher(eq_r, rdef):
+        atype = item_ammo_type(eq_r, rdef)
+        ctx["ranged_loadout"] = {
+            "weapon": eq_r.name,
+            "ammo_type": atype,
+            "ammo_label": ammo_type_label(atype, rdef),
+            "ready_ammo": eq_m.name if eq_m is not None else None,
+            "ready_qty": item_qty(eq_m) if eq_m is not None else 0,
+            "total_ammo": total_matching_ammo(player, eq_r, state.entities, rdef),
+        }
+    elif eq_m is not None:
+        ctx["ranged_loadout"] = {
+            "weapon": None,
+            "ready_ammo": eq_m.name,
+            "ready_qty": item_qty(eq_m),
+            "total_ammo": item_qty(eq_m),
         }
     ctx["controls_guide"] = UI_CONTROLS_SUMMARY
     if god_mode:
@@ -841,10 +872,10 @@ def handle_chat_command(
             "GM Session Commands:\n"
             "  /comment | /pin [on|off] | /close | /compact | /clear\n"
             "  /library [sync | share on|off]\n"
-            "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off]\n"
+            "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off] | /deco\n"
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
-            "  Keys: Ctrl+W w/h/j/k/l/c (focus), Ctrl+U/D/B/F/Y/E (scroll)\n"
+            "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"
             "  Autopilot: \"explore\", \"pick that axe\", \"equip all this\", \"use potion\", "
             "\"buy ...\", \"continue\" (any key stops)\n"
             "God Mode only:\n"

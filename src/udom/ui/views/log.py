@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from udom.ui.deco import get_active_deco
 from udom.ui.screen import Screen
-from udom.ui.views.console import wrap_message
+from udom.ui.views.console import ALERT_TAGS, HARM_TAGS, alert_style, wrap_message
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.status import format_hint_bar
 
@@ -91,13 +92,37 @@ def render_message_history(
 
     page_size = box.height
     start = max(0, min(offset, max(0, len(msgs) - 1)))
+    deco = get_active_deco()
+    wc = getattr(state, "world_concept", None)
     row = 0
     width = max(20, box.width)
-    for msg in msgs[start:]:
-        color = "yellow" if msg.importance in ("high", "important") else "white"
-        if msg.importance == "math":
-            color = "cyan"
-        head = f"[{msg.turn:>5}] "
+    for i, msg in enumerate(msgs[start:]):
+        msg_tag = str(getattr(msg, "tag", "") or "")
+        is_alert = msg_tag in ALERT_TAGS
+        is_math = msg.importance == "math"
+        style = alert_style(msg_tag, deco, wc) if is_alert else None
+        if style is not None:
+            color = style.text_dim if is_math else style.text_fresh
+        else:
+            color = "yellow" if msg.importance in ("high", "important") else "white"
+            if is_math:
+                color = "cyan"
+        # ``msgs`` is newest-first, so the preceding chronological entry is at start + i + 1.
+        paired_harm_math = False
+        if is_math and msg_tag in HARM_TAGS and start + i + 1 < len(msgs):
+            prev = msgs[start + i + 1]
+            if (
+                prev.importance != "math"
+                and getattr(prev, "tag", "") in HARM_TAGS
+                and prev.turn == msg.turn
+            ):
+                paired_harm_math = True
+        mark = (
+            f"{style.static_glyph} "
+            if (style is not None and not paired_harm_math)
+            else ""
+        )
+        head = f"[{msg.turn:>5}] {mark}"
         wrapped = wrap_message(msg, width, head, " " * len(head)) or [head]
         for line in wrapped:
             if row >= page_size:

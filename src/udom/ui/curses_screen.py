@@ -57,6 +57,8 @@ _SPECIAL_KEYS = {
     curses.KEY_END: "END",
 }
 for _attr, _label in (
+    ("KEY_SR", "CTRL_UP"),
+    ("KEY_SF", "CTRL_DOWN"),
     ("KEY_A1", "7"),
     ("KEY_A3", "9"),
     ("KEY_B2", "5"),
@@ -66,6 +68,45 @@ for _attr, _label in (
     _code = getattr(curses, _attr, None)
     if _code is not None:
         _SPECIAL_KEYS[_code] = _label
+
+_KEYNAME_MAP: dict[bytes, str] = {
+    b"kLFT5": "CTRL_LEFT",
+    b"kLFT3": "CTRL_LEFT",
+    b"kRIT5": "CTRL_RIGHT",
+    b"kRIT3": "CTRL_RIGHT",
+    b"kUP5": "CTRL_UP",
+    b"kSR": "CTRL_UP",
+    b"kDN5": "CTRL_DOWN",
+    b"kSF": "CTRL_DOWN",
+}
+
+_CSI_SS3_MAP: dict[str, str] = {
+    "[A": "UP",
+    "[B": "DOWN",
+    "[C": "RIGHT",
+    "[D": "LEFT",
+    "OA": "UP",
+    "OB": "DOWN",
+    "OC": "RIGHT",
+    "OD": "LEFT",
+    "[1;5D": "CTRL_LEFT",
+    "[1;3D": "CTRL_LEFT",
+    "[5D": "CTRL_LEFT",
+    "[1;5C": "CTRL_RIGHT",
+    "[1;3C": "CTRL_RIGHT",
+    "[5C": "CTRL_RIGHT",
+    "[1;5A": "CTRL_UP",
+    "[1;2A": "CTRL_UP",
+    "[1;5B": "CTRL_DOWN",
+    "[1;2B": "CTRL_DOWN",
+    "[3~": "DELETE",
+    "[H": "HOME",
+    "[1~": "HOME",
+    "OH": "HOME",
+    "[F": "END",
+    "[4~": "END",
+    "OF": "END",
+}
 
 _MOUSE_WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
 # macOS ncurses 6.0 has no button 5: it reports wheel-down as a mouse-position event.
@@ -85,6 +126,7 @@ class CursesScreen:
         self._art_pairs: OrderedDict[tuple[int, int], int] = OrderedDict()
         self._next_pair = 1
         self._background = curses.COLOR_BLACK
+        self._timeout_ms = -1
         self.theme = theme
         try:
             curses.curs_set(0)
@@ -196,6 +238,16 @@ class CursesScreen:
         self.theme = theme
 
     def _attr(self, color: str, bold: bool, dim: bool) -> int:
+        if color == "cursor":
+            return curses.A_REVERSE | (curses.A_BOLD if bold else 0)
+        if color.startswith("cursor:"):
+            base_col = color.split(":", 1)[1]
+            mapped_color, force_bold = map_color_for_theme(base_col, self.theme)
+            pair_id = self._pair_for(mapped_color)
+            attr = (curses.color_pair(pair_id) if pair_id else 0) | curses.A_REVERSE
+            if bold or force_bold:
+                attr |= curses.A_BOLD
+            return attr
         mapped_color, force_bold = map_color_for_theme(color, self.theme)
         has_256 = bool(self._pairs) and curses.COLORS >= 256
         if dim:
@@ -247,12 +299,62 @@ class CursesScreen:
     def refresh(self) -> None:
         if self.is_too_small():
             self._stdscr.erase()
-            msg = (
-                f"Terminal too small ({self.width}x{self.height}). "
-                f"Need at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT}."
+            miss_c = max(0, MIN_TERM_WIDTH - self.width)
+            miss_r = max(0, MIN_TERM_HEIGHT - self.height)
+            lines = (
+                f"Terminal too small: {self.width}x{self.height}",
+                f"Need at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT} "
+                f"(+{miss_c} cols, +{miss_r} rows).",
+                "Resize/maximize window or zoom font out to continue.",
             )
-            self.put(0, 0, msg, "yellow", bold=True)
+            for row, txt in enumerate(lines):
+                self.put(0, row, txt, "yellow" if row == 0 else "cyan", bold=(row == 0))
         self._stdscr.refresh()
+
+    def _decode_escape(self) -> str | None:
+        """Peek non-blocking bytes after ESC to decode Alt and CSI/SS3 key chords."""
+        self._stdscr.timeout(0)
+        try:
+            try:
+                nxt = self._stdscr.get_wch()
+            except curses.error:
+                return "ESC"
+            if isinstance(nxt, int):
+                if nxt == curses.KEY_BACKSPACE:
+                    return "ALT_BACKSPACE"
+                try:
+                    curses.unget_wch(nxt)
+                except curses.error:
+                    pass
+                return "ESC"
+            if nxt in ("b", "B"):
+                return "ALT_B"
+            if nxt in ("f", "F"):
+                return "ALT_F"
+            if nxt in ("d", "D"):
+                return "ALT_D"
+            if nxt in ("\x7f", "\b"):
+                return "ALT_BACKSPACE"
+            if nxt in ("[", "O"):
+                seq = nxt
+                for _ in range(6):
+                    try:
+                        c = self._stdscr.get_wch()
+                    except curses.error:
+                        break
+                    if not isinstance(c, str):
+                        break
+                    seq += c
+                    if "@" <= c <= "~":
+                        break
+                return _CSI_SS3_MAP.get(seq)
+            try:
+                curses.unget_wch(nxt)
+            except curses.error:
+                pass
+            return "ESC"
+        finally:
+            self._stdscr.timeout(self._timeout_ms)
 
     def _read_key(self) -> str | None:
         """Read one key, returning ``None`` on timeout, resize, or an unmapped function key."""
@@ -274,9 +376,15 @@ class CursesScreen:
                 if _MOUSE_WHEEL_DOWN and (bstate & _MOUSE_WHEEL_DOWN):
                     return "SCROLL_DOWN"
                 return None
-            return _SPECIAL_KEYS.get(ch)
+            mapped = _SPECIAL_KEYS.get(ch)
+            if mapped is not None:
+                return mapped
+            try:
+                return _KEYNAME_MAP.get(curses.keyname(ch))
+            except curses.error:
+                return None
         if ch == "\x1b":
-            return "ESC"
+            return self._decode_escape()
         if ch in ("\n", "\r"):
             return "ENTER"
         if ch in ("\b", "\x7f"):
@@ -291,8 +399,10 @@ class CursesScreen:
 
     def poll_key(self, timeout_ms: int = 0) -> str | None:
         """Non-blocking/timed key read returning ``None`` on timeout or resize."""
-        self._stdscr.timeout(max(0, int(timeout_ms)))
+        self._timeout_ms = max(0, int(timeout_ms))
+        self._stdscr.timeout(self._timeout_ms)
         try:
             return self._read_key()
         finally:
+            self._timeout_ms = -1
             self._stdscr.timeout(-1)

@@ -113,7 +113,8 @@ def test_message_log_history_and_engine_bindings() -> None:
 def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     cfg_path = tmp_path / "settings.json"
     settings = load_settings(cfg_path)
-    assert settings["art_style"] == "ascii"
+    assert settings["art_style"] == "blocks"
+    assert settings["deco_theme"] == "auto"
     assert settings["gm_narrator_ai"] is True
     budget = BudgetManager(caps={"gm": 10, "map": 5}, offline=False)
     budget.record("gm", {"total_tokens": 350, "cache_read_tokens": 250})
@@ -125,32 +126,39 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert any("350 tokens" in c for c in scr.cells)
     assert any("350 tokens  (+250 cached)" in c for c in scr.cells)
     assert any("Total: 350 new tokens, plus 250 cached" in c for c in scr.cells)
-    assert any("Pixel Art" in c and "OFF" in c for c in scr.cells)
+    assert any("Keep GM Chat" in c and "ON" in c for c in scr.cells)
+    assert any("Pixel Art" in c and "ON" in c for c in scr.cells)
     assert any("Narrator AI" in c and "ON" in c for c in scr.cells)
 
-    # Toggle theme (default -> high_contrast), glyphs (ascii -> unicode),
-    # pin chat (False -> True), auto art (True -> False), pixel art (ascii -> blocks),
+    # Toggle theme (default -> high_contrast), deco (auto -> glitter -> tech), glyphs,
+    # pin chat (True -> False), auto art (True -> False), pixel art (blocks -> ascii),
     # narrator AI (True -> False), +5s timeout, save, exit.
     run_settings_view(
-        _FakeScreen(["t", "g", "p", "a", "r", "n", "+", "s", "ESC"]),
+        _FakeScreen(["t", "v", "v", "g", "p", "a", "r", "n", "+", "s", "ESC"]),
         settings,
         budget=budget,
         path=cfg_path,
     )
     reloaded = load_settings(cfg_path)
     assert reloaded["theme"] == "high_contrast"
+    assert reloaded["deco_theme"] == "tech"
     assert reloaded["glyph_mode"] == "unicode"
-    assert reloaded["gm_chat_pinned"] is True
+
+    # Legacy 'fairy' in settings.json transparently migrates to 'glitter'.
+    legacy_path = tmp_path / "legacy_settings.json"
+    legacy_path.write_text('{"deco_theme": "fairy"}', encoding="utf-8")
+    assert load_settings(legacy_path)["deco_theme"] == "glitter"
+    assert reloaded["gm_chat_pinned"] is False
     assert reloaded["auto_illustrate_mentions"] is False
-    assert reloaded["art_style"] == "blocks"
+    assert reloaded["art_style"] == "ascii"
     assert reloaded["gm_narrator_ai"] is False
     assert reloaded["mists_timeout_s"] == 25.0
 
     scr_pinned = _FakeScreen()
     render_settings(scr_pinned, reloaded, budget)
-    assert any("Keep GM Chat" in c and "ON" in c for c in scr_pinned.cells)
+    assert any("Keep GM Chat" in c and "OFF" in c for c in scr_pinned.cells)
     assert any("Auto Pictures" in c and "OFF" in c for c in scr_pinned.cells)
-    assert any("Pixel Art" in c and "ON" in c for c in scr_pinned.cells)
+    assert any("Pixel Art" in c and "OFF" in c for c in scr_pinned.cells)
     assert any("Narrator AI" in c and "OFF" in c for c in scr_pinned.cells)
 
     # Ensure save_settings writes valid JSON.

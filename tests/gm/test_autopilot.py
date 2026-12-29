@@ -413,6 +413,7 @@ def test_attack_shoot_and_ability_actions() -> None:
     foe.ai = None
     foe.stats["hp"] = foe.stats["hp_max"] = 50
     bow = _give(engine, "short_bow")
+    _give(engine, "iron_arrow")
     sword = _give(engine, "short_sword")
     update_fov(engine.state, RDEF)
 

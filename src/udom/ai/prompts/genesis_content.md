@@ -7,7 +7,7 @@ World concept:
 
 Every name must clearly belong to this theme: its era, technology, society, and dangers. The theme may be any genre. Use swords, magic, taverns, orcs, or other fantasy staples only if the theme itself calls for them.
 
-If the theme names an existing game, film, book, or brand, take only its genre and mood. Invent original names, factions, creatures, equipment, and places. Do not reuse names or distinctive designs from that work.
+When the theme names a legendary game, film, or TV show, faithfully use its authentic canonical names for races/origins, classes/professions, monsters/enemies, weapons/ammo/items, towns, dungeons, regions, and iconic sights. Match its signature visual colors and tone throughout.
 
 Fill every slot below exactly once, in order. The text after each slot code says what the slot does in the game. Do not contradict it, and do not copy its wording as the name.
 

@@ -6,9 +6,16 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
+from udom.engine.items import (
+    is_launcher,
+    item_qty,
+    total_matching_ammo,
+)
 from udom.engine.level import Level
 from udom.engine.needs import NEEDS, levels, tier
+from udom.ui.deco import get_active_deco
 from udom.ui.screen import Screen
+from udom.ui.views.console import alert_style, classify_affliction_tag
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -23,7 +30,6 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[?] help",
     "[S] save",
     "[\\] pin",
-    "[C-w] win",
     "[g] get",
     "[e] equip",
     "[q] use",
@@ -40,6 +46,7 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[m] menu",
     "[L] legends",
     "[d] drop",
+    "[f] fire",
     "[t] throw",
     "[.] wait",
     "[Q] quit",
@@ -125,6 +132,29 @@ def needs_tag(player: Entity) -> str:
 
 def need_color(value: float) -> str:
     return ("green", "yellow", "red", "red")[tier(value)]
+
+
+def ranged_hud_tag(
+    player: Entity, store: Any, rules_def: dict[str, Any]
+) -> tuple[str, str]:
+    """Return ``(compact_text, color)`` for equipped ranged weapon and ammo, or ``('', '')``."""
+    eq_r = player.equipment.get("ranged")
+    if eq_r is not None:
+        wpn = store.get(eq_r)
+        if wpn is not None and is_launcher(wpn, rules_def):
+            total = total_matching_ammo(player, wpn, store, rules_def)
+            short = wpn.name if len(wpn.name) <= 14 else wpn.name[:13] + "~"
+            col = "red" if total == 0 else ("yellow" if total <= 5 else "green")
+            return f"Rgd:{short}[{total}]", col
+    eq_m = player.equipment.get("missile")
+    if eq_m is not None:
+        ammo = store.get(eq_m)
+        if ammo is not None:
+            qty = item_qty(ammo)
+            short = ammo.name if len(ammo.name) <= 14 else ammo.name[:13] + "~"
+            col = "yellow" if qty <= 3 else "white"
+            return f"Rgd:{short}[{qty}]", col
+    return "", ""
 
 
 _HINTS_FROM_HEIGHT = 16
@@ -321,17 +351,32 @@ def render_status(
     if len(meta_line) > max_w:
         # The name of the world is the least urgent part of the line.
         meta_line = meta_line.replace(f"  [{state.world_name}]", "", 1)
+    rgd_text, rgd_col = (
+        ranged_hud_tag(player, state.entities, rules_def) if player is not None else ("", "")
+    )
+    if rgd_text and len(meta_line) + 2 + len(rgd_text) <= max_w:
+        meta_line = f"{meta_line}  {rgd_text}"
     screen.put(0, y0 + 1, meta_line[:max_w], "cyan")
+    if rgd_text and rgd_text in meta_line:
+        rx = meta_line.find(rgd_text)
+        if 0 <= rx < max_w:
+            screen.put(rx, y0 + 1, rgd_text[: max_w - rx], rgd_col, bold=(rgd_col == "red"))
     if player is not None and player.statuses:
         harmful = {
             s["id"] for s in rules_def.get("statuses", ()) if "harmful" in s.get("tags", ())
         }
         names = {s["id"]: str(s["name"]).lower() for s in rules_def.get("statuses", ())}
+        deco = get_active_deco()
+        wc = getattr(state, "world_concept", None)
         for sid in player.statuses:
             sx = meta_line.find(names.get(sid, sid), meta_line.find("["))
             if 0 <= sx < max_w:
-                text = names.get(sid, sid)[: max_w - sx]
-                screen.put(sx, y0 + 1, text, "red" if sid in harmful else "green", bold=True)
+                label = names.get(sid, sid)
+                stag = classify_affliction_tag(status_id=sid, text_hint=label)
+                if sid not in harmful and stag == "damage":
+                    stag = "buff"
+                col = alert_style(stag, deco, wc).marker_bright
+                screen.put(sx, y0 + 1, label[: max_w - sx], col, bold=True)
     if "[GOD]" in meta_line:
         gx = meta_line.index("[GOD]")
         if gx < max_w:

@@ -5,6 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
+from udom.engine.items import (
+    is_ammo_item,
+    item_ammo_type,
+    item_qty,
+    player_carried_ammo_types,
+)
 from udom.engine.rng import Rng, derive_seed
 from udom.rules.content import stat_name
 
@@ -24,7 +30,7 @@ _ANYTHING = {
     "weapon": 14,
     "armor": 11,
     "shield": 5,
-    "missile": 7,
+    "missile": 12,
     "scroll": 7,
     "ring": 2,
     "amulet": 2,
@@ -44,6 +50,53 @@ _GRAVE_TAGS = frozenset({"undead", "construct"})
 
 _SMALL = (("Crate", "brown"), ("Barrel", "brown"), ("Chest", "yellow"))
 _GLYPH = "&"
+_GUN_ERAS = frozenset({"blackpowder", "modern", "scifi"})
+
+
+def ammo_bundle_qty(
+    tpl: dict[str, Any], rng: Rng, tech_era: str = ""
+) -> int:
+    """Roll a generous ammo bundle size scaled for reusable vs expended rounds."""
+    base = max(4, int(tpl.get("stats", {}).get("bundle", 10) or 10))
+    if str(tech_era or "").lower() in _GUN_ERAS or "expended" in tpl.get("tags", ()):
+        base = int(round(base * 1.5))
+    lo = max(3, int(round(base * 0.65)))
+    hi = max(lo, int(round(base * 1.35)))
+    return rng.randint(lo, hi)
+
+
+def roll_ammo_template(
+    rules_def: dict[str, Any],
+    rng: Rng,
+    danger: int,
+    preferred_types: tuple[str, ...] | list[str] = (),
+    *,
+    force_preferred: bool = False,
+) -> dict[str, Any] | None:
+    """Pick an ammo template, biasing 70% toward the player's carried weapon ammo types."""
+    all_ammo = [
+        t for t in rules_def.get("item_templates", ()) if is_ammo_item(t, rules_def)
+    ]
+    if not all_ammo:
+        return None
+    if force_preferred and preferred_types:
+        want = rng.choice(list(preferred_types))
+        matching = [t for t in all_ammo if item_ammo_type(t, rules_def) == want]
+        if matching:
+            return rng.choice(matching)
+    candidates = [
+        t
+        for t in _affordable(list(rules_def.get("item_templates", ())), max(danger, 2))
+        if is_ammo_item(t, rules_def)
+    ]
+    if not candidates:
+        candidates = all_ammo
+    if preferred_types and rng.randint(1, 100) <= 70:
+        want = rng.choice(list(preferred_types))
+        matching = [t for t in candidates if item_ammo_type(t, rules_def) == want]
+        if matching:
+            return rng.choice(matching)
+    return rng.choice(candidates)
 
 
 def _affordable(templates: list[dict[str, Any]], danger: int) -> list[dict[str, Any]]:
@@ -69,10 +122,21 @@ def roll_item(
     return None
 
 
-def _drop(state: GameState, tpl: dict[str, Any], pos: tuple[str, int, int]) -> Entity:
+def _drop(
+    state: GameState,
+    tpl: dict[str, Any],
+    pos: tuple[str, int, int],
+    *,
+    rules_def: dict[str, Any] | None = None,
+    rng: Rng | None = None,
+) -> Entity:
     from udom.gen.fallback._common import spawn_entity_from_template
 
-    return spawn_entity_from_template(state.entities, "item", tpl, *pos)
+    ent = spawn_entity_from_template(state.entities, "item", tpl, *pos)
+    if is_ammo_item(tpl, rules_def) and rng is not None:
+        era = str((rules_def or {}).get("tech_era") or "")
+        ent.qty = ammo_bundle_qty(tpl, rng, era)
+    return ent
 
 
 def _weights_for(victim: Entity) -> dict[str, int]:
@@ -112,12 +176,24 @@ def drop_loot(
     chance = max(15, min(85, _DROP_CHANCE + luck // 2))
     dropped: list[Entity] = []
     is_boss = bool(victim.state.get("boss"))
+    preferred_ammo = player_carried_ammo_types(state, rules_def)
     d100 = 0 if is_boss else rng.randint(1, 100)
     if is_boss or d100 <= chance:
         danger = max(1, int(victim.stats.get("danger", 1)) + danger_shift)
         tpl = roll_item(rules_def, rng, danger, _weights_for(victim))
         if tpl is not None:
-            dropped.append(_drop(state, tpl, victim.pos))
+            if is_ammo_item(tpl, rules_def) and preferred_ammo:
+                biased = roll_ammo_template(rules_def, rng, danger, preferred_ammo)
+                if biased is not None:
+                    tpl = biased
+            dropped.append(_drop(state, tpl, victim.pos, rules_def=rules_def, rng=rng))
+    is_ranged_foe = "ranged" in victim.tags or victim.ai == "ranged_kite"
+    if is_ranged_foe and not any(is_ammo_item(d, rules_def) for d in dropped):
+        if rng.randint(1, 100) <= 60:
+            danger = max(1, int(victim.stats.get("danger", 1)) + danger_shift)
+            atpl = roll_ammo_template(rules_def, rng, danger, preferred_ammo)
+            if atpl is not None:
+                dropped.append(_drop(state, atpl, victim.pos, rules_def=rules_def, rng=rng))
     luck_tag = f" {luck // 2:+d}% {luck_god}" if luck else ""
     tier_tag = f" tier{danger_shift:+d}" if danger_shift else ""
     outcome = dropped[0].name if dropped else "none"
@@ -133,7 +209,10 @@ def drop_loot(
             f" (base {_DROP_CHANCE}%{luck_tag}{tier_tag}) -> {outcome}",
             importance="math",
         )
-    names = [item.name for item in dropped]
+    names = [
+        f"{item_qty(item)} {item.name}" if item_qty(item) > 1 else item.name
+        for item in dropped
+    ]
     if gold > 0:
         dropped.append(drop_gold(state, gold, victim.pos, rules_def))
         names.append(dropped[-1].name)
@@ -230,8 +309,17 @@ def _open(state: GameState, box: Entity, rules_def: dict[str, Any]) -> None:
     count = 3 if main else rng.randint(0, 2)
     eff_danger = max(1, danger + (4 if main else 0) + danger_shift)
     # The main chest holds better things than the floor around it.
+    preferred_ammo = player_carried_ammo_types(state, rules_def)
     found = [roll_item(rules_def, rng, eff_danger) for _ in range(count)]
-    items = [_drop(state, tpl, box.pos) for tpl in found if tpl is not None]
+    items = []
+    for tpl in found:
+        if tpl is None:
+            continue
+        if is_ammo_item(tpl, rules_def) and preferred_ammo:
+            biased = roll_ammo_template(rules_def, rng, eff_danger, preferred_ammo)
+            if biased is not None:
+                tpl = biased
+        items.append(_drop(state, tpl, box.pos, rules_def=rules_def, rng=rng))
     if luck:
         state.add_message(
             f"Container luck ({box.name}): {luck:+d} {luck_god}, "
@@ -240,7 +328,10 @@ def _open(state: GameState, box: Entity, rules_def: dict[str, Any]) -> None:
         )
     _add_gold(state, gold)
     state.entities.remove(box.id)
-    names = ", ".join([f"{gold} {stat_name(rules_def, 'gold').lower()}", *(i.name for i in items)])
+    item_labels = [
+        f"{item_qty(i)} {i.name}" if item_qty(i) > 1 else i.name for i in items
+    ]
+    names = ", ".join([f"{gold} {stat_name(rules_def, 'gold').lower()}", *item_labels])
     state.add_message(
         f"You open the {box.name.lower()} and find {names}.", "important" if main else "normal"
     )

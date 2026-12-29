@@ -30,7 +30,14 @@ from udom.ai.ollama_backend import (
     strip_local_prefix,
 )
 from udom.ai.provider import ROLES, AIProvider
-from udom.config import ROLE_DEFAULTS, save_settings
+from udom.config import (
+    MIN_CHAT_PANE_WIDTH,
+    MIN_MAP_PANE_WIDTH,
+    MIN_TERM_WIDTH,
+    PANE_DIVIDER_WIDTH,
+    ROLE_DEFAULTS,
+    save_settings,
+)
 from udom.engine.trade import sell_price
 from udom.gm.autopilot import Autopilot, Order, WalkFn, looks_like_order, order_from_ai
 from udom.gm.chat import (
@@ -45,6 +52,21 @@ from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.ui.art import ART_FRAME_MS, ArtRow, current_frame, is_moving, render_art
+from udom.ui.cursor_glitter import (
+    GLITTER_FRAME_MS,
+    CursorGlitterGenerator,
+    cursor_glitter_frame,
+    glitter_frame_index,
+    resolve_cursor_glitter,
+)
+from udom.ui.deco import (
+    DECO_THEMES,
+    get_active_deco,
+    normalize_deco_name,
+    resolve_world_deco,
+    set_active_deco,
+)
+from udom.ui.line_edit import LineEditor, visible_window
 from udom.ui.screen import Screen
 from udom.ui.views.console import console_height, console_rows, render_console
 from udom.ui.views.frame import wait_animated_key
@@ -88,21 +110,20 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/save-universe",
 )
 _CHAT_FOCUSED_EXTRAS: tuple[str, ...] = (
-    "[C-u/d] scroll",
-    "[C-w c] close",
+    "[PgUp/Dn] scroll",
+    "[/close] close",
 )
 _CHAT_UNFOCUSED_HINTS: tuple[str, ...] = (
     "[MAP FOCUS]",
-    "[C-w w / /] chat",
+    "[/] chat",
     "[\\] unpin",
-    "[C-w c] close",
 )
 
 
 def _format_focused_chat_footer(cw: int, *, drawing_s: int | None = None) -> str:
     """Pack slash commands inside one compact ``[/pin /draw ...]`` group for the chat footer."""
     lead = f"Drawing... {drawing_s}s [ENTER] send" if drawing_s is not None else "[ENTER] send"
-    tail = "[C-w w/ESC] map" if cw >= 60 else "[C-w w] map"
+    tail = "[Tab/ESC] map" if cw >= 60 else "[ESC] map"
     if len(lead) + 1 + len(tail) > cw:
         return format_hint_bar((lead, tail), cw, sep=" ")
     budget = cw - len(lead) - len(tail) - 4
@@ -130,34 +151,28 @@ def compute_chat_layout(
     screen_w: int,
     screen_h: int,
 ) -> tuple[str, tuple[int, int, int, int], tuple[int, int, int, int]]:
-    """Compute ``(mode, map_rect, chat_rect)`` where rects are ``(x, y, w, h)``."""
+    """Compute ``(mode, map_rect, chat_rect)`` scaled up from the ``120x30`` minimum."""
+    if screen_w >= MIN_TERM_WIDTH:
+        extra_w = screen_w - MIN_TERM_WIDTH
+        map_w = MIN_MAP_PANE_WIDTH + int(extra_w * 0.58)
+        chat_w = max(MIN_CHAT_PANE_WIDTH, screen_w - map_w - PANE_DIVIDER_WIDTH)
+        return (
+            "side",
+            (0, 0, map_w, screen_h),
+            (map_w + PANE_DIVIDER_WIDTH, 0, chat_w, screen_h),
+        )
     if screen_w >= 106:
         map_w = max(56, int(screen_w * 0.58))
-        chat_w = max(24, screen_w - map_w - 2)
-        return "side", (0, 0, map_w, screen_h), (map_w + 2, 0, chat_w, screen_h)
+        chat_w = max(24, screen_w - map_w - PANE_DIVIDER_WIDTH)
+        return (
+            "side",
+            (0, 0, map_w, screen_h),
+            (map_w + PANE_DIVIDER_WIDTH, 0, chat_w, screen_h),
+        )
     map_h = max(8, screen_h // 2 - 1)
     chat_top = map_h + 2
     chat_h = max(6, screen_h - chat_top)
     return "bottom", (0, 0, screen_w, map_h + 1), (0, chat_top, screen_w, chat_h)
-
-
-def resolve_vim_window_cmd(key: str, *, mode: str, in_chat: bool) -> str:
-    """Resolve the second key of a Vim ``Ctrl+W`` window chord."""
-    if key in ("c", "q"):
-        return "close_chat"
-    if key in ("w", "\x17"):
-        return "focus_map" if in_chat else "focus_chat"
-    if mode == "side":
-        if key in ("h", "LEFT"):
-            return "focus_map"
-        if key in ("l", "RIGHT"):
-            return "focus_chat"
-    elif mode == "bottom":
-        if key in ("k", "UP"):
-            return "focus_map"
-        if key in ("j", "DOWN"):
-            return "focus_chat"
-    return "noop"
 
 
 def _ctx_color(pct: int) -> str:
@@ -445,7 +460,7 @@ def _wrap_history(
     *,
     show_reasoning: bool = False,
     art_rows: int = 0,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     frame: int = 0,
 ) -> list[ChatLine]:
     """Return ``(text, color, bold, dim)`` wrapped chat lines.
@@ -535,7 +550,7 @@ def view_illustration(
     screen: Screen,
     entry: dict[str, Any],
     *,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> str:
     """Show one picture full screen until a key is pressed, and return that key."""
     art = entry.get("art")
@@ -575,6 +590,8 @@ def render_gm_chat(
     rules: RulesInterface,
     *,
     input_buf: str = "",
+    input_cursor: int | None = None,
+    glitter_tick: int | None = None,
     scroll_offset: int = 0,
     budget: BudgetManager | None = None,
     model: str = "offline",
@@ -591,7 +608,7 @@ def render_gm_chat(
     pinned: bool = False,
     status_override: str | None = None,
     hud_tick: int = 0,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     map_cursor: tuple[int, int] | None = None,
     map_header: str | None = None,
     map_footer: str | None = None,
@@ -602,6 +619,8 @@ def render_gm_chat(
     mode, (mx, my, mw, mh), (cx, cy, cw, ch) = compute_chat_layout(screen.width, screen.height)
 
     # Left/Top pane: live game map (+ Log console in side mode; bottom GM strip is removed).
+    deco = get_active_deco()
+    is_tech_deco = deco is not None and deco.theme == "tech"
     if mode == "side":
         rows = console_rows(mh, include_gm=False)
         if rows is not None:
@@ -634,6 +653,8 @@ def render_gm_chat(
                 log_rows=rows[0],
                 gm_rows=0,
                 glyph_mode=glyph_mode,
+                deco=deco,
+                tick=hud_tick,
             )
         else:
             if map_header is not None:
@@ -658,9 +679,14 @@ def render_gm_chat(
         if map_footer is not None:
             screen.put(mx, screen.height - 1, " " * mw, "cyan")
             screen.put(mx, screen.height - 1, map_footer[:mw], "cyan")
-        div_col = "cyan" if focused else "grey"
+        if is_tech_deco and deco is not None:
+            div_col = deco.inner_color if focused else "grey"
+            div_ch = "║"
+        else:
+            div_col = "cyan" if focused else "grey"
+            div_ch = "|"
         for row in range(screen.height):
-            screen.put(mw, row, "|", div_col, bold=focused, dim=not focused)
+            screen.put(mw, row, div_ch, div_col, bold=focused, dim=not focused)
     else:
         if map_header is not None:
             screen.put(mx, my, map_header[:mw], "yellow", bold=True)
@@ -712,16 +738,38 @@ def render_gm_chat(
                 cursor=map_cursor,
             )
         div_y = mh
-        tag = " GM CHAT "
-        rule = "." * max(0, (screen.width - len(tag)) // 2)
-        screen.put(
-            0,
-            div_y,
-            (rule + tag + "." * screen.width)[: screen.width],
-            "cyan" if focused else "grey",
-            bold=focused,
-            dim=not focused,
-        )
+        if is_tech_deco and deco is not None:
+            tag = "[ GM CHAT ]"
+            pad = max(0, (screen.width - len(tag)) // 2)
+            bar = ("═" * pad + tag + "═" * screen.width)[: screen.width]
+            screen.put(
+                0,
+                div_y,
+                bar,
+                deco.inner_color if focused else "grey",
+                bold=focused,
+                dim=not focused,
+            )
+            edge = "░▒▓▒░   "
+            for dx in range(min(8, screen.width)):
+                ch_l = edge[(dx - hud_tick) % len(edge)]
+                if ch_l != " ":
+                    screen.put(dx, div_y, ch_l, deco.outer_color, dim=(ch_l == "░"))
+            for dx in range(max(0, screen.width - 8), screen.width):
+                ch_r = edge[(dx + hud_tick) % len(edge)]
+                if ch_r != " ":
+                    screen.put(dx, div_y, ch_r, deco.outer_color, dim=(ch_r == "░"))
+        else:
+            tag = " GM CHAT "
+            rule = "." * max(0, (screen.width - len(tag)) // 2)
+            screen.put(
+                0,
+                div_y,
+                (rule + tag + "." * screen.width)[: screen.width],
+                "cyan" if focused else "grey",
+                bold=focused,
+                dim=not focused,
+            )
 
     est_ctx = (
         context_tokens
@@ -772,13 +820,31 @@ def render_gm_chat(
         spin = _SPINNER[spinner_idx % len(_SPINNER)]
         screen.put(cx, input_y, f"{spin} GM thinking... [ESC cancel]"[:cw], "yellow", bold=True)
     elif focused:
-        shown = input_buf[-(max(6, cw - 4)) :]
-        screen.put(cx, input_y, f"> {shown}_"[:cw], "white", bold=True)
+        g_tick = glitter_frame_index(screen) if glitter_tick is None else glitter_tick
+        g_ch, g_col, g_bold, g_dim = cursor_glitter_frame(resolve_cursor_glitter(state), g_tick)
+        avail = max(4, cw - 4)
+        pos = (
+            len(input_buf)
+            if input_cursor is None
+            else max(0, min(input_cursor, len(input_buf)))
+        )
+        vis, rel = visible_window(input_buf, pos, avail)
+        screen.put(cx, input_y, "> ", "white", bold=True)
+        if vis:
+            screen.put(cx + 2, input_y, vis[: max(0, cw - 2)], "white", bold=True)
+        cur_x = cx + 2 + rel
+        if cur_x < cx + cw:
+            if pos >= len(input_buf):
+                screen.put(cur_x, input_y, "_", "white", bold=True)
+                if cur_x + 1 < cx + cw:
+                    screen.put(cur_x + 1, input_y, g_ch, g_col, bold=g_bold, dim=g_dim)
+            else:
+                screen.put(cur_x, input_y, input_buf[pos], f"cursor:{g_col}", bold=True)
     elif input_buf:
         shown = input_buf[-(max(6, cw - 11)) :]
         screen.put(cx, input_y, f"  (draft) {shown}"[:cw], "grey", dim=True)
     else:
-        screen.put(cx, input_y, "  (map focused — press / or C-w w to chat)"[:cw], "grey", dim=True)
+        screen.put(cx, input_y, "  (map focused — press / to chat)"[:cw], "grey", dim=True)
 
     if status_override is not None:
         screen.put(cx, cy + ch - 1, status_override[:cw], "yellow", bold=True)
@@ -1017,7 +1083,7 @@ def _send_with_spinner(
     can_illustrate: bool,
     can_walk: bool = False,
     pinned: bool = False,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     handover: bool = False,
 ) -> dict[str, Any]:
     if (
@@ -1140,6 +1206,9 @@ def run_gm_chat(
     status_cache: AgyStatusCache | None = None,
     illustrator: Illustrator | None = None,
     draft_buf: list[str] | None = None,
+    input_history: list[str] | None = None,
+    cursor_glitter_gen: CursorGlitterGenerator | None = None,
+    flavor_model: str | None = None,
     autopilot: Autopilot | None = None,
     walk: WalkFn | None = None,
     universe_sync: Any = None,
@@ -1151,13 +1220,19 @@ def run_gm_chat(
     illustrator = illustrator or Illustrator(provider, budget)
     poll_fn = getattr(screen, "poll_key", None)
     buf = draft_buf if draft_buf is not None else []
+    editor = LineEditor(buf=buf, history=input_history if input_history is not None else [])
+    editor.seed_history(
+        str(m.get("text", "")) for m in state.gm_chat_history if m.get("role") == "user"
+    )
     scroll = 0
     unconfirmed: Order | None = None  # A sale that waits for the player's yes.
     active_model = model
     show_reasoning = bool((settings or {}).get("show_reasoning", False))
-    pinned = bool((settings or {}).get("gm_chat_pinned", False))
+    pinned = bool((settings or {}).get("gm_chat_pinned", True))
     auto_art = bool((settings or {}).get("auto_illustrate_mentions", True))
-    art_style = str((settings or {}).get("art_style", "ascii"))
+    art_style = str((settings or {}).get("art_style", "blocks"))
+    glitter_gen = cursor_glitter_gen or CursorGlitterGenerator(provider, budget)
+    glitter_gen.ensure_started(state, rules.define(), model=flavor_model)
     est_ctx = estimate_model_context_tokens(state, rules, active_model)
     if status_cache is not None and provider is not None and not state.offline_mode:
         status_cache.refresh_async()
@@ -1199,6 +1274,7 @@ def run_gm_chat(
             return
         if illustrator.collect(state):
             scroll = 0
+        glitter_gen.collect(state)
         usage_buckets, catalog = (
             status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
         )
@@ -1206,7 +1282,8 @@ def run_gm_chat(
             screen,
             state,
             rules,
-            input_buf="".join(buf),
+            input_buf=editor.text,
+            input_cursor=editor.cursor,
             scroll_offset=scroll,
             budget=budget,
             model=active_model,
@@ -1228,82 +1305,56 @@ def run_gm_chat(
                 key = view_illustration(screen, art_entry, art_style=art_style)
                 # Keep a letter typed just as the picture opened.
                 if len(key) == 1 and key.isprintable() and key != " ":
-                    buf.append(key)
+                    editor.insert(key)
                 continue
         moving = has_moving_art(screen, state)
-        waiting = illustrator.pending or (
-            illustrator.watching and getattr(screen, "supports_animation", False)
+        anim_screen = bool(getattr(screen, "supports_animation", False))
+        waiting = (
+            illustrator.pending
+            or glitter_gen.pending
+            or (illustrator.watching and anim_screen)
         )
-        if (waiting or moving) and callable(poll_fn):
-            polled = poll_fn(ART_FRAME_MS if moving else 250)
+        if (waiting or moving or anim_screen) and callable(poll_fn):
+            wait_ms = GLITTER_FRAME_MS if anim_screen else 250
+            if moving:
+                wait_ms = min(wait_ms, ART_FRAME_MS)
+            polled = poll_fn(wait_ms)
             if polled is None:
                 continue
             key = polled
         else:
             key = screen.get_key()
         if unconfirmed is not None:
-            typed = "".join(buf).strip().lower()
+            typed = editor.text.strip().lower()
             if key == "ENTER":
                 order, unconfirmed = unconfirmed, None
                 if typed in ("", "y", "yes"):
-                    buf.clear()
+                    editor.clear()
                     _walk(order)
                     scroll = 0
                     continue
-            elif key in ("ESC", "\t", "\x17") or (not buf and key in _NUMPAD_MOVE_KEYS):
+            elif key in ("ESC", "\t") or (not editor.buf and key in _NUMPAD_MOVE_KEYS):
                 unconfirmed = None
                 _append_chat(state, "gm", "Nothing sold.", kind="system")
                 scroll = 0
                 if key == "ESC":
-                    buf.clear()
+                    editor.clear()
                     continue
         if key == "\t":
             return
-        if key == "\x17":
-            render_gm_chat(
-                screen,
-                state,
-                rules,
-                input_buf="".join(buf),
-                scroll_offset=scroll,
-                budget=budget,
-                model=active_model,
-                context_tokens=est_ctx,
-                glyph_mode=glyph_mode,
-                theme=theme,
-                usage_buckets=usage_buckets,
-                models_catalog=catalog,
-                show_reasoning=show_reasoning,
-                drawing_s=illustrator.elapsed_s if illustrator.pending else None,
-                focused=True,
-                pinned=pinned,
-                status_override="^W [w/h/j/k/l/c]",
-                art_style=art_style,
-            )
-            nxt = screen.get_key()
-            mode, _, _ = compute_chat_layout(screen.width, screen.height)
-            wcmd = resolve_vim_window_cmd(nxt, mode=mode, in_chat=True)
-            if wcmd == "focus_map":
-                return
-            if wcmd == "close_chat":
-                buf.clear()
-                if settings is not None and settings.get("gm_chat_pinned"):
-                    settings["gm_chat_pinned"] = False
-                    save_settings(settings)
-                return
-            continue
         if key == "ESC":
-            if buf:
-                buf.clear()
+            if editor.buf:
+                editor.clear()
                 continue
             return None
-        if not buf and key in _NUMPAD_MOVE_KEYS:
+        if not editor.buf and key in _NUMPAD_MOVE_KEYS:
             return key
         if key == "ENTER":
-            msg = "".join(buf).strip()
-            buf.clear()
+            msg = editor.text.strip()
+            editor.clear()
             if not msg:
                 continue
+            editor.record_history(msg)
 
             parts = msg.split()
             low_cmd = parts[0].lower()
@@ -1319,17 +1370,17 @@ def run_gm_chat(
                     settings["gm_chat_pinned"] = pinned
                     save_settings(settings)
                 note = (
-                    "GM chat pinned open. Use Ctrl+W w (or h/j/k/l) or ESC to focus the map, "
-                    "Ctrl+W c or \\ to hide."
+                    "GM chat pinned open. Press Tab or ESC to focus the map, "
+                    "/close or \\ to hide."
                     if pinned
-                    else "GM chat unpinned. Press Ctrl+W w or ESC to return to the map."
+                    else "GM chat unpinned. Press Tab or ESC to return to the map."
                 )
                 _append_chat(state, "gm", note, kind="system")
                 scroll = 0
                 continue
 
             if low_cmd == "/close":
-                buf.clear()
+                editor.clear()
                 if settings is not None and settings.get("gm_chat_pinned"):
                     settings["gm_chat_pinned"] = False
                     save_settings(settings)
@@ -1432,6 +1483,35 @@ def run_gm_chat(
                     state,
                     "gm",
                     f"Auto-illustrate mentioned creatures/items is now {state_lbl}.",
+                    kind="system",
+                )
+                scroll = 0
+                continue
+
+            if low_cmd == "/deco":
+                _append_chat(state, "user", msg, kind="chat")
+                arg = normalize_deco_name(parts[1]) if len(parts) >= 2 else ""
+                if arg in DECO_THEMES:
+                    chosen = arg
+                else:
+                    cur = normalize_deco_name((settings or {}).get("deco_theme", "auto"))
+                    idx = (
+                        (DECO_THEMES.index(cur) + 1) % len(DECO_THEMES)
+                        if cur in DECO_THEMES
+                        else 0
+                    )
+                    chosen = DECO_THEMES[idx]
+                if settings is not None:
+                    settings["deco_theme"] = chosen
+                    save_settings(settings)
+                active_deco = resolve_world_deco(state, setting=chosen)
+                set_active_deco(active_deco)
+                _append_chat(
+                    state,
+                    "gm",
+                    f"Decoration theme set to {chosen} "
+                    f"(active: {active_deco.theme}, "
+                    f"{active_deco.inner_color}/{active_deco.outer_color}).",
                     kind="system",
                 )
                 scroll = 0
@@ -1631,32 +1711,23 @@ def run_gm_chat(
                     )
             scroll = 0
             est_ctx = estimate_model_context_tokens(state, rules, active_model)
-        elif key in ("BACKSPACE", "BS", "\x7f", "\b"):
-            if buf:
-                buf.pop()
-        elif key in ("UP", "\x19"):  # Up / Ctrl+Y: 1 line up
+        elif key == "\x0c":  # Ctrl+L: snap scroll to latest line
+            scroll = 0
+        elif editor.handle_key(key):
+            continue
+        elif key == "CTRL_UP":
             scroll = min(max_scroll, scroll + 1)
-        elif key in ("DOWN", "\x05"):  # Down / Ctrl+E: 1 line down
+        elif key == "CTRL_DOWN":
             scroll = max(0, scroll - 1)
         elif key == "SCROLL_UP":
             scroll = min(max_scroll, scroll + 3)
         elif key == "SCROLL_DOWN":
             scroll = max(0, scroll - 3)
-        elif key in ("\x15", "PGUP"):  # Ctrl+U / PgUp: half-page up
+        elif key == "PGUP":
             half_page = max(1, _body_rows() // 2)
             scroll = min(max_scroll, scroll + half_page)
-        elif key in ("\x04", "PGDN"):  # Ctrl+D / PgDn: half-page down
+        elif key == "PGDN":
             half_page = max(1, _body_rows() // 2)
             scroll = max(0, scroll - half_page)
-        elif key == "\x02":  # Ctrl+B: full page up
-            full_page = max(1, _body_rows() - 1)
-            scroll = min(max_scroll, scroll + full_page)
-        elif key == "\x06":  # Ctrl+F: full page down
-            full_page = max(1, _body_rows() - 1)
-            scroll = max(0, scroll - full_page)
-        elif key == "HOME":
-            scroll = max_scroll
-        elif key == "END":
-            scroll = 0
-        elif len(key) == 1 and key.isprintable() and len(buf) < 200:
-            buf.append(key)
+        elif len(key) == 1 and key.isprintable():
+            editor.insert(key)

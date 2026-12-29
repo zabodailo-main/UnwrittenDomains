@@ -12,9 +12,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from udom.engine.rng import Rng
+from udom.ui.deco import resolve_world_deco
 from udom.ui.screen import Screen
+from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.genesis import GenesisConfig
-from udom.ui.views.loading_scene import RESERVED_ROWS, LoadingScene, draw_scene
+from udom.ui.views.loading_scene import LoadingScene, draw_scene
 
 _SPINNER = "|/-\\"
 
@@ -299,6 +301,16 @@ def describe_genesis_event(event: str, payload: dict[str, Any]) -> tuple[str, st
     if event == "concept_done":
         concept = payload.get("world_concept") or {}
         return f"World concept ready: {concept.get('name', 'unnamed')}", "done"
+    if event == "deco_checked":
+        d_theme = str(payload.get("deco_theme", "glitter"))
+        d_in = str(payload.get("inner_color", "?"))
+        d_out = str(payload.get("outer_color", "?"))
+        ok = bool(payload.get("ok", True))
+        return (
+            f"Frame deco ({d_theme}: {d_in}/{d_out}) "
+            f"{'verified' if ok else 'repaired'}",
+            "done" if ok else "problem",
+        )
     if event == "scene_done":
         how = "taken from an earlier game" if payload.get("reused") else "drawn"
         return f"Loading picture {how}", "done"
@@ -594,41 +606,50 @@ def _draw_story(
     log: list[LogEntry],
     elapsed_s: float,
     page_label: str,
+    *,
+    top: int = 2,
+    left: int = 3,
+    width: int | None = None,
+    bottom: int | None = None,
 ) -> None:
-    """Draw the scene, the story page, and the newest log lines in the rows left over."""
+    """Draw the scene, the story page, and the newest log lines inside the frame box."""
+    inner_w = max(20, width if width is not None else screen.width - 6)
+    limit_y = bottom if bottom is not None else screen.height - 3
     if scene is not None:
         # Timed by the clock, so key presses don't speed up the animation.
         # The log gets its room from two rows of sky.
-        rows = screen.height - RESERVED_ROWS - (2 if log else 0)
-        story_top = 3 + draw_scene(screen, scene, int(elapsed_s * 4), 2, rows)
+        rows = max(4, limit_y - top - 4 - (2 if log else 0))
+        story_top = top + 1 + draw_scene(screen, scene, int(elapsed_s * 4), top, rows)
     else:
-        # Bundled scene (rows 2..10) until the AI has drawn one for this theme.
+        # Bundled scene until the AI has drawn one for this theme.
         color, art = bundled
-        for i, line in enumerate(art[:9]):
-            row_y = 2 + i
-            if row_y >= screen.height - 6:
+        max_art = max(1, min(9, limit_y - top - 5))
+        for i, line in enumerate(art[:max_art]):
+            row_y = top + i
+            if row_y >= limit_y:
                 break
-            start_x = max(0, (screen.width - len(line)) // 2)
-            screen.put(start_x, row_y, line[: screen.width], color, bold=(i < 2))
-        story_top = min(12, max(2, screen.height - 9))
+            clipped = line[:inner_w]
+            start_x = left + max(0, (inner_w - len(clipped)) // 2)
+            screen.put(start_x, row_y, clipped, color, bold=(i < 2))
+        story_top = min(top + max_art + 1, max(top, limit_y - 5))
 
     # Story heading & wrapped text (capped at 84 columns for comfortable reading).
     heading, body = page
-    wrap_w = min(max(20, screen.width - 6), 84)
-    text_x = max(2, (screen.width - wrap_w) // 2)
+    wrap_w = min(inner_w, 84)
+    text_x = left + max(0, (inner_w - wrap_w) // 2)
     head_line = f"--- {heading} ({page_label}) ---"
-    screen.put(text_x, story_top, head_line[: screen.width - text_x - 1], "yellow", bold=True)
-    bottom = screen.height - 3
-    lines = textwrap.wrap(body, width=wrap_w)[: max(1, bottom - (story_top + 1))]
+    screen.put(text_x, story_top, head_line[:wrap_w], "yellow", bold=True)
+    lines = textwrap.wrap(body, width=wrap_w)[: max(1, limit_y - (story_top + 1))]
     for idx, line in enumerate(lines):
-        screen.put(text_x, story_top + 1 + idx, line, "white")
+        if story_top + 1 + idx < limit_y:
+            screen.put(text_x, story_top + 1 + idx, line, "white")
 
-    free = bottom - (story_top + 1 + len(lines))
+    free = limit_y - (story_top + 1 + len(lines))
     tail = log[-min(4, free) :] if free > 0 else []
     for idx, entry in enumerate(tail):
         screen.put(
             text_x,
-            bottom - len(tail) + idx,
+            limit_y - len(tail) + idx,
             _log_line(entry)[:wrap_w],
             LOG_COLORS.get(entry.kind, "white"),
             dim=idx < len(tail) - 1,
@@ -647,7 +668,7 @@ def render_genesis_screen(
     show_log: bool = False,
     log_back: int = 0,
 ) -> int:
-    """Draw the animated art, the story and the newest log lines, or the whole log."""
+    """Draw the animated art, the story and the newest log lines inside a themed frame."""
     snap = progress.snapshot()
     wc = snap.get("world_concept")
     title_name = (
@@ -655,30 +676,59 @@ def render_genesis_screen(
         if isinstance(wc, dict) and wc.get("name")
         else ("An Unwritten World" if config.surprise else config.theme)
     )
+    deco = resolve_world_deco(
+        wc if isinstance(wc, dict) else None,
+        setting="auto",
+        theme_text=title_name,
+        seed=config.seed,
+    )
     color, frames = select_ascii_art(title_name if wc else config.theme)
     art = frames[frame_idx % len(frames)]
     pages = build_genesis_story(config, progress)
     total_pages = max(1, len(pages))
     heading, body = pages[page_idx % total_pages]
 
-    screen.clear()
-    header = f"=== Genesis: {title_name} ==="
+    mode_tag = " (manual)" if manual_mode else ""
+    footer = f"[<-/->] turn page  [SPACE] next  [l] log  [s] skip to The Old Law{mode_tag}"
+    if show_log:
+        footer = "[UP/DN] scroll  [l/ESC] back to the story  [s] skip to The Old Law"
+
+    box = render_fairy_frame(
+        screen,
+        f"Genesis: {title_name}",
+        tick=frame_idx,
+        motif="portal",
+        deco_theme=deco.theme,
+        inner_color=deco.inner_color,
+        outer_color=deco.outer_color,
+        bottom_margin=2,
+        footer=footer,
+    )
     meta = f"[{config.tone} · {config.run_length}]"
-    max_header = max(10, screen.width - len(meta) - 4)
-    screen.put(2, 0, header[:max_header], "yellow", bold=True)
-    if screen.width > len(meta) + 4:
-        screen.put(screen.width - len(meta) - 1, 0, meta, "cyan")
+    meta_y = box.top - 1 if box.top >= 3 else box.top
+    if box.width > len(meta) + 2:
+        screen.put(box.left + box.width - len(meta), meta_y, meta, deco.outer_color)
 
     log = snap["log"]
     if show_log:
-        screen.put(2, 1, "--- Generation Log ---", "yellow", bold=True)
-        _draw_full_log(screen, log, 2, screen.height - 2, log_back)
+        screen.put(box.left, box.top, "--- Generation Log ---", "yellow", bold=True)
+        _draw_full_log(screen, log, box.top + 1, box.top + box.height, log_back)
     else:
-        _draw_story(screen, snap["scene"], (color, art), (heading, body), log, elapsed_s, (
-            f"{(page_idx % total_pages) + 1}/{total_pages}"
-        ))
+        _draw_story(
+            screen,
+            snap["scene"],
+            (color, art),
+            (heading, body),
+            log,
+            elapsed_s,
+            f"{(page_idx % total_pages) + 1}/{total_pages}",
+            top=box.top,
+            left=box.left,
+            width=box.width,
+            bottom=box.top + box.height,
+        )
 
-    # Status bar + footer.
+    # Status bar on row h - 2 (just above footer).
     spin = _SPINNER[frame_idx % len(_SPINNER)]
     stage_num, default_label = _STAGE_LABELS.get(str(snap["stage"]), (1, "Shaping World"))
     stage_num = int(snap.get("stage_num") or stage_num)
@@ -690,11 +740,6 @@ def render_genesis_screen(
         f"({mins:02d}:{secs:02d})  {snap['detail']}"
     )
     screen.put(0, screen.height - 2, status[: screen.width], "green" if wc else "yellow")
-    mode_tag = " (manual)" if manual_mode else ""
-    footer = f"[<-/->] turn page  [SPACE] next  [l] log  [s] skip to The Old Law{mode_tag}"
-    if show_log:
-        footer = "[UP/DN] scroll  [l/ESC] back to the story  [s] skip to The Old Law"
-    screen.put(0, screen.height - 1, footer[: screen.width], "cyan")
     screen.refresh()
     return total_pages
 

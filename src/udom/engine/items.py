@@ -21,7 +21,8 @@ SLOT_LABELS: dict[str, str] = {
     "neck": "neck",
     "ring_l": "ring",
     "ring_r": "ring",
-    "missile": "ranged",
+    "ranged": "ranged",
+    "missile": "ammo",
 }
 
 _ATTR_LABELS: tuple[tuple[str, str], ...] = (
@@ -57,6 +58,7 @@ _HANDLED_KEYS: frozenset[str] = frozenset(
         "reveal_radius",
         "gold_amount",
         "value",
+        "bundle",
         *(k for k, _ in _ATTR_LABELS),
     }
 )
@@ -114,25 +116,241 @@ def item_slot(
 
 
 _RANGED_TAGS: frozenset[str] = frozenset({"ranged", "ammo", "throwable", "missile"})
+_AMMO_TAG_PREFIX = "ammo_type:"
+_FALLBACK_AMMO_LABELS: dict[str, str] = {
+    "light_ammo": "Light Ammo",
+    "arrow_ammo": "Arrows",
+    "bolt_ammo": "Bolts",
+    "scatter_ammo": "Shot",
+}
+_EXPENDED_ERAS: frozenset[str] = frozenset({"blackpowder", "modern", "scifi"})
+
+
+def item_qty(item: Any) -> int:
+    """Return stack quantity of an item entity (always >= 1)."""
+    if isinstance(item, Mapping):
+        return max(1, int(item.get("qty", 1) or 1))
+    return max(1, int(getattr(item, "qty", 1) or 1))
+
+
+def pile_qty(pile: Iterable[Any]) -> int:
+    """Return total unit count across a pile of item entities."""
+    return sum(item_qty(item) for item in pile)
+
+
+def _all_tags(item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None) -> set[str]:
+    _, tags, _ = _identity(item_or_tpl)
+    tpl = _template_for(item_or_tpl, rules_def)
+    if tpl is not None:
+        tags |= {str(t) for t in tpl.get("tags", ())}
+    return tags
+
+
+def item_ammo_type(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> str:
+    """Return the ``ammo_type`` id (e.g. ``'arrow_ammo'``) for a launcher or ammo, or ``''``."""
+    for tag in sorted(_all_tags(item_or_tpl, rules_def)):
+        if tag.startswith(_AMMO_TAG_PREFIX):
+            return tag[len(_AMMO_TAG_PREFIX) :]
+    return ""
+
+
+def _pluralize_ammo(name: str) -> str:
+    low = name.lower()
+    if low.endswith(("s", "shot", "ammo", "lead")):
+        return name
+    if low.endswith(("ch", "sh", "x")):
+        return f"{name}es"
+    return f"{name}s"
+
+
+def ammo_type_label(ammo_type: str, rules_def: Mapping[str, Any] | None = None) -> str:
+    """Return an era-matched label for ``ammo_type`` derived from the active ruleset."""
+    if not ammo_type:
+        return ""
+    if rules_def:
+        for tpl in rules_def.get("item_templates", ()):
+            if not isinstance(tpl, Mapping):
+                continue
+            if str(tpl.get("category", "")) != "missile":
+                continue
+            if item_ammo_type(tpl, rules_def) == ammo_type:
+                name = str(tpl.get("name", "")).strip()
+                if name:
+                    return _pluralize_ammo(name)
+    return _FALLBACK_AMMO_LABELS.get(ammo_type, ammo_type.replace("_", " ").title())
+
+
+def is_launcher(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for bows, slings, crossbows, and firearms that consume ammo."""
+    slot = item_slot(item_or_tpl, rules_def)
+    if slot == "ranged":
+        return True
+    tpl = _template_for(item_or_tpl, rules_def)
+    category = str(
+        (tpl or {}).get("category")
+        or (item_or_tpl.get("category", "") if isinstance(item_or_tpl, Mapping) else "")
+    )
+    tags = _all_tags(item_or_tpl, rules_def)
+    return category == "weapon" and "ranged" in tags
+
+
+def is_ammo_item(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for expendable/recoverable projectiles and thrown ammo stacks."""
+    if is_launcher(item_or_tpl, rules_def):
+        return False
+    tpl = _template_for(item_or_tpl, rules_def)
+    category = str(
+        (tpl or {}).get("category")
+        or (item_or_tpl.get("category", "") if isinstance(item_or_tpl, Mapping) else "")
+    )
+    tags = _all_tags(item_or_tpl, rules_def)
+    return category == "missile" or "ammo" in tags
+
+
+def is_self_thrown(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for items meant to be thrown directly by hand without a launcher."""
+    tags = _all_tags(item_or_tpl, rules_def)
+    if "self_thrown" in tags:
+        return True
+    return "throwable" in tags and not item_ammo_type(item_or_tpl, rules_def)
+
+
+def is_stackable_item(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for items that stack via ``Entity.qty``."""
+    return is_ammo_item(item_or_tpl, rules_def)
+
+
+def is_expended_ammo(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for bullets/shells/cells that are consumed (0% floor recovery)."""
+    if is_self_thrown(item_or_tpl, rules_def):
+        return False
+    tags = _all_tags(item_or_tpl, rules_def)
+    if "expended" in tags:
+        return True
+    era = str((rules_def or {}).get("tech_era") or "").lower()
+    return era in _EXPENDED_ERAS
 
 
 def is_ranged_item(
     item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
 ) -> bool:
     """Return ``True`` for shooting/ranged weapons, throwables, and expendable ammo."""
-    if item_slot(item_or_tpl, rules_def) == "missile":
+    slot = item_slot(item_or_tpl, rules_def)
+    if slot in ("ranged", "missile"):
         return True
     tpl = _template_for(item_or_tpl, rules_def)
     if tpl is not None and str(tpl.get("category", "")) == "missile":
         return True
     if isinstance(item_or_tpl, Mapping) and str(item_or_tpl.get("category", "")) == "missile":
         return True
-    _, tags, _ = _identity(item_or_tpl)
-    if tags & _RANGED_TAGS:
-        return True
-    if tpl is not None and {str(t) for t in tpl.get("tags", ())} & _RANGED_TAGS:
+    if _all_tags(item_or_tpl, rules_def) & _RANGED_TAGS:
         return True
     return float(_extract_stats(item_or_tpl, rules_def).get("range", 0) or 0) > 0
+
+
+def find_matching_ammo(
+    actor: Entity,
+    launcher: Any,
+    store: EntityStore,
+    rules_def: Mapping[str, Any] | None = None,
+) -> Entity | None:
+    """Return the ready ammo stack for ``launcher``, or the first matching pack stack."""
+    want = item_ammo_type(launcher, rules_def)
+    if not want:
+        return None
+    eq_id = actor.equipment.get("missile")
+    if eq_id is not None and eq_id in actor.inventory:
+        eq_item = store.get(eq_id)
+        if (
+            eq_item is not None
+            and is_ammo_item(eq_item, rules_def)
+            and item_ammo_type(eq_item, rules_def) == want
+        ):
+            return eq_item
+    for iid in actor.inventory:
+        item = store.get(iid)
+        if (
+            item is not None
+            and is_ammo_item(item, rules_def)
+            and item_ammo_type(item, rules_def) == want
+        ):
+            return item
+    return None
+
+
+def total_matching_ammo(
+    actor: Entity,
+    launcher_or_type: Any,
+    store: EntityStore,
+    rules_def: Mapping[str, Any] | None = None,
+) -> int:
+    """Sum total rounds matching ``launcher_or_type`` across ``actor.inventory``."""
+    want = (
+        launcher_or_type
+        if isinstance(launcher_or_type, str)
+        else item_ammo_type(launcher_or_type, rules_def)
+    )
+    if not want:
+        return 0
+    total = 0
+    for iid in actor.inventory:
+        item = store.get(iid)
+        if (
+            item is not None
+            and is_ammo_item(item, rules_def)
+            and item_ammo_type(item, rules_def) == want
+        ):
+            total += item_qty(item)
+    return total
+
+
+def player_carried_ammo_types(
+    state: GameState, rules_def: Mapping[str, Any] | None = None
+) -> list[str]:
+    """Return unique ``ammo_type`` ids of ranged launchers the player carries."""
+    player = state.entities.get(state.player_id)
+    if player is None:
+        return []
+    found: list[str] = []
+    # Check equipped launcher first so its ammo type leads the list.
+    eq_id = player.equipment.get("ranged")
+    ordered = ([eq_id] if eq_id is not None else []) + [
+        iid for iid in player.inventory if iid != eq_id
+    ]
+    for iid in ordered:
+        item = state.entities.get(iid)
+        if item is None or not is_launcher(item, rules_def):
+            continue
+        atype = item_ammo_type(item, rules_def)
+        if atype and atype not in found:
+            found.append(atype)
+    return found
+
+
+def migrate_ranged_slots(
+    entity: Entity, store: EntityStore, rules_def: Mapping[str, Any] | None = None
+) -> None:
+    """Move legacy launchers saved in ``'missile'`` into the dedicated ``'ranged'`` slot."""
+    eq_id = entity.equipment.get("missile")
+    if eq_id is None:
+        return
+    item = store.get(eq_id)
+    if item is not None and is_launcher(item, rules_def):
+        entity.equipment.pop("missile", None)
+        if "ranged" not in entity.equipment:
+            entity.equipment["ranged"] = eq_id
 
 
 def _identity(item_or_tpl: Any) -> tuple[str, set[str], str]:
@@ -213,6 +431,14 @@ def format_item_stats(
     rng = float(stats.get("range", 0) or 0)
     if rng > 0:
         parts.append(f"Rng {_fmt_num(rng)}")
+
+    atype = item_ammo_type(item_or_tpl, rules_def)
+    if atype:
+        lbl = ammo_type_label(atype, rules_def)
+        if is_launcher(item_or_tpl, rules_def):
+            parts.append(f"uses {lbl}")
+        elif is_ammo_item(item_or_tpl, rules_def):
+            parts.append(f"ammo: {lbl}")
 
     armor = float(stats.get("armor", 0) or 0)
     if armor != 0:

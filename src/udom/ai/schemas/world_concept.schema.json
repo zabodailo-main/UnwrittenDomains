@@ -4,6 +4,14 @@
     "name": {"type": "string"},
     "premise": {"type": "string"},
     "tone": {"type": "string"},
+    "tech_era": {
+      "type": "string",
+      "enum": ["ancient", "medieval", "blackpowder", "modern", "scifi", "mixed"]
+    },
+    "deco_theme": {
+      "type": "string",
+      "enum": ["glitter", "tech"]
+    },
     "cosmology": {"type": "string"},
     "seed_conflicts": {
       "type": "array",
@@ -16,6 +24,26 @@
         "motif": {"type": "string"}
       },
       "required": ["palette", "motif"],
+      "additionalProperties": false
+    },
+    "cursor_glitter": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "glyphs": {
+          "type": "array",
+          "items": {"type": "string"},
+          "minItems": 4,
+          "maxItems": 8
+        },
+        "colors": {
+          "type": "array",
+          "items": {"type": "string"},
+          "minItems": 2,
+          "maxItems": 6
+        }
+      },
+      "required": ["name", "glyphs", "colors"],
       "additionalProperties": false
     },
     "world_skills": {

@@ -9,7 +9,22 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.bosses import drop_unique
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
-from udom.engine.items import format_equip_stat_changes, format_item_label, format_item_stats
+from udom.engine.items import (
+    _alike,
+    ammo_type_label,
+    find_matching_ammo,
+    format_equip_stat_changes,
+    format_item_label,
+    format_item_stats,
+    is_ammo_item,
+    is_expended_ammo,
+    is_launcher,
+    is_self_thrown,
+    is_stackable_item,
+    item_ammo_type,
+    item_qty,
+    migrate_ranged_slots,
+)
 from udom.engine.level import Level
 from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
@@ -137,7 +152,7 @@ def handle_post_effects(
                     if killer is not None:
                         cause = f"Slain by {killer.name}"
                     state.cause_of_death = cause
-                    state.add_message(f"You die... ({cause})", "important")
+                    state.add_message(f"You die... ({cause})", "important", tag="damage")
                     _record_chronicle(
                         state,
                         "death",
@@ -368,8 +383,77 @@ def wait(state: GameState, actor_id: int, rules: RulesInterface) -> ActionResult
     return ActionResult(True, 100)
 
 
-def pickup(state: GameState, actor_id: int, item_id: int | None = None) -> ActionResult:
-    """Pick up one item at the actor's position."""
+def _merge_or_append(
+    state: GameState,
+    actor: Entity,
+    target: Entity,
+    rules_def: dict[str, Any] | None = None,
+) -> tuple[Entity, int]:
+    """Add ``target`` to ``actor.inventory``, merging into an identical stackable item if found."""
+    taken = item_qty(target)
+    if is_stackable_item(target, rules_def):
+        for iid in actor.inventory:
+            existing = state.entities.get(iid)
+            if existing is not None and _alike(existing, target):
+                existing.qty = item_qty(existing) + taken
+                state.entities.remove(target.id)
+                return existing, taken
+    target.pos = None
+    actor.inventory.append(target.id)
+    return target, taken
+
+
+def _drop_one_at(
+    state: GameState,
+    source: Entity,
+    pos: tuple[str, int, int],
+    *,
+    rules_def: dict[str, Any] | None = None,
+) -> Entity:
+    """Spawn or merge a single copy of ``source`` at ``pos``."""
+    for existing in state.entities.at(*pos, kind="item"):
+        if is_stackable_item(existing, rules_def) and _alike(existing, source):
+            existing.qty = item_qty(existing) + 1
+            return existing
+    return state.entities.create(
+        "item",
+        source.name,
+        source.glyph,
+        source.color,
+        pos=pos,
+        template_id=source.template_id,
+        tags=set(source.tags),
+        stats=dict(source.stats),
+        state=dict(source.state),
+        qty=1,
+    )
+
+
+def _merge_floor_item(
+    state: GameState,
+    item: Entity,
+    pos: tuple[str, int, int],
+    rules_def: dict[str, Any] | None = None,
+) -> Entity:
+    """Place ``item`` on ``pos``, merging with an identical stackable floor item if present."""
+    if is_stackable_item(item, rules_def):
+        for existing in state.entities.at(*pos, kind="item"):
+            if existing.id != item.id and _alike(existing, item):
+                existing.qty = item_qty(existing) + item_qty(item)
+                state.entities.remove(item.id)
+                return existing
+    item.pos = pos
+    return item
+
+
+def pickup(
+    state: GameState,
+    actor_id: int,
+    item_id: int | None = None,
+    *,
+    rules_def: dict[str, Any] | None = None,
+) -> ActionResult:
+    """Pick up one item (or ammo stack) at the actor's position."""
     actor = state.entities.get(actor_id)
     if actor is None or actor.pos is None:
         return ActionResult(False, 0, "actor not on map")
@@ -382,10 +466,12 @@ def pickup(state: GameState, actor_id: int, item_id: int | None = None) -> Actio
     target = ground[0] if item_id is None else state.entities.get(item_id)
     if target is None or target.pos != actor.pos or target.kind != "item":
         return ActionResult(False, 0, "item not here")
-    target.pos = None
-    actor.inventory.append(target.id)
+    stored, taken = _merge_or_append(state, actor, target, rules_def)
     if actor.id == state.player_id:
-        state.add_message(f"You pick up the {format_item_label(target)}.")
+        if taken > 1:
+            state.add_message(f"You pick up {taken} {stored.name} (total {item_qty(stored)}).")
+        else:
+            state.add_message(f"You pick up the {format_item_label(stored)}.")
     return ActionResult(True, 100)
 
 
@@ -403,6 +489,7 @@ def drop(
     item = state.entities.get(item_id)
     if item is None:
         return ActionResult(False, 0, "item missing")
+    rdef = rules.define() if rules is not None else None
     was_equipped = any(iid == item_id for iid in actor.equipment.values())
     before = (
         snapshot_entity(actor, state.entities)
@@ -412,9 +499,11 @@ def drop(
     for slot in [s for s, iid in actor.equipment.items() if iid == item_id]:
         del actor.equipment[slot]
     actor.inventory.remove(item_id)
-    item.pos = actor.pos
+    qty = item_qty(item)
+    dropped = _merge_floor_item(state, item, actor.pos, rdef)
     if actor.id == state.player_id:
-        msg = f"You drop the {format_item_label(item)}"
+        label = f"{qty} {dropped.name}" if qty > 1 else f"the {format_item_label(dropped)}"
+        msg = f"You drop {label}"
         if before is not None:
             after = snapshot_entity(actor, state.entities)
             msg += f" | {format_equip_stat_changes(before, after, rules=rules)}"
@@ -437,8 +526,11 @@ def equip(
     item = state.entities.get(item_id)
     if item is None:
         return ActionResult(False, 0, "item missing")
+    migrate_ranged_slots(actor, state.entities, rules_def)
     tpl = _item_template(rules_def, item.template_id)
     slot = tpl.get("slot") if tpl is not None else item.state.get("slot")
+    if slot == "missile" and is_launcher(item, rules_def):
+        slot = "ranged"
     if not slot:
         if actor.id == state.player_id:
             state.add_message(f"You cannot equip the {item.name}.")
@@ -536,14 +628,66 @@ def use_item(
     return ActionResult(True, 100)
 
 
+def _ammo_survival_pct(ammo: Entity, rdef: dict[str, Any]) -> int:
+    if is_expended_ammo(ammo, rdef):
+        return 0
+    atype = item_ammo_type(ammo, rdef)
+    if atype == "light_ammo" or is_self_thrown(ammo, rdef):
+        return 65
+    return 45
+
+
+def _consume_one_ammo(
+    state: GameState,
+    actor: Entity,
+    ammo: Entity,
+    level_id: str,
+    tx: int,
+    ty: int,
+    rdef: dict[str, Any],
+    *,
+    hit_actor: bool,
+    launcher: Entity | None = None,
+) -> None:
+    if is_expended_ammo(ammo, rdef):
+        survives = False
+    elif not hit_actor:
+        survives = True
+    else:
+        pct = _ammo_survival_pct(ammo, rdef)
+        survives = _call_rng(state, "combat").roll(1, 100) <= pct
+
+    if item_qty(ammo) > 1:
+        ammo.qty = item_qty(ammo) - 1
+        if survives:
+            _drop_one_at(state, ammo, (level_id, tx, ty), rules_def=rdef)
+        return
+
+    was_missile_slot = actor.equipment.get("missile") == ammo.id
+    for slot in [s for s, iid in actor.equipment.items() if iid == ammo.id]:
+        del actor.equipment[slot]
+    if ammo.id in actor.inventory:
+        actor.inventory.remove(ammo.id)
+    if survives:
+        _merge_floor_item(state, ammo, (level_id, tx, ty), rdef)
+    else:
+        state.entities.remove(ammo.id)
+    if was_missile_slot and launcher is not None:
+        nxt = find_matching_ammo(actor, launcher, state.entities, rdef)
+        if nxt is not None:
+            actor.equipment["missile"] = nxt.id
+
+
 def throw_or_shoot(
     state: GameState,
     actor_id: int,
     item_id: int,
     target_pos: tuple[int, int],
     rules: RulesInterface,
+    *,
+    launcher_id: int | None = None,
 ) -> ActionResult:
-    """Throw or shoot an item toward ``target_pos`` if line of sight permits."""
+    """Throw or shoot an item toward ``target_pos`` with ADOM-style ammo consumption."""
     actor = state.entities.get(actor_id)
     if actor is None or actor.pos is None or item_id not in actor.inventory:
         return ActionResult(False, 0, "item not in inventory")
@@ -551,12 +695,47 @@ def throw_or_shoot(
     if item is None:
         return ActionResult(False, 0, "item missing")
     rdef = rules.define()
+    migrate_ranged_slots(actor, state.entities, rdef)
     tdefs = terrain_map(rdef)
     level: Level = state.levels[actor.pos[0]]
     tx, ty = target_pos
     if not level.in_bounds(tx, ty):
         return ActionResult(False, 0, "target out of bounds")
-    max_range = int(item.stats.get("range", 6))
+
+    launcher: Entity | None = None
+    ammo: Entity | None = None
+    hand_penalty = False
+
+    if is_launcher(item, rdef):
+        launcher = item
+        ammo = find_matching_ammo(actor, launcher, state.entities, rdef)
+        if ammo is None:
+            if actor.id == state.player_id:
+                lbl = ammo_type_label(item_ammo_type(launcher, rdef), rdef) or "ammo"
+                state.add_message(f"Out of {lbl} for your {launcher.name}.")
+            return ActionResult(False, 0, "no ammo")
+        if "missile" not in actor.equipment:
+            actor.equipment["missile"] = ammo.id
+        range_src = launcher
+    elif is_ammo_item(item, rdef):
+        ammo = item
+        atype = item_ammo_type(ammo, rdef)
+        if launcher_id is not None:
+            cand = state.entities.get(launcher_id)
+            if cand is not None and is_launcher(cand, rdef) and item_ammo_type(cand, rdef) == atype:
+                launcher = cand
+        elif atype:
+            eq_r = actor.equipment.get("ranged")
+            cand = state.entities.get(eq_r) if eq_r is not None else None
+            if cand is not None and is_launcher(cand, rdef) and item_ammo_type(cand, rdef) == atype:
+                launcher = cand
+        if launcher is None and not is_self_thrown(ammo, rdef):
+            hand_penalty = True
+        range_src = launcher or ammo
+    else:
+        range_src = item
+
+    max_range = int(range_src.stats.get("range", 6))
     if chebyshev((actor.pos[1], actor.pos[2]), (tx, ty)) > max_range:
         if actor.id == state.player_id:
             state.add_message("Out of range.")
@@ -566,28 +745,66 @@ def throw_or_shoot(
             state.add_message("No clear line of sight.")
         return ActionResult(False, 0, "no los")
 
+    if hand_penalty and actor.id == state.player_id and ammo is not None:
+        state.add_message(f"You toss the {ammo.name} by hand (no matching launcher equipped).")
+
     target = state.entities.actor_at(level.id, tx, ty)
-    if target is not None and target.id != actor.id:
+    hit_actor = target is not None and target.id != actor.id
+    if hit_actor and target is not None:
+        proj_dict = _item_dict(ammo if ammo is not None else item)
+        if hand_penalty:
+            st = dict(proj_dict.get("stats", {}))
+            st["dmg_min"] = 1.0
+            st["dmg_max"] = float(max(1, int(st.get("dmg_max", 2)) // 2))
+            proj_dict["stats"] = st
         out = rules.ranged(
             Ctx(
                 rng=_call_rng(state, "combat"),
                 turn=state.turn,
                 actor=snapshot_entity(actor, state.entities),
                 target=snapshot_entity(target, state.entities),
-                item=_item_dict(item),
+                weapon=_item_dict(launcher) if launcher is not None else None,
+                item=proj_dict,
             )
         )
         res = apply_ops(state, out, rdef)
         handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
     elif actor.id == state.player_id:
-        state.add_message(f"Your {item.name} clatters onto the ground.")
+        subj = ammo if ammo is not None else item
+        verb = "lands on" if not is_expended_ammo(subj, rdef) else "strikes"
+        state.add_message(f"Your {subj.name} {verb} the ground.")
 
-    if "ammo" in item.tags:
+    if ammo is not None:
+        _consume_one_ammo(
+            state, actor, ammo, level.id, tx, ty, rdef, hit_actor=hit_actor, launcher=launcher
+        )
+    elif item.stats.get("range", 0) and not is_launcher(item, rdef):
         for slot in [s for s, iid in actor.equipment.items() if iid == item_id]:
             del actor.equipment[slot]
         actor.inventory.remove(item_id)
-        item.pos = (level.id, tx, ty)
+        _merge_floor_item(state, item, (level.id, tx, ty), rdef)
     return ActionResult(True, 100)
+
+
+def fire_equipped_ranged(
+    state: GameState,
+    actor_id: int,
+    target_pos: tuple[int, int],
+    rules: RulesInterface,
+) -> ActionResult:
+    """Fire the actor's equipped ``ranged`` launcher, or ready self-thrown ``missile`` stack."""
+    actor = state.entities.get(actor_id)
+    if actor is None:
+        return ActionResult(False, 0, "actor missing")
+    rdef = rules.define()
+    migrate_ranged_slots(actor, state.entities, rdef)
+    eq_r = actor.equipment.get("ranged")
+    if eq_r is not None and eq_r in actor.inventory:
+        return throw_or_shoot(state, actor_id, eq_r, target_pos, rules)
+    eq_m = actor.equipment.get("missile")
+    if eq_m is not None and eq_m in actor.inventory:
+        return throw_or_shoot(state, actor_id, eq_m, target_pos, rules)
+    return ActionResult(False, 0, "no ranged weapon equipped")
 
 
 def use_ability(

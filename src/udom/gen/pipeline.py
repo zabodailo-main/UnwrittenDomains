@@ -31,15 +31,23 @@ from udom.rules.content import (
     clean_content,
     content_from_reply,
     content_gaps,
+    infer_tech_era,
     part_slots,
     write_content,
 )
 from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
+from udom.ui.cursor_glitter import fallback_cursor_glitter, normalize_cursor_glitter
+from udom.ui.deco import (
+    resolve_world_deco,
+    resolve_world_deco_colors,
+    validate_deco_aesthetics,
+)
 from udom.ui.views.genesis import (
     SURPRISE_THEME,
     GenesisConfig,
     check_content_ceiling,
+    lookup_legendary_theme,
     roll_seed_themes,
 )
 from udom.ui.views.loading_scene import parse_scene
@@ -136,6 +144,32 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
     if config.surprise and theme == SURPRISE_THEME:
         rolled = roll_seed_themes(Rng(config.seed), 1)
         theme = rolled[0][0] if rolled else "Unwritten Frontier"
+    legend = lookup_legendary_theme(theme)
+    if legend is not None:
+        return {
+            "name": legend.name,
+            "premise": legend.premise,
+            "tone": config.tone,
+            "tech_era": legend.tech_era,
+            "deco_theme": legend.deco_theme,
+            "cosmology": legend.cosmology,
+            "seed_conflicts": list(legend.conflicts),
+            "aesthetic": {"palette": list(legend.palette), "motif": legend.motif},
+            "world_skills": [
+                {
+                    "id": "wayfinding",
+                    "name": "Wayfinding",
+                    "governing_stat": "wil",
+                    "desc": f"Navigate hazards and landmarks across {legend.name}.",
+                },
+                {
+                    "id": "old_records",
+                    "name": "Lore Mastery",
+                    "governing_stat": "int",
+                    "desc": f"Read factions, relics, and shifting rules of {legend.name}.",
+                },
+            ],
+        }
     return {
         "name": theme,
         "premise": f"An unwritten land shaped by {theme.lower()}.",
@@ -167,7 +201,13 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
 _CONTENT_SCHEMAS = {"monsters": "content_monsters", "places": "content_places"}
 _PART_RULES = {
     "people": "",
-    "items": "",
+    "items": (
+        "Keep every melee weapon, ranged weapon, and paired ammunition strictly true to the "
+        "world's era and technology (ancient: slings/stones/recurve bows/javelins/bronze blades, "
+        "never guns or crossbows; medieval: bows/crossbows/swords/axes; blackpowder: flintlocks/"
+        "muskets/blunderbusses; modern: handguns/rifles/shotguns/bullets/shells; scifi: energy "
+        "pistols/rail carbines/scatterguns/cells/slugs)."
+    ),
     "monsters": (
         "- `glyph`: one letter that stands for it on the map; related creatures may share one\n"
         f"- `kind`: one of {', '.join(KINDS)}\n\n"
@@ -201,10 +241,11 @@ async def _generate_content_part(
     wc_json: str,
     errors: list[str],
     skipped: Callable[[], bool],
+    era: str = "medieval",
 ) -> dict[str, Any]:
     """Name one part of the world, asking once more for anything missing or invalid."""
     content: dict[str, Any] = {}
-    missing, problems = part_slots(part, base), []
+    missing, problems = part_slots(part, base, era), []
     for attempt in range(2):
         if skipped() or not budget.can_spend("genesis"):
             break
@@ -244,7 +285,7 @@ async def _generate_content_part(
         if not check_content_ceiling(json.dumps(resp.data))[0]:
             errors.append(f"content {part} failed D-20 content ceiling filter")
             continue
-        content = content_from_reply(part, resp.data, base, content)
+        content = content_from_reply(part, resp.data, base, content, era=era)
         missing, problems = content_gaps(part, content, base)
         if not missing and not problems:
             break
@@ -361,8 +402,9 @@ async def run_genesis(
     _emit("concept_start", detail="Envisioning theme and cosmology...")
     if not _skipped() and budget.can_spend("genesis"):
         prompt_theme = (
-            "SURPRISE ME — invent a wholly original, unexpected world concept from scratch "
-            "(any genre, era, cosmology, or tone; avoid generic medieval fantasy clichés)."
+            "SURPRISE ME — pick a beloved legendary classic video game or iconic cinema/TV "
+            "universe (or a bold mashup of classic games/films), and faithfully use its "
+            "authentic lore, canonical naming, signature color palette, and core game/plot logic."
             if config.surprise
             else config.theme
         )
@@ -413,9 +455,63 @@ async def run_genesis(
     content_tasks: list[asyncio.Task[dict[str, Any]]] = []
     parts_done: list[str] = []
 
+    tech_era = infer_tech_era(world_concept, effective_theme)
+    world_concept["tech_era"] = tech_era
+    if normalize_cursor_glitter(world_concept.get("cursor_glitter")) is None:
+        raw_aes = world_concept.get("aesthetic")
+        aes = raw_aes if isinstance(raw_aes, dict) else {}
+        world_concept["cursor_glitter"] = fallback_cursor_glitter(
+            config.seed,
+            world_name=effective_theme,
+            motif=str(aes.get("motif", "")),
+            palette=list(aes.get("palette", ())),
+            tech_era=tech_era,
+        )
+    # Resolve & validate screen decoration aesthetics during world generation itself.
+    deco = resolve_world_deco(
+        world_concept,
+        setting="auto",
+        theme_text=effective_theme,
+        tech_era=tech_era,
+        seed=config.seed,
+    )
+    deco_report = validate_deco_aesthetics(deco, title=effective_theme)
+    if not deco_report.ok:
+        repaired_inner, repaired_outer = resolve_world_deco_colors(
+            (), deco_theme=deco.theme, tech_era=tech_era, seed=config.seed
+        )
+        deco = resolve_world_deco(
+            {
+                "deco_theme": deco.theme,
+                "deco_colors": [repaired_inner, repaired_outer],
+            },
+            setting=deco.theme,
+            theme_text=effective_theme,
+            tech_era=tech_era,
+            seed=config.seed,
+        )
+        deco_report = validate_deco_aesthetics(deco, title=effective_theme)
+    world_concept["deco_theme"] = deco.theme
+    world_concept["deco_colors"] = [deco.inner_color, deco.outer_color]
+    _emit(
+        "deco_checked",
+        deco_theme=deco.theme,
+        inner_color=deco.inner_color,
+        outer_color=deco.outer_color,
+        ok=deco_report.ok,
+    )
+
     async def _content_part(part: str) -> dict[str, Any]:
         found = await _generate_content_part(
-            provider, budget, part, base, effective_theme, wc_json, errors, _skipped
+            provider,
+            budget,
+            part,
+            base,
+            effective_theme,
+            wc_json,
+            errors,
+            _skipped,
+            era=tech_era,
         )
         parts_done.append(part)
         _emit(
@@ -647,6 +743,7 @@ async def run_genesis(
         if pantheon == DEFAULT_PANTHEON:
             stock_parts.append("gods")
         if content:
+            content["tech_era"] = tech_era
             _install_content(
                 out_dir, content, base, "stock_fallback" if used_fallback else "genesis"
             )

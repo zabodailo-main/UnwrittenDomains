@@ -4,10 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from udom.engine.actions import _item_dict
+from udom.engine.actions import _item_dict, _merge_or_append
 from udom.engine.entities import Entity
-from udom.engine.items import _effective_attr
-from udom.engine.loot import roll_item
+from udom.engine.items import (
+    _effective_attr,
+    is_ammo_item,
+    item_ammo_type,
+    item_qty,
+    player_carried_ammo_types,
+)
+from udom.engine.loot import roll_ammo_template, roll_item
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import skill_effect_ranks
 from udom.rules.api import Ctx
@@ -19,7 +25,7 @@ if TYPE_CHECKING:
     from udom.engine.level import Level
 
 _RESTOCK_TURNS = 1500
-_ASSORTMENT = 2  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
+_ASSORTMENT = 3  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
 _VARIETY_TRIES = 8  # Rolls for something that isn't in the stock yet.
 # How many items of these categories a merchant has.
 _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
@@ -120,7 +126,23 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
                     break
             if tpl is not None:
                 seen.add(tpl["id"])
-                merchant.inventory.append(_new_item(state, tpl).id)
+                ent = _new_item(state, tpl)
+                if is_ammo_item(tpl, rules_def):
+                    base_b = max(12, int(tpl.get("stats", {}).get("bundle", 12) or 12))
+                    ent.qty = rng.randint(base_b, base_b * 2)
+                merchant.inventory.append(ent.id)
+    # Guarantee ammo bundles for EVERY ranged weapon ammo type the player carries.
+    carried_types = player_carried_ammo_types(state, rules_def)
+    for atype in carried_types:
+        tpl = roll_ammo_template(
+            rules_def, rng, danger + _DANGER_ABOVE, [atype], force_preferred=True
+        )
+        if tpl is not None and item_ammo_type(tpl, rules_def) == atype and tpl["id"] not in seen:
+            seen.add(tpl["id"])
+            ent = _new_item(state, tpl)
+            base_b = max(16, int(tpl.get("stats", {}).get("bundle", 12) or 12))
+            ent.qty = rng.randint(base_b, base_b + 14)
+            merchant.inventory.append(ent.id)
     merchant.state["stocked"] = state.turn
     merchant.state["assortment"] = _ASSORTMENT
 
@@ -151,8 +173,8 @@ def bargaining(state: GameState) -> tuple[int, int]:
 
 
 def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
-    """Return what a merchant asks for an item. The rules and laws of the world decide."""
-    return max(
+    """Return what a merchant asks for an item or ammo stack."""
+    unit = max(
         1,
         int(
             rules.price(
@@ -165,6 +187,7 @@ def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
             )
         ),
     )
+    return unit * item_qty(item)
 
 
 def sell_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
@@ -172,7 +195,7 @@ def sell_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
     charisma, haggling = bargaining(state)
     share = _SELL_SHARE + (charisma - 10) * 0.015 + haggling * 0.02
     share = max(_SELL_MIN, min(_SELL_MAX, share))
-    worth = int(float(item.stats.get("value", 0)) * share)
+    worth = int(float(item.stats.get("value", 0)) * share) * item_qty(item)
     return max(0, min(worth, buy_price(state, item, rules) - 1))
 
 
@@ -195,8 +218,11 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
         return f"{item.name} costs {cost} {money}. You need {cost - purse} more."
     player.stats["gold"] = float(player.stats.get("gold", 0)) - cost
     merchant.inventory.remove(item_id)
-    player.inventory.append(item_id)
-    text = f"You buy {item.name} for {cost} {money}."
+    qty = item_qty(item)
+    name = item.name
+    _merge_or_append(state, player, item, rules.define())
+    label = f"{qty} {name}" if qty > 1 else name
+    text = f"You buy {label} for {cost} {money}."
     state.add_message(text)
     return text
 
@@ -212,9 +238,12 @@ def sell(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface
     paid = sell_price(state, item, rules)
     if paid <= 0:
         return f"{item.name} is worth nothing to me."
+    qty = item_qty(item)
+    name = item.name
     player.inventory.remove(item_id)
     merchant.inventory.append(item_id)
     player.stats["gold"] = float(player.stats.get("gold", 0)) + paid
-    text = f"You sell {item.name} for {paid} {stat_name(rules.define(), 'gold').lower()}."
+    label = f"{qty} {name}" if qty > 1 else name
+    text = f"You sell {label} for {paid} {stat_name(rules.define(), 'gold').lower()}."
     state.add_message(text)
     return text

@@ -111,7 +111,11 @@ def tick_needs(state: GameState, rules: RulesInterface, *, asleep: bool = False)
     for need in NEEDS:
         worse = tier(now[need.id])
         if worse > tier(before[need.id]):
-            state.add_message((need.low, need.critical, need.empty)[worse - 1], "important")
+            state.add_message(
+                (need.low, need.critical, need.empty)[worse - 1],
+                "important",
+                tag=("need" if worse >= 2 else ""),
+            )
 
     rdef = rules.define()
     if any(tier(v) >= 2 for v in now.values()) and any(

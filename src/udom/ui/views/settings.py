@@ -24,6 +24,7 @@ from udom.config import (
     roles_match_smart_defaults,
     save_settings,
 )
+from udom.ui.deco import DECO_THEMES
 from udom.ui.screen import Screen
 from udom.ui.themes import GLYPH_MODES, THEMES
 from udom.ui.views.gm_chat import run_model_picker
@@ -113,11 +114,12 @@ def render_settings(
     screen.put(2, 0, "=== Settings & AI Budget ===", "yellow", bold=True)
 
     theme = str(settings.get("theme", "default"))
+    deco_theme = str(settings.get("deco_theme", "auto"))
     glyph_mode = str(settings.get("glyph_mode", "ascii"))
     timeout_s = float(settings.get("mists_timeout_s", 20.0))
-    pinned = bool(settings.get("gm_chat_pinned", False))
+    pinned = bool(settings.get("gm_chat_pinned", True))
     auto_art = bool(settings.get("auto_illustrate_mentions", True))
-    art_style = str(settings.get("art_style", "ascii"))
+    art_style = str(settings.get("art_style", "blocks"))
     narrator_ai = bool(settings.get("gm_narrator_ai", True))
     smart_on = bool(settings.get("smart_model_defaults", True))
     local_ai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
@@ -158,6 +160,7 @@ def render_settings(
         if len(local_line) > max_col2:
             local_line = f"[l] Local Ollama  : {state_lbl} ({local_model})"
         screen.put(col2, 5, local_line[:max_col2], "white")
+        screen.put(col2, 6, f"[v] Deco Theme    : {deco_theme}", "white")
         dash_y = 8
     else:
         screen.put(2, 2, f"[t] Color Theme   : {theme}", "white")
@@ -180,7 +183,8 @@ def render_settings(
             f"({local_model} @ {local_host})"
         )
         screen.put(2, 10, local_line[: max(20, screen.width - 4)], "white")
-        dash_y = 11
+        screen.put(2, 11, f"[v] Deco Theme    : {deco_theme}", "white")
+        dash_y = 12
 
     screen.put(2, dash_y, "--- AI Budget Dashboard ---", "yellow", bold=True)
     roles = _role_list(budget)
@@ -283,6 +287,7 @@ def render_settings(
                 "[ESC/q/=] close",
                 "[j/k] task",
                 "[t] theme",
+                "[v] deco",
                 "[g] glyphs",
                 "[l] local",
                 "[n] narrator",
@@ -379,19 +384,23 @@ def run_settings_view(
             cur = str(settings.get("theme", "default"))
             idx = (THEMES.index(cur) + 1) % len(THEMES) if cur in THEMES else 0
             settings["theme"] = THEMES[idx]
+        elif key == "v":
+            cur = str(settings.get("deco_theme", "auto"))
+            idx = (DECO_THEMES.index(cur) + 1) % len(DECO_THEMES) if cur in DECO_THEMES else 0
+            settings["deco_theme"] = DECO_THEMES[idx]
         elif key == "g":
             cur = str(settings.get("glyph_mode", "ascii"))
             idx = (GLYPH_MODES.index(cur) + 1) % len(GLYPH_MODES) if cur in GLYPH_MODES else 0
             settings["glyph_mode"] = GLYPH_MODES[idx]
         elif key == "p":
-            settings["gm_chat_pinned"] = not bool(settings.get("gm_chat_pinned", False))
+            settings["gm_chat_pinned"] = not bool(settings.get("gm_chat_pinned", True))
         elif key == "a":
             settings["auto_illustrate_mentions"] = not bool(
                 settings.get("auto_illustrate_mentions", True)
             )
         elif key == "r":
             settings["art_style"] = (
-                "ascii" if settings.get("art_style", "ascii") == "blocks" else "blocks"
+                "ascii" if settings.get("art_style", "blocks") == "blocks" else "blocks"
             )
         elif key == "n":
             settings["gm_narrator_ai"] = not bool(settings.get("gm_narrator_ai", True))

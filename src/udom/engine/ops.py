@@ -198,6 +198,14 @@ def validate_op_shape(op: Any) -> str | None:
     return None
 
 
+def _status_display_name(rules_def: Mapping[str, Any], status_id: str) -> str:
+    """Return the themed display name for ``status_id``, or ``''`` if absent."""
+    for entry in rules_def.get("statuses", ()):
+        if isinstance(entry, Mapping) and entry.get("id") == status_id:
+            return str(entry.get("name", ""))
+    return ""
+
+
 def apply_ops(
     state: GameState,
     ops_list: Sequence[Any],
@@ -215,6 +223,8 @@ def apply_ops(
     piety_min = int(piety_cfg.get("min", -100))
     piety_max = int(piety_cfg.get("max", 100))
     level: Level | None = state.levels.get(state.current_level_id)
+    last_batch_msg: Any = None
+    pending_status_tag = ""
 
     for idx, raw_op in enumerate(ops_list):
         shape_err = validate_op_shape(raw_op)
@@ -225,6 +235,7 @@ def apply_ops(
             continue
 
         op_name: str = raw_op["op"]
+        msg_count_before = len(state.messages)
         try:
             err = _apply_one(
                 state=state,
@@ -249,6 +260,59 @@ def apply_ops(
             result.rejected.append(OpError(idx, op_name, err))
         else:
             result.applied += 1
+            from udom.ui.views.console import classify_affliction_tag
+
+            if op_name == "message":
+                if len(state.messages) > msg_count_before:
+                    new_msg = state.messages[-1]
+                    if new_msg.importance != "math":
+                        last_batch_msg = new_msg
+                        if pending_status_tag:
+                            if pending_status_tag == "buff":
+                                new_msg.tag = "buff"
+                            else:
+                                new_msg.tag = classify_affliction_tag(
+                                    kind=pending_status_tag, text_hint=new_msg.text
+                                )
+                            pending_status_tag = ""
+            elif op_name == "damage":
+                if (
+                    result.damaged
+                    and result.damaged[-1][0] == state.player_id
+                    and result.damaged[-1][1] > 0
+                ):
+                    raw_kind = str(raw_op.get("kind", "physical"))
+                    hint_parts: list[str] = []
+                    if last_batch_msg is not None:
+                        hint_parts.append(last_batch_msg.text)
+                    if raw_kind == "poison":
+                        hint_parts.append(_status_display_name(rules_def, "poisoned"))
+                    dmg_tag = classify_affliction_tag(
+                        kind=raw_kind, text_hint=" ".join(hint_parts)
+                    )
+                    if state.messages:
+                        state.messages[-1].tag = dmg_tag
+                    if (
+                        last_batch_msg is not None
+                        and len(state.messages) >= 2
+                        and state.messages[-2] is last_batch_msg
+                    ):
+                        last_batch_msg.tag = dmg_tag
+                last_batch_msg = None
+                pending_status_tag = ""
+            elif op_name == "add_status" and raw_op.get("target") == state.player_id:
+                sid = str(raw_op.get("status", ""))
+                disp = _status_display_name(rules_def, sid)
+                stag = classify_affliction_tag(status_id=sid, text_hint=disp)
+                if (
+                    last_batch_msg is not None
+                    and state.messages
+                    and state.messages[-1] is last_batch_msg
+                    and not last_batch_msg.tag
+                ):
+                    last_batch_msg.tag = stag
+                else:
+                    pending_status_tag = stag
 
     return result
 
@@ -404,8 +468,17 @@ def _apply_one(
             math = f"{target.name} takes {dmg:g} {op.get('kind', 'physical')} damage"
         left = target.stats[life_stat]
         top = f"/{target.stats[f'{life_stat}_max']:g}" if f"{life_stat}_max" in target.stats else ""
+        dmg_tag = ""
+        if target.id == state.player_id and dmg > 0:
+            from udom.ui.views.console import classify_affliction_tag
+
+            raw_kind = str(op.get("kind", "physical"))
+            hint = _status_display_name(rules_def, "poisoned") if raw_kind == "poison" else ""
+            dmg_tag = classify_affliction_tag(kind=raw_kind, text_hint=hint)
         state.add_message(
-            f"{math[:200]} | {life_stat.upper()} {cur:g}->{left:g}{top}", importance="math"
+            f"{math[:200]} | {life_stat.upper()} {cur:g}->{left:g}{top}",
+            importance="math",
+            tag=dmg_tag,
         )
         return None
 

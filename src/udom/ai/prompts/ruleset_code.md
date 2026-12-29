@@ -4,6 +4,7 @@ World concept:
 {{world_concept_json}}
 
 Write 5 balanced initial laws (`id` lowercase `[a-z0-9_]+`, `title`, `text`, `mechanics`, `great`, `rules`).
+When the world concept is drawn from a legendary game or famous film/TV show, faithfully translate that setting's core gameplay mechanics or plot logic and canonical lore terminology into these laws (e.g. ADOM Chaos corruption, Fallout rads/V.A.T.S., DOOM Glory Kills, Quake Quad Damage, Civilization Golden Ages/tech, Heroes of M&M Morale/Luck, Dune Spice/Shields).
 Each rule has `hook`, optional `priority` (0..100), optional `when`, and `effect`.
 
 Allowed hooks & effects:

@@ -9,8 +9,11 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "udom"
-MIN_TERM_WIDTH = 80
-MIN_TERM_HEIGHT = 25
+MIN_MAP_PANE_WIDTH = 70
+PANE_DIVIDER_WIDTH = 2
+MIN_CHAT_PANE_WIDTH = 48
+MIN_TERM_WIDTH = MIN_MAP_PANE_WIDTH + PANE_DIVIDER_WIDTH + MIN_CHAT_PANE_WIDTH
+MIN_TERM_HEIGHT = 30
 OVERWORLD_CHUNK_WIDTH = 64
 OVERWORLD_CHUNK_HEIGHT = 32
 DUNGEON_WIDTH = 80
@@ -131,12 +134,13 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "roles": {k: dict(v) for k, v in ROLE_DEFAULTS.items()},
         "mists_timeout_s": DEFAULT_MISTS_TIMEOUT_S,
         "theme": "default",
+        "deco_theme": "auto",
         "glyph_mode": "ascii",
         "show_reasoning": False,
-        "gm_chat_pinned": False,
+        "gm_chat_pinned": True,
         "auto_illustrate_mentions": True,
         "gm_narrator_ai": True,
-        "art_style": "ascii",
+        "art_style": "blocks",
         "share_pictures": False,
         "share_universes": True,
         "smart_model_defaults": True,
@@ -158,6 +162,11 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                     pass
             if raw.get("theme") in ("default", "high_contrast", "monochrome"):
                 out["theme"] = str(raw["theme"])
+            raw_deco = str(raw.get("deco_theme", "")).strip().lower()
+            if raw_deco == "fairy":
+                raw_deco = "glitter"
+            if raw_deco in ("auto", "glitter", "tech"):
+                out["deco_theme"] = raw_deco
             if raw.get("glyph_mode") in ("ascii", "unicode"):
                 out["glyph_mode"] = str(raw["glyph_mode"])
             if "show_reasoning" in raw:

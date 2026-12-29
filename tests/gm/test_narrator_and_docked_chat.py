@@ -247,7 +247,7 @@ def test_engine_render_has_no_top_message_bar_and_keeps_map() -> None:
     state = new_game(rules, seed=81, offline_mode=True)
     state.add_message("Unique log marker line.")
     scr = BufferScreen(80, 25)
-    GameEngine(state, rules, scr).render()
+    GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
     assert "Unique log marker line." in scr.render_text()
     assert "Unique log marker line." not in scr.row_text(0)
     assert "@" in scr.render_text()
@@ -378,8 +378,8 @@ def test_console_without_gm_renders_log_only() -> None:
     state.add_message("You descend into the dark.")
     state.gm_commentary = "Should not appear when big chat is open."
 
-    assert console_rows(35, include_gm=False) == (6, 0)
-    assert console_height(35, include_gm=False) == 8
+    assert console_rows(35, include_gm=False) == (7, 0)
+    assert console_height(35, include_gm=False) == 9
     scr = BufferScreen(80, 25)
     render_console(scr, state, top=10, log_rows=3, gm_rows=0)
     text = scr.render_text()

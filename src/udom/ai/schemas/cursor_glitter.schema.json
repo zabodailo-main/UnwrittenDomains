@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {"type": "string"},
+    "glyphs": {
+      "type": "array",
+      "items": {"type": "string"},
+      "minItems": 4,
+      "maxItems": 8
+    },
+    "colors": {
+      "type": "array",
+      "items": {"type": "string"},
+      "minItems": 2,
+      "maxItems": 6
+    }
+  },
+  "required": ["name", "glyphs", "colors"],
+  "additionalProperties": false
+}

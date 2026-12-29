@@ -377,6 +377,36 @@ def render_character_sheet(
     for i, line in enumerate(lines):
         screen.put(2, 6 + i, line, "white")
     top = 7 + len(lines)
+    from udom.engine.items import (
+        ammo_type_label,
+        is_launcher,
+        item_ammo_type,
+        item_qty,
+        total_matching_ammo,
+    )
+
+    eq_r = state.entities.get(player.equipment.get("ranged", -1))
+    eq_m = state.entities.get(player.equipment.get("missile", -1))
+    if eq_r is not None and is_launcher(eq_r, rdef):
+        have = total_matching_ammo(player, eq_r, state.entities, rdef)
+        albl = ammo_type_label(item_ammo_type(eq_r, rdef), rdef) or "ammo"
+        ready = f" (ready: {eq_m.name} x{item_qty(eq_m)})" if eq_m is not None else ""
+        r_col = "red" if have == 0 else ("yellow" if have <= 5 else "green")
+        screen.put(
+            2,
+            top,
+            f"Ranged: {eq_r.name} — {have} {albl}{ready}"[: screen.width - 4],
+            r_col,
+        )
+        top += 1
+    elif eq_m is not None:
+        screen.put(
+            2,
+            top,
+            f"Ammo: {eq_m.name} x{item_qty(eq_m)}"[: screen.width - 4],
+            "cyan",
+        )
+        top += 1
     div = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
     if div.get("summary") and top < screen.height - 4:
         faith_color = "red" if div.get("wrath_god_id") and not div.get("favor_god_id") else "cyan"

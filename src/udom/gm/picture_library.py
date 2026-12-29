@@ -65,7 +65,7 @@ def _creature_type(template: dict[str, Any]) -> str:
 
 def _item_type(template: dict[str, Any]) -> str:
     category, slot = str(template.get("category", "other")), str(template.get("slot"))
-    if category == "weapon" and slot == "missile":
+    if category == "weapon" and slot in ("ranged", "missile"):
         return "ranged weapon"
     if category == "armor":
         return _ARMOR_TYPES.get(slot, "body armor")

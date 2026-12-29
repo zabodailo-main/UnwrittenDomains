@@ -22,11 +22,18 @@ NEW_GAME = ("--offline", "--new", "--seed", "7")
 
 
 class Terminal:
-    """A ``udom`` process attached to an 80x25 pseudo-terminal."""
+    """A ``udom`` process attached to a pseudo-terminal (default 120x30 minimum)."""
 
-    def __init__(self, args: tuple[str, ...], env: dict[str, str]) -> None:
+    def __init__(
+        self,
+        args: tuple[str, ...],
+        env: dict[str, str],
+        *,
+        rows: int = 30,
+        cols: int = 120,
+    ) -> None:
         self.fd, child_fd = pty.openpty()
-        fcntl.ioctl(child_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 25, 80, 0, 0))
+        fcntl.ioctl(child_fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "udom", *args],
             stdin=child_fd,
@@ -104,7 +111,7 @@ Launch = Callable[..., Terminal]
 def launch(tmp_path: Path) -> Iterator[Launch]:
     terminals: list[Terminal] = []
 
-    def _launch(*args: str, **env: str) -> Terminal:
+    def _launch(*args: str, rows: int = 30, cols: int = 120, **env: str) -> Terminal:
         base = {k: v for k, v in os.environ.items() if k != "ESCDELAY"}
         base |= {
             "TERM": "xterm-256color",
@@ -112,7 +119,7 @@ def launch(tmp_path: Path) -> Iterator[Launch]:
             "XDG_DATA_HOME": str(tmp_path / "data"),
             "XDG_CONFIG_HOME": str(tmp_path / "config"),
         }
-        terminals.append(Terminal(args, base | env))
+        terminals.append(Terminal(args, base | env, rows=rows, cols=cols))
         return terminals[-1]
 
     yield _launch
@@ -185,20 +192,25 @@ def test_damaged_config_falls_back_to_defaults(launch: Launch, tmp_path: Path) -
     launch(*NEW_GAME).start_run()
 
 
-def test_vim_ctrl_w_switches_focus_between_map_and_pinned_chat(launch: Launch) -> None:
+def test_pinned_chat_focus_and_pgup_scroll_in_pty(launch: Launch) -> None:
     term = launch(*NEW_GAME)
     term.start_run()
-    term.send("\\")
+    # GM chat starts ON (pinned) by default at >= 120x30.
     term.expect("MAP FOCUS]")
-    term.send("\x17w")
+    term.send("/")
     term.expect("> _")
     term.send("/help\r")
     term.expect("Scroll GM Chat")
-    term.send("\x15")
+    term.send("\x1b[5~")
     term.expect("[+")
-    term.send("\x04")
-    term.expect("skill pts")  # hidden while scrolled up
-    term.send("\x17k")
+    term.send("\x1b[6~")
+    term.expect("Level-ups")  # hidden while scrolled up
+    term.send("\t")
+    term.expect("MAP FOCUS]")
+    # Still removable via '\' and toggleable back on.
+    term.send("\\")
+    term.expect("GM chat unpinned")
+    term.send("\\")
     term.expect("MAP FOCUS]")
     term.send("Q")
     assert term.wait() == 0
@@ -218,10 +230,58 @@ def test_mouse_scroll_never_moves_player_and_scrolls_chat(
     term.mouse(64)
     term.expect("[+")
     term.mouse(65)
-    term.expect("Quit: 'Q")  # the last line, hidden while scrolled up
+    term.expect("Level-ups")  # bottom line hidden while scrolled up
     term.send("\x1b")
-    term.expect("Welcome")
+    term.expect("MAP FOCUS]")
     term.send("S")
     assert term.wait() == 0
     run_file = tmp_path / "data" / "udom" / "saves" / "run_7" / "run.json"
     assert json.loads(run_file.read_text(encoding="utf-8"))["turn"] == 0
+
+
+def test_gm_chat_history_and_readline_controls_in_pty(launch: Launch) -> None:
+    term = launch(*NEW_GAME)
+    term.start_run()
+    term.send("/")
+    term.expect("> _")
+    # Type, Ctrl+W delete last word, replace, submit.
+    term.send("look around foo\x17bar\r")
+    term.expect("look around bar")
+    # Up arrow recalls previous message; Left/Alt+B edit mid-line, Ctrl+E end, submit.
+    term.send("\x1b[A")
+    term.expect("look around bar_")
+    term.send("\x1b[D\x1b[D\x1b[D")  # cursor at 'b'
+    term.send("\x1bb")  # back to 'around'
+    term.send("slowly \x05!\r")
+    term.expect("look slowly around bar!")
+    # Up recalls second entry; second Up recalls first; Down returns to second.
+    # Curses diffs unchanged prefix cells ("look "), so assert the redrawn suffix on transitions.
+    term.send("\x1b[A")
+    term.expect("look slowly around bar!_")
+    term.send("\x1b[A")
+    term.expect("around bar_")
+    term.send("\x1b[B")
+    term.expect("slowly around bar!_")
+    # Clear draft with ESC, return to map focus with second ESC.
+    term.send("\x1b\x1b")
+    term.expect("MAP FOCUS]")
+    term.send("Q")
+    assert term.wait() == 0
+
+
+def test_small_terminal_rejected_before_launch_with_helpful_error(launch: Launch) -> None:
+    from udom.ui.terminal_check import format_terminal_too_small_error
+
+    term = launch(*NEW_GAME, rows=24, cols=80)
+    term.expect("120x30")
+    out = term.seen.decode(errors="replace")
+    assert "80x24" in out
+    assert "+40 cols" in out and "+6 rows" in out
+    assert "70x30" in out and "48x30" in out
+    assert term.wait() == 2
+
+    mac_msg = format_terminal_too_small_error(80, 24, platform="darwin")
+    assert "macOS" in mac_msg
+    assert "Control+Command+F" in mac_msg
+    assert "Command+-" in mac_msg
+    assert "Terminal.app" in mac_msg

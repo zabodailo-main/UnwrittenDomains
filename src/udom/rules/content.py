@@ -162,20 +162,238 @@ _ROLES: dict[str, dict[str, str]] = {
 }
 
 
-def _item_role(tpl: dict[str, Any]) -> str:
+TECH_ERAS: tuple[str, ...] = (
+    "ancient",
+    "medieval",
+    "blackpowder",
+    "modern",
+    "scifi",
+    "mixed",
+)
+
+_ERA_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "scifi",
+        (
+            "sci-fi",
+            "scifi",
+            "space",
+            "cyber",
+            "neon",
+            "plasma",
+            "laser",
+            "robot",
+            "starship",
+            "android",
+            "radium",
+            "bunker",
+            "orbital",
+            "future",
+        ),
+    ),
+    (
+        "modern",
+        (
+            "1920",
+            "1930",
+            "1940",
+            "1950",
+            "noir",
+            "gangster",
+            "mafia",
+            "modern",
+            "wasteland",
+            "post-apoc",
+            "fallout",
+            "zombie",
+            "trench",
+            "city",
+            "revolver",
+            "gun",
+        ),
+    ),
+    (
+        "blackpowder",
+        (
+            "pirate",
+            "clockwork",
+            "steampunk",
+            "victorian",
+            "musket",
+            "flintlock",
+            "colonial",
+            "sail",
+            "blackpowder",
+            "gunpowder",
+            "brass",
+            "frontier",
+            "western",
+        ),
+    ),
+    (
+        "ancient",
+        (
+            "ancient",
+            "bronze",
+            "odyssey",
+            "odysseus",
+            "gilgamesh",
+            "sumer",
+            "mesopotamia",
+            "babylon",
+            "iliad",
+            "greek",
+            "egypt",
+            "roman",
+            "classical",
+            "mythic",
+            "sparta",
+            "troy",
+            "stone age",
+            "tribal",
+            "prehistoric",
+        ),
+    ),
+)
+
+_ERA_ITEM_ROLES: dict[str, dict[str, str]] = {
+    "ancient": {
+        "dagger": "short bronze or obsidian blade, light close-combat weapon",
+        "short_sword": "bronze short sword or khopesh, close-combat weapon",
+        "long_sword": "heroic bronze long blade, close-combat weapon",
+        "hand_axe": "bronze labrys or chopping axe, close-combat weapon",
+        "battle_axe": "heavy two-handed bronze battle axe, heavy close-combat weapon",
+        "mace": "studded bronze war club or mace, blunt close-combat weapon",
+        "spear": "ash throwing spear or javelin, close-combat or thrown weapon",
+        "oak_staff": "carved cedar or olive wood staff, strengthens energy abilities",
+        "sling": "woven leather sling (pairs with light_ammo stones), ranged weapon",
+        "short_bow": "horn recurve bow (pairs with arrow_ammo arrows), ranged weapon",
+        "heavy_crossbow": (
+            "composite war bow (pairs with bolt_ammo war arrows), heavy ranged weapon"
+        ),
+        "hand_cannon": "heavy lead staff-sling (pairs with scatter_ammo glandes), ranged weapon",
+        "sling_stone": "smooth river sling stone (for sling; can be hand-thrown)",
+        "iron_arrow": "bronze-tipped reed arrow (ammo for short_bow)",
+        "steel_bolt": "heavy bronze war arrow (ammo for composite war bow)",
+        "heavy_shot": "heavy cast-lead glande bullet (ammo for staff-sling, expended)",
+        "throwing_knife": "balanced throwing javelin or dart (self-thrown)",
+    },
+    "medieval": {
+        "sling": "woven sling (pairs with light_ammo stones), ranged weapon",
+        "short_bow": "wooden hunting bow (pairs with arrow_ammo arrows), ranged weapon",
+        "heavy_crossbow": "steel-prod crossbow (pairs with bolt_ammo bolts), heavy ranged weapon",
+        "hand_cannon": "crude iron handgonne (pairs with scatter_ammo shot), heavy ranged weapon",
+        "sling_stone": "smooth sling stone (for sling; can be hand-thrown)",
+        "iron_arrow": "iron-tipped arrow (ammo for short_bow)",
+        "steel_bolt": "steel crossbow bolt (ammo for heavy_crossbow)",
+        "heavy_shot": "iron scatter shot (ammo for handgonne, expended)",
+        "throwing_knife": "balanced throwing knife (self-thrown)",
+    },
+    "blackpowder": {
+        "dagger": "naval dirk or belt knife, light close-combat weapon",
+        "short_sword": "boarding cutlass or hanger, close-combat weapon",
+        "long_sword": "dueling saber or rapier, close-combat weapon",
+        "hand_axe": "boarding hatchet, close-combat weapon",
+        "battle_axe": "heavy poleaxe, heavy close-combat weapon",
+        "mace": "brass-headed cudgel or truncheon, blunt close-combat weapon",
+        "spear": "boarding pike or harpoon, close-combat or thrown weapon",
+        "sling": "compact flintlock pocket pistol (pairs with light_ammo balls), ranged weapon",
+        "short_bow": "dueling flintlock pistol (pairs with arrow_ammo balls), ranged weapon",
+        "heavy_crossbow": "long-barrel musket (pairs with bolt_ammo cartridges), ranged weapon",
+        "hand_cannon": "flared blunderbuss (pairs with scatter_ammo buckshot), ranged weapon",
+        "sling_stone": "small lead pistol ball (ammo for pocket pistol, expended)",
+        "iron_arrow": "flintlock lead ball (ammo for dueling pistol, expended)",
+        "steel_bolt": "paper musket cartridge (ammo for musket, expended)",
+        "heavy_shot": "buckshot powder charge (ammo for blunderbuss, expended)",
+        "throwing_knife": "throwing dagger or hatchet (self-thrown)",
+    },
+    "modern": {
+        "dagger": "switchblade or pocket knife, light close-combat weapon",
+        "short_sword": "trench knife or machete, close-combat weapon",
+        "long_sword": "crowbar or fire axe blade, close-combat weapon",
+        "hand_axe": "utility hatchet, close-combat weapon",
+        "battle_axe": "heavy sledgehammer or fireman axe, heavy close-combat weapon",
+        "mace": "steel pipe or baton, blunt close-combat weapon",
+        "spear": "sharpened rebar spear, close-combat or thrown weapon",
+        "sling": "compact .22/.32 pocket pistol (pairs with light_ammo rounds), ranged weapon",
+        "short_bow": "service pistol or revolver (pairs with arrow_ammo bullets), ranged weapon",
+        "heavy_crossbow": "bolt-action rifle (pairs with bolt_ammo cartridges), ranged weapon",
+        "hand_cannon": "pump-action shotgun (pairs with scatter_ammo shells), ranged weapon",
+        "sling_stone": "light handgun round (ammo for pocket pistol, expended)",
+        "iron_arrow": "brass pistol bullet (ammo for service pistol, expended)",
+        "steel_bolt": "heavy rifle cartridge (ammo for rifle, expended)",
+        "heavy_shot": "12-gauge buckshot shell (ammo for shotgun, expended)",
+        "throwing_knife": "weighted throwing knife (self-thrown)",
+    },
+    "scifi": {
+        "dagger": "ceramic scalpel or plasma dagger, light close-combat weapon",
+        "short_sword": "vibroblade, close-combat weapon",
+        "long_sword": "mono-edge greatsword, close-combat weapon",
+        "hand_axe": "plasma cutter hatchet, close-combat weapon",
+        "battle_axe": "heavy arc-cleaver, heavy close-combat weapon",
+        "mace": "kinetic shock baton, blunt close-combat weapon",
+        "spear": "arc-tipped lance, close-combat or thrown weapon",
+        "sling": "compact pulse pistol (pairs with light_ammo cells), ranged weapon",
+        "short_bow": "laser pistol or bolt carbine (pairs with arrow_ammo slugs), ranged weapon",
+        "heavy_crossbow": "rail rifle (pairs with bolt_ammo rail slugs), heavy ranged weapon",
+        "hand_cannon": "plasma scattergun (pairs with scatter_ammo canisters), heavy ranged weapon",
+        "sling_stone": "micro-pulse cell (ammo for pulse pistol, expended)",
+        "iron_arrow": "standard energy cell or bolt (ammo for laser pistol/carbine, expended)",
+        "steel_bolt": "tungsten rail slug (ammo for rail rifle, expended)",
+        "heavy_shot": "plasma canister (ammo for scattergun, expended)",
+        "throwing_knife": "smart throwing dart or shuriken (self-thrown)",
+    },
+}
+
+
+def infer_tech_era(world_concept: dict[str, Any] | None, theme: str = "") -> str:
+    """Resolve the world's technology era from ``world_concept`` or theme keywords."""
+    if isinstance(world_concept, dict):
+        explicit = str(world_concept.get("tech_era") or "").strip().lower()
+        if explicit in TECH_ERAS:
+            return explicit
+        blob = " ".join(
+            str(world_concept.get(k) or "") for k in ("name", "premise", "cosmology")
+        )
+        name_hint = str(world_concept.get("name") or "")
+    else:
+        blob = ""
+        name_hint = ""
+    from udom.ui.views.genesis import lookup_legendary_theme
+
+    for candidate in (theme, name_hint):
+        legend = lookup_legendary_theme(candidate)
+        if legend is not None and legend.tech_era in TECH_ERAS:
+            return legend.tech_era
+    hay = f"{theme} {blob}".lower()
+    for era, keywords in _ERA_KEYWORDS:
+        if any(kw in hay for kw in keywords):
+            return era
+    return "medieval"
+
+
+def _item_role(tpl: dict[str, Any], era: str = "medieval") -> str:
+    eid = str(tpl.get("id", ""))
     st = tpl.get("stats", {})
     category = str(tpl.get("category", ""))
     tags = set(tpl.get("tags", ()))
     dmg = f"damage {st.get('dmg_min')}-{st.get('dmg_max')}"
     bonuses = [f"+{v} {k.removesuffix('_bonus')}" for k, v in st.items() if k.endswith("_bonus")]
+    era_hint = (_ERA_ITEM_ROLES.get(era) or {}).get(eid)
+    if era_hint:
+        return f"{era_hint}, {dmg}"
     if category == "weapon":
-        reach = "ranged weapon" if tpl.get("slot") == "missile" else "close-combat weapon"
+        reach = (
+            "ranged weapon"
+            if tpl.get("slot") in ("ranged", "missile")
+            else "close-combat weapon"
+        )
         traits = [t for t in ("light", "heavy", "blunt", "fire", "throwable") if t in tags]
         if "focus" in tags:
             traits.append("strengthens energy abilities")
         return ", ".join([reach, dmg, *traits])
     if category == "missile":
-        return f"single piece of ammunition, can be thrown, {dmg}"
+        return f"stackable ammunition matching a ranged weapon, {dmg}"
     if category == "armor":
         where = {"head": "headgear", "feet": "footwear"}.get(str(tpl.get("slot")), "body armor")
         return ", ".join([where, f"armor {st.get('armor', 0)}", *bonuses])
@@ -233,14 +451,14 @@ def _monster_role(tpl: dict[str, Any]) -> str:
     return ", ".join([f"danger {tpl.get('danger', 1)} of 15", behavior, *traits])
 
 
-def part_slots(part: str, base: dict[str, Any]) -> list[dict[str, str]]:
+def part_slots(part: str, base: dict[str, Any], era: str = "medieval") -> list[dict[str, str]]:
     """List what the AI must name for ``part``: a neutral slot code, its section, id and role."""
     out: list[dict[str, str]] = []
     for section, key in _PART_SECTIONS[part].items():
         for entry in base.get(key, ()):
             eid = str(entry["id"])
             if section == "items":
-                role = _item_role(entry)
+                role = _item_role(entry, era)
             elif section == "monsters":
                 role = _monster_role(entry)
             elif section == "laws":
@@ -346,11 +564,17 @@ def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
             out[section] = clean
     if places := _clean_places(raw.get("places")):
         out["places"] = places
+    if isinstance(raw.get("tech_era"), str) and raw["tech_era"].strip().lower() in TECH_ERAS:
+        out["tech_era"] = raw["tech_era"].strip().lower()
     return out
 
 
 def content_from_reply(
-    part: str, reply: dict[str, Any], base: dict[str, Any], known: dict[str, Any] | None = None
+    part: str,
+    reply: dict[str, Any],
+    base: dict[str, Any],
+    known: dict[str, Any] | None = None,
+    era: str = "medieval",
 ) -> dict[str, Any]:
     """Turn one AI reply into pack sections, adding to those already ``known``."""
     entries = reply.get("entries")
@@ -360,7 +584,7 @@ def content_from_reply(
         if isinstance(e, dict)
     }
     raw: dict[str, Any] = {}
-    for slot in part_slots(part, base):
+    for slot in part_slots(part, base, era):
         if slot["slot"] in by_slot:
             raw.setdefault(slot["section"], {})[slot["id"]] = by_slot[slot["slot"]]
     if part == "places" and isinstance(reply.get("places"), dict):
@@ -408,6 +632,8 @@ def apply_content(base: dict[str, Any], content: dict[str, Any]) -> dict[str, An
         return base
     out = copy.deepcopy(base)
     out["themed"] = True
+    if content.get("tech_era") in TECH_ERAS:
+        out["tech_era"] = str(content["tech_era"])
     out["places"] = copy.deepcopy(content.get("places", {}))
     for section, key in _SECTIONS.items():
         looks = content.get(section, {})

@@ -10,7 +10,7 @@ from udom.ai.schemas import load_schema, schema_path
 
 @pytest.mark.parametrize(
     "schema_id",
-    ["world_concept", "ruleset_code", "pantheon", "character_backstory"],
+    ["world_concept", "cursor_glitter", "ruleset_code", "pantheon", "character_backstory"],
 )
 def test_schema_loads_validly(schema_id: str) -> None:
     assert schema_path(schema_id).is_file()
@@ -59,3 +59,40 @@ def test_prompts_render_placeholders() -> None:
         class_desc="Scholar",
     )
     assert "Mara" in bs and "{{" not in bs
+
+
+def test_prompts_use_authentic_legendary_game_and_cinema_lore() -> None:
+    ti = render_prompt("theme_ideas", seed=7, roll=1, avoid="none")
+    wc = render_prompt(
+        "world_concept", theme="DOOM", tone="grim", run_length="standard", seed=1
+    )
+    gl = render_prompt(
+        "genesis_law",
+        world_concept_json="{}",
+        law_slot="1",
+        existing_laws="none",
+    )
+    gc = render_prompt(
+        "genesis_content",
+        theme="Fallout",
+        world_concept_json="{}",
+        slots="s1: weapon",
+        part_rules="",
+        repair="",
+    )
+    pan = render_prompt("pantheon", world_concept_json="{}", law_ids="law_a", deeds="kill")
+    bs = render_prompt(
+        "character_backstory",
+        world_concept_json="{}",
+        player_name="Mara",
+        race_name="Human",
+        race_desc="Vault survivor",
+        class_name="Ranger",
+        class_desc="Scout",
+    )
+    for rendered in (ti, wc, gl, gc, pan, bs):
+        assert "{{" not in rendered
+        assert "canonical" in rendered.lower() or "legendary" in rendered.lower()
+        assert "never copy" not in rendered.lower()
+        assert "do not reuse names" not in rendered.lower()
+        assert "instead of reusing any" not in rendered.lower()

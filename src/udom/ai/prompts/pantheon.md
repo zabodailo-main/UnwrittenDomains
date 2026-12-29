@@ -6,7 +6,7 @@ World concept:
 Active law IDs:
 {{law_ids}}
 
-Create 5-9 distinct powers that people in this world revere, fear, or obey, and that can answer someone at an altar (staying within a 16+ content ceiling). The game calls them gods, but they must fit the world: deities, machine minds, founders, corporations, cult leaders, forces of nature, or anything else. Use original names, not ones from existing works. Each must have:
+Create 5-9 distinct powers that people in this world revere, fear, or obey, and that can answer someone at an altar (staying within a 16+ content ceiling). The game calls them gods, but they must fit the world: deities, machine minds, founders, corporations, Great Houses, cult leaders, forces of nature, or patrons. When the world is based on a legendary game or famous film/TV show, draw these powers directly from the setting's authentic canonical lore and factions. Each must have:
 - `id`: lowercase `[a-z0-9_]+`
 - `name`, `domain`, `alignment`, `temperament`
 - `liked_deeds` (1-2) and `disliked_deeds` (1): deeds the game notices by itself. Use only these codes:

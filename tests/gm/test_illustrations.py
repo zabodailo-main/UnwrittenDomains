@@ -343,7 +343,11 @@ def test_draw_command_shows_the_picture(tmp_path: Path, size: tuple[int, int]) -
     class _Screen(BufferScreen):
         def refresh(self) -> None:
             super().refresh()
-            if any(cell.color == "x196" for row in self._cells for cell in row):
+            if any(
+                cell.color in {"x88", "x124", "x160", "x196"}
+                for row in self._cells
+                for cell in row
+            ):
                 frames.append(self.render_text())
 
         def get_key(self) -> str:

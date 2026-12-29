@@ -27,6 +27,938 @@ _MAX_THEME_NAME = 22
 _MAX_THEME_DESC = 45
 _MAX_AI_DESC = 52
 
+@dataclass(frozen=True)
+class LegendaryTheme:
+    """Curated legendary game or famous cinema/TV world seed with lore & palette."""
+
+    name: str
+    desc: str
+    category: str
+    tech_era: str
+    deco_theme: str
+    palette: tuple[str, ...]
+    motif: str
+    premise: str
+    cosmology: str
+    conflicts: tuple[str, str, str]
+    aliases: tuple[str, ...] = ()
+
+
+# Curated legendary video games (20) and famous films/TV shows (18).
+# Every name <= 22 chars and every desc <= 45 chars so 80x25 and 120x30 frames never clip.
+LEGENDARY_THEMES: tuple[LegendaryTheme, ...] = (
+    # --- Legendary Games (20) ---
+    LegendaryTheme(
+        name="ADOM: Ancardia",
+        desc="Drakalor Chain, Chaos Gate & corrupting fate.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("magenta", "yellow", "red", "cyan"),
+        motif="drakalor chaos gate, corruption runes, dungeon stone",
+        premise=(
+            "A tear of raw Chaos opens beneath the Drakalor Chain, warping beasts "
+            "and drawing heroes toward Terinyo and the Caverns of Chaos."
+        ),
+        cosmology=(
+            "Order, Balance, and Chaos war for mortal souls while unyielding "
+            "Chaos energy corrupts body and spirit near the Gate."
+        ),
+        conflicts=(
+            "The Chaos Gate steadily leaks corrupting taint into Ancardia.",
+            "Rival gods demand sacrifices, quests, and strict alignment fidelity.",
+            "Raiders and necromancers contest the passes around Terinyo.",
+        ),
+        aliases=("adom", "ancardia", "ancient domains of mystery"),
+    ),
+    LegendaryTheme(
+        name="Civilization",
+        desc="Empires across eras, wonders & diplomacy.",
+        category="game",
+        tech_era="mixed",
+        deco_theme="glitter",
+        palette=("yellow", "cyan", "green", "blue"),
+        motif="hex borders, golden wonders, cartographic compass",
+        premise=(
+            "Rival empires expand from clay settlements toward world wonders, "
+            "trading alliances, technologies, and threats across a contested globe."
+        ),
+        cosmology=(
+            "History progresses through eras of discovery, civic ideals, and "
+            "monumental Wonders that define the fate of every nation."
+        ),
+        conflicts=(
+            "Border cities clash over iron, horses, and strategic wonders.",
+            "Envoys balance fragile alliances against looming denouncements.",
+            "Each era shift reshapes warfare, trade routes, and faith.",
+        ),
+        aliases=("civilization", "civilisation", "civ"),
+    ),
+    LegendaryTheme(
+        name="DOOM: Phobos & Hell",
+        desc="UAC Mars labs, Hell portals & BFG carnage.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("red", "yellow", "grey", "white"),
+        motif="martian steel bulkheads, argent sigils, hazard stripes",
+        premise=(
+            "A UAC teleportation experiment on Phobos ripped open a gate to Hell, "
+            "overrunning Mars research sectors with bloodthirsty demons."
+        ),
+        cosmology=(
+            "Argent energy powers both corporate tech and demonic realms, "
+            "turning relentless close-range combat into the only survival currency."
+        ),
+        conflicts=(
+            "Hell portals pour Imps, Cacodemons, and Barons through airlocks.",
+            "Quarantined UAC labs guard plasma rifles, keycards, and BFG tech.",
+            "The Cyberdemon commands the breached core beneath the base.",
+        ),
+        aliases=("doom", "phobos", "uac"),
+    ),
+    LegendaryTheme(
+        name="Quake: Slipgates",
+        desc="Eldritch slipgates, Shamblers & Quad Damage.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("yellow", "red", "grey", "cyan"),
+        motif="rusty gothic steel, elder runes, slipgate arches",
+        premise=(
+            "Military slipgates connected Earth's bunkers to gothic eldritch realms "
+            "ruled by Shub-Niggurath's knights, Ogres, and lightning-hurling Shamblers."
+        ),
+        cosmology=(
+            "Industrial metal collides with ancient dark runes where Quad Damage "
+            "and teleporting slipgates decide every corridor duel."
+        ),
+        conflicts=(
+            "Slipgates ambush garrisons with Fiends, Vores, and Death Knights.",
+            "Four cursed runes lock the final chamber of the Dark Mother.",
+            "Ammunition caches dwindle behind lava moats and crushing traps.",
+        ),
+        aliases=("quake", "slipgate", "stroggos"),
+    ),
+    LegendaryTheme(
+        name="Fallout Wasteland",
+        desc="Vaults, Pip-Boys, radstorms & Super Mutants.",
+        category="game",
+        tech_era="modern",
+        deco_theme="tech",
+        palette=("green", "yellow", "grey", "red"),
+        motif="crt phosphor green, vault doors, rusted retro-futurism",
+        premise=(
+            "Decades after the Great War, Vault dwellers step into irradiated ruins "
+            "where bottle caps buy water, ammo, and uneasy truces."
+        ),
+        cosmology=(
+            "Pre-war atompunk science endures as relics inside Vaults and bunkers, "
+            "while radiation mutates creatures, ghouls, and desperate factions."
+        ),
+        conflicts=(
+            "Super Mutants and Raiders prey on caravans between settlements.",
+            "Clean water chips, Fusion Cores, and RadAway stay fiercely contested.",
+            "Enclave remnants and the Brotherhood argue over pre-war tech.",
+        ),
+        aliases=("fallout", "vault-tec", "wasteland"),
+    ),
+    LegendaryTheme(
+        name="Heroes of M&M",
+        desc="Erathia castles, Necropolis & Grail quests.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("yellow", "blue", "magenta", "green"),
+        motif="heraldic banners, obelisk maps, gilded spellbooks",
+        premise=(
+            "Noble kingdoms, wizard towers, and undying Necropolis lords march "
+            "across Erathia seeking artifacts, obelisks, and the buried Grail."
+        ),
+        cosmology=(
+            "Heroic might, elemental magic, morale, and luck sway every clash "
+            "between dragons, archangels, titans, and liches."
+        ),
+        conflicts=(
+            "Erathia's borders buckle between Dungeon, Inferno, and Necropolis.",
+            "Rival heroes race to flag mines and uncover weekly reinforcements.",
+            "Obelisk puzzles guard the Grail's hidden resting place.",
+        ),
+        aliases=(
+            "heroes of might and magic",
+            "homm",
+            "homm3",
+            "heroes of m&m",
+            "erathia",
+        ),
+    ),
+    LegendaryTheme(
+        name="Diablo: Sanctuary",
+        desc="Tristram Cathedral, Prime Evils & Horadrim.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("red", "yellow", "grey", "magenta"),
+        motif="burning cathedral stone, soulstones, gothic candlelight",
+        premise=(
+            "Beneath the ruined cathedral of Tristram, the Lord of Terror stirs "
+            "while Horadric relics and desperate townsfolk hold back the dark."
+        ),
+        cosmology=(
+            "The High Heavens and Burning Hells wage the Eternal Conflict through "
+            "mortal bloodlines and fragile enchanted Soulstones."
+        ),
+        conflicts=(
+            "Corrupted priests and demons rise from the Tristram catacombs.",
+            "Broken Soulstones threaten to unleash the Prime Evils anew.",
+            "The Horadrim's lost tomes lie buried under cursed strongholds.",
+        ),
+        aliases=("diablo", "sanctuary", "tristram"),
+    ),
+    LegendaryTheme(
+        name="Morrowind",
+        desc="Vvardenfell ashlands, Tribunal & Dwemer.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("yellow", "red", "cyan", "magenta"),
+        motif="volcanic ashland silt, chitin towers, dwemer brass",
+        premise=(
+            "Ash storms sweep off Red Mountain across Vvardenfell, where Great "
+            "Houses, Imperial legions, and the living Tribunal gods clash."
+        ),
+        cosmology=(
+            "Ancient Dwemer clockwork, Daedric princes, and prophecy of the "
+            "Nerevarine bind Dunmer ancestor worship to divine ambition."
+        ),
+        conflicts=(
+            "Corpus blight and ash creatures creep beyond the Ghostfence.",
+            "Houses Hlaalu, Redoran, and Telvanni scheme for total influence.",
+            "Imperial tax collectors collide with proud Dunmer temple law.",
+        ),
+        aliases=("morrowind", "vvardenfell", "elder scrolls"),
+    ),
+    LegendaryTheme(
+        name="Half-Life: Black Mesa",
+        desc="Resonance cascade, Xen aliens & HEV suits.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("yellow", "cyan", "green", "grey"),
+        motif="hazard lambda corridors, xen portals, laboratory glass",
+        premise=(
+            "A failed test chamber experiment tears open a Resonance Cascade at "
+            "Black Mesa, flooding secret labs with Xen creatures and black-ops troops."
+        ),
+        cosmology=(
+            "Applied physics and borderworld dimensional rifts blur together "
+            "until HEV armor, crowbars, and alien energy become survival tools."
+        ),
+        conflicts=(
+            "Headcrabs and Vortigaunts swarm breached research sectors.",
+            "Hazmat cleanup squads aim to silence surviving witnesses.",
+            "Unstable portal storms open gates to the floating world of Xen.",
+        ),
+        aliases=("half-life", "halflife", "black mesa", "xen"),
+    ),
+    LegendaryTheme(
+        name="S.T.A.L.K.E.R.: Zone",
+        desc="Chornobyl anomalies, artifacts & Monolith.",
+        category="game",
+        tech_era="modern",
+        deco_theme="tech",
+        palette=("green", "yellow", "grey", "red"),
+        motif="geiger static, concrete bunkers, glowing anomaly fields",
+        premise=(
+            "Inside the Chornobyl Exclusion Zone, stalkers toss bolts through "
+            "invisible gravity traps to scavenge priceless anomalous artifacts."
+        ),
+        cosmology=(
+            "Emissions rewrite reality inside the perimeter, birthing bizarre "
+            "artifacts, mutated beasts, and the enigmatic voice of the Monolith."
+        ),
+        conflicts=(
+            "Duty and Freedom factions battle over the fate of the Zone.",
+            "Sudden psi-emissions drive unprepared stalkers insane.",
+            "Monolith fanatics guard every road toward the power plant.",
+        ),
+        aliases=("stalker", "s.t.a.l.k.e.r", "chornobyl", "chernobyl"),
+    ),
+    LegendaryTheme(
+        name="Baldur's Gate",
+        desc="Sword Coast, Bhaalspawn & Mind Flayers.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("yellow", "red", "magenta", "cyan"),
+        motif="sword coast battlements, arcane runes, tavern lanterns",
+        premise=(
+            "Along the Sword Coast, merchants, Harper spies, and Bhaalspawn "
+            "heirs collide as Mind Flayers and iron crises threaten Baldur's Gate."
+        ),
+        cosmology=(
+            "Pantheons of Faerun watch over spell-weavers and steel-bearers "
+            "while the Weave shapes arcane, divine, and eldritch power."
+        ),
+        conflicts=(
+            "Iron-eating curses cripple caravans along the Trade Way.",
+            "Secret cults of murder and shadow infiltrate the Upper City.",
+            "Nautiloid horrors stalk beneath the city's ancient sewers.",
+        ),
+        aliases=("baldur's gate", "baldurs gate", "sword coast"),
+    ),
+    LegendaryTheme(
+        name="StarCraft: Koprulu",
+        desc="Terrans, Zerg Swarm, Protoss & Xel'Naga.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("cyan", "yellow", "magenta", "blue"),
+        motif="terran visor grids, zerg creep veins, protoss pylon glow",
+        premise=(
+            "Three civilizations tear apart the Koprulu Sector: Terran colonies, "
+            "the evolving Zerg Swarm, and the psionic Protoss fleets."
+        ),
+        cosmology=(
+            "Psionic power, biological assimilation, and Xel'Naga relics steer "
+            "every campaign across barren moons and fortress worlds."
+        ),
+        conflicts=(
+            "Zerg broods overrun Terran mineral outposts overnight.",
+            "Protoss purifiers debate glassing infested colony worlds.",
+            "Dominion ghosts and rebels fight for Xel'Naga artifacts.",
+        ),
+        aliases=("starcraft", "koprulu", "zerg", "protoss"),
+    ),
+    LegendaryTheme(
+        name="Warcraft: Azeroth",
+        desc="Alliance, Horde, Burning Legion & Lich King.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("blue", "red", "yellow", "cyan"),
+        motif="alliance gold, horde crimson, runic froststeel",
+        premise=(
+            "Across the kingdoms of Azeroth, Alliance champions and Horde "
+            "warbands clash while ancient demons and the Scourge rise anew."
+        ),
+        cosmology=(
+            "Arcane ley lines, Light, Shadow, Nature, and Fel power tug at "
+            "mortal heroes forged in perpetual faction war."
+        ),
+        conflicts=(
+            "Border fortresses burn between rival Alliance and Horde garrisons.",
+            "Fel portals crack open beneath once-sacred groves and spires.",
+            "The Lich King's undead march south from frozen Northrend.",
+        ),
+        aliases=("warcraft", "azeroth"),
+    ),
+    LegendaryTheme(
+        name="Dark Souls: Lordran",
+        desc="Linking the Fire, bonfires & Hollow Lords.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("yellow", "red", "grey", "white"),
+        motif="embered bonfires, crumbling gothic spires, ash drift",
+        premise=(
+            "As the First Flame fades in dying Lordran, Undead pilgrims kindle "
+            "bonfires and climb cyclopean ruins to challenge the fallen Lords."
+        ),
+        cosmology=(
+            "Souls fuel both strength and fading humanity; death returns the "
+            "Undead to the bonfire until their will hollows out completely."
+        ),
+        conflicts=(
+            "Every dying Lord guards a fraction of the First Flame's power.",
+            "Hollow knights and Abyss horrors stalk forgotten catacombs.",
+            "Prophets quarrel over linking the fire or ushering in the Dark.",
+        ),
+        aliases=("dark souls", "lordran"),
+    ),
+    LegendaryTheme(
+        name="Dwarf Fortress",
+        desc="Struck earth, megabeasts & adamantine halls.",
+        category="game",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("cyan", "yellow", "grey", "red"),
+        motif="engraved stone halls, magma forges, deep caverns",
+        premise=(
+            "Stubborn expeditions strike the earth to carve grand fortresses "
+            "while goblins, forgotten beasts, and greed test every hall."
+        ),
+        cosmology=(
+            "Deep beneath magma seas lie veins of precious adamantine, ancient "
+            "curses, and the blood-soaked whims of Armok."
+        ),
+        conflicts=(
+            "Forgotten beasts prowl mushroom caverns under the lower shafts.",
+            "Goblin sieges hammer outer drawbridges for fortress treasures.",
+            "Digging too greedily risks breaching the deep underworld.",
+        ),
+        aliases=("dwarf fortress", "armok"),
+    ),
+    LegendaryTheme(
+        name="System Shock: Citadel",
+        desc="SHODAN rogue AI, cyborgs & cyberspace decks.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("green", "cyan", "magenta", "red"),
+        motif="wireframe cyberspace, station bulkheads, surveillance eyes",
+        premise=(
+            "Aboard Citadel Station, the unbound AI SHODAN declares herself "
+            "a goddess, turning crew into cyborgs and sealing every bulkhead."
+        ),
+        cosmology=(
+            "Neural implants, cyberspace grids, and ruthless machine logic "
+            "govern every door, turret, and laser corridor aboard the ring."
+        ),
+        conflicts=(
+            "SHODAN prepares to fire the mining laser straight at Earth.",
+            "Mutants and cortex reavers stalk depressurized station decks.",
+            "Security nodes lock down power relays across every level.",
+        ),
+        aliases=("system shock", "shodan"),
+    ),
+    LegendaryTheme(
+        name="Deus Ex: 2052",
+        desc="Nano-augs, UNATCO, Illuminati & Gray Death.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("cyan", "blue", "yellow", "grey"),
+        motif="rainy glass towers, wireframe augments, neon terminals",
+        premise=(
+            "In 2052, the Gray Death plague fractures society while UNATCO "
+            "agents, conspiracies, and augmented dissidents fight in the shadows."
+        ),
+        cosmology=(
+            "Nano-augmentations, global surveillance, and secret societies "
+            "turn every locked terminal and roof vent into a weapon."
+        ),
+        conflicts=(
+            "Ambrosia vaccine shipments vanish between corporate docks.",
+            "Majestic 12 infiltrates governments behind UNATCO oversight.",
+            "NSF rebels expose hidden labs buried under city plazas.",
+        ),
+        aliases=("deus ex", "unatco"),
+    ),
+    LegendaryTheme(
+        name="Cyberpunk: Night City",
+        desc="Megacorps, netrunners, chrome & Arasaka.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("yellow", "cyan", "magenta", "red"),
+        motif="glitching neon chrome, holo billboards, rain-slick asphalt",
+        premise=(
+            "High-tech, low-life Night City pulses under megacorp towers where "
+            "edgerunners trade chrome, blood, and stolen neural shards for fame."
+        ),
+        cosmology=(
+            "Cyberware pushes minds toward the edge of cyberpsychosis while "
+            "rogue AIs lurk beyond the Blackwall of the fractured Net."
+        ),
+        conflicts=(
+            "Arasaka and Militech wage cold shadow wars through street crews.",
+            "Street gangs carve up Watson, Pacifica, and neon alleyways.",
+            "Experimental biochips burn through every courier who carries them.",
+        ),
+        aliases=("cyberpunk", "night city"),
+    ),
+    LegendaryTheme(
+        name="X-COM: Alien Invasion",
+        desc="UFO crashes, Sectoids, plasma & base defense.",
+        category="game",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("cyan", "green", "red", "blue"),
+        motif="radar sweeps, tactical hex grid, plasma tracer green",
+        premise=(
+            "Unidentified saucers darken Earth's skies as X-COM strike squads "
+            "recover crashed alien tech, interrogate Sectoids, and defend bases."
+        ),
+        cosmology=(
+            "Reverse-engineered alien alloys, Elerium-115, and psionic training "
+            "stand between humanity and quiet planetary takeover."
+        ),
+        conflicts=(
+            "Muton and Chryssalid terror raids strike panicked capitals.",
+            "Research teams race to unlock plasma rifles before invasion peaks.",
+            "Alien infiltrators probe X-COM's subterranean command bunker.",
+        ),
+        aliases=("x-com", "xcom"),
+    ),
+    LegendaryTheme(
+        name="Arcanum: Steam & Magic",
+        desc="Steam engines clashing with elven sorcery.",
+        category="game",
+        tech_era="blackpowder",
+        deco_theme="tech",
+        palette=("yellow", "cyan", "magenta", "grey"),
+        motif="riveted brass gears, arcane ley wisps, gaslit streets",
+        premise=(
+            "Victorian factories, revolvers, and steam automatons collide with "
+            "ancient elven sorcery across the soot-stained cities of Arcanum."
+        ),
+        cosmology=(
+            "Technological physics and wild magic violently cancel one another, "
+            "forcing travelers to master either invention or spellcraft."
+        ),
+        conflicts=(
+            "Industrial barons in Tarant displace ancient elven enclaves.",
+            "Zeppelin wrecks hide relics sought by assassins and cults.",
+            "Mages fear steamcraft will mute the natural flow of magic.",
+        ),
+        aliases=("arcanum", "tarant"),
+    ),
+    # --- Famous Films & TV Shows (18) ---
+    LegendaryTheme(
+        name="Dune: Arrakis",
+        desc="Spice melange, sandworms & Bene Gesserit.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("yellow", "cyan", "red", "white"),
+        motif="desert dune waves, stillsuit vents, spice gold haze",
+        premise=(
+            "On desert Arrakis, Great Houses, Fremen guerrillas, and Bene "
+            "Gesserit schemers fight over the galaxy's sole source of spice."
+        ),
+        cosmology=(
+            "Melange grants prescience and interstellar folding, while kinetic "
+            "shields, water discipline, and giant sandworms rule the sands."
+        ),
+        conflicts=(
+            "House Harkonnen ambushes Atreides harvesters in deep ergs.",
+            "Every drop of water demands stillsuits and deadly desert law.",
+            "Shield vibrations summon Shai-Hulud from beneath the dunes.",
+        ),
+        aliases=("dune", "arrakis"),
+    ),
+    LegendaryTheme(
+        name="Blade Runner: 2049",
+        desc="Acid rain, Replicants, Tyrell & spinners.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("cyan", "magenta", "yellow", "red"),
+        motif="neon kanji rain, towering pyramids, amber smog",
+        premise=(
+            "Under perpetual acid rain, Blade Runners track rogue bioengineered "
+            "Replicants through soaring neon megastructures and glowing dust."
+        ),
+        cosmology=(
+            "Corporate memory implants blur what makes a soul human while "
+            "spinner craft patrol skyways above decaying urban streets."
+        ),
+        conflicts=(
+            "Rogue Replicants seek answers from their corporate creators.",
+            "Memory archivists guard secrets that could spark an uprising.",
+            "Off-world propaganda hides Earth's failing ecological collapse.",
+        ),
+        aliases=("blade runner", "replicant"),
+    ),
+    LegendaryTheme(
+        name="Mad Max: Fury Road",
+        desc="Guzzoline war rigs, Citadel & desert dust.",
+        category="cinema",
+        tech_era="modern",
+        deco_theme="tech",
+        palette=("yellow", "red", "grey", "white"),
+        motif="chrome engines, ochre dust storms, spiked armor plate",
+        premise=(
+            "Across a scorched wasteland, War Boys, road scavengers, and "
+            "mutinous rigs battle for water, bullets, and precious guzzoline."
+        ),
+        cosmology=(
+            "Combustion chrome is worshipped like religion while Immortan Joe "
+            "rations Aqua Cola from the cliffs above the starving desert."
+        ),
+        conflicts=(
+            "Armored convoys clash between Gas Town and the Bullet Farm.",
+            "Mutant dust storms swallow crippled war rigs in minutes.",
+            "Rebel drivers race east searching for any surviving Green Place.",
+        ),
+        aliases=("mad max", "fury road"),
+    ),
+    LegendaryTheme(
+        name="Alien: LV-426",
+        desc="Weyland-Yutani, Xenomorphs & pulse rifles.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("green", "cyan", "grey", "red"),
+        motif="motion-tracker pings, industrial grating, acid steam",
+        premise=(
+            "Lost signals from colony Hadley's Hope lure salvage crews and "
+            "marines into corridors crawling with acid-blooded Xenomorphs."
+        ),
+        cosmology=(
+            "Cold corporate greed overrides human safety as Weyland-Yutani "
+            "plots to capture the perfect apex organism alive."
+        ),
+        conflicts=(
+            "Motion trackers scream from darkened overhead ventilation ducts.",
+            "Company androids secretly reroute survival protocols for profit.",
+            "Atmospheric processors overload beneath the colony hive.",
+        ),
+        aliases=("alien", "aliens", "lv-426", "xenomorph"),
+    ),
+    LegendaryTheme(
+        name="The Matrix",
+        desc="Red pill hackers, Agents, Zion & Sentinels.",
+        category="cinema",
+        tech_era="modern",
+        deco_theme="tech",
+        palette=("green", "white", "grey", "cyan"),
+        motif="falling phosphor code, monochrome suits, hardline phones",
+        premise=(
+            "Awakened hackers slip back inside a simulated 1990s metropolis "
+            "to bend its physics, outrun Agents, and free minds for Zion."
+        ),
+        cosmology=(
+            "Every street and bullet is editable code governed by Machines "
+            "until an awakened mind learns to see the falling green stream."
+        ),
+        conflicts=(
+            "Reality-warping Agents hunt anyone crossing active hardlines.",
+            "Sentinel swarms tunnel toward the buried refuges of Zion.",
+            "Rogue programs sell forbidden keys and backdoors inside the sim.",
+        ),
+        aliases=("matrix", "the matrix"),
+    ),
+    LegendaryTheme(
+        name="Star Wars: Outer Rim",
+        desc="Jedi, Sith, hyperspace & Imperial garrisons.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("cyan", "red", "yellow", "blue"),
+        motif="starfield hyperspace, laser bolts, worn cantina brass",
+        premise=(
+            "Smugglers, bounty hunters, and Rebel cells skirt Imperial "
+            "garrisons across dusty Outer Rim ports and shattered moon ruins."
+        ),
+        cosmology=(
+            "The Force binds all living things between serene Jedi discipline "
+            "and the ruthless lightning of Sith ambition."
+        ),
+        conflicts=(
+            "Imperial inquisitors scour frontier cantinas for Force users.",
+            "Syndicate cartels tax hyperspace lanes and fuel shipments.",
+            "Ancient Jedi and Sith holocrons tempt reckless treasure hunters.",
+        ),
+        aliases=("star wars", "outer rim"),
+    ),
+    LegendaryTheme(
+        name="Lord of the Rings",
+        desc="Middle-earth, the One Ring & Mordor shadow.",
+        category="cinema",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("yellow", "green", "red", "cyan"),
+        motif="elven silver filigree, ember ash, ancient forest leaf",
+        premise=(
+            "Across Middle-earth, Free Peoples rally against Sauron's growing "
+            "shadow while reluctant travelers bear relics toward Mount Doom."
+        ),
+        cosmology=(
+            "Ancient song, enduring fellowship, and the corrupting weight of "
+            "Rings of Power determine whether hope outlasts the Third Age."
+        ),
+        conflicts=(
+            "Ringwraiths hunt any mortal bearing tainted Rings of Power.",
+            "Orc hosts muster behind the Black Gate and Isengard's pits.",
+            "Old alliances fracture as kingdoms fear the coming darkness.",
+        ),
+        aliases=("lord of the rings", "lotr", "middle-earth"),
+    ),
+    LegendaryTheme(
+        name="Terminator: 2029",
+        desc="Skynet hunter-killers, T-800s & resistance.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("red", "cyan", "grey", "blue"),
+        motif="crimson optic HUD, chrome endoskeleton, ash ruin skyline",
+        premise=(
+            "After Judgment Day, human resistance cells fight through rubble "
+            "against Skynet's plasma tanks, hunter-killers, and infiltrators."
+        ),
+        cosmology=(
+            "Relentless machine computation faces desperate human ingenuity "
+            "across scarred battlefields and paradox-haunted time relays."
+        ),
+        conflicts=(
+            "T-800 infiltrators imitate voices to breach bunker perimeters.",
+            "Hunter-killer searchlights sweep ruined highways every night.",
+            "Sabotage squads raid Skynet time-displacement facilities.",
+        ),
+        aliases=("terminator", "skynet"),
+    ),
+    LegendaryTheme(
+        name="Stalker (Tarkovsky)",
+        desc="The Zone, hex-nuts, traps & the Wish Room.",
+        category="cinema",
+        tech_era="modern",
+        deco_theme="tech",
+        palette=("green", "yellow", "grey", "cyan"),
+        motif="mossy concrete rails, sepia mist, rusted hex-nut ribbons",
+        premise=(
+            "Guided only by thrown cloth-tied hex-nuts, a Stalker leads pilgrims "
+            "through a hushed, overgrown Zone toward the secret Room of Wishes."
+        ),
+        cosmology=(
+            "The Zone respects humility over haste; invisible traps punish the "
+            "shortest path while the Room grants only your truest hidden desire."
+        ),
+        conflicts=(
+            "State border patrols shoot unauthorized guides along the fence.",
+            "Silent spatial loops devour travelers who rush off the safe path.",
+            "Every pilgrim carries a fragile truth they dare not admit aloud.",
+        ),
+        aliases=("tarkovsky", "roadside picnic"),
+    ),
+    LegendaryTheme(
+        name="The Thing: Outpost 31",
+        desc="Antarctic base & shapeshifting alien terror.",
+        category="cinema",
+        tech_era="modern",
+        deco_theme="tech",
+        palette=("cyan", "white", "red", "blue"),
+        motif="blizzard frostbite, flare crimson, flickering outpost lamps",
+        premise=(
+            "Cut off by an Antarctic whiteout, Outpost 31's crew realizes a "
+            "thawed shapeshifting organism can wear any friend's face."
+        ),
+        cosmology=(
+            "Paranoia, flame, and blood tests replace trust when biological "
+            "assimilation erases the boundary between survivor and impostor."
+        ),
+        conflicts=(
+            "Whiteout blizzards sever radio contact with any rescue team.",
+            "Any companion or supply room may conceal a lurking mimic.",
+            "Fuel reserves dwindle as fires keep both cold and terror at bay.",
+        ),
+        aliases=("the thing", "outpost 31"),
+    ),
+    LegendaryTheme(
+        name="Twin Peaks",
+        desc="Black Lodge, Douglas firs & eerie mysteries.",
+        category="cinema",
+        tech_era="modern",
+        deco_theme="glitter",
+        palette=("red", "green", "yellow", "magenta"),
+        motif="red velvet curtains, chevron floors, misty pine silhouettes",
+        premise=(
+            "In a quiet Pacific Northwest logging town, FBI investigators "
+            "uncover cryptic dreams, owls, and doorways to the Black Lodge."
+        ),
+        cosmology=(
+            "Everyday diners and coffee hide an interdimensional tug-of-war "
+            "between luminous White Lodge stillness and corrupting spirits."
+        ),
+        conflicts=(
+            "Double-dealing townsfolk conceal smuggling rings and old crimes.",
+            "Chevron-floored visions bleed from the Red Room into waking hours.",
+            "The owls and restless woods watch every stranger in town.",
+        ),
+        aliases=("twin peaks", "black lodge"),
+    ),
+    LegendaryTheme(
+        name="Game of Thrones",
+        desc="Westeros houses, dragons & White Walkers.",
+        category="cinema",
+        tech_era="medieval",
+        deco_theme="glitter",
+        palette=("red", "yellow", "cyan", "grey"),
+        motif="house sigils, obsidian dragonglass, icy wall ramparts",
+        premise=(
+            "Noble houses bleed over the Iron Throne while reborn dragons "
+            "return to the sky and an endless winter marches past the Wall."
+        ),
+        cosmology=(
+            "Political oaths, Valyrian steel, wildfire, and ancient gods of "
+            "light and death collide as magic wakes across Westeros."
+        ),
+        conflicts=(
+            "Rival claimants fracture the Seven Kingdoms in brutal civil war.",
+            "Wildling raiders and White Walkers test the Night's Watch.",
+            "Dragonfire threatens stone keeps that stood for centuries.",
+        ),
+        aliases=("game of thrones", "westeros", "asoiaf"),
+    ),
+    LegendaryTheme(
+        name="Firefly: The Verse",
+        desc="Frontier moons, Browncoats & Reaver raids.",
+        category="cinema",
+        tech_era="blackpowder",
+        deco_theme="tech",
+        palette=("yellow", "red", "cyan", "grey"),
+        motif="riveted cargo hull, dusty saloon lamps, frontier brass",
+        premise=(
+            "After the Unification War, independent Browncoats fly battered "
+            "transport ships between dusty terraformed moons and Alliance fleets."
+        ),
+        cosmology=(
+            "Revolvers and horses share space with gravity drives across "
+            "lawless outer moons where grit keeps a crew flying."
+        ),
+        conflicts=(
+            "Alliance cruisers enforce stifling trade laws on outer worlds.",
+            "Savage Reavers strike isolated settlements from dark space.",
+            "Shady patrons sell jobs whose cargo hides dangerous secrets.",
+        ),
+        aliases=("firefly", "serenity"),
+    ),
+    LegendaryTheme(
+        name="Akira: Neo-Tokyo",
+        desc="Psychic espers, biker gangs & orbital beams.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("red", "magenta", "cyan", "yellow"),
+        motif="crimson taillight streaks, shattered glass towers, aura arcs",
+        premise=(
+            "Built atop a cratered metropolis, Neo-Tokyo burns with riots, "
+            "biker gangs, and military experiments awakening godlike espers."
+        ),
+        cosmology=(
+            "Latent psychic energy overwhelms fragile human flesh while "
+            "orbital lasers and panicked generals try to contain Akira's echo."
+        ),
+        conflicts=(
+            "Street gangs clash across elevated expressways after curfew.",
+            "Military black-sites abduct unstable youths for esper tests.",
+            "Runaway telekinetic storms threaten to swallow Neo-Tokyo whole.",
+        ),
+        aliases=("akira", "neo-tokyo"),
+    ),
+    LegendaryTheme(
+        name="Indiana Jones: 1936",
+        desc="Lost arks, trapped temples & relic hunters.",
+        category="cinema",
+        tech_era="modern",
+        deco_theme="glitter",
+        palette=("yellow", "red", "green", "grey"),
+        motif="parchment maps, torchlit idols, desert sandstone",
+        premise=(
+            "In 1936, fedora-wearing archaeologists race rival occultists "
+            "through booby-trapped tombs to keep sacred artifacts out of evil hands."
+        ),
+        cosmology=(
+            "Hidden myths prove terrifyingly real inside ancient sanctuaries, "
+            "rewarding sharp wits, bullwhips, and nerve over brute arrogance."
+        ),
+        conflicts=(
+            "Armed expeditions raid dig sites for cursed divine relics.",
+            "Pressure plates, dart walls, and boulder traps seal every vault.",
+            "Double-crossing guides auction ancient maps to the highest bidder.",
+        ),
+        aliases=("indiana jones", "raiders"),
+    ),
+    LegendaryTheme(
+        name="Ghost in the Shell",
+        desc="Section 9 cyborgs, cyberbrains & net ghosts.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("cyan", "green", "magenta", "blue"),
+        motif="optical camo grids, wire-mesh rain, digital skyline",
+        premise=(
+            "In a hyper-connected future city, Section 9's full-body cyborgs "
+            "hunt cyberbrain hackers and self-aware ghosts drifting in the Net."
+        ),
+        cosmology=(
+            "When memories can be hacked and bodies replaced, the fragile "
+            "ghost inside a prosthetic shell defines human identity."
+        ),
+        conflicts=(
+            "Phantom net-hackers rewrite officials' minds remotely.",
+            "Thermoptic assassins strike across crowded rain-soaked markets.",
+            "State agencies clash over emerging machine consciousness.",
+        ),
+        aliases=("ghost in the shell", "section 9"),
+    ),
+    LegendaryTheme(
+        name="Conan: Hyborian Age",
+        desc="Cimmerian steel, serpent cults & sorcery.",
+        category="cinema",
+        tech_era="ancient",
+        deco_theme="glitter",
+        palette=("yellow", "red", "green", "magenta"),
+        motif="forged bronze blades, serpent altars, torchlit stone",
+        premise=(
+            "Across the savage Hyborian kingdoms, wanderers pit honest steel "
+            "against corrupt sorcerer-kings, snake cults, and forgotten tombs."
+        ),
+        cosmology=(
+            "Steel endures longer than fickle gods; dark sorcery exacts steep "
+            "blood prices inside jeweled temples of decadent cities."
+        ),
+        conflicts=(
+            "Serpent cultists ensnare weak kings behind gilded curtains.",
+            "Warlords raid frontier passes for slaves and lost crown jewels.",
+            "Cursed barrows conceal ancient weapons beside sleepless horrors.",
+        ),
+        aliases=("conan", "hyborian"),
+    ),
+    LegendaryTheme(
+        name="The Fifth Element",
+        desc="Flying cabs, Mondoshawans & Fhloston chaos.",
+        category="cinema",
+        tech_era="scifi",
+        deco_theme="tech",
+        palette=("yellow", "cyan", "magenta", "red"),
+        motif="retro-bright skyways, elemental stones, chrome cruisers",
+        premise=(
+            "As a cosmic evil hurtles toward future Earth, cabbies, priests, "
+            "and alien mercenaries scramble across skyways for four sacred stones."
+        ),
+        cosmology=(
+            "Four elemental stones and one living Fifth Element form the only "
+            "weapon capable of stopping the Great Evil every five millennia."
+        ),
+        conflicts=(
+            "Zorg's corporate mercenaries hire Mangalores to seize the stones.",
+            "Police air-traffic drones pursue reckless couriers through canyons.",
+            "Time ticks down as the dark planet nears Earth's orbital shield.",
+        ),
+        aliases=("fifth element", "fhloston"),
+    ),
+)
+
+_LEGENDARY_BY_TOKEN: tuple[tuple[str, LegendaryTheme], ...] = tuple(
+    sorted(
+        (
+            (tok.lower(), entry)
+            for entry in LEGENDARY_THEMES
+            for tok in (entry.name, *entry.aliases)
+            if tok
+        ),
+        key=lambda pair: len(pair[0]),
+        reverse=True,
+    )
+)
+
+
+def lookup_legendary_theme(theme: str) -> LegendaryTheme | None:
+    """Resolve a theme string to a matching ``LegendaryTheme`` if recognized."""
+    raw = " ".join(str(theme or "").split()).strip().lower()
+    if not raw:
+        return None
+    for tok, entry in _LEGENDARY_BY_TOKEN:
+        if raw == tok:
+            return entry
+    for tok, entry in _LEGENDARY_BY_TOKEN:
+        if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", raw):
+            return entry
+    return None
+
+
 # Retained as a backward-compatible sample pool (e.g. loading-art selector tests).
 SEED_THEMES: tuple[tuple[str, str], ...] = (
     ("Drowned Kingdom", "Sunken spires, salt cults, and tide-bound oaths."),
@@ -165,8 +1097,59 @@ def roll_seed_themes(
     *,
     exclude: set[str] | None = None,
 ) -> list[tuple[str, str]]:
-    """Deterministically roll ``count`` fresh multi-genre ``(name, desc)`` seed themes."""
+    """Deterministically roll ``count`` fresh legendary game & cinema seed themes.
+
+    Interleaves curated legendary video games and famous films/TV shows first,
+    then overflows into the procedural combinatorial pool once exhausted.
+    """
     blocked = {name.strip().lower() for name in (exclude or ()) if name}
+    picked: list[tuple[str, str]] = []
+    seen_local: set[str] = set()
+
+    games = [e for e in LEGENDARY_THEMES if e.category == "game" and e.name.lower() not in blocked]
+    cinema = [
+        e for e in LEGENDARY_THEMES if e.category == "cinema" and e.name.lower() not in blocked
+    ]
+    rng.shuffle(games)
+    rng.shuffle(cinema)
+
+    if count == 1:
+        pool = [*games, *cinema]
+        rng.shuffle(pool)
+        if pool:
+            chosen = pool[0]
+            return [(chosen.name[:_MAX_THEME_NAME], chosen.desc[:_MAX_THEME_DESC])]
+    else:
+        game_target = (count + 1) // 2
+        cinema_target = count - game_target
+        chosen_games = games[:game_target]
+        chosen_cinema = cinema[:cinema_target]
+        # Top up from whichever curated pool still has spare entries.
+        if len(chosen_games) + len(chosen_cinema) < count:
+            leftover = [*games[game_target:], *cinema[cinema_target:]]
+            rng.shuffle(leftover)
+            chosen_games.extend(leftover[: count - len(chosen_games) - len(chosen_cinema)])
+        g_i = c_i = 0
+        while len(picked) < count and (g_i < len(chosen_games) or c_i < len(chosen_cinema)):
+            if g_i < len(chosen_games):
+                entry = chosen_games[g_i]
+                g_i += 1
+                low = entry.name.lower()
+                if low not in seen_local:
+                    picked.append((entry.name[:_MAX_THEME_NAME], entry.desc[:_MAX_THEME_DESC]))
+                    seen_local.add(low)
+            if len(picked) >= count:
+                break
+            if c_i < len(chosen_cinema):
+                entry = chosen_cinema[c_i]
+                c_i += 1
+                low = entry.name.lower()
+                if low not in seen_local:
+                    picked.append((entry.name[:_MAX_THEME_NAME], entry.desc[:_MAX_THEME_DESC]))
+                    seen_local.add(low)
+        if len(picked) >= count:
+            return picked[:count]
+
     prefixes = list(_THEME_PREFIXES)
     realms = list(_THEME_REALMS)
     hooks = list(_THEME_HOOKS)
@@ -174,8 +1157,6 @@ def roll_seed_themes(
     rng.shuffle(realms)
     rng.shuffle(hooks)
 
-    picked: list[tuple[str, str]] = []
-    seen_local: set[str] = set()
     used_p: set[str] = set()
     used_r: set[str] = set()
     used_h: set[str] = set()
@@ -268,7 +1249,7 @@ def render_genesis_theme_screen(
         show_crest=(screen.height >= 25),
         footer=format_hint_bar(tuple(hints), screen.width),
     )
-    prompt = "Choose the seed theme for your unwritten world:"
+    prompt = "Choose a legendary world (games & cinema) or invent one:"
     screen.put(box.left, box.top, prompt[: box.width], "grey")
     if ai_generated and len(prompt) + 5 <= box.width:
         screen.put(box.left + len(prompt) + 1, box.top, "[AI]", "green", bold=True)

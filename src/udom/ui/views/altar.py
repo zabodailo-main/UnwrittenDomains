@@ -107,7 +107,7 @@ def render_altar_screen(
     tick: int = 0,
     thumb: dict[str, Any] | None = None,
     thumb_label: str = "",
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     waiting_msg: str = "",
 ) -> None:
     """Render the animated altar prayer screen inside a twinkling fairy frame."""
@@ -211,7 +211,7 @@ def run_altar_prompt(
     god: dict[str, Any] | None,
     *,
     illustrator: Illustrator | None = None,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     max_len: int = 120,
 ) -> str:
     """Run the animated altar prayer prompt and return the entered prayer text."""
@@ -270,7 +270,7 @@ def run_altar_wait[T](
     work_fn: Callable[[], T],
     *,
     illustrator: Illustrator | None = None,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> T:
     """Animate the altar while ``work_fn`` awaits the god's response."""
     if not bool(getattr(screen, "supports_animation", False)):
@@ -375,7 +375,7 @@ def render_altar_menu(
     tick: int = 0,
     thumb: dict[str, Any] | None = None,
     thumb_label: str = "",
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> None:
     """Render the interactive altar shrine hub inside an animated fairy frame."""
     _ = rules_def
@@ -578,7 +578,7 @@ def run_altar_menu(
     shattered: bool = False,
     tracker: PietyTracker | None = None,
     illustrator: Illustrator | None = None,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> tuple[str, Any]:
     """Run the interactive altar hub menu. Returns ``(action, payload)``."""
     subjects = _altar_subjects(god, rules_def) if not shattered else []

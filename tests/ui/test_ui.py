@@ -173,13 +173,13 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     scr150 = BufferScreen(150, 25)
     render_status(scr150, state, rdef)
     bar150 = scr150.row_text(24).rstrip()
-    for token in ("[\\] pin", "[C-w] win", "[g] get", "[e] equip", "[q] use", "[z] abil"):
+    for token in ("[\\] pin", "[g] get", "[e] equip", "[q] use", "[z] abil"):
         assert token in bar150
 
     scr_chat = BufferScreen(160, 35)
     render_gm_chat(scr_chat, state, rules, model="offline", focused=True, pinned=True)
     chat_footer = scr_chat.row_text(34)
-    for token in ("[ENTER] send", "/pin", "/draw", "/model", "/think", "/god", "C-w w"):
+    for token in ("[ENTER] send", "/pin", "/draw", "/model", "/think", "/god", "Tab/ESC"):
         assert token in chat_footer
 
     compact59 = _format_focused_chat_footer(59)
@@ -283,11 +283,22 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
         "}",
         "yellow",
         template_id="short_bow",
-        tags={"weapon", "ranged"},
-        stats={"dmg_min": 3, "dmg_max": 6, "to_hit": 5, "range": 7, "value": 45},
+        tags={"weapon", "ranged", "ammo_type:arrow_ammo"},
+        stats={"dmg_min": 2, "dmg_max": 4, "to_hit": 3, "range": 7, "value": 45},
     )
-    player.inventory.append(bow.id)
-    player.equipment["missile"] = bow.id
+    arrows = state.entities.create(
+        "item",
+        "Iron Arrow",
+        "/",
+        "grey",
+        template_id="iron_arrow",
+        tags={"ammo", "missile", "ammo_type:arrow_ammo"},
+        stats={"dmg_min": 1, "dmg_max": 3, "to_hit": 2, "value": 2, "bundle": 12},
+        qty=12,
+    )
+    player.inventory.extend([bow.id, arrows.id])
+    player.equipment["ranged"] = bow.id
+    player.equipment["missile"] = arrows.id
 
     # Seed a gallery portrait for Goblin so looking shows it in GM chat (no duplicate on re-render).
     rgb = base64.b64encode(bytes([90, 200, 90] * 16)).decode("ascii")

@@ -3,7 +3,7 @@ Write ONE bespoke starting World Law for **Unwritten Domains** matching the `law
 World concept:
 {{world_concept_json}}
 
-Keep `title`, `text`, and `god_reply` in the genre and era of the world concept, with original names. The example below is from a different world.
+Keep `title`, `text`, and `god_reply` faithful to the genre, era, lore terminology, and canonical naming of the world concept. When the world is based on a legendary game or famous film/TV show, translate its core gameplay mechanics or plot logic directly into balanced declarative JSON World Laws (for example: ADOM Chaos corruption, Fallout radiation/V.A.T.S., DOOM Glory Kills, Quake Quad Damage, Civilization Golden Ages/tech, Heroes of M&M Morale/Luck, Dune Spice/Shields). The example below is from a different world.
 
 Law slot: {{law_slot}}
 Existing law IDs (do NOT duplicate these): {{existing_laws}}

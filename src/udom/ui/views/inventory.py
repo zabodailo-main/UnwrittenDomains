@@ -10,8 +10,15 @@ from udom.engine.entities import Entity
 from udom.engine.items import (
     format_equip_stat_changes,
     format_item_stats,
+    is_ammo_item,
+    is_expended_ammo,
+    is_launcher,
+    item_ammo_type,
+    item_qty,
     item_slot,
     pack_piles,
+    pile_qty,
+    total_matching_ammo,
 )
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import current_frame, render_art
@@ -48,8 +55,8 @@ _ICONS: dict[str, tuple[str, ...]] = {
 
 _ABOUT: dict[str, str] = {
     "weapon": "A weapon for close combat. Its damage is rolled for every hit.",
-    "bow": "A weapon for fighting at a distance. Wield it, or throw or shoot it at a target.",
-    "missile": "Made to be thrown or shot at a target you can see.",
+    "bow": "A ranged launcher. Equip it in your ranged slot and press 'f' to fire matching ammo.",
+    "missile": "Ammo or thrown weapon. Stacks automatically; equip or keep in your pack to fire.",
     "shield": "Worn on the off hand. It takes part of the damage of every hit.",
     "armor": "Worn on the body. It takes part of the damage of every hit.",
     "head": "Worn on the head. It takes part of the damage of every hit.",
@@ -79,7 +86,7 @@ def _kind(item: Entity, rules_def: dict[str, Any]) -> str:
     category = str(_template(item, rules_def).get("category", ""))
     if slot in ("head", "feet"):
         return str(slot)
-    if slot == "missile" and category == "weapon":
+    if slot in ("ranged", "missile") and category == "weapon":
         return "bow"
     if category in _ICONS:
         return category
@@ -201,7 +208,8 @@ def render_inventory(
     leads = []
     for idx, pile in enumerate(piles):
         letter = chr(ord("a") + idx) if idx < 26 else str(idx)
-        count = f" x{len(pile)}" if len(pile) > 1 else ""
+        qty = pile_qty(pile)
+        count = f" x{qty}" if qty > 1 else ""
         leads.append(f"{letter}) {pile[0].glyph} {pile[0].name}{count}")
     pad = max(map(len, leads), default=0)
     lines = section_lines(sections, height)
@@ -219,7 +227,7 @@ def render_inventory(
             )
 
         full, short, bare = _stats(True, True), _stats(True, False), _stats(False, False)
-        if len(piles[entry]) > 1 and full != short:
+        if pile_qty(piles[entry]) > 1 and full != short:
             full += " each"
         choices = [f"{lead:<{pad}}  ({text})" for text in (full, short) if text]
         choices += [f"{lead} ({text})" for text in (short, bare) if text]
@@ -327,6 +335,14 @@ def _detail_lines(
     stats = format_item_stats(item, rules_def=rdef, include_slot=False, include_value=True)
     for part in filter(None, stats.split(", ")):
         _add(part, "white")
+    if item_qty(item) > 1:
+        _add(f"Quantity: {item_qty(item)}", "cyan")
+    if is_launcher(item, rdef) and item_ammo_type(item, rdef):
+        have = total_matching_ammo(player, item, state.entities, rdef)
+        _add(f"Ammo available: {have}", "green" if have > 5 else ("yellow" if have > 0 else "red"))
+    elif is_ammo_item(item, rdef):
+        recov = "Consumed on fire (0% recovery)" if is_expended_ammo(item, rdef) else "Recoverable"
+        _add(recov, "grey")
     about = item.state.get("desc") or _template(item, rdef).get("desc")
     _add("", "white")
     _add(str(about or _ABOUT[_kind(item, rdef)]), "grey")
@@ -353,7 +369,7 @@ def render_item_detail(
     *,
     picture: dict[str, Any] | None = None,
     note: str = "",
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     tick: int = 0,
     age: int | None = None,
     flash: bool = False,
@@ -414,7 +430,7 @@ def run_item_detail(
     rules: RulesInterface,
     *,
     picture_for: PictureSource,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
     tick: int = 0,
 ) -> tuple[str, int, int]:
     """Show an item until the player leaves or picks an action.
@@ -463,7 +479,7 @@ def flash_item(
     rules: RulesInterface,
     *,
     picture_for: PictureSource,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> None:
     """Make an item glitter for a moment after it was put on or taken off."""
     poll = getattr(screen, "poll_key", None)

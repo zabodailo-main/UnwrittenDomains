@@ -78,13 +78,18 @@ def _make_items() -> list[dict]:
         _it('hand_axe', 'Hand Axe', '(', 'brown', 'weapon', 'main_hand', ['weapon'], {'dmg_min': 3, 'dmg_max': 8, 'to_hit': 0, 'value': 35}),
         _it('battle_axe', 'Battle Axe', '(', 'red', 'weapon', 'main_hand', ['weapon', 'heavy'], {'dmg_min': 6, 'dmg_max': 12, 'to_hit': 0, 'value': 90}),
         _it('mace', 'Iron Mace', ')', 'grey', 'weapon', 'main_hand', ['weapon', 'blunt'], {'dmg_min': 4, 'dmg_max': 8, 'to_hit': 0, 'value': 45}),
-        _it('spear', 'Ash Spear', '/', 'yellow', 'weapon', 'main_hand', ['weapon', 'throwable'], {'dmg_min': 3, 'dmg_max': 8, 'to_hit': 1, 'range': 5, 'value': 32}),
+        _it('spear', 'Ash Spear', '/', 'yellow', 'weapon', 'main_hand', ['weapon', 'throwable', 'self_thrown'], {'dmg_min': 3, 'dmg_max': 8, 'to_hit': 1, 'range': 5, 'value': 32}),
         _it('oak_staff', 'Oak Staff', '/', 'brown', 'weapon', 'main_hand', ['weapon', 'focus'], {'dmg_min': 2, 'dmg_max': 5, 'int_bonus': 2, 'value': 28}),
-        _it('short_bow', 'Short Bow', '}', 'brown', 'weapon', 'missile', ['weapon', 'ranged'], {'dmg_min': 3, 'dmg_max': 6, 'to_hit': 1, 'range': 7, 'value': 45}),
+        _it('sling', 'Woven Sling', '}', 'brown', 'weapon', 'ranged', ['weapon', 'ranged', 'ammo_type:light_ammo'], {'dmg_min': 1, 'dmg_max': 2, 'to_hit': 1, 'range': 7, 'value': 20}),
+        _it('short_bow', 'Short Bow', '}', 'brown', 'weapon', 'ranged', ['weapon', 'ranged', 'ammo_type:arrow_ammo'], {'dmg_min': 2, 'dmg_max': 4, 'to_hit': 1, 'range': 7, 'value': 45}),
+        _it('heavy_crossbow', 'Heavy Crossbow', '}', 'white', 'weapon', 'ranged', ['weapon', 'ranged', 'heavy', 'ammo_type:bolt_ammo'], {'dmg_min': 3, 'dmg_max': 6, 'to_hit': 1, 'range': 8, 'value': 95}),
+        _it('hand_cannon', 'Scatter Launcher', '}', 'red', 'weapon', 'ranged', ['weapon', 'ranged', 'heavy', 'ammo_type:scatter_ammo'], {'dmg_min': 4, 'dmg_max': 7, 'to_hit': 0, 'range': 5, 'value': 120}),
         _it('ember_blade', 'Ember Blade', '/', 'red', 'weapon', 'main_hand', ['weapon', 'fire', 'magic'], {'dmg_min': 5, 'dmg_max': 11, 'to_hit': 2, 'value': 160}),
-        _it('iron_arrow', 'Iron Arrow', '-', 'grey', 'missile', 'missile', ['ammo', 'throwable'], {'dmg_min': 2, 'dmg_max': 5, 'range': 7, 'value': 3}),
-        _it('throwing_knife', 'Throwing Knife', '-', 'cyan', 'missile', 'missile', ['ammo', 'throwable'], {'dmg_min': 3, 'dmg_max': 6, 'range': 6, 'value': 8}),
-        _it('sling_stone', 'Sling Stone', '*', 'grey', 'missile', 'missile', ['ammo', 'throwable'], {'dmg_min': 1, 'dmg_max': 4, 'range': 6, 'value': 1}),
+        _it('sling_stone', 'Sling Stone', '*', 'grey', 'missile', 'missile', ['ammo', 'throwable', 'self_thrown', 'ammo_type:light_ammo'], {'dmg_min': 1, 'dmg_max': 3, 'range': 6, 'value': 1, 'bundle': 16}),
+        _it('iron_arrow', 'Iron Arrow', '-', 'grey', 'missile', 'missile', ['ammo', 'throwable', 'ammo_type:arrow_ammo'], {'dmg_min': 1, 'dmg_max': 3, 'range': 7, 'value': 3, 'bundle': 12}),
+        _it('steel_bolt', 'Steel Bolt', '-', 'white', 'missile', 'missile', ['ammo', 'throwable', 'ammo_type:bolt_ammo'], {'dmg_min': 2, 'dmg_max': 4, 'range': 8, 'value': 5, 'bundle': 10}),
+        _it('heavy_shot', 'Lead Shot', '*', 'red', 'missile', 'missile', ['ammo', 'throwable', 'expended', 'ammo_type:scatter_ammo'], {'dmg_min': 2, 'dmg_max': 5, 'range': 5, 'value': 4, 'bundle': 12}),
+        _it('throwing_knife', 'Throwing Knife', '-', 'cyan', 'missile', 'missile', ['ammo', 'throwable', 'self_thrown'], {'dmg_min': 3, 'dmg_max': 6, 'range': 6, 'value': 8, 'bundle': 6}),
         _it('cloth_robe', 'Cloth Robe', '[', 'blue', 'armor', 'body', ['armor'], {'armor': 1, 'wil_bonus': 1, 'value': 18}),
         _it('leather_armor', 'Leather Armor', '[', 'brown', 'armor', 'body', ['armor'], {'armor': 3, 'value': 40}),
         _it('chain_mail', 'Chain Mail', '[', 'white', 'armor', 'body', ['armor', 'heavy'], {'armor': 6, 'value': 110}),
@@ -153,9 +158,9 @@ def define() -> dict:
         "terrain": _make_terrain(),
         "damage_kinds": ['physical', 'fire', 'cold', 'lightning', 'poison', 'arcane', 'holy'],
         "statuses": [{'id': 'poisoned', 'name': 'Poisoned', 'max_turns': 50, 'tags': ['harmful']}, {'id': 'bleeding', 'name': 'Bleeding', 'max_turns': 20, 'tags': ['harmful']}, {'id': 'burning', 'name': 'Burning', 'max_turns': 15, 'tags': ['harmful', 'fire']}, {'id': 'stunned', 'name': 'Stunned', 'max_turns': 5, 'tags': ['harmful', 'cc']}, {'id': 'blessed', 'name': 'Blessed', 'max_turns': 60, 'tags': ['beneficial']}, {'id': 'cursed', 'name': 'Cursed', 'max_turns': 60, 'tags': ['harmful']}, {'id': 'hasted', 'name': 'Hasted', 'max_turns': 40, 'tags': ['beneficial']}, {'id': 'weakened', 'name': 'Weakened', 'max_turns': 30, 'tags': ['harmful']}],
-        "slots": ['head', 'body', 'main_hand', 'off_hand', 'ring_l', 'ring_r', 'neck', 'feet', 'missile'],
+        "slots": ['head', 'body', 'main_hand', 'off_hand', 'ring_l', 'ring_r', 'neck', 'feet', 'ranged', 'missile'],
         "races": [{'id': 'human', 'name': 'Human', 'desc': 'Adaptable wanderers of the old roads.', 'stat_mods': {'str': 1, 'dex': 1, 'con': 1, 'int': 1, 'wil': 1, 'cha': 1}, 'traits': ['adaptable']}, {'id': 'dwarf', 'name': 'Dwarf', 'desc': 'Stout delvers forged by stone and fire.', 'stat_mods': {'str': 2, 'dex': -1, 'con': 3, 'wil': 1, 'cha': -1}, 'traits': ['sturdy']}, {'id': 'elf', 'name': 'Elf', 'desc': 'Swift eyes beneath fading canopies.', 'stat_mods': {'str': -1, 'dex': 3, 'con': -1, 'int': 2, 'wil': 1}, 'traits': ['swift']}, {'id': 'orc', 'name': 'Orc', 'desc': 'Fierce survivors of ash and iron.', 'stat_mods': {'str': 3, 'con': 2, 'int': -2, 'cha': -1}, 'traits': ['feral']}],
-        "classes": [{'id': 'fighter', 'name': 'Fighter', 'desc': 'Steel, grit, and unyielding nerve.', 'stat_mods': {'str': 3, 'con': 2, 'hp_max': 8}, 'starting_kit': ['short_sword', 'wooden_shield', 'leather_armor', 'healing_potion', 'ration'], 'abilities': ['power_strike', 'second_wind']}, {'id': 'archer', 'name': 'Archer', 'desc': 'Deadly shots and quick footing.', 'stat_mods': {'dex': 4, 'str': 1, 'hp_max': 4}, 'starting_kit': ['dagger', 'short_bow', 'iron_arrow', 'iron_arrow', 'iron_arrow', 'leather_armor', 'healing_potion'], 'abilities': ['piercing_shot', 'second_wind']}, {'id': 'wizard', 'name': 'Wizard', 'desc': 'Scholar of cinder and raw will.', 'stat_mods': {'int': 4, 'wil': 2, 'pp_max': 12, 'hp_max': 0}, 'starting_kit': ['oak_staff', 'cloth_robe', 'spirit_potion', 'healing_potion', 'scroll_flame'], 'abilities': ['arcane_bolt', 'cinder_burst']}, {'id': 'priest', 'name': 'Priest', 'desc': 'Keeper of quiet altars and oaths.', 'stat_mods': {'wil': 4, 'cha': 2, 'pp_max': 8, 'hp_max': 4}, 'starting_kit': ['mace', 'wooden_shield', 'cloth_robe', 'bless_potion', 'healing_potion'], 'abilities': ['mend_wounds', 'smite']}],
+        "classes": [{'id': 'fighter', 'name': 'Fighter', 'desc': 'Steel, grit, and unyielding nerve.', 'stat_mods': {'str': 3, 'con': 2, 'hp_max': 8}, 'starting_kit': ['short_sword', 'wooden_shield', 'leather_armor', 'healing_potion', 'ration'], 'abilities': ['power_strike', 'second_wind']}, {'id': 'archer', 'name': 'Archer', 'desc': 'Deadly shots and quick footing.', 'stat_mods': {'dex': 4, 'str': 1, 'hp_max': 4}, 'starting_kit': ['dagger', 'short_bow', 'iron_arrow', 'leather_armor', 'healing_potion'], 'abilities': ['piercing_shot', 'second_wind']}, {'id': 'wizard', 'name': 'Wizard', 'desc': 'Scholar of cinder and raw will.', 'stat_mods': {'int': 4, 'wil': 2, 'pp_max': 12, 'hp_max': 0}, 'starting_kit': ['oak_staff', 'cloth_robe', 'spirit_potion', 'healing_potion', 'scroll_flame'], 'abilities': ['arcane_bolt', 'cinder_burst']}, {'id': 'priest', 'name': 'Priest', 'desc': 'Keeper of quiet altars and oaths.', 'stat_mods': {'wil': 4, 'cha': 2, 'pp_max': 8, 'hp_max': 4}, 'starting_kit': ['mace', 'wooden_shield', 'cloth_robe', 'bless_potion', 'healing_potion'], 'abilities': ['mend_wounds', 'smite']}],
         "abilities": [{'id': 'power_strike', 'name': 'Power Strike', 'cost': {'stat': 'pp', 'amount': 3}, 'targeting': 'adjacent', 'range': 1, 'radius': 0}, {'id': 'second_wind', 'name': 'Second Wind', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'self', 'range': 0, 'radius': 0}, {'id': 'piercing_shot', 'name': 'Piercing Shot', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'ray', 'range': 7, 'radius': 0}, {'id': 'arcane_bolt', 'name': 'Arcane Bolt', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'any_visible', 'range': 7, 'radius': 0}, {'id': 'cinder_burst', 'name': 'Cinder Burst', 'cost': {'stat': 'pp', 'amount': 7}, 'targeting': 'ball', 'range': 6, 'radius': 1}, {'id': 'mend_wounds', 'name': 'Mend Wounds', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'self', 'range': 0, 'radius': 0}, {'id': 'smite', 'name': 'Radiant Smite', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'any_visible', 'range': 5, 'radius': 0}],
         "skills": [{'id': 'athletics', 'name': 'Athletics', 'governing_stat': 'str', 'desc': 'Climbing, forcing doors, leaping hazards, and feats of raw strength.'}, {'id': 'stealth', 'name': 'Stealth', 'governing_stat': 'dex', 'desc': 'Moving unseen, slipping past foes, and hiding in shadows.'}, {'id': 'endurance', 'name': 'Endurance', 'governing_stat': 'con', 'desc': 'Resisting fatigue, harsh terrain, toxins, and physical strain.'}, {'id': 'lore', 'name': 'Lore', 'governing_stat': 'int', 'desc': 'Deciphering ruins, arcane mechanisms, world laws, and forgotten history.'}, {'id': 'perception', 'name': 'Perception', 'governing_stat': 'wil', 'desc': 'Spotting hidden seams, ambushes, tracks, and subtle omens.'}, {'id': 'persuasion', 'name': 'Persuasion', 'governing_stat': 'cha', 'desc': 'Bargaining, swaying NPCs, diplomacy, and winning favor.'}, {'id': 'survival', 'name': 'Survival', 'governing_stat': 'wil', 'desc': 'Foraging, reading trails, weathering the wilds, and sensing danger.'}, {'id': 'lockpicking', 'name': 'Lockpicking', 'governing_stat': 'dex', 'desc': 'Opening locked chests, disarming mechanisms, and delicate sleight of hand.'}],
         "item_categories": ['weapon', 'missile', 'armor', 'shield', 'ring', 'amulet', 'potion', 'scroll', 'food', 'treasure'],
@@ -581,26 +586,37 @@ def ranged(ctx: Ctx) -> list[dict]:
         return []
     a_div = _divine(actor)
     t_div = _divine(target)
+    combined = bool(ctx.weapon and ctx.item)
+    wpn_st = (ctx.weapon or {}).get("stats", {}) if combined else {}
     proj = ctx.item or ctx.weapon or {}
     pst = proj.get("stats", {})
     ad = derive(actor)
     td = derive(target)
     eff = skill_effect_ranks(actor.state)
-    lo = max(1, int(pst.get("dmg_min", 2)))
-    hi = max(lo, int(pst.get("dmg_max", 5)))
+    if combined:
+        lo = max(1, int(wpn_st.get("dmg_min", 0)) + int(pst.get("dmg_min", 1)))
+        hi = max(lo, int(wpn_st.get("dmg_max", 0)) + int(pst.get("dmg_max", 2)))
+        r_hit_bonus = float(wpn_st.get("to_hit", 0.0)) + float(pst.get("to_hit", 0.0))
+        rng_src = " wpn+ammo"
+    else:
+        lo = max(1, int(pst.get("dmg_min", 2)))
+        hi = max(lo, int(pst.get("dmg_max", 5)))
+        r_hit_bonus = float(pst.get("to_hit", 0.0))
+        rng_src = ""
+    total_to_hit = ad["to_hit"] + r_hit_bonus
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
     ranged_bonus = eff["finesse"] // 2
     div_dmg = int(a_div.get("dmg", 0) or 0)
     roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
     hit_math = _hit_math(
         roll,
-        ad["to_hit"],
+        total_to_hit,
         td["defense"] + 7.0,
         roll_expr=roll_expr,
         actor_div=a_div,
         target_div=t_div,
     )
-    if roll == 1 or (roll < 20 and roll < td["defense"] - ad["to_hit"] + 7.0):
+    if roll == 1 or (roll < 20 and roll < td["defense"] - total_to_hit + 7.0):
         miss_ops = [
             ops.message(f"{actor.name}'s shot misses {target.name}."),
             ops.message(hit_math, "math"),
@@ -620,7 +636,7 @@ def ranged(ctx: Ctx) -> list[dict]:
         block_math += f" [{float(t_div['armor']):+g} {t_lbl}]"
     dmg, left_math = _after_armor(raw, blocked)
     dmg_note = f" [{div_dmg:+d} {a_div.get('favor_short', 'god')}]" if div_dmg else ""
-    math = f"{hit_math} | {rolled} dmg ({lo}-{hi}) +{dex_bonus + ranged_bonus}{dmg_note}"
+    math = f"{hit_math} | {rolled} dmg ({lo}-{hi}{rng_src}) +{dex_bonus + ranged_bonus}{dmg_note}"
     math += block_math + left_math
     crit_thr = int(ad.get("crit_threshold", 20))
     is_crit = roll >= crit_thr
@@ -808,7 +824,7 @@ def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
     eff = skill_effect_ranks(actor.state)
     dot_red = eff["resilience"] // 3
     out: list[dict] = []
-    for status, kind in (("poisoned", "poison"), ("bleeding", "physical")):
+    for status, kind in (("poisoned", "poison"), ("bleeding", "bleed")):
         if not actor.has_status(status):
             continue
         dmg = max(1, int(actor.statuses[status].get("data", {}).get("dmg", 2)) - dot_red)

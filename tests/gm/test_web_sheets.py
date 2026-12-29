@@ -107,7 +107,7 @@ def test_a_web_sheet_is_found_and_added_under_the_planned_names(
     # A new game must still know the prompt.
     art = Illustrator(gallery_dir=tmp_path / "gallery")
     assert "from sheet.png" in _import(art, state)
-    assert "Illustration: Moon Drake" in state.gm_chat_history[-1]["text"]
+    assert any("Illustration: Moon Drake" in m["text"] for m in state.gm_chat_history)
     fresh = Illustrator(gallery_dir=tmp_path / "gallery")
     before = dict(fresh._load_gallery(state))
     assert "moon drake" in before and "cave rat" in before
@@ -175,7 +175,7 @@ def test_a_failed_drawing_copies_a_prompt_and_adds_the_download(
     art.collect(state)
     assert art.watching and not art.pending, "a growing file was read"
     assert _watch(art, state)
-    assert "Illustration: Moon Drake" in state.gm_chat_history[-1]["text"]
+    assert any("Illustration: Moon Drake" in m["text"] for m in state.gm_chat_history)
 
     count = len(state.gm_chat_history)
     _save(downloads / "another.png", _sheet(30), age=-60)
@@ -230,4 +230,4 @@ def test_a_download_is_added_while_the_player_idles_on_the_map(
     art.make_web_prompt(state, RDEF, "Moon Drake")
     _save(downloads / "sheet.png", _sheet())
     assert engine._wait_for_key() == "x"
-    assert "Illustration: Moon Drake" in state.gm_chat_history[-1]["text"]
+    assert any("Illustration: Moon Drake" in m["text"] for m in state.gm_chat_history)

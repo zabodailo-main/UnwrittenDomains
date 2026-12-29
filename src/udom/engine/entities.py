@@ -29,10 +29,11 @@ class Entity:
     faction: str | None = None
     ai: str | None = None
     energy: int = 0
+    qty: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a JSON-compatible dict."""
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "kind": self.kind,
             "name": self.name,
@@ -50,6 +51,9 @@ class Entity:
             "ai": self.ai,
             "energy": self.energy,
         }
+        if int(self.qty) != 1:
+            out["qty"] = max(1, int(self.qty))
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Entity:
@@ -75,6 +79,7 @@ class Entity:
             faction=data.get("faction"),
             ai=data.get("ai"),
             energy=int(data.get("energy", 0)),
+            qty=max(1, int(data.get("qty", 1))),
         )
 
 

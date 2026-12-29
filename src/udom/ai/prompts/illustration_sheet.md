@@ -2,7 +2,7 @@ Layout: an exact {{grid}}x{{grid}} grid of {{cells}} equal square cells. No grid
 
 Some cells are animation frames of an earlier cell. Repeat that cell's sprite exactly, with the same design, size, colors, facing, and place in its cell, and change only the small motion described. A cell marked as a clearly different design shows the same kind of thing with another shape, pose, and details, in the same main colors.
 
-Leave the same small black margin around the whole sheet as between sprites. Use original designs, not characters or artwork from existing games, films, or books.
+Leave the same small black margin around the whole sheet as between sprites. When the world names a legendary game or famous film/TV show, depict iconic recognizable silhouettes, gear, creatures, and signature colors faithful to that setting's lore.
 
 Style: low-resolution pixel art like 32x32 sprites, big bold shapes, clear silhouettes, few bright colors, high contrast, solid black background. No sexual content and no real people.
 

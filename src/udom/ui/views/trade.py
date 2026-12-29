@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
-from udom.engine.items import format_item_stats
+from udom.engine.items import format_item_stats, pile_qty
 from udom.engine.trade import bargaining, buy, buy_price, rates, sell, sell_price
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
@@ -114,7 +114,7 @@ def render_trade(
     picture_note: str = "",
     merchant_picture: dict[str, Any] | None = None,
     merchant_note: str = "",
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> None:
     """Draw the goods of one side with their prices, and the item under the cursor."""
     rdef = rules.define()
@@ -166,7 +166,8 @@ def render_trade(
         worn = " [equipped]" if item.id in player.equipment.values() else ""
         letter = f"{chr(ord('a') + idx)})" if idx < 26 else "  "
         cost = f"{price:>5}" if price else "    -"
-        tail = f" x{len(pile)}" if len(pile) > 1 else worn
+        qty = pile_qty(pile)
+        tail = f" x{qty}" if qty > 1 else worn
         room = list_w - len(cost) - 2 - len(tail)
         name = f"{letter} {item.glyph} {item.name}"[:room] + tail
         here = idx == cursor
@@ -245,7 +246,7 @@ def run_trade(
     *,
     picture_for: PictureSource | None = None,
     merchant_picture_for: Callable[[Entity], tuple[dict[str, Any] | None, str]] | None = None,
-    art_style: str = "ascii",
+    art_style: str = "blocks",
 ) -> bool:
     """Trade until the player leaves. Returns whether anything changed hands."""
     rdef = rules.define()
