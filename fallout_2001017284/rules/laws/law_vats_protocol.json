@@ -1,0 +1,48 @@
+{
+  "god": null,
+  "great": false,
+  "id": "vats_protocol",
+  "mechanics": "Damaging ranged attacks have a 30% chance and damaging melee attacks have a 20% chance to score a V.A.T.S. critical for +2 physical damage; defeating a foe restores +2 PP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "ranged",
+      "priority": 55,
+      "when": {
+        "chance_pct": 30,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 55,
+      "when": {
+        "chance_pct": 20,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "pp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 50
+    }
+  ],
+  "text": "Every Pip-Boy hums with Vault-Tec Assisted Targeting, freezing the sun-baked wastes for a crisp phosphor-green weak-point lock\u2014and chiming cheerfully as a clean takedown refills your Action Points.",
+  "title": "The V.A.T.S. Targeting Protocol"
+}
