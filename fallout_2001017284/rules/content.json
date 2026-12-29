@@ -157,6 +157,43 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A gleaming soda-can pull-tab bent into a lucky ring for nimble fingers.",
+      "glyph": "=",
+      "id": "relic_lv11_1",
+      "name": "Pull-Tab Decoder Ring",
+      "slot": "ring_l",
+      "stats": {
+        "con_bonus": 1,
+        "dex_bonus": 5,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "red",
+      "desc": "A dented steel cooler door strapped to your arm with duct tape and hope.",
+      "glyph": ")",
+      "id": "relic_lv11_2",
+      "name": "Nuka-Cola Cooler Lid",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 5,
+        "con_bonus": 5,
+        "dex_bonus": 5,
+        "skill_athletics_bonus": 2,
+        "skill_big_guns_bonus": 4,
+        "value": 194
+      },
+      "tags": [
+        "shield"
+      ]
     }
   ],
   "extra_monsters": [
@@ -336,6 +373,66 @@
         "person",
         "pack",
         "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 11,
+      "desc": "A bulbous mutant waddling through puddles, belching warm cherry-scented froth.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv11_1",
+      "name": "Fizz-Burp Gulper",
+      "stats": {
+        "armor": 5,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 63,
+        "hp_max": 63,
+        "int": 9,
+        "level": 11,
+        "speed": 110,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 12,
+      "desc": "A twitchy garden stalk that hurls bubbling, spicy-hot mutant tatos from afar.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv11_2",
+      "name": "Blazing Tato Lobber",
+      "stats": {
+        "armor": 5,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 77,
+        "hp_max": 77,
+        "int": 10,
+        "level": 12,
+        "speed": 110,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "plant",
+        "ranged",
+        "fire"
       ]
     }
   ],
