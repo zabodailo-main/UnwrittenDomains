@@ -50,6 +50,7 @@ from udom.gm.picture_sync import PictureSync
 from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.ui.curses_screen import CursesScreen
+from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.terminal_check import check_terminal_size, format_terminal_too_small_error
 from udom.ui.views.genesis import pick_universe, run_genesis_wizard
@@ -230,6 +231,14 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     if args.local_gm is not None:
         settings["local_ai"]["enabled"] = True
         settings["local_ai"]["model"] = args.local_gm
+    set_theme = getattr(screen, "set_theme", None)
+    if callable(set_theme):
+        set_theme(str(settings.get("theme", "default")))
+
+    def _match_world(world: Any, world_seed: int = 0) -> None:
+        """Give the screens before the first turn the decoration of the world."""
+        setting = str(settings.get("deco_theme", "auto"))
+        set_active_deco(resolve_world_deco(world, setting=setting, seed=world_seed))
 
     if (
         not args.offline
@@ -354,6 +363,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         run_id=run_id,
                     )
                     illustrator = Illustrator(backend, budget)
+                    _match_world(u_meta.get("world_concept"), int(u_meta.get("seed", seed)))
                     race_id, class_id, name = run_character_creation(screen, rules.define())
                     state = new_game(
                         rules,
@@ -462,6 +472,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     # Drawn in the background while the player creates a character.
                     illustrator = Illustrator(backend, budget)
                     illustrator.start_library(rules.define(), gen.world_concept, gen.pantheon)
+                    _match_world(gen.world_concept, seed)
                     race_id, class_id, name = run_character_creation(screen, rules.define())
                     rdef = rules.define()
                     r_entry = next((r for r in rdef["races"] if r["id"] == race_id), {})
@@ -545,6 +556,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         saves_dir() / run_id,
                         run_id=run_id,
                     )
+                    _match_world(u_meta.get("world_concept"), int(u_meta.get("seed", seed)))
                     race_id, class_id, name = run_character_creation(screen, rules.define())
                     state = new_game(
                         rules,
@@ -595,13 +607,11 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                 live_budget = BudgetManager(caps=caps, offline=False)
         if warning:
             state.add_message(warning, "important")
+        _match_world(state)
         if state.backstory:
             show_story(screen, state.world_name, state.backstory)
 
         keymap = Keymap(DECK_KEYMAP) if args.deck else Keymap.load()
-        set_theme = getattr(screen, "set_theme", None)
-        if callable(set_theme):
-            set_theme(str(settings.get("theme", "default")))
 
         def _on_death(dead: GameState) -> None:
             dest = archive_dead_run(dead)

@@ -263,6 +263,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     from udom.gen.pipeline import DEFAULT_PANTHEON, GenesisResult
     from udom.gen.validators.ruleset import fallback_reskinned_stock
     from udom.rules.client import InProcessRules
+    from udom.ui import deco
     from udom.ui.screen import BufferScreen
     from udom.ui.views.genesis import GenesisConfig
 
@@ -293,6 +294,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
                 "cosmology": "Tides bind oaths.",
                 "seed_conflicts": ["Salt vs Iron"],
                 "aesthetic": {"palette": ["cyan"], "motif": "salt"},
+                "tech_era": "scifi",
             },
             rules_dir=out_rules_dir,
             pantheon=list(DEFAULT_PANTHEON),
@@ -327,9 +329,20 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     )
     monkeypatch.setattr(cli_mod, "run_genesis", _fake_run_genesis)
     monkeypatch.setattr(cli_mod, "generate_backstory", _fake_backstory)
-    monkeypatch.setattr(
-        cli_mod, "run_character_creation", lambda _s, _r: ("human", "fighter", "Kay")
-    )
+    # The screens before the first turn must already look like the world.
+    monkeypatch.setattr(deco, "_ACTIVE_DECO", None)
+    decos: list[str] = []
+
+    def _see_deco() -> None:
+        active = deco.get_active_deco()
+        decos.append(active.theme if active else "")
+
+    def _fake_creation(_screen, _rules):
+        _see_deco()
+        return "human", "fighter", "Kay"
+
+    monkeypatch.setattr(cli_mod, "run_character_creation", _fake_creation)
+    monkeypatch.setattr(cli_mod, "show_story", lambda *_a: _see_deco())
     monkeypatch.setattr(
         cli_mod,
         "run_with_genesis_screen",
@@ -346,3 +359,4 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     assert state.rules_dir is not None
     assert state.world_name == "Salt & Spire"
     assert captured["ai_provider"] is not None
+    assert decos == ["tech", "tech"]
