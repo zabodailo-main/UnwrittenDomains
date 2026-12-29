@@ -194,6 +194,42 @@
       "tags": [
         "shield"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "red",
+      "desc": "A glossy bubble helm built for zero-G hops and stubborn focus.",
+      "glyph": "[",
+      "id": "relic_lv12_1",
+      "name": "Nuka-Girl Space Helmet",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "dex_bonus": 1,
+        "value": 210,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Overlapping Nuka caps riveted into stiff leather for gunfights.",
+      "glyph": "[",
+      "id": "relic_lv12_2",
+      "name": "Bottlecap Brigandine",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "skill_endurance_bonus": 2,
+        "skill_small_guns_bonus": 2,
+        "value": 210
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -433,6 +469,65 @@
         "plant",
         "ranged",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 12,
+      "desc": "A brassy hover-bot spraying pressurized club soda everywhere it drifts.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv12_1",
+      "name": "Mister Carbonator",
+      "stats": {
+        "armor": 6,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 68,
+        "hp_max": 68,
+        "int": 10,
+        "level": 12,
+        "speed": 112,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "machine"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 13,
+      "desc": "An antlered wasteland menace hopped up on spilled cherry syrup.",
+      "faction": "hostile",
+      "glyph": "J",
+      "id": "foe_lv12_2",
+      "name": "Syrup-Fang Jackalope",
+      "stats": {
+        "armor": 6,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 82,
+        "hp_max": 82,
+        "int": 10,
+        "level": 13,
+        "speed": 100,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "beast",
+        "pack"
       ]
     }
   ],
