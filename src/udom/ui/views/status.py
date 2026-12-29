@@ -15,7 +15,7 @@ from udom.engine.level import Level
 from udom.engine.needs import NEEDS, levels, tier
 from udom.ui.deco import get_active_deco
 from udom.ui.screen import Screen
-from udom.ui.views.console import alert_style, classify_affliction_tag
+from udom.ui.views.console import alert_style, classify_affliction_tag, health_color
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -180,7 +180,7 @@ _HUD_GLITTER: tuple[str, ...] = (
 
 def _vital_color(kind: str, frac: float) -> str:
     if kind == "hp":
-        return "green" if frac > 0.6 else ("yellow" if frac > 0.3 else "red")
+        return health_color(frac)
     if kind == "pp":
         return "cyan" if frac > 0.4 else ("blue" if frac > 0.15 else "magenta")
     # Warm ivory (xterm-256 #ffffd7; maps to white on 8-color terminals).

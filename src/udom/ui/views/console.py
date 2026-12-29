@@ -49,6 +49,10 @@ _NUMBER_RE = re.compile(
 _ROLL_RE = re.compile(r"[^|]*(?:\b\d*d\d+\b|\bvs \d)[^|]*")
 # Lost or restored health, but not what an item would restore: ``(+14 HP, +10 Water)``.
 _HP_CHANGE_RE = re.compile(r"\b(HP) \d+->|= \+\d+ (HP)\b| uses .*\(\+\d+ (HP)\)")
+# The health left in ``80->67/80``. A narrow log may wrap the line after ``HP``.
+_HP_LEFT_RE = re.compile(r"(?<![\w.])[\d.]+->(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)(?![\w.])")
+# Bright, and soft for older lines.
+_HEALTH_COLORS = {"green": ("x83", "x77"), "yellow": ("x226", "x184"), "red": ("x203", "x167")}
 _HP_BRIGHT = "x203"
 _HP_SOFT = "x167"
 _NUMBER_BRIGHT = "x222"
@@ -269,6 +273,11 @@ def number_color(text_color: str, *, dim: bool = False) -> str:
     return _NUMBER_SOFT if dim or text_color in _MUTED else _NUMBER_BRIGHT
 
 
+def health_color(frac: float) -> str:
+    """Return green, yellow or red for a share of the full health."""
+    return "green" if frac > 0.6 else ("yellow" if frac > 0.3 else "red")
+
+
 def put_log_text(
     screen: Screen,
     x: int,
@@ -283,6 +292,8 @@ def put_log_text(
 ) -> None:
     """Draw log text with values set off, dice rolls dimmed and a red ``HP`` where it changes.
 
+    The health that is left is green, yellow or red.
+
     The first ``skip`` columns stay plain. ``rolls`` are the places of dice rolls if ``text`` is
     only a part of a message.
     """
@@ -296,9 +307,13 @@ def put_log_text(
             screen.put(x + at, y, match.group(), "grey", dim=True)
         else:
             screen.put(x + at, y, match.group(), num_color, bold=bold)
-    hp_color = _HP_SOFT if dim or color in _MUTED | _WARM_SOFT else _HP_BRIGHT
+    soft = dim or color in _MUTED | _WARM_SOFT
+    hp_color = _HP_SOFT if soft else _HP_BRIGHT
     for match in _HP_CHANGE_RE.finditer(text, skip):
         screen.put(x + match.start(match.lastindex or 0), y, "HP", hp_color, bold=bold)
+    for match in _HP_LEFT_RE.finditer(text, skip):
+        level = health_color(float(match[1]) / max(1.0, float(match[2])))
+        screen.put(x + match.start(1), y, match[1], _HEALTH_COLORS[level][soft], bold=bold)
 
 
 def _rule(width: int, left_label: str, right_label: str, h: str) -> str:

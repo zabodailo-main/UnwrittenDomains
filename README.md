@@ -120,7 +120,7 @@ What is said about a creature or person stands together beside its picture, or b
 
 ### Fight math
 
-Numbers in the log have a color of their own, so they are easy to find. Dice rolls are dimmed, and `HP` is red where health changes. Under each blow, the log shows the math in cyan:
+Numbers in the log have a color of their own, so they are easy to find. Dice rolls are dimmed, and `HP` is red where health changes. The health that is left is green above 60%, yellow above 30% and red below, like the HP bar. Under each blow, the log shows the math in cyan:
 
 ```
 > Wanderer hits Hungry Ghoul for 9.

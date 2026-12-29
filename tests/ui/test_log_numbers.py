@@ -37,7 +37,7 @@ def test_whole_values_are_marked_but_not_digits_in_words(text: str, numbers: lis
     ("text", "dimmed", "gold"),
     [
         ("2d20(8,1->1 Solen)+33.2=42.2 vs 18.6 | 13 dmg | HP 26->9/50",
-         ["2d20", "8,1->1", "+33.2=42.2", "18.6"], ["13", "26->9/50"]),
+         ["2d20", "8,1->1", "+33.2=42.2", "18.6"], ["13", "26->", "/50"]),
         ("Loot roll (Rat): d100 40>32% (base 45%)", ["d100", "40>32%", "45%"], []),
         ("[+3 Korr]=42.2 vs 18.6 | 13 dmg", ["+3", "42.2", "18.6"], ["13"]),
     ],
@@ -65,6 +65,22 @@ def test_hp_is_red_only_where_health_changes(text: str, changes: bool) -> None:
     screen = BufferScreen(80, 1)
     put_log_text(screen, 0, 0, text, "white")
     assert _marked(screen, 0, "x203") == (["HP"] if changes else [])
+
+
+@pytest.mark.parametrize(
+    ("text", "left", "bright", "soft"),
+    [
+        ("13 dmg | HP 80->67/80", "67", "x83", "x77"),
+        ("13 dmg | HP 80->40/80", "40", "x226", "x184"),
+        ("13 dmg | HP 23->6/36", "6", "x203", "x167"),
+        ("13->6/36", "6", "x203", "x167"),  # The log wrapped after "HP".
+    ],
+)
+def test_the_health_left_shows_how_bad_it_is(text: str, left: str, bright: str, soft: str) -> None:
+    for dim, color in ((False, bright), (True, soft)):
+        screen = BufferScreen(80, 1)
+        put_log_text(screen, 0, 0, text, "cyan", dim=dim)
+        assert left in _marked(screen, 0, color)
 
 
 def test_numbers_never_share_the_color_of_their_line() -> None:
