@@ -124,6 +124,39 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "Level-10 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv10_1",
+      "name": "Field Band",
+      "slot": "ring_l",
+      "stats": {
+        "value": 178,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Level-10 relic imbued with honed prowess.",
+      "glyph": "[",
+      "id": "relic_lv10_2",
+      "name": "Veteran Rig",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "skill_scavenging_bonus": 2,
+        "value": 178
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -242,6 +275,67 @@
       "tags": [
         "machine",
         "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 10,
+      "desc": "Keeps its distance and plinks you with spring-loaded, fizz-propelled brass caps.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv10_1",
+      "name": "Bottlecap Slinger",
+      "stats": {
+        "armor": 4,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 67,
+        "hp_max": 67,
+        "int": 9,
+        "level": 10,
+        "speed": 112,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "person",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "cyan",
+      "danger": 11,
+      "desc": "Hunts in giggling squads, topping up bruises with contraband glowing syrup.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv10_2",
+      "name": "Fizz-Tap Cultist",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 72,
+        "hp_max": 72,
+        "int": 9,
+        "level": 11,
+        "speed": 98,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "person",
+        "pack",
+        "regen"
       ]
     }
   ],
