@@ -259,6 +259,10 @@ def scan_visible_situation(state: GameState, rules_def: dict[str, Any]) -> dict[
     return out
 
 
+def _where(direction: str) -> str:
+    return "at your feet" if direction == "here" else f"to the {direction}"
+
+
 def build_tactical_advice(situation: dict[str, Any]) -> str:
     """Return one concise tactical tip grounded strictly in visible map info and vitals."""
     hostiles = situation.get("hostiles") or ()
@@ -273,7 +277,7 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
 
     if hostiles:
         foe = hostiles[0]
-        return f"Watch out—{foe['name']} still lurks to the {foe['dir']}."
+        return f"Watch out—{foe['name']} still lurks {_where(foe['dir'])}."
 
     if hp_pct <= 35.0:
         if "stairs_up" in features:
@@ -289,7 +293,7 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
             it_label = f"{it['name']} ({it['stats']})" if it.get("stats") else it["name"]
             return (
                 f"{energy} is low ({pp}/{pp_max} PP)—conserve your abilities, "
-                f"and grab {it_label} to the {it['dir']}."
+                f"and grab {it_label} {_where(it['dir'])}."
             )
         return f"{energy} is nearly spent ({pp}/{pp_max} PP)—recover before pushing deeper."
 
@@ -297,11 +301,11 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
         it = items[0]
         it_label = f"{it['name']} ({it['stats']})" if it.get("stats") else it["name"]
         extra = f" (+{len(items) - 1} more)" if len(items) > 1 else ""
-        return f"Claim the {it_label}{extra} to the {it['dir']} before moving on."
+        return f"Claim the {it_label}{extra} {_where(it['dir'])} before moving on."
 
     if "altar" in features:
         return (
-            f"{names.get('altar', 'An altar')} stands to the {features['altar']['dir']}—"
+            f"{names.get('altar', 'An altar')} stands {_where(features['altar']['dir'])}—"
             "worth a prayer if your piety allows."
         )
 
@@ -311,13 +315,13 @@ def build_tactical_advice(situation: dict[str, Any]) -> str:
     if hp_pct >= 65.0 and "stairs_down" in features:
         down = f"{names['stairs_down']} leads" if "stairs_down" in names else "Stairs"
         verb = "down" if "stairs_down" in names else "descend"
-        return f"{down} {verb} to the {features['stairs_down']['dir']} when you're ready."
+        return f"{down} {verb} {_where(features['stairs_down']['dir'])} when you're ready."
     if hp_pct < 60.0 and "stairs_up" in features:
         up = f"{names['stairs_up']} leads" if "stairs_up" in names else "Stairs lead"
-        return f"{up} back up to the {features['stairs_up']['dir']} if you need to regroup."
+        return f"{up} back up {_where(features['stairs_up']['dir'])} if you need to regroup."
     if "lava" in features:
         hazard = names.get("lava", "lava")
-        return f"Mind your footing—{hazard} glows to the {features['lava']['dir']}."
+        return f"Mind your footing—{hazard} glows {_where(features['lava']['dir'])}."
     return ""
 
 

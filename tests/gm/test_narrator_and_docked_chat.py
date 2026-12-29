@@ -15,6 +15,7 @@ from udom.gm.narrator import (
     PERIODIC_INTERVAL_TURNS,
     VICTORY_AI_COOLDOWN_TURNS,
     GMNarrator,
+    build_tactical_advice,
     render_commentary_strip,
     sanitize_ai_prose,
     select_gm_border,
@@ -633,3 +634,11 @@ def test_narrator_skips_periodic_ai_respects_cooldown_and_toggle() -> None:
     assert len(calls) == 2
     assert budget.cached_tokens["flavor"] == 160
     assert budget.tokens["flavor"] == 200
+
+
+def test_a_tip_about_something_underfoot_has_no_direction() -> None:
+    rifle = {"name": "Spike Rifle", "dir": "here", "dist": 0}
+    tip = build_tactical_advice({"items": [rifle, rifle]})
+    assert tip == "Claim the Spike Rifle (+1 more) at your feet before moving on."
+    tip = build_tactical_advice({"items": [{**rifle, "dir": "north"}]})
+    assert tip == "Claim the Spike Rifle to the north before moving on."
