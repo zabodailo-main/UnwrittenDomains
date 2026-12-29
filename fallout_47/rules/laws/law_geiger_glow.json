@@ -1,0 +1,53 @@
+{
+  "god": null,
+  "great": false,
+  "id": "geiger_glow",
+  "mechanics": "Damaging melee hits (25% chance) and ranged hits (30% chance) inflict 'irradiated' (1 damage/turn for 3 turns). Killing an irradiated target heals the attacker for 2 HP.",
+  "rules": [
+    {
+      "effect": {
+        "status_dmg": 1,
+        "status_id": "irradiated",
+        "turns": 3,
+        "type": "add_status",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 55,
+      "when": {
+        "chance_pct": 25,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "status_dmg": 1,
+        "status_id": "irradiated",
+        "turns": 3,
+        "type": "add_status",
+        "who": "target"
+      },
+      "hook": "ranged",
+      "priority": 55,
+      "when": {
+        "chance_pct": 30,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 60,
+      "when": {
+        "target_has_status": "irradiated"
+      }
+    }
+  ],
+  "text": "In the Vault-Tec Wastes, even a friendly scuffle kicks up cheerful phosphor isotopes. Wasteland blows can leave targets ticking with radiation, and felling a glowing foe sparks a brisk, rad-soaked second wind.",
+  "title": "The Law of Geiger Glow"
+}

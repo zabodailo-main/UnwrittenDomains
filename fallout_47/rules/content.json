@@ -1,0 +1,810 @@
+{
+  "abilities": {
+    "arcane_bolt": {
+      "desc": "Sizzling neon-green glob of superheated plasma",
+      "name": "Plasma Bolt"
+    },
+    "cinder_burst": {
+      "desc": "Tiny mushroom cloud blooming in blinding orange fire",
+      "name": "Mini Nuke Blast"
+    },
+    "first_aid": {
+      "desc": "Hasty wrap of dirty gauze, forceps, and Wonderglue",
+      "name": "Jury-Rigged Triage"
+    },
+    "mend_wounds": {
+      "desc": "Hissing brass-and-glass syringe jabbed into the arm",
+      "name": "Stimpak Injection"
+    },
+    "piercing_shot": {
+      "desc": "Blue electromagnetic flash hurling a piercing steel slug",
+      "name": "Gauss Rifle Slug"
+    },
+    "power_strike": {
+      "desc": "Hissing pneumatic gauntlet punch that rattles teeth",
+      "name": "Power Fist Haymaker"
+    },
+    "second_wind": {
+      "desc": "Fizzy bottle of pre-War soda gulped down mid-scuffle",
+      "name": "Nuka-Cola Chug"
+    },
+    "smite": {
+      "desc": "Crackling cyan pulse wave that scrambles freakish foes",
+      "name": "Pulse Disruptor"
+    }
+  },
+  "classes": {
+    "archer": {
+      "desc": "Duster-clad marksman with a quick-draw desert revolver",
+      "name": "NCR Ranger"
+    },
+    "fighter": {
+      "desc": "Power-armored paladin hefting a rattling super sledge",
+      "name": "Brotherhood Knight"
+    },
+    "priest": {
+      "desc": "Lab-coated healer armed with stimpaks and a pipe wrench",
+      "name": "Followers Medic"
+    },
+    "wizard": {
+      "desc": "Robed tech nerd firing crackling plasma and laser rigs",
+      "name": "Brotherhood Scribe"
+    }
+  },
+  "items": {
+    "amulet_focus": {
+      "color": "green",
+      "desc": "Tarnished brass radiation trefoil glowing faintly green",
+      "name": "Atom's Trefoil Pendant"
+    },
+    "amulet_health": {
+      "color": "grey",
+      "desc": "Stamped steel ID tags jingling on a beaded metal chain",
+      "name": "Vault-Tec Dog Tags"
+    },
+    "antidote": {
+      "color": "green",
+      "desc": "Clear medical vial of emerald serum and clotting gel",
+      "name": "Med-Tek Antidote"
+    },
+    "battle_axe": {
+      "color": "yellow",
+      "desc": "Massive steel hammer with a miniature kinetic thruster",
+      "hands": 2,
+      "name": "Super Sledge"
+    },
+    "bless_potion": {
+      "color": "white",
+      "desc": "Slender metal auto-injector marked with a white cross",
+      "name": "Med-X Syringe"
+    },
+    "bread_loaf": {
+      "color": "yellow",
+      "desc": "Faded cardboard box rattling with frosted rocket cereal",
+      "name": "Sugar Bombs"
+    },
+    "chain_mail": {
+      "color": "green",
+      "desc": "Olive-green polymer breastplate and padded tactical plates",
+      "name": "Mark II Combat Armor"
+    },
+    "cloth_robe": {
+      "color": "blue",
+      "desc": "Snug blue utility suit with bright yellow 47 numerals",
+      "name": "Vault 47 Jumpsuit"
+    },
+    "dagger": {
+      "color": "grey",
+      "desc": "Chrome spring-loaded blade etched with a tiny cat emblem",
+      "hands": 1,
+      "name": "Atom Cats Switchblade"
+    },
+    "ember_blade": {
+      "color": "red",
+      "desc": "Serrated flaming blade fed by a small motorcycle gas tank",
+      "hands": 1,
+      "name": "Shishkebab"
+    },
+    "gold_pouch": {
+      "color": "yellow",
+      "desc": "Blue canvas pouch clinking with twenty-five Nuka caps",
+      "name": "Vault-Tec Cap Pouch"
+    },
+    "greater_healing": {
+      "color": "magenta",
+      "desc": "Oversized twin-bulb injector bound with a leather strap",
+      "name": "Super Stimpak"
+    },
+    "hand_axe": {
+      "color": "red",
+      "desc": "Compact red-painted hand axe with a rubberized grip",
+      "hands": 1,
+      "name": "Red Rocket Camp Axe"
+    },
+    "hand_cannon": {
+      "color": "brown",
+      "desc": "Long steel scattergun with a scarred wooden pump grip",
+      "hands": 2,
+      "name": "Hunting Shotgun"
+    },
+    "haste_potion": {
+      "color": "red",
+      "desc": "Red plastic breather canister rattling with misty fumes",
+      "name": "Jet Inhaler"
+    },
+    "healing_potion": {
+      "color": "red",
+      "desc": "Glass-chambered medical syringe with a tiny pressure gauge",
+      "name": "Stimpak"
+    },
+    "heavy_crossbow": {
+      "color": "brown",
+      "desc": "Weathered wooden stock rifle with a gleaming steel bolt",
+      "hands": 2,
+      "name": "Wasteland Hunting Rifle"
+    },
+    "heavy_shot": {
+      "color": "red",
+      "desc": "Ribbed red plastic shotgun shells with dull brass bases",
+      "name": "12-Gauge Shot Shell"
+    },
+    "iron_arrow": {
+      "color": "yellow",
+      "desc": "Stout copper-jacketed rounds in a faded blue ammo box",
+      "name": "10mm Vault Round"
+    },
+    "iron_greaves": {
+      "color": "brown",
+      "desc": "Heavy laced leather boots capped with bolted iron toes",
+      "name": "Steel-Toe Combat Boots"
+    },
+    "iron_helm": {
+      "color": "grey",
+      "desc": "Rounded steel helmet with a dark visor and headlamp mount",
+      "name": "T-51b Power Helmet"
+    },
+    "iron_shield": {
+      "color": "grey",
+      "desc": "Heavy steel shield bearing a winged sword-and-gear emblem",
+      "name": "Brotherhood Blast Shield"
+    },
+    "leather_armor": {
+      "color": "brown",
+      "desc": "Studded brown hide vest with a mismatched metal pauldron",
+      "name": "Brahmin Leather Armor"
+    },
+    "leather_cap": {
+      "color": "yellow",
+      "desc": "Scuffed yellow safety helmet with a blue Vault-Tec logo",
+      "name": "Vault-Tec Hardhat"
+    },
+    "lockpick": {
+      "color": "grey",
+      "desc": "Thin bent steel hairpin with worn black enamel tips",
+      "name": "Bobby Pin"
+    },
+    "long_sword": {
+      "color": "blue",
+      "desc": "Chipped blue-and-yellow iron bar curved into a forked claw",
+      "hands": 1,
+      "name": "Vault-Tec Prybar"
+    },
+    "mace": {
+      "color": "grey",
+      "desc": "Weighted black rubberized club with a yellow wrist strap",
+      "hands": 1,
+      "name": "Vault-Tec Nightstick"
+    },
+    "oak_staff": {
+      "color": "cyan",
+      "desc": "Insulated steel prod crackling with bright cyan arcs",
+      "hands": 1,
+      "name": "Wattz Cattle Prod"
+    },
+    "plate_armor": {
+      "color": "grey",
+      "desc": "Hulking curved poly-laminate armor with hydraulic joints",
+      "name": "T-51b Power Armor"
+    },
+    "ration": {
+      "color": "brown",
+      "desc": "Charred wooden skewer of seasoned wasteland lizard meat",
+      "name": "Iguana on a Stick"
+    },
+    "ring_grace": {
+      "color": "green",
+      "desc": "Phosphor-green targeting eyepiece clipped to a wire frame",
+      "name": "V.A.T.S. Targeting Lens"
+    },
+    "ring_might": {
+      "color": "yellow",
+      "desc": "Bulky brass cuff humming with tiny hydraulic micro-pistons",
+      "name": "Servo-Assist Wristband"
+    },
+    "ring_ward": {
+      "color": "cyan",
+      "desc": "Palm-sized RobCo wrist modulator shimmering with static",
+      "name": "Mini Stealth Boy"
+    },
+    "scroll_flame": {
+      "color": "red",
+      "desc": "Tin can wired to a glowing blue bottle and taped striker",
+      "name": "Nuka-Grenade"
+    },
+    "scroll_reveal": {
+      "color": "green",
+      "desc": "Green plastic tape cartridge labeled with sector surveys",
+      "name": "Vault-Tec Map Holotape"
+    },
+    "scroll_ward": {
+      "color": "cyan",
+      "desc": "Single-charge metal disc humming with a cyan static ring",
+      "name": "RobCo Shield Beacon"
+    },
+    "short_bow": {
+      "color": "grey",
+      "desc": "Chunky gunmetal sidearm with a bright yellow front sight",
+      "hands": 1,
+      "name": "N99 10mm Pistol"
+    },
+    "short_sword": {
+      "color": "grey",
+      "desc": "Heavy notched steel blade with a taped wooden handle",
+      "hands": 1,
+      "name": "Broad Machete"
+    },
+    "sling": {
+      "color": "grey",
+      "desc": "Slim matte-black handgun with an integrated muffler barrel",
+      "hands": 1,
+      "name": "Silenced .22 Pistol"
+    },
+    "sling_stone": {
+      "color": "yellow",
+      "desc": "Tiny rimfire brass casings tipped with dark lead bullets",
+      "name": ".22 LR Cartridge"
+    },
+    "spear": {
+      "color": "brown",
+      "desc": "Filed concrete rebar shaft bound with cracked duct tape",
+      "hands": 2,
+      "name": "Tribal Rebar Pike"
+    },
+    "spiced_cider": {
+      "color": "blue",
+      "desc": "Blue tin water carton stamped with a cheerful droplet",
+      "name": "Purified Water"
+    },
+    "spirit_potion": {
+      "color": "cyan",
+      "desc": "Rocket-shaped bottle glowing with electric blue soda",
+      "name": "Nuka-Cola Quantum"
+    },
+    "steel_bolt": {
+      "color": "yellow",
+      "desc": "Long bottlenecked brass rounds with pointed copper tips",
+      "name": ".308 Hunting Round"
+    },
+    "throwing_knife": {
+      "color": "grey",
+      "desc": "Balanced flat steel dagger wrapped in worn leather cord",
+      "name": "Tribal Throwing Blade"
+    },
+    "travel_boots": {
+      "color": "blue",
+      "desc": "Blue canvas gym shoes with bright yellow rubber stripes",
+      "name": "Vault-Tec Sneakers"
+    },
+    "water_flask": {
+      "color": "red",
+      "desc": "Chilled glass rocket bottle with a red cursive label",
+      "name": "Nuka-Cola"
+    },
+    "wooden_shield": {
+      "color": "grey",
+      "desc": "Dented chrome car hubcap bolted to a leather arm strap",
+      "name": "Corvega Hubcap Shield"
+    }
+  },
+  "monsters": {
+    "ashen_wyrm": {
+      "color": "white",
+      "desc": "A forty-foot steel colossus blazing with red eye-lasers",
+      "glyph": "P",
+      "kind": "machine",
+      "name": "Liberty Prime"
+    },
+    "bandit_cutthroat": {
+      "color": "red",
+      "desc": "A bloated crimson mosquito with a needle-sharp proboscis",
+      "glyph": "b",
+      "kind": "insect",
+      "name": "Bloodbug"
+    },
+    "bone_knight": {
+      "color": "green",
+      "desc": "A colossal green giant clad in scrap car-door armor",
+      "glyph": "B",
+      "kind": "giant",
+      "name": "Super Mutant Behemoth"
+    },
+    "cave_rat": {
+      "color": "brown",
+      "desc": "A dog-sized mutated cockroach scurrying on twitchy legs",
+      "glyph": "r",
+      "kind": "insect",
+      "name": "Radroach"
+    },
+    "cave_troll": {
+      "color": "green",
+      "desc": "A luminous neon-green ghoul pulsing with atomic light",
+      "glyph": "G",
+      "kind": "undead",
+      "name": "Glowing One"
+    },
+    "cave_wolf": {
+      "color": "green",
+      "desc": "A gaunt, rad-burned humanoid lunging with ragged claws",
+      "glyph": "g",
+      "kind": "undead",
+      "name": "Feral Ghoul"
+    },
+    "cultist_mage": {
+      "color": "cyan",
+      "desc": "A dome-helmeted green alien aiming a chrome ray-gun",
+      "glyph": "Z",
+      "kind": "other",
+      "name": "Zetan Alien"
+    },
+    "dark_archer": {
+      "color": "cyan",
+      "desc": "A tattered rad-zealot aiming a glowing cyan gamma gun",
+      "glyph": "a",
+      "kind": "person",
+      "name": "Child of Atom"
+    },
+    "fire_imp": {
+      "color": "green",
+      "desc": "A hovering olive metal sphere waving a roaring flamer arm",
+      "glyph": "R",
+      "kind": "machine",
+      "name": "Mister Gutsy"
+    },
+    "flame_drake": {
+      "color": "grey",
+      "desc": "A matte-black power-armor soldier hefting an incinerator",
+      "glyph": "E",
+      "kind": "person",
+      "name": "Enclave Hellfire Trooper"
+    },
+    "fungus_crawler": {
+      "color": "green",
+      "desc": "A hunched, moss-draped figure puffing toxic green spores",
+      "glyph": "p",
+      "kind": "plant",
+      "name": "Spore Carrier"
+    },
+    "ghoul": {
+      "color": "yellow",
+      "desc": "A sandy-shelled desert scorpion waving a venomous stinger",
+      "glyph": "s",
+      "kind": "insect",
+      "name": "Bark Scorpion"
+    },
+    "giant_beetle": {
+      "color": "yellow",
+      "desc": "A lumpy, multi-eyed amphibian oozing yellow rad-slime",
+      "glyph": "t",
+      "kind": "beast",
+      "name": "Radtoad"
+    },
+    "goblin_archer": {
+      "color": "red",
+      "desc": "A scrap-armored bandit aiming a duct-taped pipe pistol",
+      "glyph": "h",
+      "kind": "person",
+      "name": "Raider Scum"
+    },
+    "goblin_scout": {
+      "color": "brown",
+      "desc": "A skittish two-headed deer with tattered, dusty antlers",
+      "glyph": "d",
+      "kind": "beast",
+      "name": "Radstag"
+    },
+    "iron_golem": {
+      "color": "blue",
+      "desc": "A giant shelled crab-mutant glowing Nuka-Quantum blue",
+      "glyph": "L",
+      "kind": "mutant",
+      "name": "Nukalurk"
+    },
+    "kobold_slinger": {
+      "color": "green",
+      "desc": "A swollen buzzing fly dripping neon-green larva barbs",
+      "glyph": "b",
+      "kind": "insect",
+      "name": "Bloatfly"
+    },
+    "orc_champion": {
+      "color": "brown",
+      "desc": "A scarred, furless mutated bear lumbering on heavy claws",
+      "glyph": "Y",
+      "kind": "beast",
+      "name": "Yao Guai"
+    },
+    "orc_raider": {
+      "color": "green",
+      "desc": "A hulking green-skinned hound with bristling back spines",
+      "glyph": "c",
+      "kind": "mutant",
+      "name": "Mutant Hound"
+    },
+    "shadow_hound": {
+      "color": "yellow",
+      "desc": "A sleek coyote-rattlesnake hybrid with yellow fangs bared",
+      "glyph": "n",
+      "kind": "mutant",
+      "name": "Nightstalker"
+    },
+    "skeleton": {
+      "color": "brown",
+      "desc": "A pink, furless rodent lunging with huge yellow incisors",
+      "glyph": "m",
+      "kind": "beast",
+      "name": "Mole Rat"
+    },
+    "void_stalker": {
+      "color": "brown",
+      "desc": "A horned, scaly apex predator with foot-long razor talons",
+      "glyph": "D",
+      "kind": "mutant",
+      "name": "Deathclaw"
+    },
+    "wight": {
+      "color": "green",
+      "desc": "A towering lime-green brute hefting a nail-studded board",
+      "glyph": "M",
+      "kind": "mutant",
+      "name": "Super Mutant"
+    },
+    "wild_dog": {
+      "color": "brown",
+      "desc": "A mangy, hairless wasteland dog snapping jagged fangs",
+      "glyph": "c",
+      "kind": "beast",
+      "name": "Wild Mongrel"
+    },
+    "wraith": {
+      "color": "magenta",
+      "desc": "A sleek chrome war-bot sprinting with spinning blade arms",
+      "glyph": "A",
+      "kind": "machine",
+      "name": "Assaultron"
+    }
+  },
+  "places": {
+    "dungeon_feelings": [
+      "Flickering green CRT screens spill eerie phosphor light down the silent vault hall.",
+      "A chipper intercom still announces Tuesday's mandatory radiation drill to empty rooms.",
+      "Dusty skeletons sit neatly at a pre-War card table beside an untouched Nuka-Cola.",
+      "Your Pip-Boy clicks softly as stale air whispers out of a rusted Vault-Tec vent."
+    ],
+    "dungeons": [
+      "Vault 87",
+      "Vault 22",
+      "Vault 108",
+      "REPCONN Test Site",
+      "Corvega Assembly Plant",
+      "Dunwich Borers",
+      "Nuka-Cola Bottling Plant",
+      "Sierra Madre Vault",
+      "Big MT Research Dome",
+      "RobCo Facility",
+      "Super-Duper Mart",
+      "Mariposa Military Base",
+      "Black Mountain Crater",
+      "Museum of Witchcraft",
+      "West Tek Research Center",
+      "Quarry Junction"
+    ],
+    "first_names": [
+      "Moira",
+      "Butch",
+      "Piper",
+      "Preston",
+      "Veronica",
+      "Raul",
+      "Sunny",
+      "Amata",
+      "Cait",
+      "Deacon",
+      "Tandi",
+      "Harold",
+      "Marcus",
+      "Arcade",
+      "Desdemona",
+      "Sulik"
+    ],
+    "regions": [
+      "The Mojave Wasteland",
+      "The Capital Wasteland",
+      "The Commonwealth",
+      "The Glowing Sea",
+      "The Divide",
+      "Zion Canyon",
+      "Appalachia",
+      "The Cranberry Bog",
+      "The Ash Heap",
+      "The Toxic Valley",
+      "The Savage Divide",
+      "Nuka-World Wastes",
+      "Point Lookout",
+      "The Pitt",
+      "The Boneyard",
+      "The Dry Wells"
+    ],
+    "senses": {
+      "dungeon": [
+        "a steady geiger click and humming neon tubes",
+        "ozone, damp concrete, and centuries-old dust",
+        "you suspect the cheerful posters hide a nasty surprise"
+      ],
+      "foe": [
+        "a guttural rad-hiss and scraping scrap armor",
+        "acrid plasma burn and sour swamp rot",
+        "your nerves jangle as your geiger counter spikes hard"
+      ],
+      "person": [
+        "a friendly whistle and jingling scrap packs",
+        "sweet cherry cola and clean laundry soap",
+        "you reckon this traveler has a wild story to share"
+      ],
+      "town": [
+        "crackling jazz and the clink of bottlecaps",
+        "grilled iguana sticks and flat fizzy cola",
+        "you figure these quirky scavvers might actually trade fair"
+      ],
+      "wild": [
+        "dry wind rattling a loose billboard sign",
+        "sun-baked alkali dust and hot scorched tin",
+        "you feel tiny beneath the vast, glowing wasteland sky"
+      ]
+    },
+    "sights": [
+      "Red Rocket Truck Stop: A retro-futuristic fueling bay with swooping crimson fins and a cracked neon sign.",
+      "Super-Duper Mart: A caved-in pre-War grocery store whose shelves still hold bright boxes of Sugar Bombs.",
+      "Vault-Tec Entrance: A gigantic toothed steel door rolled half-open into a sun-baked rocky cliffside.",
+      "Dinky the T-Rex: A towering faded-green concrete dinosaur gift shop with a sniper nest inside its smiling jaw.",
+      "Atomic Wrangler Sign: A flickering neon marquee buzzing brightly over a patchwork scrap-metal saloon.",
+      "Rusted Corvega Sedan: A bubbly chrome coupe with tailfins and a nuclear engine hood propped open by weeds.",
+      "Vertibird Wreck: A tilt-rotor military gunship nose-down in the dust with spinning windblown blades.",
+      "Prydwen Airship: A colossal armored dirigible drifting lazily across the horizon under Brotherhood banners.",
+      "Chryslus Highwayman: A gleaming turquoise muscle car patched together with duct tape and spare fusion cells.",
+      "Pulowski Preservation Shelter: A dented blue coin-operated fallout tube standing awkwardly on a ruined street corner.",
+      "Brotherhood Paladin: A towering figure in clanking T-60 Power Armor solemnly inspecting a pre-War toaster.",
+      "Mister Handy Butler: A hovering chrome sphere with three spindly arms polishing a dusty cactus in delight.",
+      "Wasteland Caravaner: A goggle-wearing merchant guiding a two-headed brahmin loaded with jingling tin pots.",
+      "Cheerful Ghoul Vintner: A weathered, grinning ghoul in a tattered apron bottling glowing green vintage cola.",
+      "Eccentric Super Mutant: A hulking green giant wearing a crooked colander helmet and carrying a plush teddy bear.",
+      "Pip-Boy 3000: A chunky wrist-mounted computer glowing with crisp phosphor-green text and scanlines.",
+      "Nuka-Cola Machine: A rounded red-and-white vending fridge humming softly with one glowing Quantum bottle inside.",
+      "Vault Boy Bobblehead: A grinning plastic figurine in a blue jumpsuit nodding cheerfully atop a dusty desk.",
+      "RobCo Terminal: A bulbous beige desktop monitor flickering with green command prompts and sticky notes.",
+      "Fat Man Launcher: A stubby shoulder-mounted catapult cradling a painted, finned mini-nuke shell.",
+      "The Glowing Sea: A hazy emerald wasteland of glassed craters and cracked silos humming with soft static.",
+      "Collapsed Highway Overpass: Ribbons of snapped concrete arcing high over rusted cars and blooming desert scrub.",
+      "Sun-Bleached Drive-In: A towering weathered movie screen casting long shadows over rows of empty rusted speakers.",
+      "Dry Alkali Lakebed: A dazzling white salt flat crisscrossed by tire tracks and leaning yellow hazard signs."
+    ],
+    "town_feelings": [
+      "String lights bob over scrap stalls as a tinny radio croons upbeat pre-War jazz.",
+      "A polite Mister Handy sweeps bottlecaps past a smiling Vault Boy billboard.",
+      "Caravan brahmin chew rusted signs while traders haggle loudly over crisp toasters.",
+      "Warm Nuka-Cola neon hums beside corrugated shacks patched with cheerful blue paint."
+    ],
+    "town_roles": [
+      "Overseer",
+      "Wasteland Doc",
+      "Scrap Tinker"
+    ],
+    "towns": [
+      "Megaton",
+      "Goodsprings",
+      "Diamond City",
+      "Novac",
+      "Shady Sands",
+      "Rivet City",
+      "Junktown",
+      "Goodneighbor",
+      "Freeside",
+      "Primm",
+      "Canterbury Commons",
+      "Tenpenny Tower",
+      "Arefu",
+      "Bunker Hill",
+      "Far Harbor",
+      "Klamath"
+    ],
+    "wild_feelings": [
+      "Sun-bleached billboards promise tomorrow's atomic kitchen under a blazing desert sky.",
+      "A lone tumbleweed rolls past a melted Corvega sedan while distant Geiger clicks fade.",
+      "Heat shimmers over cracked highway asphalt dotted with cheerful, peeling road signs.",
+      "Far off, a glowing green cloud drifts lazily above the rusted bones of Old World towers."
+    ]
+  },
+  "races": {
+    "dwarf": {
+      "desc": "Clunky armored retro-bot lumbering with heavy steel claws",
+      "name": "Protectron"
+    },
+    "elf": {
+      "desc": "Wiry rad-weathered pre-War survivor with keen eyes and wit",
+      "name": "Ghoul"
+    },
+    "human": {
+      "desc": "Blue-and-yellow jumpsuit hero with a glowing Pip-Boy",
+      "name": "Vault Dweller"
+    },
+    "orc": {
+      "desc": "Towering green FEV brute wrapped in scrap metal and chains",
+      "name": "Super Mutant"
+    }
+  },
+  "resources": {
+    "gold": {
+      "desc": "Jingled crimson Nuka-Cola caps traded across the wastes",
+      "name": "Bottlecaps"
+    },
+    "pp": {
+      "desc": "Phosphor-green Pip-Boy ticks spent on flashy stunts",
+      "name": "Action Points"
+    }
+  },
+  "statuses": {
+    "bleeding": {
+      "desc": "Crimson drips trailing from a ragged shrapnel gash",
+      "name": "Bleeding Out"
+    },
+    "blessed": {
+      "desc": "Warm phosphor halo steadying aim and deflecting shrapnel",
+      "name": "Atom Blessed"
+    },
+    "burning": {
+      "desc": "Crackling orange flamer fuel clinging to every limb",
+      "name": "Napalmed"
+    },
+    "cursed": {
+      "desc": "Shattered plating dangling loose with sparks sputtering",
+      "name": "Armor Cracked"
+    },
+    "hasted": {
+      "desc": "Glowing blue Nuka-Cola Quantum buzz making limbs blur",
+      "name": "Quantum Rush"
+    },
+    "poisoned": {
+      "desc": "Crackling green rad-haze clicking on a Geiger counter",
+      "name": "Irradiated"
+    },
+    "stunned": {
+      "desc": "Spinning Vault-Boy stars circling a dazed, ringing head",
+      "name": "Concussed"
+    },
+    "weakened": {
+      "desc": "Swimming green static and double-vision muddling aim",
+      "name": "Rad-Blurred"
+    }
+  },
+  "tech_era": "modern",
+  "terrain": {
+    "altar": {
+      "color": "green",
+      "desc": "a dormant atomic bomb ringed with candles and Nuka bottles",
+      "name": "Shrine of Atom"
+    },
+    "cave_floor": {
+      "color": "grey",
+      "desc": "broken pre-War slabs littered with bottlecaps and rubble",
+      "name": "Cracked Concrete"
+    },
+    "cave_wall": {
+      "color": "brown",
+      "desc": "crumbling cinderblocks laced with rusted iron rebar",
+      "name": "Ruined Rebar Wall"
+    },
+    "door_closed": {
+      "color": "cyan",
+      "desc": "heavy pneumatic steel door with a glowing green light",
+      "name": "Bulkhead Door"
+    },
+    "door_locked": {
+      "color": "yellow",
+      "desc": "sealed steel hatch wired to a blinking RobCo lock terminal",
+      "name": "Terminal-Locked Door"
+    },
+    "door_open": {
+      "color": "cyan",
+      "desc": "retracted steel door frame hissing softly with stale air",
+      "name": "Open Bulkhead"
+    },
+    "dungeon_entrance": {
+      "color": "blue",
+      "desc": "massive cog-shaped steel vault portal ajar in a hillside",
+      "name": "Vault Gear Door"
+    },
+    "floor": {
+      "color": "grey",
+      "desc": "scuffed steel floor plates painted in faded Vault-Tec blue",
+      "name": "Vault Tile"
+    },
+    "forest": {
+      "color": "green",
+      "desc": "tangled mutant yuccas and faded signs blocking the view",
+      "glyph": "T",
+      "name": "Gnarled Joshua Grove"
+    },
+    "grass": {
+      "color": "brown",
+      "desc": "sun-baked hardpan speckled with dry weeds and bottlecaps",
+      "name": "Wasteland Scrub"
+    },
+    "hills": {
+      "color": "grey",
+      "desc": "jagged concrete chunks and twisted pre-War scrap metal",
+      "glyph": ",",
+      "name": "Rubble Scree"
+    },
+    "lava": {
+      "color": "red",
+      "desc": "hissing red-hot reactor fuel scorching the ground",
+      "name": "Burning Fusion Leak"
+    },
+    "mountain": {
+      "color": "red",
+      "desc": "sheer rust-red canyon cliffs too steep to climb",
+      "glyph": "^",
+      "name": "Red Rock Mesa"
+    },
+    "road": {
+      "color": "grey",
+      "desc": "cracked asphalt road with faded double-yellow center lines",
+      "name": "Pre-War Highway"
+    },
+    "sand": {
+      "color": "yellow",
+      "desc": "deep pale desert silt that drags at every boot step",
+      "glyph": ":",
+      "name": "Alkali Dust Flats"
+    },
+    "stairs_down": {
+      "color": "yellow",
+      "desc": "descending steel lift marked with peeling Vault-Tec decals",
+      "name": "Service Elevator"
+    },
+    "stairs_up": {
+      "color": "white",
+      "desc": "rusty ladder shaft climbing up toward blinding daylight",
+      "name": "Surface Hatch"
+    },
+    "swamp": {
+      "color": "green",
+      "desc": "thick emerald slime bubbling with faint Geiger clicks",
+      "name": "Glowing Rad-Mire"
+    },
+    "town_gate": {
+      "color": "yellow",
+      "desc": "welded sheet-metal town gate strung with cheerful lanterns",
+      "name": "Scrap-Iron Gate"
+    },
+    "wall": {
+      "color": "blue",
+      "desc": "riveted steel wall studded with cheerful Vault Boy decals",
+      "name": "Vault Bulkhead"
+    },
+    "water": {
+      "color": "cyan",
+      "desc": "clear rad-free water fed by a humming Project Purity pipe",
+      "name": "Purified Water Pool"
+    }
+  }
+}

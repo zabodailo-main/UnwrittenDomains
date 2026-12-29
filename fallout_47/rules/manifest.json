@@ -1,0 +1,27 @@
+{
+  "api_version": 1,
+  "created_by": "genesis",
+  "files": {
+    "content.json": "a27cdee1d61712ba8f5b6719dc994564c95e1fdd364420c348f2bf6be062d54c",
+    "laws/law_arcane_echo.json": "6e91a2018bd400c2c807821bff775f4d7e716eeccd57d65d35392de1554a9147",
+    "laws/law_blessed_vigor.json": "ccf6d433fc01da1de9219e92feccc4d18b6e4f259cc47fe2d0817e637e3c921a",
+    "laws/law_blood_tithe.json": "dc785be4a17921640bff8186470ecaf477bdcd26bb6b4f41e8c8146d2f9ca5ad",
+    "laws/law_ember_ash.json": "70d9e1c8a3edeeb3d9a972333fa62585288efc8c6d736510a5fd80b292f265da",
+    "laws/law_geiger_glow.json": "145fc74c1be63816e6b6088d9b3f58cce604e112d2ec3200aed9d8a785a6e756",
+    "laws/law_iron_momentum.json": "ede41af92b0ba0d1659174219f40f25d0a5d0c5b77599c941299c226ff5691f6",
+    "laws/law_pack_fury.json": "5c8d21d06ea727e125e8bfbfc340d1a4b898c08a5a68b861c26f0b72b5265979",
+    "laws/law_vats_protocol.json": "9b5ddc6ca6df5e12b2b978a0b772a96db4ad2f7cbe4f8742227987be0e8c1cc0"
+  },
+  "laws": [
+    "arcane_echo",
+    "blessed_vigor",
+    "blood_tithe",
+    "ember_ash",
+    "geiger_glow",
+    "iron_momentum",
+    "pack_fury",
+    "vats_protocol"
+  ],
+  "parent": null,
+  "version": 1
+}

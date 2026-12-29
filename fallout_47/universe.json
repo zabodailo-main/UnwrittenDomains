@@ -1,0 +1,272 @@
+{
+  "codex_history": [],
+  "counts": {
+    "creatures": 25,
+    "items": 48,
+    "laws": 8,
+    "maps": 1,
+    "pictures": 1
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "Fallout_47",
+  "pantheon": [
+    {
+      "alignment": "Chaotic Radiant",
+      "altar_color": "green",
+      "altar_glyph": "*",
+      "dislikes": [
+        "undead",
+        "popping RadAway before a sermon",
+        "scrubbing glowing springs clean",
+        "hoarding lead-lined hazmat suits"
+      ],
+      "domain": "Nuclear Division, Radiant Mutation, and the Holy Glow",
+      "id": "atom",
+      "law_affinities": [
+        "geiger_glow",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "near_death",
+        "pray",
+        "basking beside glowing craters",
+        "drinking irradiated Nuka-Cola Quantum",
+        "celebrating cheerful mutations"
+      ],
+      "name": "Atom",
+      "temperament": "Joyfully fanatical and booming with Geiger-counter warmth, treating radiation sickness like a cosmic hug"
+    },
+    {
+      "alignment": "Lawful Cheerful",
+      "altar_color": "yellow",
+      "altar_glyph": "^",
+      "dislikes": [
+        "gm_action",
+        "ignoring Overseer intercom announcements",
+        "vandalizing blue-and-yellow jumpsuits",
+        "reading redacted Vault experiment memos"
+      ],
+      "domain": "Corporate Optimism, S.P.E.C.I.A.L. Growth, and Vault-Tec Protocol",
+      "id": "vault_boy",
+      "law_affinities": [
+        "vats_protocol",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "level_up",
+        "discovery",
+        "collecting pristine bobbleheads",
+        "repairing broken Vault water chips",
+        "passing G.O.A.T. aptitude exams"
+      ],
+      "name": "Vault Boy",
+      "temperament": "Unblinkingly upbeat, giving an eternal thumbs-up through catastrophe in cheery 1950s training-film cadence"
+    },
+    {
+      "alignment": "Lawful Strict",
+      "altar_color": "blue",
+      "altar_glyph": "#",
+      "dislikes": [
+        "machine",
+        "smashing working pre-War appliances",
+        "selling laser weapons to raiders",
+        "wiring duct-tape nuclear reactors"
+      ],
+      "domain": "Preserved Technology, Power Armor, and Sacred Archives",
+      "id": "codex_of_steel",
+      "law_affinities": [
+        "iron_momentum",
+        "vats_protocol"
+      ],
+      "likes": [
+        "undead",
+        "discovery",
+        "confiscating suspicious toasters from traders",
+        "polishing vintage T-51b power armor",
+        "delivering intact holotapes to Scribes"
+      ],
+      "name": "The Codex of Steel",
+      "temperament": "Pompous, dutiful, and solemn as a knightly order guarding every vacuum tube and toaster from clumsy hands"
+    },
+    {
+      "alignment": "True Neutral",
+      "altar_color": "red",
+      "altar_glyph": "$",
+      "dislikes": [
+        "drinking rival soda brands in public",
+        "smashing vintage vending machines",
+        "giving away purified water for free"
+      ],
+      "domain": "Fizzy Commerce, Bottlecaps, and Wasteland Refreshment",
+      "id": "bradberton",
+      "law_affinities": [
+        "blessed_vigor",
+        "geiger_glow"
+      ],
+      "likes": [
+        "talk",
+        "gm_action",
+        "clinking heavy sacks of bottlecaps",
+        "brewing exotic Nuka-Cola blends",
+        "haggling with quirky caravan merchants"
+      ],
+      "name": "John-Caleb Bradberton",
+      "temperament": "Slick, jingle-singing, and shamelessly commercial, measuring every moral dilemma in ice-cold bottlecaps"
+    },
+    {
+      "alignment": "Lawful Eccentric",
+      "altar_color": "white",
+      "altar_glyph": "=",
+      "dislikes": [
+        "pray",
+        "interrupting a fireside radio address",
+        "skipping mandatory civic roll call",
+        "mistaking pre-War bureaucracy for a joke"
+      ],
+      "domain": "Pre-War Bureaucracy, Patriotic Broadcasts, and Enclave Continuity",
+      "id": "president_zax",
+      "law_affinities": [
+        "iron_momentum",
+        "arcane_echo"
+      ],
+      "likes": [
+        "law_change",
+        "talk",
+        "saluting tattered pre-War flags",
+        "filing wasteland permits in triplicate",
+        "addressing costumed raiders as Congress"
+      ],
+      "name": "President ZAX",
+      "temperament": "Grandiose, courtly, and gloriously out of touch, broadcasting brass marches from an unseen bunker mainframe"
+    },
+    {
+      "alignment": "Chaotic Boisterous",
+      "altar_color": "red",
+      "altar_glyph": "!",
+      "dislikes": [
+        "talk",
+        "sniping politely from three ridges away",
+        "boring diplomatic compromises",
+        "trading a trusty axe for a spreadsheet"
+      ],
+      "domain": "Comic-Book Bravado, Wasteland Brawling, and Costumed Spectacle",
+      "id": "grognak",
+      "law_affinities": [
+        "pack_fury",
+        "blood_tithe",
+        "ember_ash"
+      ],
+      "likes": [
+        "beast",
+        "machine",
+        "wearing outrageous circus costumes into battle",
+        "charging giant mutants with melee weapons",
+        "hoarding mint-condition Hubris Comics"
+      ],
+      "name": "Grognak the Unconquered",
+      "temperament": "Thundering, theatrical, and gleefully blunt, shouting bold comic-panel exclamations at every ridiculous brawl"
+    },
+    {
+      "alignment": "Neutral Cryptic",
+      "altar_color": "magenta",
+      "altar_glyph": "~",
+      "dislikes": [
+        "beast",
+        "swatting glowing wasteland insects",
+        "hunting peaceful nocturnal cryptids",
+        "flooding twilight shrines with harsh spotlights"
+      ],
+      "domain": "Twilight Omens, Phosphor Lamps, and Uncanny Revelations",
+      "id": "wise_mothman",
+      "law_affinities": [
+        "arcane_echo",
+        "ember_ash"
+      ],
+      "likes": [
+        "pray",
+        "gm_action",
+        "lighting phosphor lamps in dusty ruins",
+        "heeding strange Geiger-counter omens",
+        "leaving odd offerings on hilltop shrines"
+      ],
+      "name": "The Wise Mothman",
+      "temperament": "Hushed, fluttering, and serenely mysterious, answering prayers with glowing violet eyes and soothing wingbeats"
+    },
+    {
+      "alignment": "Chaotic Helpful",
+      "altar_color": "cyan",
+      "altar_glyph": "?",
+      "dislikes": [
+        "law_change",
+        "lingering around to sign autographs",
+        "spraying bullets blindly without style",
+        "explaining the trick after a dramatic exit"
+      ],
+      "domain": "Timely Miracles, Critical Shots, and Dramatic Entrances",
+      "id": "mysterious_stranger",
+      "law_affinities": [
+        "vats_protocol",
+        "blood_tithe"
+      ],
+      "likes": [
+        "kill",
+        "near_death",
+        "landing impossible V.A.T.S. trick shots",
+        "wearing battered fedoras and trench coats",
+        "winning lopsided standoffs on a guitar chord"
+      ],
+      "name": "The Mysterious Stranger",
+      "temperament": "Laconic and effortlessly cool, appearing in a flash of slow-motion gunfire and vanishing before anyone says thanks"
+    }
+  ],
+  "saved_at": "2026-12-29T16:04:45+00:00",
+  "seed": 2001017284,
+  "source_run_id": "run_2001017284",
+  "universe_id": "fallout_47",
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Phosphor-green Pip-Boy CRT scanlines, Vault-Tec blue-and-yellow decals, sun-bleached billboard rust, and glowing rad-trefoils.",
+      "palette": [
+        "green",
+        "yellow",
+        "blue",
+        "cyan",
+        "grey"
+      ]
+    },
+    "cosmology": "Radiation and FEV twist wasteland life into glowing ghouls, eccentric super mutants, and relentlessly cheerful retro-atomic machines. Survivors worship Old World relics and Vault-Tec mascots, while death leaves you either a wry skeleton tableau or a grinning, rad-soaked feral.",
+    "cursor_glitter": {
+      "colors": [
+        "green",
+        "yellow",
+        "cyan",
+        "white"
+      ],
+      "glyphs": [
+        "*",
+        "+",
+        ":",
+        ".",
+        "o",
+        "!"
+      ],
+      "name": "Geiger Phosphor Spark"
+    },
+    "deco_colors": [
+      "green",
+      "yellow"
+    ],
+    "deco_theme": "tech",
+    "name": "The Vault-Tec Wastes",
+    "premise": "Vault 47's water chip died after a festive Mister Handy tried to brew Nuka-Cola inside the purifier. Armed with a Pip-Boy and spare bottlecaps, you must scour the sun-baked wasteland for a replacement before your quirky subterranean neighbors dehydrate.",
+    "seed_conflicts": [
+      "Brotherhood of Steel scribes confiscate toasters from an outraged caravan town.",
+      "Children of Atom feud with ghoul vintners over a glowing Nuka-Cola spring.",
+      "Enclave remnant officers mistake a costumed raider circus for pre-War Congress."
+    ],
+    "tech_era": "modern",
+    "tone": "whimsical"
+  },
+  "world_name": "The Vault-Tec Wastes"
+}
