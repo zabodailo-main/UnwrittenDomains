@@ -67,8 +67,11 @@ def render_map(
     if lead is not None and player is not None and player.pos is not None:
         shown = (cam_x, cam_y, min(width, level.width), min(height, level.height))
         mx, my = marker_tile((player.pos[1], player.pos[2]), *lead, shown)
-        if (mx, my) != (player.pos[1], player.pos[2]):
-            marker = QuestMarker(left + mx - cam_x, top + my - cam_y)
+        marker = QuestMarker(
+            left + mx - cam_x,
+            top + my - cam_y,
+            on_hero=(mx, my) == (player.pos[1], player.pos[2]),
+        )
 
     def _put(x: int, y: int, ch: str, color: str, bold: bool = False, dim: bool = False) -> None:
         screen.put(x, y, ch, color, bold=bold, dim=dim)

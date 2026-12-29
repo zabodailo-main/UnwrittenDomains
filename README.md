@@ -225,10 +225,9 @@ Press `T` next to someone, or pick them in look mode. On wide terminals, full-si
 
 ### Quests
 
-Stand next to a townsperson or traveller, press `T` and ask for work ("Do you have a quest?"). They
-ask you to bring a certain weapon or shield to a real person in another town or on another map. The
-log says which dungeon has one and which way everything is: outside it points to the town, and
-inside it points to the person. Any copy counts, also a bought one.
+Stand next to a townsperson or traveller, press `T` and ask for work ("Do you have a quest?"). Quests come in six types — delivery, boss bounty (which resets and repopulates a dungeon with a fresh boss and unique item if it was already cleared), altar sacrifice (rewarded with a new declarative World Law), prisoner rescue (behind a locked dungeon cell door), altar consecration, and monster hunt. The
+log says where to go and which way everything is: outside it points to the town or dungeon, and
+inside it points to the target, cell door, or person. Any copy of a requested item counts, also a bought one.
 
 Talk to that person, or walk into them, with the item in your pack; a wielded one has to come off
 first. The reward is 30% to 75% (1d10) of the XP that your next level takes. At the highest level you

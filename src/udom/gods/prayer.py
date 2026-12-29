@@ -11,7 +11,8 @@ from typing import TYPE_CHECKING, Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest, role_is_off
-from udom.gen.validators.patch import validate_law_patch
+from udom.gen.validators.patch import MAX_ACTIVE_LAWS, validate_law_patch
+from udom.gen.validators.ruleset import sanitize_law_id
 from udom.gm.adjudicator import _call_provider
 from udom.gods.codex import CodexEntry
 from udom.gods.pantheon import get_god, rival_gods
@@ -161,6 +162,270 @@ def stage_law_patch(
     )
     write_manifest(staging, manifest)
     return staging
+
+
+_QUEST_OFFLINE_BOONS: tuple[dict[str, Any], ...] = (
+    {
+        "base_id": "ward",
+        "label": "Ward",
+        "text": "Those who serve faithfully recover a breath of life.",
+        "mechanics": "Heals +1 HP at the end of every 10th turn when hurt.",
+        "god_reply": "May my ward knit your flesh on the long road.",
+        "rules": [
+            {
+                "hook": "on_turn",
+                "priority": 40,
+                "when": {"turn_mod": 10, "actor_hp_below_max": True},
+                "effect": {"type": "heal", "who": "actor", "amount": 1, "stat": "hp"},
+            }
+        ],
+    },
+    {
+        "base_id": "keen",
+        "label": "Edge",
+        "text": "An oath-bound strike bites deeper when the offering is accepted.",
+        "mechanics": "Adds +1 physical damage on damaging melee hits.",
+        "god_reply": "Take my sharpness; may your edge never turn.",
+        "rules": [
+            {
+                "hook": "melee",
+                "priority": 60,
+                "when": {"result_has_op": "damage"},
+                "effect": {"type": "damage", "who": "target", "amount": 1, "kind": "physical"},
+            }
+        ],
+    },
+    {
+        "base_id": "step",
+        "label": "Stride",
+        "text": "The consecrated move swiftly along unwritten roads.",
+        "mechanics": "Grants +5 speed to actors.",
+        "god_reply": "My wind rides behind your heels.",
+        "rules": [
+            {
+                "hook": "speed",
+                "priority": 50,
+                "when": {},
+                "effect": {"type": "add_value", "delta": 5},
+            }
+        ],
+    },
+    {
+        "base_id": "bargain",
+        "label": "Tithe",
+        "text": "Merchants soften their terms before the favored.",
+        "mechanics": "Multiplies trade prices by 0.9.",
+        "god_reply": "Gold bends lightly where my seal is seen.",
+        "rules": [
+            {
+                "hook": "price",
+                "priority": 50,
+                "when": {},
+                "effect": {"type": "mult_value", "factor": 0.9},
+            }
+        ],
+    },
+    {
+        "base_id": "precision",
+        "label": "Clarity",
+        "text": "Steady hands answer the call of a witnessing god.",
+        "mechanics": "Grants +2 bonus to skill checks.",
+        "god_reply": "See clearly, and your craft will hold.",
+        "rules": [
+            {
+                "hook": "skill_check",
+                "priority": 50,
+                "when": {},
+                "effect": {"type": "skill_bonus", "delta": 2},
+            }
+        ],
+    },
+    {
+        "base_id": "well",
+        "label": "Wellspring",
+        "text": "Devotion refills the spirit between battles.",
+        "mechanics": "Restores +1 PP every 12th turn.",
+        "god_reply": "Let a quiet trickle of power remain with you.",
+        "rules": [
+            {
+                "hook": "on_turn",
+                "priority": 45,
+                "when": {"turn_mod": 12},
+                "effect": {"type": "heal", "who": "actor", "amount": 1, "stat": "pp"},
+            }
+        ],
+    },
+)
+
+
+def select_quest_boon(god: dict[str, Any], active_laws: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build a personalized declarative World Law reward for a deity quest."""
+    god_id = str(god.get("id", "god"))
+    gshort = short_god_name(god)
+    god_slug = sanitize_law_id(gshort.lower().replace(" ", "_") or god_id)[:20]
+    existing = {str(law.get("id", "")) for law in active_laws}
+    chosen: dict[str, Any] | None = None
+    law_id = ""
+    for boon in _QUEST_OFFLINE_BOONS:
+        cand = sanitize_law_id(f"{god_slug}_{boon['base_id']}"[:40])
+        if cand not in existing:
+            chosen = boon
+            law_id = cand
+            break
+    if chosen is None:
+        chosen = _QUEST_OFFLINE_BOONS[len(existing) % len(_QUEST_OFFLINE_BOONS)]
+        suffix = 2
+        while True:
+            cand = sanitize_law_id(f"{god_slug}_{chosen['base_id']}_{suffix}"[:40])
+            if cand not in existing:
+                law_id = cand
+                break
+            suffix += 1
+    return {
+        "action": "add",
+        "law_id": law_id,
+        "title": f"The Law of {gshort}'s {chosen['label']}",
+        "text": str(chosen["text"]),
+        "mechanics": str(chosen["mechanics"]),
+        "god": god_id,
+        "god_reply": str(chosen["god_reply"]),
+        "piety_cost": 0,
+        "rules": json.loads(json.dumps(chosen["rules"])),
+    }
+
+
+def grant_quest_law(
+    state: GameState,
+    god_id: str,
+    reason_text: str,
+    rules: RulesInterface,
+    *,
+    source_rules_dir: Path,
+    versions_root: Path,
+    provider: AIProvider | None = None,
+    budget: BudgetManager | None = None,
+    model: str = "",
+) -> PrayerResult:
+    """Grant a deity's declarative World Law as a quest reward without prayer cooldown or cost."""
+    active_laws = rules.laws_metadata()
+    god = get_god(state.pantheon, god_id) or {"id": god_id, "name": god_id}
+    gname = str(god.get("name", god_id))
+    if len(active_laws) >= MAX_ACTIVE_LAWS:
+        msg = f"{gname} cannot etch another law right now."
+        state.add_message(msg)
+        return PrayerResult(False, msg, errors=["active law cap reached"])
+
+    patch: dict[str, Any] | None = None
+    used_ai = False
+    can_call_ai = (
+        provider is not None
+        and not state.offline_mode
+        and not role_is_off(provider, "law_patch")
+        and (budget is None or budget.can_spend("law_patch"))
+    )
+    if can_call_ai and provider is not None:
+        prompt = render_prompt(
+            "law_patch",
+            god=json.dumps(god, sort_keys=True),
+            active_laws=json.dumps(active_laws, sort_keys=True),
+            prayer_text=reason_text.strip(),
+        )
+        req = AIRequest(
+            role="law_patch",
+            kind="law_patch",
+            schema_id="law_patch",
+            prompt=prompt,
+            model=model,
+            max_latency_s=60.0,
+        )
+        try:
+            resp = _call_provider(provider, req)
+            if budget is not None:
+                budget.record("law_patch", resp.usage)
+            if isinstance(resp.data, dict) and resp.data.get("action") == "add":
+                patch = resp.data
+                used_ai = True
+        except Exception:
+            patch = None
+
+    if patch is None or not validate_law_patch(patch, active_laws, god_id=god_id).ok:
+        patch = select_quest_boon(god, active_laws)
+        used_ai = False
+
+    guard = validate_law_patch(patch, active_laws, god_id=god_id)
+    if not guard.ok:
+        return PrayerResult(False, REFUSAL_MESSAGE, law_id=guard.sanitized_id, errors=guard.errors)
+
+    new_version = int(state.rules_version) + 1
+    staging = stage_law_patch(
+        source_rules_dir,
+        versions_root,
+        patch,
+        sanitized_id=guard.sanitized_id,
+        new_version=new_version,
+        god_id=god_id,
+    )
+    contract = run_contract_on_dir(staging, fuzz_iters=20)
+    if not contract.ok and used_ai:
+        shutil.rmtree(staging, ignore_errors=True)
+        patch = select_quest_boon(god, active_laws)
+        used_ai = False
+        guard = validate_law_patch(patch, active_laws, god_id=god_id)
+        if not guard.ok:
+            return PrayerResult(
+                False, REFUSAL_MESSAGE, law_id=guard.sanitized_id, errors=guard.errors
+            )
+        staging = stage_law_patch(
+            source_rules_dir,
+            versions_root,
+            patch,
+            sanitized_id=guard.sanitized_id,
+            new_version=new_version,
+            god_id=god_id,
+        )
+        contract = run_contract_on_dir(staging, fuzz_iters=20)
+    if not contract.ok:
+        shutil.rmtree(staging, ignore_errors=True)
+        return PrayerResult(
+            False,
+            REFUSAL_MESSAGE,
+            law_id=guard.sanitized_id,
+            errors=contract.failures[:8],
+            used_ai=used_ai,
+        )
+
+    state.rules_version = new_version
+    state.rules_dir = str(staging)
+    entry = CodexEntry(
+        version=new_version,
+        action="add",
+        law_id=guard.sanitized_id,
+        title=str(patch.get("title", guard.sanitized_id)),
+        turn=state.turn,
+        god_id=god_id,
+        old_text="",
+        new_text=str(patch.get("text", "")),
+        mechanics=str(patch.get("mechanics", "")),
+    )
+    state.codex_history.append(entry.to_dict())
+    reply = str(patch.get("god_reply") or f"{gname} etches a new law into the world.")
+    state.add_message(reply, importance="high")
+    append_event(
+        state,
+        "law_change",
+        f"v{new_version}: add {entry.title} (quest reward)",
+        actors=[f"god:{god_id}"],
+        weight=0.95,
+        tags=["law_change", "add", entry.law_id, "quest"],
+    )
+    return PrayerResult(
+        True,
+        reply,
+        new_version=new_version,
+        new_rules_dir=staging,
+        law_id=guard.sanitized_id,
+        used_ai=used_ai,
+    )
 
 
 def pray_at_altar(

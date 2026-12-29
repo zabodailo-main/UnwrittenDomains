@@ -2152,10 +2152,29 @@ class Autopilot:
                     return self._abort(state, rules, "This altar is shattered. What next?")
                 iid = self.order.item_id or 0
                 item = state.entities.get(iid)
+                sac_tpl = item.template_id if item is not None else ""
                 name = item.name if item is not None else "item"
                 ok, gain, msg = PietyTracker(rdef).sacrifice_item(state, agid, iid)
                 if not ok:
                     return self._abort(state, rules, f"{msg} {_ASK}")
+                if sac_tpl:
+                    from pathlib import Path
+
+                    from udom.config import data_dir
+                    from udom.gm.quests import on_altar_sacrificed
+                    from udom.rules.client import STOCK_DIR
+
+                    src_dir = Path(state.rules_dir) if state.rules_dir else STOCK_DIR
+                    versions_root = data_dir() / "runs" / state.run_id / "rules"
+                    on_altar_sacrificed(
+                        state,
+                        agid,
+                        (lid, ax, ay),
+                        sac_tpl,
+                        rules,
+                        source_rules_dir=src_dir,
+                        versions_root=versions_root,
+                    )
                 self._had_stat_change = True
                 self._last_message = state.messages[-1] if state.messages else None
                 self._finish_step(f"Sacrificed {name} (+{gain} favor)")
@@ -2180,6 +2199,9 @@ class Autopilot:
                 )
                 if not res_c.ok:
                     return self._abort(state, rules, f"{res_c.message} {_ASK}")
+                from udom.gm.quests import on_altar_consecrated
+
+                on_altar_consecrated(state, self.order.god_id, (lid, ax, ay), rules)
                 self._had_stat_change = True
                 self._last_message = state.messages[-1] if state.messages else None
                 self._finish_step(res_c.message)

@@ -235,6 +235,9 @@ def handle_post_effects(
             drop_loot(state, victim, rdef, gold=gold)
             if victim.state.get("boss"):
                 drop_unique(state, victim, rdef)
+            from udom.gm.quests import on_monster_killed
+
+            on_monster_killed(state, victim, rdef)
             state.entities.remove(victim.id)
         elif victim.id == state.player_id:
             hp = float(victim.stats.get(life_stat, 0.0))

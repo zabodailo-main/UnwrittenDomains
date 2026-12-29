@@ -13,7 +13,14 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
 from udom.gm.context import pack_gm_context
-from udom.gm.quests import announce_new, deliver, offer, open_quests, quest_talk
+from udom.gm.quests import (
+    announce_new,
+    completion_line,
+    deliver,
+    offer,
+    quest_talk,
+    waiting_line,
+)
 from udom.rules.client import RulesInterface
 from udom.story.chronicle import append_event
 from udom.story.state import StoryState
@@ -87,15 +94,17 @@ def _news(state: GameState, before: Sequence[Any]) -> list[str]:
 
 
 def greeting(state: GameState, npc: Entity, rules: RulesInterface) -> list[Line]:
-    """Return what the person says first, without AI. Hands over a quest item they wait for."""
+    """Return what the person says first, without AI. Completes any ready quest turn-in."""
     before = list(state.messages)
     done = deliver(state, npc.id, rules)
     if done is not None:
-        thanks = f"The {done['item']}! {done['from']} kept their word. Thank you."
-        return [Line("npc", thanks), *(Line("note", n) for n in _news(state, before))]
-    waiting = next((q for q in open_quests(state) if q["to_id"] == npc.id), None)
-    if waiting is not None:
-        return [Line("npc", f"Do you have my {waiting['item']}? I am still waiting for it.")]
+        return [
+            Line("npc", completion_line(done)),
+            *(Line("note", n) for n in _news(state, before)),
+        ]
+    wait = waiting_line(state, npc.id)
+    if wait is not None:
+        return [Line("npc", wait)]
     lines = _GREETINGS_AGAIN if npc.state.get("dialogue") else _GREETINGS
     return [Line("npc", lines[npc.id % len(lines)])]
 

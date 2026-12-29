@@ -54,15 +54,26 @@ class QuestMarker:
     x: int
     y: int
     under: Cell | None = None
+    on_hero: bool = False
 
     def draw(self, screen: Screen, state: GameState, *, steady: bool = False) -> None:
         """Draw one frame. Where the map shows something, that takes turns with the glitter."""
         with world_colors(screen):
             tick = glitter_frame_index(screen)
-            if self.under is not None and not steady and tick % 4 == 3:
-                under = self.under
-                screen.put(self.x, self.y, under.ch, under.color, bold=under.bold, dim=under.dim)
-                return
+            if self.under is not None:
+                if self.on_hero:
+                    if steady or tick % 4 != 2:
+                        under = self.under
+                        screen.put(
+                            self.x, self.y, under.ch, under.color, bold=under.bold, dim=under.dim
+                        )
+                        return
+                elif not steady and tick % 4 == 3:
+                    under = self.under
+                    screen.put(
+                        self.x, self.y, under.ch, under.color, bold=under.bold, dim=under.dim
+                    )
+                    return
             spec = resolve_cursor_glitter(state)
             spec["glyphs"] = [g for g in spec["glyphs"] if g not in _FAINT] or ["*", "+"]
             spec["colors"] = [c for c in spec["colors"] if c != "grey"] or ["yellow", "white"]

@@ -269,6 +269,102 @@ def place_locks(state: GameState, level: Level, rules_def: dict[str, Any]) -> No
         vaults += 1
 
 
+def carve_prison_cell(
+    state: GameState,
+    level: Level,
+    rules_def: dict[str, Any],
+    prisoner_name: str,
+    rng: Rng,
+    *,
+    quest_id: int,
+) -> tuple[Entity, Tile] | None:
+    """Carve a locked cell into solid rock and place a peaceful prisoner inside."""
+    from udom.engine.actions import terrain_map
+
+    tdefs = terrain_map(rules_def)
+    if LOCKED not in tdefs:
+        return None
+    taken = {
+        (e.pos[1], e.pos[2])
+        for e in (*state.entities.actors_on(level.id), *state.entities.items_on(level.id))
+        if e.pos is not None
+    }
+    ways = [(int(e["pos"][0]), int(e["pos"][1])) for e in level.exits if e.get("pos")]
+    reachable = _reach(level, tdefs, ways)
+
+    def _touches_reachable(tile: Tile) -> bool:
+        return any(
+            (tile[0] + dx, tile[1] + dy) in reachable for dx, dy in _ORTHOGONAL
+        )
+
+    sites = [
+        (door, center, floor_id)
+        for door, center, floor_id in _vault_sites(level, tdefs)
+        if door not in taken
+        and not _beside_lock(level, door)
+        and (not reachable or _touches_reachable(door))
+    ]
+    rng.shuffle(sites)
+    picked_door: Tile | None = None
+    picked_center: Tile | None = None
+    if sites:
+        door, center, floor_id = sites[0]
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                level.set_tile(center[0] + dx, center[1] + dy, floor_id)
+        picked_door, picked_center = door, center
+    else:
+        # Fallback: carve a 1x1 rock pocket off any reachable floor tile.
+        def _rock(x: int, y: int) -> bool:
+            return level.in_bounds(x, y) and "solid" in tdefs[level.tile_at(x, y)].get("tags", ())
+
+        pockets: list[tuple[Tile, Tile, str]] = []
+        for y in range(level.height):
+            for x in range(level.width):
+                floor_id = level.tile_at(x, y)
+                if floor_id not in ("floor", "cave_floor"):
+                    continue
+                if reachable and (x, y) not in reachable:
+                    continue
+                for dx, dy in _ORTHOGONAL:
+                    door = (x + dx, y + dy)
+                    cell = (x + 2 * dx, y + 2 * dy)
+                    if not (_rock(*door) and _rock(*cell)):
+                        continue
+                    if door in taken or _beside_lock(level, door):
+                        continue
+                    back_sides = [
+                        (cell[0] + ox, cell[1] + oy)
+                        for ox, oy in _ORTHOGONAL
+                        if (cell[0] + ox, cell[1] + oy) != door
+                    ]
+                    if all(_rock(*p) for p in back_sides):
+                        pockets.append((door, cell, floor_id))
+        rng.shuffle(pockets)
+        if not pockets:
+            return None
+        door, cell, floor_id = pockets[0]
+        level.set_tile(*cell, floor_id)
+        picked_door, picked_center = door, cell
+
+    level.set_tile(*picked_door, LOCKED)
+    level.locks[_key(picked_door)] = lock_strength(_hero_level(state), rng)
+    prisoner = state.entities.create(
+        "actor",
+        prisoner_name,
+        "p",
+        "cyan",
+        template_id="prisoner",
+        pos=(level.id, picked_center[0], picked_center[1]),
+        faction="peaceful",
+        ai="peaceful",
+        tags={"npc", "peaceful", "prisoner"},
+        stats={"hp": 25.0, "hp_max": 25.0, "atk": 2.0, "armor": 1.0, "speed": 100.0},
+        state={"prisoner_quest_id": quest_id, "cell_door": [picked_door[0], picked_door[1]]},
+    )
+    return prisoner, picked_door
+
+
 def _beside_lock(level: Level, tile: Tile) -> bool:
     return any(
         level.in_bounds(tile[0] + dx, tile[1] + dy)

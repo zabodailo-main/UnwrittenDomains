@@ -24,7 +24,7 @@ RULES = InProcessRules()
 def _on_quest() -> tuple[GameState, Entity, dict[str, Any]]:
     state, npc = _in_town()
     _beside(state, npc)
-    quest = quests.offer(state, npc, RULES.define())
+    quest = quests.offer(state, npc, RULES.define(), kind="deliver")
     assert quest is not None and quest["source"] is not None
     return state, npc, quest
 
@@ -179,3 +179,92 @@ def test_the_glitter_moves_while_the_game_waits_without_redrawing_the_rest(
     ticks = engine._hud_tick
     assert engine._next_key() == "x"
     assert len(set(screen.seen)) > 1 and engine._hud_tick == ticks
+
+
+def test_marker_finds_deeper_floors_pulses_on_hero_and_falls_back_to_merchants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from udom.engine.level import provide_location_level
+    from udom.engine.loot import _drop
+
+    state, _, quest = _on_quest()
+    quest["source"] = None
+    # Enter every dungeon entrance on the overworld so no unentered D1 remains.
+    entrances = list(quests._entrances(state, "dungeon"))
+    assert entrances
+    for ow_lvl, ex, _ in entrances:
+        entered = provide_location_level(state, ow_lvl, ex, RULES.define())
+        assert entered is not None
+        # Remove any planted quest item so fallback logic is exercised.
+        for e in list(state.entities.items_on(entered[0])):
+            if e.template_id == quest["template"]:
+                state.entities.remove(e.id)
+
+    # Also generate D2 for the first dungeon so the hero on D1 must point to D1's down stairs.
+    ow_lvl, first_ex, _ = entrances[0]
+    d1_id = str(first_ex["to_level"])
+    d1 = state.levels[d1_id]
+    down_d1 = next(e for e in d1.exits if e.get("kind") == "down")
+    d2_entered = provide_location_level(state, d1, down_d1, RULES.define())
+    assert d2_entered is not None
+    for e in list(state.entities.items_on(d2_entered[0])):
+        if e.template_id == quest["template"]:
+            state.entities.remove(e.id)
+
+    # Pick first dungeon's entrance by standing right on it on the overworld.
+    first_pos = (int(first_ex["pos"][0]), int(first_ex["pos"][1]))
+    _stand_at(state, ow_lvl.id, *first_pos)
+    assert quests.pointer(state) == (first_pos, False)
+
+    # Standing directly on the goal tile creates an on_hero marker that shows '@' on tick 0
+    # and pulses a glitter glyph on tick 2.
+    monkeypatch.setattr(quest_marker, "glitter_frame_index", lambda _s: 0)
+    scr0, marker0 = _draw(state, 100, 40)
+    assert marker0 is not None and marker0.on_hero is True
+    assert scr0._cells[marker0.y][marker0.x].ch == "@"
+
+    monkeypatch.setattr(quest_marker, "glitter_frame_index", lambda _s: 2)
+    scr2, marker2 = _draw(state, 100, 40)
+    assert marker2 is not None and marker2.on_hero is True
+    assert scr2._cells[marker2.y][marker2.x].ch != "@"
+
+    # On D1 with D2 already generated, pointer leads to D1's stairs down to D2.
+    _stand_at(state, d1_id, 1, 1)
+    assert quests.pointer(state) == ((int(down_d1["pos"][0]), int(down_d1["pos"][1])), False)
+
+    # Remove all unentered down exits and any existing merchant copies first.
+    for lvl in state.levels.values():
+        if lvl.kind == "dungeon":
+            lvl.exits = [
+                e
+                for e in lvl.exits
+                if not (e.get("kind") == "down" and e.get("to_level") not in state.levels)
+            ]
+    for actor in state.entities.all():
+        if actor.kind == "actor" and "merchant" in actor.tags:
+            actor.inventory = [
+                iid
+                for iid in actor.inventory
+                if (inv := state.entities.get(iid)) is None
+                or inv.template_id != quest["template"]
+            ]
+    assert quests.pointer(state) is None
+
+    merchant = Entity(
+        id=99999,
+        kind="actor",
+        template_id="merchant",
+        name="Test Trader",
+        glyph="t",
+        color="magenta",
+        pos=(ow_lvl.id, first_pos[0], first_pos[1]),
+        faction="peaceful",
+        tags={"npc", "peaceful", "merchant"},
+    )
+    state.entities.add(merchant)
+    tpl = next(t for t in RULES.define()["item_templates"] if t["id"] == quest["template"])
+    item = _drop(state, tpl, (ow_lvl.id, first_pos[0], first_pos[1]))
+    item.pos = None
+    merchant.inventory.append(item.id)
+    _stand_at(state, ow_lvl.id, 1, 1)
+    assert quests.pointer(state) == (first_pos, False)

@@ -1825,10 +1825,26 @@ class GameEngine:
             if callable(reset_cancel):
                 reset_cancel()
 
+    def _activate_rules_dir(self, new_rules_dir: Any) -> None:
+        try:
+            new_rules, warn = load_rules(new_rules_dir, is_stock=False, require_manifest=True)
+        except Exception as exc:
+            self.state.add_message(f"Law activation deferred: {exc}", importance="high")
+        else:
+            old_rules = self.rules
+            self.rules = new_rules
+            self._settle_hands()
+            close_fn = getattr(old_rules, "close", None)
+            if callable(close_fn):
+                close_fn()
+            if warn:
+                self.state.add_message(warn, importance="important")
+
     def _run_pray(self) -> int:
         from pathlib import Path
 
         from udom.config import data_dir
+        from udom.gm.quests import on_altar_consecrated, on_altar_sacrificed
         from udom.gods.prayer import pray_at_altar
 
         player = self.state.player()
@@ -1865,7 +1881,43 @@ class GameEngine:
         if choice == "cancel":
             return 0
         if choice == "sacrifice":
+            sac_item = self.state.entities.get(int(payload))
+            sac_tpl = sac_item.template_id if sac_item is not None else ""
             ok, _, _ = self.piety_tracker.sacrifice_item(self.state, god_id, int(payload))
+            if ok and sac_tpl:
+                src_dir = Path(self.state.rules_dir) if self.state.rules_dir else STOCK_DIR
+                versions_root = data_dir() / "runs" / self.state.run_id / "rules"
+                live_ai = self.ai_provider is not None and not self.state.offline_mode
+                res_s = on_altar_sacrificed(
+                    self.state,
+                    god_id,
+                    (lid, px, py),
+                    sac_tpl,
+                    self.rules,
+                    source_rules_dir=src_dir,
+                    versions_root=versions_root,
+                    provider=self.ai_provider,
+                    budget=self.budget,
+                    wait_fn=(
+                        (
+                            lambda fn: run_altar_wait(
+                                self.screen,
+                                self.state,
+                                rdef,
+                                god,
+                                fn,
+                                illustrator=self.illustrator,
+                                art_style=art_style,
+                            )
+                        )
+                        if live_ai
+                        else None
+                    ),
+                )
+                if self.budget is not None:
+                    self.state.budget = self.budget.to_dict()
+                if res_s is not None and res_s.accepted and res_s.new_rules_dir is not None:
+                    self._activate_rules_dir(res_s.new_rules_dir)
             return ACTION_COST if ok else 0
         if choice == "patron":
             res_p = swear_patron(self.state, god_id)
@@ -1884,6 +1936,7 @@ class GameEngine:
             if not res_c.ok:
                 self.state.add_message(res_c.message)
                 return 0
+            on_altar_consecrated(self.state, target_gid, (lid, px, py), self.rules)
             return ACTION_COST
         if choice == "desecrate":
             desecrate_altar(self.state, god_id, altar_pos=(lid, px, py))
@@ -1923,21 +1976,7 @@ class GameEngine:
         if self.budget is not None:
             self.state.budget = self.budget.to_dict()
         if res.accepted and res.new_rules_dir is not None:
-            try:
-                new_rules, warn = load_rules(
-                    res.new_rules_dir, is_stock=False, require_manifest=True
-                )
-            except Exception as exc:
-                self.state.add_message(f"Law activation deferred: {exc}", importance="high")
-            else:
-                old_rules = self.rules
-                self.rules = new_rules
-                self._settle_hands()
-                close_fn = getattr(old_rules, "close", None)
-                if callable(close_fn):
-                    close_fn()
-                if warn:
-                    self.state.add_message(warn, importance="important")
+            self._activate_rules_dir(res.new_rules_dir)
         return ACTION_COST
 
     def handle_player_key(self, key: str) -> int:

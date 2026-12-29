@@ -79,7 +79,20 @@ def _texts(state: GameState) -> str:
     return "\n".join(m.text for m in state.messages)
 
 
-def test_a_quest_names_a_real_person_elsewhere_and_an_item_that_can_be_found() -> None:
+def _deliver_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    real_offer = quests.offer
+
+    def _wrapped(state: GameState, giver: Entity, rules_def: dict[str, Any], **kw: Any) -> Any:
+        kw.setdefault("kind", "deliver")
+        return real_offer(state, giver, rules_def, **kw)
+
+    monkeypatch.setattr(quests, "offer", _wrapped)
+
+
+def test_a_quest_names_a_real_person_elsewhere_and_an_item_that_can_be_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _deliver_only(monkeypatch)
     state, giver = _in_town()
     reply = _ask(state, giver)
     (quest,) = state.quests
@@ -101,7 +114,10 @@ def test_a_quest_names_a_real_person_elsewhere_and_an_item_that_can_be_found() -
     assert "lies on the first floor" in quests.next_step(state, quest)
 
 
-def test_directions_point_to_the_town_outside_and_to_the_person_inside() -> None:
+def test_directions_point_to_the_town_outside_and_to_the_person_inside(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _deliver_only(monkeypatch)
     state, giver = _in_town()
     _ask(state, giver)
     (quest,) = state.quests
@@ -120,7 +136,10 @@ def test_directions_point_to_the_town_outside_and_to_the_person_inside() -> None
 
 
 @pytest.mark.parametrize("bump", [True, False])
-def test_the_recipient_takes_the_item_and_the_hero_gets_xp(bump: bool) -> None:
+def test_the_recipient_takes_the_item_and_the_hero_gets_xp(
+    bump: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _deliver_only(monkeypatch)
     state, giver = _in_town()
     _ask(state, giver)
     (quest,) = state.quests
@@ -152,7 +171,10 @@ def test_the_recipient_takes_the_item_and_the_hero_gets_xp(bump: bool) -> None:
     assert hero.stats["level"] == 1
 
 
-def test_at_the_highest_level_the_reward_includes_money() -> None:
+def test_at_the_highest_level_the_reward_includes_money(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _deliver_only(monkeypatch)
     state, giver = _in_town()
     _ask(state, giver)
     (quest,) = state.quests
@@ -164,7 +186,8 @@ def test_at_the_highest_level_the_reward_includes_money() -> None:
     assert hero.stats["gold"] > gold
 
 
-def test_a_quest_fails_when_its_recipient_is_dead() -> None:
+def test_a_quest_fails_when_its_recipient_is_dead(monkeypatch: pytest.MonkeyPatch) -> None:
+    _deliver_only(monkeypatch)
     state, giver = _in_town()
     _ask(state, giver)
     state.entities.remove(state.quests[0]["to_id"])
@@ -196,12 +219,15 @@ def test_quests_are_saved_listed_and_dropped() -> None:
     again = deserialize_state(serialize_state(state))
     assert again.quests == state.quests
     listed = handle_chat_command(again, "/quests", RULES)
-    assert listed is not None and again.quests[0]["to"] in listed["reply"]
+    assert listed is not None and again.quests[0]["from"] in listed["reply"]
     handle_chat_command(again, "/quests drop 1", RULES)
     assert quests.open_quests(again) == [] and len(quests.open_quests(state)) == 1
 
 
-def test_known_places_do_not_claim_an_early_town_was_visited() -> None:
+def test_known_places_do_not_claim_an_early_town_was_visited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _deliver_only(monkeypatch)
     state, giver = _in_town()
     _ask(state, giver)
     place = state.quests[0]["place"]

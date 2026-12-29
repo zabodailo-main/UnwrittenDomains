@@ -38,6 +38,7 @@ def place_boss(
     """Turn ``level`` into a last floor: no way down, and a boss where the stairs were."""
     from udom.gen.fallback._common import spawn_entity_from_template
     from udom.gen.fallback.names import npc_name
+    from udom.gm.quests import bounty_for_level
 
     x, y = down_pos
     level.exits = [e for e in level.exits if e.get("kind") != "down"]
@@ -49,10 +50,21 @@ def place_boss(
         return None
     rng = Rng(derive_seed(state.seed, f"{level.id}:boss"))
     want = level.danger + _DANGER_ABOVE_FLOOR
-    gap = min(abs(int(m.get("danger", 1)) - want) for m in fighters)
-    tpl = rng.choice([m for m in fighters if abs(int(m.get("danger", 1)) - want) == gap])
+    bounty = bounty_for_level(state, level.id)
+    tpl = None
+    if bounty is not None and bounty.get("boss_template"):
+        tpl = next((m for m in monsters if m.get("id") == bounty["boss_template"]), None)
+    if tpl is None:
+        gap = min(abs(int(m.get("danger", 1)) - want) for m in fighters)
+        tpl = rng.choice([m for m in fighters if abs(int(m.get("danger", 1)) - want) == gap])
     boss = spawn_entity_from_template(state.entities, "actor", tpl, level.id, x, y)
-    boss.name = npc_name(rng, boss.name, rules_def.get("places", {}).get("first_names"))
+    if bounty is not None:
+        boss.name = str(bounty["boss_name"])
+        boss.state["bounty_quest_id"] = bounty["id"]
+        bounty["boss_id"] = boss.id
+        bounty["boss_level"] = level.id
+    else:
+        boss.name = npc_name(rng, boss.name, rules_def.get("places", {}).get("first_names"))
     boss.tags.add("boss")
     boss.ai = "chase"
     boss.state["boss"] = True
@@ -134,9 +146,13 @@ def drop_unique(state: GameState, boss: Entity, rules_def: dict[str, Any]) -> En
         return None
     level_id = boss.pos[0]
     place = state.levels[level_id].name.split(" (D")[0]
+    bounty_qid = boss.state.get("bounty_quest_id")
+    unique_seed = (
+        f"{level_id}:unique:{bounty_qid}" if bounty_qid is not None else f"{level_id}:unique"
+    )
     item = forge_unique(
         state,
-        Rng(derive_seed(state.seed, f"{level_id}:unique")),
+        Rng(derive_seed(state.seed, unique_seed)),
         max(1, int(boss.stats.get("danger", 1))),
         boss.name.split(" the ", 1)[0],
         f"Won from {boss.name}, who ruled {place}.",

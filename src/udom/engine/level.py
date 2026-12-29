@@ -350,7 +350,7 @@ def provide_location_level(
     from udom.gen.fallback.names import dungeon_name, town_name
     from udom.gen.fallback.town import generate_town
     from udom.gen.fallback.tunnels import generate_tunnels
-    from udom.gm.quests import plant_items
+    from udom.gm.quests import place_quest_cells, plant_items
 
     pos = exit_info.get("pos", [0, 0])
     fx, fy = int(pos[0]), int(pos[1])
@@ -398,6 +398,7 @@ def provide_location_level(
             state.add_message("What lives here is stronger than anything outside.", "important")
         _link_exit(from_level, fx, fy, lid, up_pos, "enter", lvl.name)
         plant_items(state, lvl, rules_def)
+        place_quest_cells(state, lvl, rules_def)
         return lid, up_pos[0], up_pos[1]
 
     if from_level.kind == "dungeon":
@@ -447,6 +448,7 @@ def provide_location_level(
         place_containers(state, lvl, rules_def, beside=down_pos if is_last else None)
         _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
         plant_items(state, lvl, rules_def)
+        place_quest_cells(state, lvl, rules_def)
         return lid, up_pos[0], up_pos[1]
 
     return None
