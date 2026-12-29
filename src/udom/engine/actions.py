@@ -33,9 +33,16 @@ from udom.engine.items import (
     weapon_to_swap_to,
 )
 from udom.engine.level import Level
+from udom.engine.locks import (
+    describe_lock,
+    is_locked,
+    kick,
+    lock_beside,
+    try_lock,
+)
 from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
-from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL
+from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL, skill_ranks
 from udom.gm.chat_subjects import item_taken
 from udom.gods.piety import is_engine_deed
 from udom.rules.api import Ctx, Rng, chebyshev
@@ -317,6 +324,10 @@ def move_or_bump(
         level.set_tile(nx, ny, "door_open")
         if actor.id == state.player_id:
             state.add_message("You open the door.")
+        return ActionResult(True, 100)
+
+    if actor.id == state.player_id and is_locked(state, level, (nx, ny)):
+        try_lock(state, level, (nx, ny), _call_rng(state, "locks"))
         return ActionResult(True, 100)
 
     if not level.is_passable(nx, ny, tdefs):
@@ -694,6 +705,16 @@ def use_item(
     return ActionResult(True, 100)
 
 
+def kick_lock(state: GameState) -> ActionResult:
+    """Kick the locked door or chest next to the hero, even with lockpicks in the pack."""
+    tile = lock_beside(state)
+    if tile is None:
+        state.add_message("There is nothing locked next to you to kick.")
+        return ActionResult(False, 0, "nothing locked")
+    kick(state, state.current_level(), tile, _call_rng(state, "locks"))
+    return ActionResult(True, 100)
+
+
 def _ammo_survival_pct(ammo: Entity, rdef: dict[str, Any]) -> int:
     if is_expended_ammo(ammo, rdef):
         return 0
@@ -719,7 +740,7 @@ def _consume_one_ammo(
     elif not hit_actor:
         survives = True
     else:
-        pct = _ammo_survival_pct(ammo, rdef)
+        pct = _ammo_survival_pct(ammo, rdef) + 4 * skill_ranks(actor.state)["scavenging"]
         survives = _call_rng(state, "combat").roll(1, 100) <= pct
 
     if item_qty(ammo) > 1:
@@ -1061,6 +1082,8 @@ def look_at(state: GameState, x: int, y: int, rules_def: dict[str, Any]) -> dict
                 gid = str(god.get("id", ""))
                 fav = int(state.piety.get(gid, 0))
                 parts.append(f"{god.get('name', gid)} ({piety_tier(fav).label} {fav:+d})")
+    if is_locked(state, level, (x, y)):
+        parts.append(describe_lock(state, level, (x, y)))
     actor = state.entities.actor_at(level.id, x, y) if visible else None
     items = state.entities.at(level.id, x, y, kind="item") if visible else []
     if actor is not None:

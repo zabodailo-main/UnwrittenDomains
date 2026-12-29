@@ -9,13 +9,14 @@ from udom.engine.entities import Entity
 from udom.engine.items import (
     _effective_attr,
     is_ammo_item,
+    is_lockpick,
     item_ammo_type,
     item_qty,
     player_carried_ammo_types,
 )
 from udom.engine.loot import roll_ammo_template, roll_item
 from udom.engine.rng import Rng, derive_seed
-from udom.engine.skills import skill_effect_ranks
+from udom.engine.skills import skill_ranks
 from udom.rules.api import Ctx
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.rules.content import stat_name
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
     from udom.engine.level import Level
 
 _RESTOCK_TURNS = 1500
-_ASSORTMENT = 3  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
+_ASSORTMENT = 4  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
 _VARIETY_TRIES = 8  # Rolls for something that isn't in the stock yet.
 # How many items of these categories a merchant has.
 _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
@@ -37,6 +38,7 @@ _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
     (("missile",), 2),
     (("scroll",), 1),
     (("ring", "amulet"), 1),
+    (("tool",), 1),
 )
 # Goods are better than what the dungeon behind the merchant drops.
 _DANGER_ABOVE = 2
@@ -130,6 +132,8 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
                 if is_ammo_item(tpl, rules_def):
                     base_b = max(12, int(tpl.get("stats", {}).get("bundle", 12) or 12))
                     ent.qty = rng.randint(base_b, base_b * 2)
+                elif is_lockpick(tpl):
+                    ent.qty = rng.randint(3, 6)
                 merchant.inventory.append(ent.id)
     # Guarantee ammo bundles for EVERY ranged weapon ammo type the player carries.
     carried_types = player_carried_ammo_types(state, rules_def)
@@ -169,7 +173,7 @@ def greet(state: GameState, merchant: Entity, rules_def: dict[str, Any]) -> None
 def bargaining(state: GameState) -> tuple[int, int]:
     """Return the hero's charisma with worn items, and the haggling rank."""
     snap = snapshot_entity(state.player(), state.entities)
-    return round(_effective_attr(snap, "cha")), skill_effect_ranks(snap.state)["fortune"]
+    return round(_effective_attr(snap, "cha")), skill_ranks(snap.state)["persuasion"]
 
 
 def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:

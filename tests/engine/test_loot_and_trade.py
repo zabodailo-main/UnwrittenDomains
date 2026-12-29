@@ -23,7 +23,7 @@ from udom.ui.views.inventory import pack_sections
 
 RULES = InProcessRules()
 RDEF = RULES.define()
-_STEP_KEYS = {(0, 1): "j", (0, -1): "k", (1, 0): "l", (-1, 0): "h"}
+_STEP_KEYS = {(0, 1): "2", (0, -1): "8", (1, 0): "6", (-1, 0): "4"}
 
 
 def _merchant(state: GameState) -> Entity:
@@ -108,6 +108,7 @@ def test_every_floor_has_containers_and_the_last_has_the_main_chest(seed: int) -
         assert [bool(b.state["main"]) for b in boxes].count(True) == (1 if last else 0)
         for box in boxes:
             step = _beside(state, box)
+            box.state.pop("lock", None)
             pos, before = box.pos, _gold(state)
             assert move_or_bump(state, state.player_id, *step, RULES).ok
             assert box.id not in state.entities
@@ -160,15 +161,14 @@ def test_a_merchant_stands_at_every_dungeon_entrance_and_old_saves_get_one(tmp_p
     assert count == len(dungeons)
 
 
-@pytest.mark.parametrize("skill", ["persuasion", "haggling"])
-def test_charisma_and_haggling_improve_both_prices(skill: str) -> None:
+def test_charisma_and_bargaining_improve_both_prices() -> None:
     state = new_game(RULES, seed=5)
     hero = state.player()
     sword = _item(state, "long_sword")
 
     def _prices(cha: int, rank: int) -> tuple[int, int]:
         hero.stats["cha"] = float(cha)
-        hero.state["skills"] = {skill: rank}
+        hero.state["skills"] = {"persuasion": rank}
         return buy_price(state, sword, RULES), sell_price(state, sword, RULES)
 
     poor, charming, haggler = _prices(8, 0), _prices(16, 0), _prices(8, 4)
@@ -178,7 +178,7 @@ def test_charisma_and_haggling_improve_both_prices(skill: str) -> None:
     for item in (sword, _item(state, "sling_stone"), _item(state, "plate_armor")):
         for cha in (1, 10, 40):
             for rank in (0, 10):
-                hero.stats["cha"], hero.state["skills"] = float(cha), {skill: rank}
+                hero.stats["cha"], hero.state["skills"] = float(cha), {"persuasion": rank}
                 assert sell_price(state, item, RULES) < buy_price(state, item, RULES)
 
 

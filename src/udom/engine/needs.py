@@ -10,6 +10,7 @@ from udom.engine.actions import _is_hostile, handle_post_effects
 from udom.engine.entities import Entity
 from udom.engine.items import FOOD_VALUES, drink_value, food_value
 from udom.engine.ops import apply_ops
+from udom.engine.skills import skill_ranks
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -105,6 +106,8 @@ def tick_needs(state: GameState, rules: RulesInterface, *, asleep: bool = False)
         return
     before = levels(player)
     use = {n.id: -FULL / n.lasts * (_SLEEP_THRIFT if asleep else 1.0) for n in NEEDS}
+    thrift = 1.0 - 0.04 * skill_ranks(player.state)["survival"]
+    use = {nid: v if nid == "sleep" else v * thrift for nid, v in use.items()}
     if asleep:
         use["sleep"] = _SLEEP_GAIN
     now = _change(player, **use)

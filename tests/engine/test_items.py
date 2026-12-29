@@ -48,7 +48,8 @@ def test_inventory_stats_line_up_after_long_names() -> None:
     rdef = rules.define()
     state = new_game(rules, seed=21, race_id="human", class_id="fighter")
     player = state.player()
-    state.entities.require(player.inventory[-1]).name = "Leviathan Bone-Dart of Deep"
+    pack = [state.entities.require(i) for i in player.inventory]
+    next(e for e in pack if e.template_id == "healing_potion").name = "Leviathan Bone-Dart of Deep"
 
     starts: set[int] = set()
     # The long name is scrolled out of view in the last case and still sets the column.

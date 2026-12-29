@@ -25,7 +25,7 @@ def test_save_load_preserves_identical_state_hash(tmp_path: Path) -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=31415, race_id="elf", class_id="wizard", player_name="Sera")
     # Drive movement into the town gate and enter it.
-    keys = ["h"] * 8 + [">", "l", "l", "Q"]
+    keys = ["4"] * 8 + [">", "6", "6", "Q"]
     eng = GameEngine(state, rules, BufferScreen(80, 25, keys=keys))
     eng.run()
 

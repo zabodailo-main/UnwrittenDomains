@@ -15,7 +15,16 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 _LIT_BOLD_TERRAIN: frozenset[str] = frozenset(
-    {"wall", "cave_wall", "door_closed", "door_open", "stairs_down", "stairs_up", "altar"}
+    {
+        "wall",
+        "cave_wall",
+        "door_closed",
+        "door_locked",
+        "door_open",
+        "stairs_down",
+        "stairs_up",
+        "altar",
+    }
 )
 
 

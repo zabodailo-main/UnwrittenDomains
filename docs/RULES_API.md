@@ -48,7 +48,7 @@ def define() -> dict:
         "races": [{"id", "name", "desc", "stat_mods": {...}, "traits": [...]}],
         "classes": [{"id", "name", "desc", "stat_mods", "starting_kit": [...], "abilities": [...]}],
         "abilities": [{"id", "name", "cost": {"stat": "pp", "amount": 5}, "targeting": "self|adjacent|ray|ball|any_visible", "range": 6, "radius": 0}],
-        "skills": [{"id", "name", "governing_stat"}],
+        "skills": [{"id", "name", "governing_stat", "desc"}],  # from `engine/skills.py`
         "item_categories": [...], "item_templates": [...], "monster_templates": [...],
         "xp_table": [0, 20, 50, ...],
         "piety": {"min": -100, "max": 100, "prayer_timeout": 500},
@@ -65,7 +65,7 @@ def on_turn(ctx: Ctx) -> list: ...                 # regen, statuses ticking
 def on_kill(ctx: Ctx) -> list: ...                 # XP, gold (see below)
 def level_up(ctx: Ctx) -> list: ...
 def is_dead(e: Snapshot) -> bool: ...
-def skill_check(ctx: Ctx) -> dict: ...             # ctx.stat_or_skill, ctx.difficulty → {"success": bool, "margin": int}
+def skill_check(ctx: Ctx) -> dict: ...             # ctx.stat_or_skill (id or name), ctx.difficulty → {"success": bool, "margin": int}
 def terrain_enter(ctx: Ctx) -> list: ...           # e.g. lava damage
 def price(ctx: Ctx) -> int: ...                    # shops
 ```

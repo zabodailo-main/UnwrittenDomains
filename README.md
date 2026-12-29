@@ -60,7 +60,8 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 
 | Key | Action |
 |---|---|
-| `hjkl` / arrows / numpad | Move / bump-attack / open door (`yubn` / `7913` diagonal) |
+| arrows / `1`-`9` | Move / bump-attack / open door / pick a lock (`7` `9` `1` `3` diagonal) |
+| `k` | Kick a [locked](#skills-and-locks) door or chest next to you |
 | `.` / `5` | Wait one turn |
 | `,` / `g` / `d` | Pick up / drop item |
 | `i` / `e` / `q` | Inventory (pick an item for its page) / equip / use |
@@ -86,7 +87,7 @@ See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings a
 
 ### World themes
 
-Any theme works, not only fantasy: press `t` ("Type your own theme") and enter, for example, `1920s gangster city`. The AI then names and describes the peoples, classes, skills, items, creatures, places and gods to match. The mechanics stay the same in every world. If a part can't be written, the game keeps its stock names and says so in the log.
+Any theme works, not only fantasy: press `t` ("Type your own theme") and enter, for example, `1920s gangster city`. The AI then names and describes the peoples, classes, items, creatures, places and gods to match. The mechanics stay the same in every world. If a part can't be written, the game keeps its stock names and says so in the log.
 
 ### Generation log
 
@@ -127,7 +128,7 @@ Numbers in the log have a color of their own, so they are easy to find. Dice rol
 ```
 
 - **To hit:** the d20 roll plus the attacker's bonus, against the target's defense. A 1 always misses and a 20 always hits.
-- **Damage:** the rolled amount, then its range: the weapon's own dice plus the bonus from strength and skill. A critical hit adds `x1.5+1 crit`.
+- **Damage:** the rolled amount, then its range: the weapon's own dice plus the bonus from strength and the Melee skill. A critical hit adds `x1.5+1 crit`.
 - **Blocked:** what armor takes off, then its range: the dice plus a sure bonus, such as `(0-4 +2)`. Better armor raises both. A hit always does at least 1 damage, and class abilities ignore armor.
 - **Health:** before, after, and maximum.
 
@@ -156,15 +157,43 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 ### Loot and gold
 
 - About half of the creatures you kill drop an item that suits them: beasts mostly food and drink, the undead mostly gear, the rest anything. Dangerous ones drop better things.
-- Gold falls to the floor too. Walk onto it to collect it. Haggling and finesse skills raise the amount.
+- Gold falls to the floor too. Walk onto it to collect it. The Scavenging skill raises the amount.
 - Every new dungeon floor has one to three containers (`&`) with gold, and often items. Walk onto one to open it. The items end up at your feet.
 - The last floor also has the main chest, next to the boss. It holds the most gold and three good items.
+
+### Skills and locks
+
+Every world has the same 13 skills, up to rank 10. In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds.
+
+| Skill | What it does |
+|---|---|
+| Melee | Damage and hits in close combat |
+| Bows & Slings (Small Guns) | Damage and hits with light ranged weapons and thrown ones |
+| Heavy Launchers (Big Guns) | Damage and hits with heavy ranged weapons |
+| Toughness | Armor, less harm from poison, bleeding and fire, more life at each level-up |
+| Athletics | Speed, better kicks and fewer injuries from them |
+| Lockpicking | Multiplies your roll against locks |
+| First Aid | Teaches the First Aid ability (`z`, 5 PP, can fail); healing items work better |
+| Survival | Faster recovery, less hunger and thirst |
+| Stealth (Sneak) | Foes notice you later and miss more; more critical hits |
+| Perception | Sight, and hits with every weapon |
+| Arcana (Science) | Stronger, cheaper energy abilities |
+| Bargaining (Barter) | Better prices |
+| Scavenging | More loot and money from kills, more ammo to reuse |
+
+Dungeon floors have locked doors (a red `+`), small locked vaults, and locked chests. The main chest beside a boss is normally locked. Locks get stronger with your level when a floor is made. They never cut off the stairs or the water.
+
+- **Pick:** walk into the lock. A d100 roll, multiplied for Lockpicking and dexterity, has to reach the lock's strength. A failure breaks the lockpick. You start with three, and find or buy more.
+- **Kick:** press `k`, or walk into the lock without lockpicks. Strength and Athletics raise the chance and lower the risk of an injury. A kick never kills you.
+- **Odds:** look mode (`x`) shows them.
+
+Heroes from older saves get their old skill ranks back as points. Floors you have already visited stay without locks.
 
 ### Merchants
 
 A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to trade: `TAB` switches between buying and selling, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
 
-Prices depend on charisma, including worn items, and on trade skills such as persuasion or haggling. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
+Prices depend on charisma, including worn items, and on the Bargaining (Barter) skill. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
 
 ### Talking to people
 

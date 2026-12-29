@@ -7,12 +7,11 @@ from pathlib import Path
 from udom.engine.actions import check_level_up
 from udom.engine.entities import EntityStore
 from udom.engine.game import GameEngine, new_game
-from udom.engine.save import load_game, save_game
+from udom.engine.save import deserialize_state, load_game, save_game, serialize_state
 from udom.engine.skills import (
     collect_available_skills,
     describe_skill_benefit,
     describe_stat_benefit,
-    init_character_skills,
     pending_points,
     player_skill_rows,
     spend_skill_point,
@@ -35,114 +34,35 @@ from udom.ui.views.levelup import (
 from udom.ui.views.status import format_status_lines
 
 
-def test_dynamic_stats_and_skills_on_synthetic_custom_ruleset() -> None:
-    custom_rules = {
-        "stats": [
-            {"id": "hp", "name": "Pulse", "display": "current_max", "max_stat": "hp_max"},
-            {"id": "hp_max", "name": "Max Pulse", "display": "hidden"},
-            {"id": "grit", "name": "Grit", "abbr": "GRT", "display": "value", "max": 30},
-            {"id": "wit", "name": "Wit", "abbr": "WIT", "display": "value", "max": 30},
-            {"id": "level", "name": "Level", "display": "value"},
-            {"id": "xp", "name": "XP", "display": "value"},
-            {"id": "gold", "name": "Gold", "display": "value"},
-        ],
-        "skills": [
-            {"id": "glass_singing", "name": "Glass Singing", "governing_stat": "wit"},
-        ],
-    }
-    tstats = [s["id"] for s in trainable_stats(custom_rules)]
-    assert tstats == ["grit", "wit"]
-
-    world_concept = {
-        "world_skills": [
-            {
-                "id": "sand_reading",
-                "name": "Sand Reading",
-                "governing_stat": "grit",
-                "desc": "Read dunes and buried traps.",
-            }
-        ]
-    }
-    backstory = {
-        "starting_skills": [
-            {
-                "id": "dune_oath",
-                "name": "Dune Oath",
-                "governing_stat": "unknown_stat",  # falls back to first trainable stat ('grit')
-                "desc": "Keep promises in the storm.",
-                "rank": 2,
-            }
-        ]
-    }
-
-    store = EntityStore()
-    hero = store.create("actor", "Zara", "@", "white", stats={"grit": 14, "wit": 10})
-    init_character_skills(hero, custom_rules, world_concept, backstory)
-    avail_ids = {s["id"] for s in collect_available_skills(custom_rules, world_concept, hero.state)}
-    assert avail_ids == {"glass_singing", "sand_reading", "dune_oath"}
-    # Best world skill matched highest stat ('grit') -> sand_reading rank 1.
-    assert hero.state["skills"]["sand_reading"] == 1
-    assert hero.state["skills"]["dune_oath"] == 2
-    assert hero.state["skill_defs"]["dune_oath"]["governing_stat"] == "grit"
+def test_ruleset_skills_are_named_for_the_world() -> None:
+    rdef = InProcessRules().define()
+    old = {s["id"]: s["name"] for s in collect_available_skills(rdef, {"tech_era": "medieval"})}
+    new = {s["id"]: s["name"] for s in collect_available_skills(rdef, {"tech_era": "modern"})}
+    assert old["small_guns"] == "Bows & Slings" and new["small_guns"] == "Small Guns"
+    assert old.keys() == new.keys()
 
 
-def test_race_class_distinct_skills_and_skill_check_rank_bonus() -> None:
+def test_race_and_class_give_different_skills_that_help_checks() -> None:
     rules = InProcessRules()
     s_fighter = new_game(rules, seed=10, race_id="orc", class_id="fighter")
     s_wizard = new_game(rules, seed=10, race_id="elf", class_id="wizard")
-    assert s_fighter.player().state["skills"]["athletics"] == 3  # 2 class + 1 orc
-    assert s_wizard.player().state["skills"]["lore"] == 2
-    assert s_wizard.player().state["skills"]["perception"] == 2  # 1 class + 1 elf
-    assert s_fighter.player().state["skills"] != s_wizard.player().state["skills"]
+    assert s_fighter.player().state["skills"] == {"melee": 3, "endurance": 1}
+    assert s_wizard.player().state["skills"] == {"lore": 2, "perception": 2}
 
-    # Custom world skill registered in skill_defs adds its rank to rules.skill_check.
     hero = s_fighter.player()
-    hero.state["skill_defs"]["frost_chant"] = {
-        "id": "frost_chant",
-        "name": "Frost Chant",
-        "governing_stat": "wil",
-        "desc": "Steady the rime.",
-    }
-    hero.state["skills"]["frost_chant"] = 0
-    r0 = rules.skill_check(
-        Ctx(
-            rng=ApiRng(12345),
-            actor=snapshot_entity(hero, s_fighter.entities),
-            stat_or_skill="frost_chant",
-            difficulty=10,
-        )
-    )
-    hero.state["skills"]["frost_chant"] = 4
-    r4 = rules.skill_check(
-        Ctx(
-            rng=ApiRng(12345),
-            actor=snapshot_entity(hero, s_fighter.entities),
-            stat_or_skill="frost_chant",
-            difficulty=10,
-        )
-    )
-    assert r0["rank"] == 0 and r4["rank"] == 4
-    assert r4["margin"] == r0["margin"] + 4
+    margins = []
+    for rank in (0, 4):
+        hero.state["skills"]["survival"] = rank
+        snap = snapshot_entity(hero, s_fighter.entities)
+        ctx = Ctx(rng=ApiRng(12345), actor=snap, stat_or_skill="survival", difficulty=10)
+        margins.append(rules.skill_check(ctx)["margin"])
+    assert margins[1] == margins[0] + 4
 
 
 def test_level_up_points_gm_xp_and_spend_roundtrip(tmp_path: Path) -> None:
     rules = InProcessRules()
     rdef = rules.define()
-    state = new_game(
-        rules,
-        seed=21,
-        world_concept={
-            "name": "Frostbell",
-            "world_skills": [
-                {
-                    "id": "chimework",
-                    "name": "Chimework",
-                    "governing_stat": "wil",
-                    "desc": "Strike tuned icicles.",
-                }
-            ],
-        },
-    )
+    state = new_game(rules, seed=21)
     player = state.player()
     assert pending_points(player) == (0, 0)
 
@@ -157,16 +77,15 @@ def test_level_up_points_gm_xp_and_spend_roundtrip(tmp_path: Path) -> None:
     start_str = player.stats["str"]
     assert spend_stat_point(state, "str", rdef)[0]
     assert player.stats["str"] == start_str + 1
-    assert spend_skill_point(state, "chimework", rdef)[0]
-    assert player.state["skills"]["chimework"] >= 1
+    assert spend_skill_point(state, "survival", rdef)[0]
+    assert player.state["skills"]["survival"] >= 1
     assert pending_points(player) == (0, 1)
 
-    # Save/load preserves skill ranks, skill_defs, and pending points.
+    # Save/load preserves skill ranks and pending points.
     slot = save_game(state, saves_dir=tmp_path)
     loaded = load_game(slot, graveyard_root=tmp_path / "gy")
     lp = loaded.player()
-    assert lp.state["skills"]["chimework"] == player.state["skills"]["chimework"]
-    assert lp.state["skill_defs"]["chimework"]["name"] == "Chimework"
+    assert lp.state["skills"]["survival"] == player.state["skills"]["survival"]
     assert pending_points(lp) == (0, 1)
 
     # Direct check_level_up for another level.
@@ -212,16 +131,6 @@ def test_upgrade_screen_shows_explanations_and_benefits() -> None:
         seed=44,
         race_id="human",
         class_id="wizard",
-        world_concept={
-            "world_skills": [
-                {
-                    "id": "chimework",
-                    "name": "Chimework",
-                    "governing_stat": "wil",
-                    "desc": "Weave frost-bound wards by striking tuned icicles.",
-                }
-            ]
-        },
     )
     player = state.player()
     player.state["pending_stat_pts"] = 1
@@ -231,15 +140,15 @@ def test_upgrade_screen_shows_explanations_and_benefits() -> None:
     wil_def = next(s for s in trainable_stats(rdef) if s["id"] == "wil")
     summary, bullets = describe_stat_benefit(wil_def, rdef, player, state.world_concept)
     assert "energy ability power" in " ".join(bullets)
-    assert "Chimework" in " ".join(bullets)
+    assert "Survival" in " ".join(bullets)
     assert summary
 
-    # Skill benefit helper explains meaning, origin, and current->next check bonus.
+    # Skill benefit helper explains meaning, effect, and current->next check bonus.
     rows = player_skill_rows(player, rdef, state.world_concept)
-    chime = next(r for r in rows if r["id"] == "chimework")
-    meaning, sk_bullets = describe_skill_benefit(chime, player, rdef)
-    assert "tuned icicles" in meaning
-    assert any("World Skill" in b for b in sk_bullets)
+    row = next(r for r in rows if r["id"] == "survival")
+    meaning, sk_bullets = describe_skill_benefit(row, player)
+    assert "food and water" in meaning
+    assert any("Next (rank 1)" in b for b in sk_bullets)
     assert any("->" in b for b in sk_bullets)
 
     # Both 80x25 and 120x35 render attribute & skill benefit panels clearly.
@@ -254,7 +163,7 @@ def test_upgrade_screen_shows_explanations_and_benefits() -> None:
         sk_txt = scr_sk.render_text()
         assert "Meaning & Benefits" in sk_txt
         assert "Check bonus:" in sk_txt
-        assert "Origin:" in sk_txt
+        assert "Now (rank" in sk_txt
 
     # Arrow navigation + ENTER spends stat & skill points cleanly.
     run_levelup_picker(
@@ -264,20 +173,9 @@ def test_upgrade_screen_shows_explanations_and_benefits() -> None:
     )
     assert pending_points(player) == (0, 0)
 
-    # Legacy ruleset skill entry without 'desc' still receives a fallback explanation.
-    legacy_rules = {
-        "stats": rdef["stats"],
-        "skills": [{"id": "lore", "name": "Lore", "governing_stat": "int"}],
-    }
-    legacy_rows = player_skill_rows(player, legacy_rules, None)
-    lore_row = next(r for r in legacy_rows if r["id"] == "lore")
-    lore_meaning, _ = describe_skill_benefit(lore_row, player, legacy_rules)
-    assert "Deciphering ruins" in lore_meaning
-
 
 def test_every_skill_domain_has_real_mechanical_hero_impact() -> None:
     from udom.engine.game import update_fov
-    from udom.engine.skills import resolve_skill_effect
     from udom.rules.api import Ctx
     from udom.rules.client import snapshot_entity
 
@@ -285,7 +183,6 @@ def test_every_skill_domain_has_real_mechanical_hero_impact() -> None:
     state = new_game(rules, seed=55, race_id="human", class_id="wizard")
     p = state.player()
     p.state["skills"] = {}
-    p.state["skill_defs"] = {}
     base_d = rules.derive(snapshot_entity(p, state.entities))
     base_price = rules.price(
         Ctx(
@@ -321,6 +218,8 @@ def test_every_skill_domain_has_real_mechanical_hero_impact() -> None:
     # Core skills drive real derived and gameplay numbers.
     p.state["skills"] = {
         "athletics": 2,
+        "melee": 2,
+        "first_aid": 2,
         "stealth": 3,
         "endurance": 3,
         "lore": 4,
@@ -382,38 +281,82 @@ def test_every_skill_domain_has_real_mechanical_hero_impact() -> None:
     update_fov(state, rules.define())
     assert len(level.visible) >= vis_base
 
-    # Legacy bespoke skill names from existing saves infer real effects and show Hero Impact.
-    assert (
-        resolve_skill_effect(
-            {"id": "kettle_patching", "name": "Kettle Patching", "governing_stat": "int"}
-        )
-        == "recovery"
+
+def test_each_gun_skill_helps_only_its_own_weapons() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=3)
+    hero = state.player()
+    assert hero.pos is not None
+    spot = (hero.pos[0], hero.pos[1] + 3, hero.pos[2])
+    foe = state.entities.create(
+        "actor", "Foe", "f", "red", pos=spot, stats={"hp": 50.0, "dex": 10.0}
     )
-    assert (
-        resolve_skill_effect(
-            {"id": "spark_sight", "name": "Spark-Sight", "governing_stat": "wil"}
+    kinds = {t["id"]: t for t in rdef["item_templates"]}
+
+    def _math(weapon: str, ammo: str, skills: dict[str, int]) -> str:
+        hero.state["skills"] = skills
+        ctx = Ctx(
+            rng=ApiRng(5),
+            actor=snapshot_entity(hero, state.entities),
+            target=snapshot_entity(foe, state.entities),
+            weapon=kinds[weapon],
+            item=kinds[ammo],
         )
-        == "sight"
-    )
-    assert (
-        resolve_skill_effect(
-            {"id": "soot_acrobatics", "name": "Soot Acrobatics", "governing_stat": "dex"}
-        )
-        == "evasion"
-    )
-    p.state["skill_defs"] = {
-        "spark_sight": {
-            "id": "spark_sight",
-            "name": "Spark-Sight",
-            "governing_stat": "wil",
-            "desc": "Spotting faint glows and rooftop ambushes.",
-        }
-    }
-    p.state["skills"] = {"spark_sight": 2}
-    rows = player_skill_rows(p, rules.define(), state.world_concept)
-    spark = next(r for r in rows if r["id"] == "spark_sight")
-    _, bullets = describe_skill_benefit(spark, p, rules.define())
-    assert any("Hero Impact" in b and "Vision" in b for b in bullets)
+        return next(o["math"] for o in rules.ranged(ctx) if o["op"] == "damage")
+
+    for weapon, ammo, own, other in (
+        ("short_bow", "iron_arrow", "small_guns", "big_guns"),
+        ("heavy_crossbow", "steel_bolt", "big_guns", "small_guns"),
+    ):
+        plain = _math(weapon, ammo, {})
+        assert _math(weapon, ammo, {own: 5}) != plain
+        assert _math(weapon, ammo, {other: 5}) == plain
+        assert _math(weapon, ammo, {"melee": 5}) == plain
+
+
+def test_first_aid_is_learned_and_can_fail() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=3, class_id="fighter")
+    hero = state.player()
+    assert "first_aid" not in hero.state["abilities"]
+    hero.state["pending_skill_pts"] = 1
+    assert spend_skill_point(state, "first_aid", rdef)[0]
+    assert "first_aid" in hero.state["abilities"]
+
+    def _heals(rank: int) -> list[float]:
+        hero.state["skills"] = {"first_aid": rank}
+        out = []
+        for seed in range(200):
+            ctx = Ctx(
+                rng=ApiRng(seed),
+                actor=snapshot_entity(hero, state.entities),
+                ability_id="first_aid",
+            )
+            ops = rules.ability(ctx)
+            # A failure costs, too.
+            assert any(o["op"] == "mod_stat" and o["delta"] < 0 for o in ops)
+            out += [o["amount"] for o in ops if o["op"] == "heal"]
+        return out
+
+    novice, medic = _heals(1), _heals(8)
+    assert 60 < len(novice) < 130 < len(medic) < 200
+    assert min(medic) > max(novice)
+
+
+def test_invented_skills_are_refunded_once() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=3)
+    hero = state.player()
+    hero.state["skills"] = {"spark_sight": 2, "lore": 3}
+    hero.state["skill_defs"] = {"spark_sight": {"id": "spark_sight"}}
+    for _ in range(2):
+        GameEngine(state, rules, BufferScreen(80, 25))
+        assert pending_points(hero) == (0, 5)
+        assert hero.state["skills"] == {}
+    state.world_concept["world_skills"] = [{"id": "spark_sight"}]
+    assert "world_skills" not in deserialize_state(serialize_state(state)).world_concept
 
 
 def test_surplus_xp_gives_the_missed_levels() -> None:

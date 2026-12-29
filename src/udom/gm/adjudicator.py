@@ -14,6 +14,7 @@ from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.ops import VALID_OPS, OpApplyResult, apply_ops
+from udom.engine.skills import collect_available_skills
 from udom.gm.context import pack_gm_context
 from udom.rules.api import Ctx
 from udom.rules.api import Rng as ApiRng
@@ -41,15 +42,24 @@ MAX_GM_CALLS_PER_TURN = 2
 MIN_GM_INTERVAL_S = 1.0
 
 _KEYWORD_SKILL_RULES: tuple[tuple[tuple[str, ...], str, int], ...] = (
-    (("persuade", "convince", "bargain", "bribe", "plead", "negotiate", "lie", "bluff"), "cha", 12),
+    (
+        ("persuade", "convince", "bargain", "bribe", "plead", "negotiate", "lie", "bluff"),
+        "persuasion",
+        12,
+    ),
     (("intimidate", "threaten", "roar", "scare", "demand"), "str", 13),
     (
         ("climb", "jump", "leap", "force", "break", "smash", "pry", "push", "lift", "kick"),
-        "str",
+        "athletics",
         12,
     ),
-    (("sneak", "hide", "steal", "pick", "lock", "disarm", "dodge", "slip"), "dex", 12),
-    (("inspect", "search", "examine", "study", "decipher", "read", "trace"), "int", 11),
+    (("sneak", "hide", "steal", "dodge", "slip"), "stealth", 12),
+    (("pick", "lock", "disarm"), "lockpicking", 12),
+    (("bandage", "treat", "heal", "splint"), "first_aid", 12),
+    (("forage", "hunt", "camp", "shelter"), "survival", 12),
+    (("scavenge", "salvage", "rummage"), "scavenging", 12),
+    (("inspect", "search", "examine", "listen", "track", "trace"), "perception", 11),
+    (("study", "decipher", "read"), "lore", 11),
     (("pray", "bless", "sense", "meditate", "resist", "calm", "chant"), "wil", 11),
 )
 
@@ -120,6 +130,13 @@ def classify_action_skill(action_text: str) -> tuple[str, int]:
     return "wil", 11
 
 
+def _name_checked_skill(math: str, state: GameState, rules: RulesInterface) -> str:
+    """Call the skill in a check's math what it is called in this world."""
+    for skill in collect_available_skills(rules.define(), state.world_concept):
+        math = math.replace(f"Check {skill['id']}:", f"Check {skill['name']}:", 1)
+    return math
+
+
 def fallback_adjudicate(action_text: str, danger: int = 1) -> dict[str, Any]:
     """Produce a safe, deterministic offline ``gm_outcome`` using an engine skill check."""
     cleaned = action_text.strip()
@@ -135,13 +152,13 @@ def fallback_adjudicate(action_text: str, danger: int = 1) -> dict[str, Any]:
                 "on_success": [
                     {
                         "op": "message",
-                        "text": f"Your {stat_key.upper()} holds steady and the attempt succeeds.",
+                        "text": "The attempt succeeds.",
                     }
                 ],
                 "on_failure": [
                     {
                         "op": "message",
-                        "text": f"Your {stat_key.upper()} falters; the attempt falls short.",
+                        "text": "The attempt falls short.",
                     }
                 ],
             }
@@ -219,6 +236,7 @@ def apply_gm_ops(
             margin = int(chk.get("margin", 0))
             chk_math = str(chk.get("math", "") or "")
             if chk_math:
+                chk_math = _name_checked_skill(chk_math, state, rules)
                 state.add_message(chk_math, importance="math")
             out.checks_run.append(
                 {

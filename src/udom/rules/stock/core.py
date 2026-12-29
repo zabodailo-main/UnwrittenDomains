@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from udom_api import Ctx, Rng, Snapshot, clamp, ops
 
-from udom.engine.skills import skill_effect_ranks
+from udom.engine.skills import (
+    crit_threshold,
+    find_skill,
+    first_aid_chance,
+    skill_ranks,
+    stock_skills,
+)
 
 META = {"api_version": 1, "name": "The Old Law", "summary": "Balanced dark-fantasy baseline."}
 # The XP that each level needs. The last one is the highest level.
@@ -63,6 +69,7 @@ def _make_terrain() -> list[dict]:
         _tr('cave_floor', '.', 'yellow', True, True, 100, ['cave']),
         _tr('cave_wall', '#', 'brown', False, False, 0, ['solid', 'cave']),
         _tr('door_closed', '+', 'yellow', False, False, 100, ['door', 'closed']),
+        _tr('door_locked', '+', 'red', False, False, 100, ['door', 'locked']),
         _tr('door_open', '/', 'yellow', True, True, 100, ['door', 'open']),
         _tr('stairs_down', '>', 'cyan', True, True, 100, ['stairs', 'down']),
         _tr('stairs_up', '<', 'cyan', True, True, 100, ['stairs', 'up']),
@@ -128,6 +135,7 @@ def _make_items() -> list[dict]:
         _it('bread_loaf', 'Hard Bread', '%', 'yellow', 'food', None, ['consumable', 'food'], {'heal_hp': 4, 'value': 5}),
         _it('water_flask', 'Flask of Water', '!', 'blue', 'drink', None, ['consumable', 'drink'], {'value': 5}),
         _it('spiced_cider', 'Spiced Cider', '!', 'yellow', 'drink', None, ['consumable', 'drink'], {'heal_hp': 4, 'value': 7}),
+        _it('lockpick', 'Lockpick', '-', 'yellow', 'tool', None, ['tool', 'lockpick'], {'value': 6}),
         _it('gold_pouch', 'Coin Pouch', '$', 'yellow', 'treasure', None, ['consumable', 'gold'], {'gold_amount': 25, 'value': 25}),
     ]
 
@@ -170,10 +178,10 @@ def define() -> dict:
         "statuses": [{'id': 'poisoned', 'name': 'Poisoned', 'max_turns': 50, 'tags': ['harmful']}, {'id': 'bleeding', 'name': 'Bleeding', 'max_turns': 20, 'tags': ['harmful']}, {'id': 'burning', 'name': 'Burning', 'max_turns': 15, 'tags': ['harmful', 'fire']}, {'id': 'stunned', 'name': 'Stunned', 'max_turns': 5, 'tags': ['harmful', 'cc']}, {'id': 'blessed', 'name': 'Blessed', 'max_turns': 60, 'tags': ['beneficial']}, {'id': 'cursed', 'name': 'Cursed', 'max_turns': 60, 'tags': ['harmful']}, {'id': 'hasted', 'name': 'Hasted', 'max_turns': 40, 'tags': ['beneficial']}, {'id': 'weakened', 'name': 'Weakened', 'max_turns': 30, 'tags': ['harmful']}],
         "slots": ['head', 'body', 'main_hand', 'off_hand', 'ring_l', 'ring_r', 'neck', 'feet', 'ranged', 'missile'],
         "races": [{'id': 'human', 'name': 'Human', 'desc': 'Adaptable wanderers of the old roads.', 'stat_mods': {'str': 1, 'dex': 1, 'con': 1, 'int': 1, 'wil': 1, 'cha': 1}, 'traits': ['adaptable']}, {'id': 'dwarf', 'name': 'Dwarf', 'desc': 'Stout delvers forged by stone and fire.', 'stat_mods': {'str': 2, 'dex': -1, 'con': 3, 'wil': 1, 'cha': -1}, 'traits': ['sturdy']}, {'id': 'elf', 'name': 'Elf', 'desc': 'Swift eyes beneath fading canopies.', 'stat_mods': {'str': -1, 'dex': 3, 'con': -1, 'int': 2, 'wil': 1}, 'traits': ['swift']}, {'id': 'orc', 'name': 'Orc', 'desc': 'Fierce survivors of ash and iron.', 'stat_mods': {'str': 3, 'con': 2, 'int': -2, 'cha': -1}, 'traits': ['feral']}],
-        "classes": [{'id': 'fighter', 'name': 'Fighter', 'desc': 'Steel, grit, and unyielding nerve.', 'stat_mods': {'str': 3, 'con': 2, 'hp_max': 8}, 'starting_kit': ['short_sword', 'wooden_shield', 'leather_armor', 'healing_potion', 'ration'], 'abilities': ['power_strike', 'second_wind']}, {'id': 'archer', 'name': 'Archer', 'desc': 'Deadly shots and quick footing.', 'stat_mods': {'dex': 4, 'str': 1, 'hp_max': 4}, 'starting_kit': ['dagger', 'short_bow', 'iron_arrow', 'leather_armor', 'healing_potion'], 'abilities': ['piercing_shot', 'second_wind']}, {'id': 'wizard', 'name': 'Wizard', 'desc': 'Scholar of cinder and raw will.', 'stat_mods': {'int': 4, 'wil': 2, 'pp_max': 12, 'hp_max': 0}, 'starting_kit': ['oak_staff', 'cloth_robe', 'spirit_potion', 'healing_potion', 'scroll_flame'], 'abilities': ['arcane_bolt', 'cinder_burst']}, {'id': 'priest', 'name': 'Priest', 'desc': 'Keeper of quiet altars and oaths.', 'stat_mods': {'wil': 4, 'cha': 2, 'pp_max': 8, 'hp_max': 4}, 'starting_kit': ['mace', 'wooden_shield', 'cloth_robe', 'bless_potion', 'healing_potion'], 'abilities': ['mend_wounds', 'smite']}],
-        "abilities": [{'id': 'power_strike', 'name': 'Power Strike', 'cost': {'stat': 'pp', 'amount': 3}, 'targeting': 'adjacent', 'range': 1, 'radius': 0}, {'id': 'second_wind', 'name': 'Second Wind', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'self', 'range': 0, 'radius': 0}, {'id': 'piercing_shot', 'name': 'Piercing Shot', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'ray', 'range': 7, 'radius': 0}, {'id': 'arcane_bolt', 'name': 'Arcane Bolt', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'any_visible', 'range': 7, 'radius': 0}, {'id': 'cinder_burst', 'name': 'Cinder Burst', 'cost': {'stat': 'pp', 'amount': 7}, 'targeting': 'ball', 'range': 6, 'radius': 1}, {'id': 'mend_wounds', 'name': 'Mend Wounds', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'self', 'range': 0, 'radius': 0}, {'id': 'smite', 'name': 'Radiant Smite', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'any_visible', 'range': 5, 'radius': 0}],
-        "skills": [{'id': 'athletics', 'name': 'Athletics', 'governing_stat': 'str', 'desc': 'Climbing, forcing doors, leaping hazards, and feats of raw strength.'}, {'id': 'stealth', 'name': 'Stealth', 'governing_stat': 'dex', 'desc': 'Moving unseen, slipping past foes, and hiding in shadows.'}, {'id': 'endurance', 'name': 'Endurance', 'governing_stat': 'con', 'desc': 'Resisting fatigue, harsh terrain, toxins, and physical strain.'}, {'id': 'lore', 'name': 'Lore', 'governing_stat': 'int', 'desc': 'Deciphering ruins, arcane mechanisms, world laws, and forgotten history.'}, {'id': 'perception', 'name': 'Perception', 'governing_stat': 'wil', 'desc': 'Spotting hidden seams, ambushes, tracks, and subtle omens.'}, {'id': 'persuasion', 'name': 'Persuasion', 'governing_stat': 'cha', 'desc': 'Bargaining, swaying NPCs, diplomacy, and winning favor.'}, {'id': 'survival', 'name': 'Survival', 'governing_stat': 'wil', 'desc': 'Foraging, reading trails, weathering the wilds, and sensing danger.'}, {'id': 'lockpicking', 'name': 'Lockpicking', 'governing_stat': 'dex', 'desc': 'Opening locked chests, disarming mechanisms, and delicate sleight of hand.'}],
-        "item_categories": ['weapon', 'missile', 'armor', 'shield', 'ring', 'amulet', 'potion', 'scroll', 'food', 'treasure'],
+        "classes": [{'id': 'fighter', 'name': 'Fighter', 'desc': 'Steel, grit, and unyielding nerve.', 'stat_mods': {'str': 3, 'con': 2, 'hp_max': 8}, 'starting_kit': ['short_sword', 'wooden_shield', 'leather_armor', 'healing_potion', 'ration', 'lockpick'], 'abilities': ['power_strike', 'second_wind']}, {'id': 'archer', 'name': 'Archer', 'desc': 'Deadly shots and quick footing.', 'stat_mods': {'dex': 4, 'str': 1, 'hp_max': 4}, 'starting_kit': ['dagger', 'short_bow', 'iron_arrow', 'leather_armor', 'healing_potion', 'lockpick'], 'abilities': ['piercing_shot', 'second_wind']}, {'id': 'wizard', 'name': 'Wizard', 'desc': 'Scholar of cinder and raw will.', 'stat_mods': {'int': 4, 'wil': 2, 'pp_max': 12, 'hp_max': 0}, 'starting_kit': ['oak_staff', 'cloth_robe', 'spirit_potion', 'healing_potion', 'scroll_flame', 'lockpick'], 'abilities': ['arcane_bolt', 'cinder_burst']}, {'id': 'priest', 'name': 'Priest', 'desc': 'Keeper of quiet altars and oaths.', 'stat_mods': {'wil': 4, 'cha': 2, 'pp_max': 8, 'hp_max': 4}, 'starting_kit': ['mace', 'wooden_shield', 'cloth_robe', 'bless_potion', 'healing_potion', 'lockpick'], 'abilities': ['mend_wounds', 'smite']}],
+        "abilities": [{'id': 'power_strike', 'name': 'Power Strike', 'cost': {'stat': 'pp', 'amount': 3}, 'targeting': 'adjacent', 'range': 1, 'radius': 0}, {'id': 'second_wind', 'name': 'Second Wind', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'self', 'range': 0, 'radius': 0}, {'id': 'piercing_shot', 'name': 'Piercing Shot', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'ray', 'range': 7, 'radius': 0}, {'id': 'arcane_bolt', 'name': 'Arcane Bolt', 'cost': {'stat': 'pp', 'amount': 4}, 'targeting': 'any_visible', 'range': 7, 'radius': 0}, {'id': 'cinder_burst', 'name': 'Cinder Burst', 'cost': {'stat': 'pp', 'amount': 7}, 'targeting': 'ball', 'range': 6, 'radius': 1}, {'id': 'mend_wounds', 'name': 'Mend Wounds', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'self', 'range': 0, 'radius': 0}, {'id': 'smite', 'name': 'Radiant Smite', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'any_visible', 'range': 5, 'radius': 0}, {'id': 'first_aid', 'name': 'First Aid', 'cost': {'stat': 'pp', 'amount': 5}, 'targeting': 'self', 'range': 0, 'radius': 0}],
+        "skills": stock_skills(),
+        "item_categories": ['weapon', 'missile', 'armor', 'shield', 'ring', 'amulet', 'potion', 'scroll', 'food', 'drink', 'tool', 'treasure'],
         "item_templates": _make_items(),
         "monster_templates": _make_monsters(),
         "xp_table": list(_XP_TABLE),
@@ -220,8 +228,15 @@ def create_character(race_id: str, class_id: str, rng: Rng) -> dict:
     stats["hp"] = float(int(hp_max))
     stats["pp_max"] = float(int(pp_max))
     stats["pp"] = float(int(pp_max))
-    class_skills = {"fighter": {"athletics": 2, "endurance": 1}, "archer": {"stealth": 2, "perception": 1}, "wizard": {"lore": 2, "perception": 1}, "priest": {"persuasion": 2, "survival": 1}}
-    race_bonus = {"human": "persuasion", "dwarf": "endurance", "elf": "perception", "orc": "athletics"}
+    class_skills = {
+        "fighter": {"melee": 2, "endurance": 1},
+        "archer": {"small_guns": 2, "perception": 1},
+        "wizard": {"lore": 2, "perception": 1},
+        "priest": {"first_aid": 2, "persuasion": 1},
+    }
+    race_bonus = {
+        "human": "persuasion", "dwarf": "endurance", "elf": "perception", "orc": "melee"
+    }
     skills = dict(class_skills.get(cls["id"], {}))
     rb = race_bonus.get(race["id"])
     if rb:
@@ -272,6 +287,9 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
 # Hitting someone with a bow or a rifle is clumsy, and so is shooting at arm's length.
 _BUTT_TO_HIT = -2.0
 _POINT_BLANK_TO_HIT = -4.0
+# What a rank adds to hit rolls with the weapons that the skill is for.
+_MELEE_HIT = 0.6
+_GUNS_HIT = 0.8
 
 
 def _butt(e: Snapshot) -> dict | None:
@@ -365,7 +383,7 @@ def _wrath_fumble_ops(actor: Snapshot, rng: Rng, div: dict) -> list[dict]:
 def derive(e: Snapshot) -> dict:
     """Compute pure derived combat numbers for ``e``."""
     gear = _gear_bonuses(e)
-    eff = skill_effect_ranks(e.state)
+    eff = skill_ranks(e.state)
     div = _divine(e)
     eff_str = e.stat("str", 10) + gear["str_b"]
     eff_dex = e.stat("dex", 10) + gear["dex_b"]
@@ -373,7 +391,7 @@ def derive(e: Snapshot) -> dict:
     eff_int = e.stat("int", 10) + gear["int_b"]
     eff_wil = e.stat("wil", 10) + gear["wil_b"]
 
-    base_armor = e.stat("armor", 0) + gear["armor"] + eff["resilience"] * 0.5
+    base_armor = e.stat("armor", 0) + gear["armor"] + eff["endurance"] * 0.5
     if e.has_status("blessed"):
         base_armor += 2.0
     if e.has_status("cursed"):
@@ -384,8 +402,8 @@ def derive(e: Snapshot) -> dict:
         eff_dex * 0.8
         + e.stat("level", 1)
         + gear["to_hit"]
-        + eff["sight"] * 0.8
-        + eff["combat"] * 0.4
+        + eff["perception"] * 0.4
+        + eff["melee"] * _MELEE_HIT
         + float(div.get("to_hit", 0.0) or 0.0)
     )
     if e.has_status("blessed"):
@@ -396,7 +414,7 @@ def derive(e: Snapshot) -> dict:
     defense = (
         eff_dex * 0.6
         + base_armor * 1.4
-        + eff["evasion"] * 0.8
+        + eff["stealth"] * 0.8
         + float(div.get("defense", 0.0) or 0.0)
     )
     atk_bonus = max(0.0, (eff_str - 8.0) * 0.5)
@@ -408,20 +426,20 @@ def derive(e: Snapshot) -> dict:
         "to_hit": round(to_hit, 2),
         "defense": round(defense, 2),
         "armor": round(base_armor, 2),
-        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["combat"] // 2 + div_dmg),
-        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["combat"] + div_dmg),
+        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["melee"] // 2 + div_dmg),
+        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["melee"] + div_dmg),
         "spell_power": round(
             eff_int * 0.8
             + eff_wil * 0.5
             + e.stat("level", 1)
-            + eff["arcana"] * 1.2
+            + eff["lore"] * 1.2
             + float(div.get("spell_power", 0.0) or 0.0),
             2,
         ),
         "eff_con": eff_con,
         "speed": speed(e),
-        "crit_threshold": max(15, 20 - eff["evasion"] // 3 - div_crit),
-        "fov_bonus": eff["sight"] // 3,
+        "crit_threshold": max(15, crit_threshold(eff["stealth"]) - div_crit),
+        "fov_bonus": eff["perception"] // 3,
     }
 
 
@@ -433,7 +451,7 @@ def speed(e: Snapshot) -> int:
     if "player" in e.tags:
         base += int((e.stat("dex", 10.0) - 10.0) * 2.0)
     if "player" in e.tags or e.state.get("skills"):
-        base += skill_effect_ranks(e.state)["finesse"] * 3
+        base += skill_ranks(e.state)["athletics"] * 3
     base += int(_divine(e).get("speed", 0) or 0)
     if e.has_status("hasted"):
         base = int(base * 1.4)
@@ -634,7 +652,7 @@ def ranged(ctx: Ctx) -> list[dict]:
     pst = proj.get("stats", {})
     ad = derive(actor)
     td = derive(target)
-    eff = skill_effect_ranks(actor.state)
+    eff = skill_ranks(actor.state)
     if combined:
         lo = max(1, int(wpn_st.get("dmg_min", 0)) + int(pst.get("dmg_min", 1)))
         hi = max(lo, int(wpn_st.get("dmg_max", 0)) + int(pst.get("dmg_max", 2)))
@@ -646,9 +664,12 @@ def ranged(ctx: Ctx) -> list[dict]:
         r_hit_bonus = float(pst.get("to_hit", 0.0))
         rng_src = ""
     close = combined and _adjacent(actor, target)
+    heavy = "heavy" in (ctx.weapon or proj).get("tags", ())
+    guns = eff["big_guns" if heavy else "small_guns"]
+    r_hit_bonus += guns * _GUNS_HIT - eff["melee"] * _MELEE_HIT
     total_to_hit = ad["to_hit"] + r_hit_bonus + (_POINT_BLANK_TO_HIT if close else 0.0)
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
-    ranged_bonus = eff["finesse"] // 2
+    ranged_bonus = guns // 2
     div_dmg = int(a_div.get("dmg", 0) or 0)
     roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
     hit_math = _hit_math(
@@ -708,7 +729,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     adef = _find_by_id(data["abilities"], aid)
     if adef is None:
         return [ops.message("Unknown ability.")]
-    eff = skill_effect_ranks(actor.state)
+    eff = skill_ranks(actor.state)
     div = _divine(actor)
     heal_pct = int(div.get("heal_pct", 0) or 0)
     sp_div = float(div.get("spell_power", 0.0) or 0.0)
@@ -718,7 +739,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     cost_amt = float(adef["cost"]["amount"])
     if cost_stat == "pp" and cost_amt > 1.0:
         pp_disc = int(div.get("pp_discount", 0) or 0)
-        cost_amt = max(1.0, cost_amt - (eff["arcana"] // 4) - pp_disc)
+        cost_amt = max(1.0, cost_amt - (eff["lore"] // 4) - pp_disc)
     if actor.stat(cost_stat, 0.0) < cost_amt:
         return [ops.message(f"Not enough {cost_stat.upper()} for {label}.")]
 
@@ -740,7 +761,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.damage(t.id, max(1, dmg), "physical", actor.id, math))
     elif aid == "second_wind":
         base_heal = int(8 + actor.stat("con", 10) * 0.6)
-        heal_amt = int(round(base_heal * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0)))
+        heal_amt = int(round(base_heal * (1.0 + eff["first_aid"] * 0.10 + heal_pct / 100.0)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
         h_note = f" +{heal_pct}%({div.get('favor_short', 'god')})" if heal_pct else ""
@@ -776,12 +797,31 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
             out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
     elif aid == "mend_wounds":
         base_heal = int(10 + actor.stat("wil", 10) * 0.8)
-        heal_amt = int(round(base_heal * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0)))
+        heal_amt = int(round(base_heal * (1.0 + eff["first_aid"] * 0.10 + heal_pct / 100.0)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.remove_status(actor.id, "bleeding"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
         h_note = f" +{heal_pct}%({div.get('favor_short', 'god')})" if heal_pct else ""
         out.append(ops.message(f"{label}: base {base_heal}{h_note} = +{heal_amt} HP", "math"))
+    elif aid == "first_aid":
+        rank = eff["first_aid"]
+        chance = first_aid_chance(rank, actor.stat("int", 10))
+        roll = ctx.rng.roll(1, 100)
+        math = f"{label}: d100 {roll}{'<=' if roll <= chance else '>'}{chance}%"
+        if roll > chance:
+            out.append(ops.message(f"{actor.name} fumbles with the bandages. {label} fails."))
+            out.append(ops.message(math, "math"))
+        else:
+            rolled = ctx.rng.roll(1, 8)
+            base = 4 + 3 * rank + int(actor.stat("level", 1))
+            heal_amt = int(round((rolled + base) * (1.0 + heal_pct / 100.0)))
+            out.append(ops.heal(actor.id, heal_amt, "hp"))
+            out.append(ops.remove_status(actor.id, "bleeding"))
+            out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
+            h_note = f" +{heal_pct}%({div.get('favor_short', 'god')})" if heal_pct else ""
+            out.append(
+                ops.message(f"{math} | {rolled} (1-8) +{base}{h_note} = +{heal_amt} HP", "math")
+            )
     elif aid == "smite":
         if not targets:
             return [ops.message("No target in sight.")]
@@ -804,13 +844,13 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if actor is None or item is None:
         return []
     st = item.get("stats", {})
-    eff = skill_effect_ranks(actor.state)
+    eff = skill_ranks(actor.state)
     div = _divine(actor)
     heal_pct = int(div.get("heal_pct", 0) or 0)
     out: list[dict] = []
     if "heal_hp" in st:
         base_hp = int(st["heal_hp"])
-        amt = max(1, int(round(base_hp * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0))))
+        amt = max(1, int(round(base_hp * (1.0 + eff["first_aid"] * 0.10 + heal_pct / 100.0))))
         out.append(ops.heal(actor.id, amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} HP)."))
         if heal_pct:
@@ -823,7 +863,7 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
             )
     if "heal_pp" in st:
         base_pp = int(st["heal_pp"])
-        amt = max(1, int(round(base_pp * (1.0 + eff["recovery"] * 0.10 + heal_pct / 100.0))))
+        amt = max(1, int(round(base_pp * (1.0 + eff["first_aid"] * 0.10 + heal_pct / 100.0))))
         out.append(ops.heal(actor.id, amt, "pp"))
         out.append(ops.message(f"{actor.name} uses {item['name']} (+{amt} PP)."))
         if heal_pct:
@@ -865,8 +905,8 @@ def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
     actor = ctx.actor
     if actor is None:
         return []
-    eff = skill_effect_ranks(actor.state)
-    dot_red = eff["resilience"] // 3
+    eff = skill_ranks(actor.state)
+    dot_red = eff["endurance"] // 3
     out: list[dict] = []
     for status, kind in (("poisoned", "poison"), ("bleeding", "bleed")):
         if not actor.has_status(status):
@@ -879,8 +919,8 @@ def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"Flames lick {actor.name}."))
         out.append(ops.damage(actor.id, max(1, 3 - dot_red), "fire"))
     if "player" in actor.tags:
-        hp_iv = max(5, 10 - eff["recovery"] // 2)
-        pp_iv = max(4, 8 - eff["recovery"] // 2)
+        hp_iv = max(5, 10 - eff["survival"] // 2)
+        pp_iv = max(4, 8 - eff["survival"] // 2)
         if ctx.turn % hp_iv == 0 and actor.stat("hp") < actor.stat("hp_max"):
             out.append(ops.heal(actor.id, 1, "hp"))
         if ctx.turn % pp_iv == 0 and actor.stat("pp") < actor.stat("pp_max"):
@@ -902,9 +942,9 @@ def on_kill(ctx: Ctx) -> list[dict]:
         ops.message(f"{victim.name} falls! (+{xp_val} XP)", "important"),
     ]
     if "player" in killer.tags:
-        eff = skill_effect_ranks(killer.state)
+        eff = skill_ranks(killer.state)
         base_gold = int(victim.stat("danger", 1.0) * ctx.rng.randint(1, 5))
-        gold_mult = 1.0 + eff["fortune"] * 0.10 + eff["finesse"] * 0.08
+        gold_mult = 1.0 + eff["scavenging"] * 0.10
         gold = max(0, int(round(base_gold * gold_mult)))
         if gold > 0:
             out.append(ops.mod_stat(killer.id, "gold", gold))
@@ -916,9 +956,9 @@ def level_up(ctx: Ctx) -> list[dict]:
     actor = ctx.actor
     if actor is None:
         return []
-    eff = skill_effect_ranks(actor.state)
+    eff = skill_ranks(actor.state)
     new_lvl = int(actor.stat("level", 1)) + 1
-    hp_gain = 4 + int(actor.stat("con", 10) * 0.25) + eff["resilience"] // 2
+    hp_gain = 4 + int(actor.stat("con", 10) * 0.25) + eff["endurance"] // 2
     pp_gain = 2 + int(actor.stat("wil", 10) * 0.2)
     return [
         ops.set_stat(actor.id, "level", new_lvl),
@@ -942,17 +982,17 @@ def skill_check(ctx: Ctx) -> dict:
     dc = int(ctx.difficulty)
     if actor is None:
         return {"success": False, "margin": -dc, "rank": 0, "math": ""}
-    stat_key = ctx.stat_or_skill or "wil"
+    asked = str(ctx.stat_or_skill or "").strip().lower()
     data = define()
-    sdef = _find_by_id(data["skills"], stat_key)
-    if sdef is None:
-        sdefs = actor.state.get("skill_defs", {})
-        if isinstance(sdefs, dict) and stat_key in sdefs:
-            sdef = sdefs[stat_key]
-    gov = sdef["governing_stat"] if sdef is not None else stat_key
+    skill_id = find_skill(asked)
+    if skill_id is not None:
+        stat_key = skill_id
+        gov = _find_by_id(data["skills"], skill_id)["governing_stat"]
+    else:
+        named = (s["id"] for s in data["stats"] if asked in (s["id"], s["name"].lower()))
+        stat_key = gov = next(named, "wil")
     mod = int((actor.stat(gov, 10.0) - 10.0) * 0.5)
-    actor_skills = actor.state.get("skills", {})
-    rank = int(clamp(actor_skills.get(stat_key, 0), 0, 10)) if isinstance(actor_skills, dict) else 0
+    rank = skill_ranks(actor.state).get(stat_key, 0)
     div = _divine(actor)
     div_mod = int(div.get("skill_mod", 0) or 0)
     raw_roll, roll_expr, _ = _roll_divine_d20(ctx.rng, div)
@@ -989,8 +1029,8 @@ def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if actor is None or tid is None:
         return []
     if tid == "lava":
-        eff = skill_effect_ranks(actor.state)
-        dmg = max(1, 6 - eff["resilience"] // 3)
+        eff = skill_ranks(actor.state)
+        dmg = max(1, 6 - eff["endurance"] // 3)
         hazard = _find_by_id((data or define())["terrain"], tid) or {}
         return [
             ops.message(f"{hazard.get('name', 'Lava')} burns {actor.name}!", "important"),
@@ -1001,7 +1041,7 @@ def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
 
 
 def price(ctx: Ctx) -> int:
-    """Compute item trade price adjusted by actor charisma and fortune skills."""
+    """Compute item trade price adjusted by actor charisma and bargaining."""
     item = ctx.item or {}
     base = int(item.get("stats", {}).get("value", 10))
     cha = 10.0
@@ -1010,7 +1050,7 @@ def price(ctx: Ctx) -> int:
         cha = ctx.actor.stat("cha", 10.0) + sum(
             float(i.get("stats", {}).get("cha_bonus", 0.0)) for i in worn
         )
-    fortune = skill_effect_ranks(ctx.actor.state)["fortune"] if ctx.actor is not None else 0
+    bargaining = skill_ranks(ctx.actor.state)["persuasion"] if ctx.actor is not None else 0
     price_pct = int(_divine(ctx.actor).get("price_pct", 0) or 0)
-    factor = clamp(1.15 - (cha - 10.0) * 0.02 - fortune * 0.04 + price_pct / 100.0, 0.45, 1.75)
+    factor = clamp(1.15 - (cha - 10.0) * 0.02 - bargaining * 0.04 + price_pct / 100.0, 0.45, 1.75)
     return max(1, int(round(base * factor)))

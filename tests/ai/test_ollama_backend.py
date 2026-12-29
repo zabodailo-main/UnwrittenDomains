@@ -298,7 +298,7 @@ def test_local_llm_errors_surface_and_offline_ui_regex_fixed(monkeypatch) -> Non
 
     # 'equipped' contains 'ui' but must NOT trigger UI_CONTROLS_SUMMARY.
     off = _offline_reply(state, "sell everything not equipped to the trader", rules)
-    assert "Move: hjkl" not in off["reply"]
+    assert "Move: arrows" not in off["reply"]
 
     # Local error in send_chat_message surfaces actionable hint instead of offline fallback.
     class _FailLocalProvider:
@@ -321,7 +321,7 @@ def test_local_llm_errors_surface_and_offline_ui_regex_fixed(monkeypatch) -> Non
     )
     assert res["used_ai"] is False
     assert "Local LLM (ollama:qwen3.5:4b) failed:" in res["reply"]
-    assert "Move: hjkl" not in res["reply"]
+    assert "Move: arrows" not in res["reply"]
     assert "local-ai --model qwen3.5:4b" in res["reply"]
 
 

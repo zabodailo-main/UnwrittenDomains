@@ -56,6 +56,7 @@ class Level:
     feeling: str = ""
     chunk_coord: tuple[int, int] | None = None
     depth: int = 0
+    locks: dict[str, int] = field(default_factory=dict)  # "x,y" of a locked door: strength.
     settled: bool = False  # Overworld maps: `wilds.settle_chunk` has filled it.
     visible: set[tuple[int, int]] = field(default_factory=set, repr=False, compare=False)
 
@@ -134,6 +135,7 @@ class Level:
             "chunk_coord": list(self.chunk_coord) if self.chunk_coord is not None else None,
             "depth": self.depth,
             "settled": self.settled,
+            "locks": dict(self.locks),
         }
 
     @classmethod
@@ -157,6 +159,7 @@ class Level:
             chunk_coord=chunk_coord,
             depth=int(data.get("depth", 0)),
             settled=bool(data.get("settled", False)),
+            locks={str(k): int(v) for k, v in data.get("locks", {}).items()},
         )
 
 
@@ -338,6 +341,7 @@ def provide_location_level(
 ) -> tuple[str, int, int] | None:
     """Lazily generate a town or multi-level dungeon connected back to ``from_level``."""
     from udom.engine.bosses import last_floor, place_boss
+    from udom.engine.locks import place_locks
     from udom.engine.loot import place_containers
     from udom.engine.needs import add_provisions
     from udom.engine.rng import Rng, derive_seed
@@ -387,6 +391,7 @@ def provide_location_level(
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
         add_provisions(state, lvl, rules_def)
+        place_locks(state, lvl, rules_def)
         place_containers(state, lvl, rules_def)
         state.add_message(f"{name} goes {last_floor(state.seed, f'dng:{d_num}')} floors down.")
         if danger > from_level.danger:
@@ -438,6 +443,7 @@ def provide_location_level(
                     "important",
                 )
         add_provisions(state, lvl, rules_def)
+        place_locks(state, lvl, rules_def)
         place_containers(state, lvl, rules_def, beside=down_pos if is_last else None)
         _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
         plant_items(state, lvl, rules_def)

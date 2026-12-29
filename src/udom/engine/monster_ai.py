@@ -10,6 +10,7 @@ from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
 from udom.engine.level import Level
 from udom.engine.ops import apply_ops
+from udom.engine.skills import skill_ranks
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
 
@@ -186,7 +187,10 @@ def run_monster_turn(
     mpos = (actor.pos[1], actor.pos[2])
     ppos = (player.pos[1], player.pos[2])
     dist = chebyshev(mpos, ppos)
-    sees_player = dist <= 10 and has_line_of_sight(level, mpos, ppos, tdefs)
+    notices = 10
+    if not actor.state.get("alerted"):
+        notices -= skill_ranks(player.state)["stealth"] // 2
+    sees_player = dist <= notices and has_line_of_sight(level, mpos, ppos, tdefs)
 
     if sees_player:
         actor.state["alerted"] = True

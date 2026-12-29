@@ -242,7 +242,12 @@ def is_stackable_item(
     item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
 ) -> bool:
     """Return ``True`` for items that stack via ``Entity.qty``."""
-    return is_ammo_item(item_or_tpl, rules_def)
+    return is_ammo_item(item_or_tpl, rules_def) or is_lockpick(item_or_tpl)
+
+
+def is_lockpick(item_or_tpl: Any) -> bool:
+    """Return ``True`` for what opens a lock and breaks when it fails."""
+    return "lockpick" in _all_tags(item_or_tpl, None)
 
 
 def is_expended_ammo(

@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 CONTEXT_WINDOW_TOKENS = 128_000
 AUTO_COMPACT_THRESHOLD = 0.85
 MAX_CHAT_HISTORY = 60
-MAX_CHAT_CHARS = 3000  # `/help` is the longest text.
+MAX_CHAT_CHARS = 4000  # `/help` is the longest text.
 MAX_LORE_ENTRIES = 40
 MAX_STORED_ILLUSTRATIONS = 5
 _GLOBAL_LORE_KEYWORDS: tuple[str, ...] = (
@@ -109,7 +109,7 @@ NO_DRAWING_INSTRUCTION: str = (
 )
 
 UI_CONTROLS_SUMMARY: str = (
-    "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
+    "Move: arrows or 1-9 (7 9 1 3 diagonal). Wait: '.' or '5'. "
     "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use, eat, drink: 'q'. "
     "Shoot: 't' aims at the closest enemy, ENTER fires, Tab picks the next enemy. With "
     "a melee weapon in hand it first changes to the ranged one, which takes a turn. It throws "
@@ -122,6 +122,8 @@ UI_CONTROLS_SUMMARY: str = (
     "his fill and refills the skin; new dungeon floors have a spring, towns a well). Sleep: 'Z'. "
     "Trade: walk into a merchant (one stands at every dungeon entrance). "
     "Gold and containers ('&') on the floor: walk onto them. "
+    "Locked doors and chests: walk into them to try a lockpick (a failure breaks it), or kick "
+    "them: 'k' (strength and athletics help, and it can hurt). Look mode shows the odds. "
     "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
     "Look: ';'/'x'. Character & Skills Sheet / level-up points: '@'. "
     "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'T'. Open quests: 'J'. "
@@ -306,14 +308,14 @@ def _compact_context_for_local(
         skills_raw = player_raw.get("skills")
         if isinstance(skills_raw, list):
             trained = [s for s in skills_raw if isinstance(s, dict) and s.get("rank", 0)]
-            chosen_sk = trained if trained else skills_raw[:12]
+            chosen_sk = trained or skills_raw
             p_slim["skills"] = [
                 {
                     "id": s.get("id"),
                     "name": s.get("name"),
                     "rank": s.get("rank", 0),
                 }
-                for s in chosen_sk[:12]
+                for s in chosen_sk
                 if isinstance(s, dict)
             ]
         compact["player"] = p_slim
@@ -412,7 +414,7 @@ def _compact_context_for_local(
         compact["nearby_merchants"] = m_slim
 
     compact["controls_guide"] = (
-        "Move: hjkl/arrows/numpad 1-9. Wait: . Pickup: , Equip: e Use: q Drop: d "
+        "Move: arrows or 1-9. Wait: . Pickup: , Equip: e Use: q Drop: d "
         "Drink: D Sleep: Z Ability: z Look: x "
         "Altar hub: P (pray/sacrifice/patron/convert/desecrate). "
         "Char: @ Codex: K Log: M Settings: = Chat: / Pin: \\"

@@ -155,20 +155,6 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
             "cosmology": legend.cosmology,
             "seed_conflicts": list(legend.conflicts),
             "aesthetic": {"palette": list(legend.palette), "motif": legend.motif},
-            "world_skills": [
-                {
-                    "id": "wayfinding",
-                    "name": "Wayfinding",
-                    "governing_stat": "wil",
-                    "desc": f"Navigate hazards and landmarks across {legend.name}.",
-                },
-                {
-                    "id": "old_records",
-                    "name": "Lore Mastery",
-                    "governing_stat": "int",
-                    "desc": f"Read factions, relics, and shifting rules of {legend.name}.",
-                },
-            ],
         }
     return {
         "name": theme,
@@ -181,20 +167,6 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
             "Something sealed underground is waking up.",
         ],
         "aesthetic": {"palette": ["white", "cyan", "yellow", "red"], "motif": theme},
-        "world_skills": [
-            {
-                "id": "wayfinding",
-                "name": "Wayfinding",
-                "governing_stat": "wil",
-                "desc": "Read landmarks and unwritten paths across the frontier.",
-            },
-            {
-                "id": "old_records",
-                "name": "Old Records",
-                "governing_stat": "int",
-                "desc": "Interpret local customs, old records, and shifting world laws.",
-            },
-        ],
     }
 
 
@@ -809,17 +781,6 @@ async def generate_backstory(
             },
         ],
         "starting_location_concept": "Starting Reach",
-        "starting_skills": [
-            {
-                "id": f"{str(class_def.get('id', 'wanderer')).lower()}_craft",
-                "name": f"{class_def.get('name', 'Traveler')} Craft",
-                "governing_stat": "str"
-                if str(class_def.get("id", "")).lower() == "fighter"
-                else "wil",
-                "desc": f"Practical habits of a {class_def.get('name', 'traveler')}.",
-                "rank": 1,
-            }
-        ],
     }
     if provider is None or budget is None or not budget.can_spend("flavor"):
         return fallback

@@ -45,34 +45,6 @@
       },
       "required": ["name", "glyphs", "colors"],
       "additionalProperties": false
-    },
-    "world_skills": {
-      "type": "array",
-      "maxItems": 3,
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {"type": "string"},
-          "name": {"type": "string"},
-          "governing_stat": {"type": "string"},
-          "effect": {
-            "type": "string",
-            "enum": [
-              "combat",
-              "evasion",
-              "resilience",
-              "arcana",
-              "sight",
-              "fortune",
-              "recovery",
-              "finesse"
-            ]
-          },
-          "desc": {"type": "string"}
-        },
-        "required": ["id", "name", "governing_stat", "desc"],
-        "additionalProperties": false
-      }
     }
   },
   "required": ["name", "premise", "tone", "cosmology", "seed_conflicts", "aesthetic"],

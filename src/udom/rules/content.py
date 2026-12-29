@@ -24,7 +24,6 @@ _PART_SECTIONS: dict[str, dict[str, str]] = {
         "races": "races",
         "classes": "classes",
         "abilities": "abilities",
-        "skills": "skills",
         "statuses": "statuses",
         "resources": "stats",
         "laws": "laws",
@@ -89,40 +88,7 @@ _ROLES: dict[str, dict[str, str]] = {
         "cinder_burst": "ability: explosion that hits a group and sets it on fire",
         "mend_wounds": "ability: heal and stop bleeding",
         "smite": "ability: energy attack that is stronger against unnatural foes",
-    },
-    "skills": {
-        "athletics": (
-            "grounded combat/adventuring skill name (no domestic chores): "
-            "close combat power, melee strikes, climbing, forcing doors"
-        ),
-        "stealth": (
-            "grounded adventuring skill name (no domestic chores): "
-            "evasion, dodging attacks, moving unseen, landing ambushes"
-        ),
-        "endurance": (
-            "grounded adventuring skill name (no domestic chores): "
-            "armor mastery, stamina, resisting toxins, burns, and harsh hazards"
-        ),
-        "lore": (
-            "grounded adventuring skill name (no domestic chores): "
-            "ability mastery, studying runes, relics, devices, and world laws"
-        ),
-        "perception": (
-            "grounded adventuring skill name (no domestic chores): "
-            "sharp sight, accuracy, spotting hidden foes and traps in the dark"
-        ),
-        "persuasion": (
-            "grounded adventuring skill name (no domestic chores): "
-            "bargaining, trade, diplomacy, and winning coin and favor"
-        ),
-        "survival": (
-            "grounded adventuring skill name (no domestic chores): "
-            "field medicine, healing recovery, potions, and resting in the wilds"
-        ),
-        "lockpicking": (
-            "grounded adventuring skill name (no domestic chores): "
-            "speed, ranged precision, locks, mechanisms, and salvaging loot"
-        ),
+        "first_aid": "ability: treat one's own wounds, which may fail",
     },
     "statuses": {
         "poisoned": "condition, one or two words: poisoned or contaminated",
@@ -144,6 +110,7 @@ _ROLES: dict[str, dict[str, str]] = {
         "cave_floor": "rough natural or ruined floor",
         "cave_wall": "rough natural or ruined wall",
         "door_closed": "closed door",
+        "door_locked": "locked door",
         "door_open": "open door",
         "stairs_down": "way down to a deeper level",
         "stairs_up": "way up or out",
@@ -408,6 +375,8 @@ def _item_role(tpl: dict[str, Any], era: str = "medieval") -> str:
         return f"small container of money worth {st.get('gold_amount', 0)}"
     if category == "food":
         return f"food, restores {st.get('heal_hp', 0)} health"
+    if category == "tool":
+        return "small tool that picks locks and breaks easily"
     if category == "drink":
         return "everyday drink that quenches thirst"
     effects = {

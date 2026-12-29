@@ -18,6 +18,7 @@ from udom.engine.entities import EntityStore
 from udom.engine.game import GameMessage, GameState
 from udom.engine.level import Level, Overworld
 from udom.engine.rng import RngManager
+from udom.engine.skills import drop_invented_skills
 from udom.gm.chat_subjects import place_old_messages
 from udom.legacy.legends import export_legend
 from udom.rules.api import API_VERSION
@@ -111,7 +112,7 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         near_death_warned=bool(data.get("near_death_warned", False)),
         budget=dict(data.get("budget", {})),
         offline_mode=bool(data.get("offline_mode", True)),
-        world_concept=dict(data.get("world_concept", {})),
+        world_concept=drop_invented_skills(dict(data.get("world_concept", {}))),
         pantheon=list(data.get("pantheon", ())),
         story_threads=list(data.get("story_threads", ())),
         quests=[dict(q) for q in data.get("quests", ())],

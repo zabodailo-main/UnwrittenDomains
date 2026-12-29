@@ -7,11 +7,13 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.entities import Entity
 from udom.engine.items import (
     is_ammo_item,
+    is_lockpick,
     item_ammo_type,
     item_qty,
     player_carried_ammo_types,
 )
 from udom.engine.rng import Rng, derive_seed
+from udom.engine.skills import skill_ranks
 from udom.gm.chat_subjects import item_taken
 from udom.rules.content import stat_name
 
@@ -35,6 +37,7 @@ _ANYTHING = {
     "scroll": 7,
     "ring": 2,
     "amulet": 2,
+    "tool": 14,
 }
 _BEAST = {"food": 50, "drink": 30, "potion": 8, "missile": 6, "ring": 3, "amulet": 3}
 _GRAVE = {
@@ -45,12 +48,14 @@ _GRAVE = {
     "scroll": 12,
     "ring": 9,
     "amulet": 9,
+    "tool": 8,
 }
 _BEAST_TAGS = frozenset({"beast", "vermin", "insect", "plant"})
 _GRAVE_TAGS = frozenset({"undead", "construct"})
 
 _SMALL = (("Crate", "brown"), ("Barrel", "brown"), ("Chest", "yellow"))
 _GLYPH = "&"
+_CHESTS_LOCKED = 60  # Percent of the small chests. The main one always is.
 _GUN_ERAS = frozenset({"blackpowder", "modern", "scifi"})
 
 
@@ -137,6 +142,8 @@ def _drop(
     if is_ammo_item(tpl, rules_def) and rng is not None:
         era = str((rules_def or {}).get("tech_era") or "")
         ent.qty = ammo_bundle_qty(tpl, rng, era)
+    elif is_lockpick(tpl) and rng is not None:
+        ent.qty = rng.randint(1, 3)
     return ent
 
 
@@ -174,7 +181,8 @@ def drop_loot(
         return []
     rng = Rng(derive_seed(state.seed, f"loot:{victim.id}"))
     luck, danger_shift, luck_god = _divine_luck(state)
-    chance = max(15, min(85, _DROP_CHANCE + luck // 2))
+    scavenging = 2 * skill_ranks(state.player().state)["scavenging"]
+    chance = max(15, min(85, _DROP_CHANCE + scavenging + luck // 2))
     dropped: list[Entity] = []
     is_boss = bool(victim.state.get("boss"))
     preferred_ammo = player_carried_ammo_types(state, rules_def)
@@ -196,6 +204,7 @@ def drop_loot(
             if atpl is not None:
                 dropped.append(_drop(state, atpl, victim.pos, rules_def=rules_def, rng=rng))
     luck_tag = f" {luck // 2:+d}% {luck_god}" if luck else ""
+    skill_tag = f" +{scavenging}% scavenging" if scavenging else ""
     tier_tag = f" tier{danger_shift:+d}" if danger_shift else ""
     outcome = dropped[0].name if dropped else "none"
     if is_boss:
@@ -207,7 +216,7 @@ def drop_loot(
         cmp_op = "<=" if d100 <= chance else ">"
         state.add_message(
             f"Loot roll ({victim.name}): d100 {d100}{cmp_op}{chance}%"
-            f" (base {_DROP_CHANCE}%{luck_tag}{tier_tag}) -> {outcome}",
+            f" (base {_DROP_CHANCE}%{skill_tag}{luck_tag}{tier_tag}) -> {outcome}",
             importance="math",
         )
     names = [
@@ -243,7 +252,7 @@ def take_from_floor(state: GameState, rules_def: dict[str, Any]) -> None:
     if player.pos is None:
         return
     for item in state.entities.at(*player.pos, kind="item"):
-        if is_container(item):
+        if is_container(item) and not item.state.get("lock"):
             _open(state, item, rules_def)
         elif item.stats.get("gold_amount"):
             amount = int(item.stats["gold_amount"])
@@ -290,13 +299,17 @@ def place_containers(
     beside: tuple[int, int] | None = None,
 ) -> None:
     """Put one to three containers on a new floor, and the main chest next to ``beside``."""
+    from udom.engine.actions import terrain_map
+    from udom.engine.locks import lock_box, plugs_way
     from udom.engine.needs import free_tiles
 
     rng = Rng(derive_seed(state.seed, f"{level.id}:containers"))
+    lock_rng = Rng(derive_seed(state.seed, f"{level.id}:chest-locks"))
     tiles = free_tiles(state, level, rules_def)
+    tdefs = terrain_map(rules_def)
 
     def _put(name: str, color: str, x: int, y: int, *, main: bool = False) -> None:
-        state.entities.create(
+        box = state.entities.create(
             "item",
             name,
             _GLYPH,
@@ -305,10 +318,16 @@ def place_containers(
             tags={"container"},
             state={"danger": level.danger, "main": main},
         )
+        wanted = main or (name == "Chest" and lock_rng.randint(1, 100) <= _CHESTS_LOCKED)
+        if wanted and not plugs_way(level, tdefs, (x, y)):
+            lock_box(state, box, lock_rng)
 
     if beside is not None and tiles:
         bx, by = beside
-        near = min(tiles, key=lambda t: (max(abs(t[0] - bx), abs(t[1] - by)), t))
+        near = min(
+            tiles,
+            key=lambda t: (max(abs(t[0] - bx), abs(t[1] - by)), plugs_way(level, tdefs, t), t),
+        )
         tiles.remove(near)
         _put("Treasure Chest", "magenta", *near, main=True)
     for _ in range(rng.randint(1, 3)):

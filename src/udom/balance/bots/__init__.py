@@ -52,7 +52,7 @@ def try_heal(
             return use_item(state, hero.id, it.id, rules).ok
     # Try self-targeting abilities that cost PP if any exist.
     for aid in hero.state.get("abilities", ()):
-        if aid in ("mend_wounds", "second_wind"):
+        if aid in ("mend_wounds", "second_wind", "first_aid"):
             if use_ability(state, hero.id, aid, None, rules).ok:
                 return True
     return False

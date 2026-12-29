@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 _MAIN_SCREEN_HINTS: tuple[str, ...] = (
-    "[hjkl] move",
+    "[1-9] move",
     "[@] char",
     "[/] gm",
     "[i] inv",

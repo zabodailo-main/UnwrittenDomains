@@ -47,6 +47,7 @@ from udom.engine.items import (
     item_slot,
 )
 from udom.engine.level import Level
+from udom.engine.locks import LOCKED, is_locked
 from udom.engine.loot import is_container, take_from_floor
 from udom.engine.needs import _SLEEP_HEAL_EVERY, _TOO_AWAKE, CRITICAL, FULL, drink
 from udom.engine.needs import levels as needs_levels
@@ -105,6 +106,7 @@ _DOWN_EXIT_KINDS = frozenset({"down", "enter"})
 _UP_EXIT_KINDS = frozenset({"up", "leave"})
 _WALK_KINDS = frozenset({"go", "pickup", "explore", "climb", "loot"})
 _MAX_STEPS = 300
+_LOCK_COST = 2000  # Locks come last: as far as 20 tiles.
 _MAX_SEQUENCE = 20
 _MAX_BLOCKED_TURNS = 5
 _ASK = "What do we do?"
@@ -269,14 +271,14 @@ def _floor_items(state: GameState, *, remembered: bool = False) -> list[Entity]:
 
 
 def _walkable(level: Level, x: int, y: int, tdefs: dict[str, dict[str, Any]]) -> bool:
-    """Whether the hero knows this tile and can safely walk on it. Closed doors can be opened."""
+    """Whether the hero knows this tile and can safely walk on it. Doors can be opened."""
     if not level.is_remembered(x, y):
         return False
     tid = level.tile_at(x, y)
     tdef = tdefs.get(tid, {})
     if "hazard" in tdef.get("tags", ()):
         return False
-    return tid == "door_closed" or bool(tdef.get("passable", False))
+    return tid in ("door_closed", LOCKED) or bool(tdef.get("passable", False))
 
 
 def _paths(
@@ -288,6 +290,8 @@ def _paths(
     level = state.current_level()
     start = _player_tile(state)
     closed = set(blocked)
+    hero = state.player()
+    can_kick = 2 * hero.stats.get("hp", 0) >= hero.stats.get("max_hp", 0)
     cost: dict[Tile, int] = {start: 0}
     prev: dict[Tile, Tile] = {}
     heap: list[tuple[int, Tile]] = [(0, start)]
@@ -303,6 +307,10 @@ def _paths(
             # Diagonal steps cost a little more, so straight walks look straight.
             step = max(50, int(tdefs.get(tid, {}).get("move_cost", 100)) or 100)
             step += (1 if dx and dy else 0) + (100 if tid == "door_closed" else 0)
+            if is_locked(state, level, nxt):
+                if not can_kick:
+                    continue
+                step += _LOCK_COST
             if spent + step < cost.get(nxt, 1 << 30):
                 cost[nxt] = spent + step
                 prev[nxt] = tile
@@ -522,7 +530,7 @@ def order_context(state: GameState, rules: RulesInterface) -> str:
         pack.append(f"{item.name} ({extra})" if extra else item.name)
     known = set(player.state.get("abilities", ()))
     stat_pts, skill_pts = pending_points(player)
-    skills = collect_available_skills(rdef, state.world_concept, player.state) if skill_pts else []
+    skills = collect_available_skills(rdef, state.world_concept) if skill_pts else []
     lines = [
         *_line("On the floor", floor),
         *_line("People and monsters", folk),
@@ -1585,7 +1593,7 @@ def _validate_step(
         _, kp = pending_points(player)
         if kp - sim.used_skill_pts <= 0:
             return OrderError("no_points", "You have no skill points to spend.")
-        avail = collect_available_skills(rules_def, state.world_concept, player.state)
+        avail = collect_available_skills(rules_def, state.world_concept)
         sdef = _by_id_or_name(avail, raw.get("skill"))
         if sdef is None:
             return OrderError("unknown_skill", "You can't train such a skill.")

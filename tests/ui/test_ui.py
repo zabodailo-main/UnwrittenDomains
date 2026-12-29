@@ -50,7 +50,7 @@ def test_more_paging_and_modal_flows() -> None:
         "Something shifts inside the shadow of the old tower.",
         "You feel a sudden chill along the iron hilt of your blade.",
     ]
-    scr = BufferScreen(80, 25, keys=[" ", "i", " ", "X", "ESC", "C", "ESC", "?", " ", "l", "Q"])
+    scr = BufferScreen(80, 25, keys=[" ", "i", " ", "X", "ESC", "C", "ESC", "?", " ", "6", "Q"])
     eng = GameEngine(state, rules, scr, keymap=Keymap())
     eng.run()
     assert scr.refresh_count >= 5
@@ -61,7 +61,7 @@ def test_scripted_movement_and_town_entry() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=202)
     # Starting player sits at (32, 16); town gate is at (24, 16) -> 8 steps west + '>'
-    keys = ["h"] * 8 + [">", "<", "Q"]
+    keys = ["4"] * 8 + [">", "<", "Q"]
     scr = BufferScreen(80, 25, keys=keys)
     eng = GameEngine(state, rules, scr)
     eng.run()
@@ -152,11 +152,11 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     from udom.ui.views.gm_chat import _format_focused_chat_footer, render_gm_chat
     from udom.ui.views.status import format_hint_bar, render_status
 
-    items = ("[hjkl] move", "[@] char", "[/] gm", "[i] inv", "[K] codex")
-    narrow = format_hint_bar(items, 28)
-    assert narrow == "[hjkl] move  [@] char"
+    items = ("[1-9] move", "[@] char", "[/] gm", "[i] inv", "[K] codex")
+    narrow = format_hint_bar(items, 26)
+    assert narrow == "[1-9] move  [@] char"
     assert "[/]" not in narrow or narrow.endswith("[/] gm")
-    assert format_hint_bar(items, 5) == "[hjkl"
+    assert format_hint_bar(items, 5) == "[1-9]"
 
     rules = InProcessRules()
     state = new_game(rules, seed=21)
@@ -165,7 +165,7 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     scr80 = BufferScreen(80, 25)
     render_status(scr80, state, rdef)
     bar80 = scr80.row_text(24).rstrip()
-    assert "[hjkl] move" in bar80
+    assert "[1-9] move" in bar80
     assert "[C] chron" in bar80
     assert "[S] save" in bar80
     assert len(bar80) <= 80

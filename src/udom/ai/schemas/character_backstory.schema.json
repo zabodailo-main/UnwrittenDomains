@@ -16,36 +16,7 @@
         "additionalProperties": false
       }
     },
-    "starting_location_concept": {"type": "string"},
-    "starting_skills": {
-      "type": "array",
-      "maxItems": 2,
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {"type": "string"},
-          "name": {"type": "string"},
-          "governing_stat": {"type": "string"},
-          "effect": {
-            "type": "string",
-            "enum": [
-              "combat",
-              "evasion",
-              "resilience",
-              "arcana",
-              "sight",
-              "fortune",
-              "recovery",
-              "finesse"
-            ]
-          },
-          "desc": {"type": "string"},
-          "rank": {"type": "integer"}
-        },
-        "required": ["id", "name", "governing_stat", "desc"],
-        "additionalProperties": false
-      }
-    }
+    "starting_location_concept": {"type": "string"}
   },
   "required": ["backstory", "starting_situation", "thread_seeds", "starting_location_concept"],
   "additionalProperties": false

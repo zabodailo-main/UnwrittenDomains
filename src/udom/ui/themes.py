@@ -9,6 +9,7 @@ UNICODE_TERRAIN_GLYPHS: dict[str, str] = {
     "wall": "█",
     "floor": "·",
     "door_closed": "┼",
+    "door_locked": "╬",
     "door_open": "□",
     "stairs_down": "▼",
     "stairs_up": "▲",

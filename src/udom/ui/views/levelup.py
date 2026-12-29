@@ -9,12 +9,10 @@ from udom.config import DEFAULT_FOV_RADIUS
 from udom.engine.needs import NEEDS, SKIN_SIPS, levels, sips, tier
 from udom.engine.skills import (
     MAX_SKILL_RANK,
-    SKILL_EFFECTS,
     describe_skill_benefit,
     describe_stat_benefit,
     pending_points,
     player_skill_rows,
-    resolve_skill_effect,
     spend_skill_point,
     spend_stat_point,
     trainable_stats,
@@ -183,11 +181,9 @@ def render_levelup_skill_step(
         cur_b = gov_mod + rank
         nxt_b = gov_mod + min(MAX_SKILL_RANK, rank + 1)
         marker = ">" if idx == sel else " "
-        eff_key = resolve_skill_effect(sk)
-        eff_tag = SKILL_EFFECTS[eff_key]["tag"]
         line = (
             f"{marker} {ch}) {sk['name']:<17} [{rank}/{MAX_SKILL_RANK}] "
-            f"[{eff_tag}] ({gov.upper()} {cur_b:+d}->{nxt_b:+d})"
+            f"[{sk['tag']}] ({gov.upper()} {cur_b:+d}->{nxt_b:+d})"
         )
         if idx == sel:
             color, bold = "yellow", True
@@ -203,11 +199,10 @@ def render_levelup_skill_step(
 
     if visible:
         chosen = visible[sel]
-        eff_label = SKILL_EFFECTS[resolve_skill_effect(chosen)]["label"]
-        meaning, bullets = describe_skill_benefit(chosen, player, rules_def)
+        meaning, bullets = describe_skill_benefit(chosen, player)
         _draw_detail_panel(
             screen,
-            f"{chosen['name']} [{eff_label}] — Meaning & Benefits",
+            f"{chosen['name']} — Meaning & Benefits",
             meaning,
             bullets,
             x=dx,
@@ -346,10 +341,9 @@ def render_character_sheet(
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
         bonus = int((float(player.stats.get(gov, 10.0)) - 10.0) * 0.5) + rank
-        eff_tag = SKILL_EFFECTS[resolve_skill_effect(sk)]["tag"]
         desc = f" — {sk['desc']}" if sk.get("desc") else ""
         skills.append(
-            f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{eff_tag}] "
+            f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{sk['tag']}] "
             f"({gov.upper()} {bonus:+d}){desc}"
         )
     # The needs take about 76 columns, and on a small screen one column more than the frame.

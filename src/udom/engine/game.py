@@ -20,6 +20,7 @@ from udom.engine.actions import (
     drop,
     enemies_to_shoot,
     equip,
+    kick_lock,
     move_or_bump,
     pickup,
     shot_problem,
@@ -41,6 +42,7 @@ from udom.engine.items import (
     held_weapon,
     is_ammo_item,
     is_launcher,
+    is_lockpick,
     item_ammo_type,
     migrate_ranged_slots,
     total_matching_ammo,
@@ -57,7 +59,13 @@ from udom.engine.monster_ai import run_monster_turn
 from udom.engine.needs import drink, drink_label, sleep, tick_needs
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
-from udom.engine.skills import init_character_skills, pending_points, skill_effect_ranks
+from udom.engine.skills import (
+    drop_invented_skills,
+    init_character_skills,
+    pending_points,
+    refund_old_skills,
+    skill_ranks,
+)
 from udom.engine.trade import ensure_merchants, greet, merchant_at
 from udom.engine.universe import save_universe
 from udom.engine.wilds import roam, settle_chunk
@@ -140,6 +148,7 @@ from udom.ui.views.status import format_hint_bar, hud_rows, render_status
 from udom.ui.views.trade import run_trade
 
 # Autopilot pace: a walk to a known place lasts about three seconds.
+_KIT_LOCKPICKS = 3
 _WALK_TOTAL_MS = 3000
 _WALK_MIN_MS = 100
 _WALK_MAX_MS = 400
@@ -298,7 +307,7 @@ def new_game(
     rng_mgr = RngManager(seed)
     store = EntityStore()
     ch = rules.create_character(race_id, class_id, ApiRng(derive_seed(seed, "char")))
-    wc = dict(world_concept or {})
+    wc = drop_invented_skills(dict(world_concept or {}))
     wname = str(wc.get("name") or "The Old Law")
     if world_concept is None and "cursor_glitter" not in wc:
         aes = wc.get("aesthetic") if isinstance(wc.get("aesthetic"), dict) else {}
@@ -362,7 +371,7 @@ def new_game(
         state={**ch.get("state", {}), "abilities": list(ch.get("abilities", ()))},
         faction="player",
     )
-    init_character_skills(hero, rdef, wc, bs)
+    init_character_skills(hero)
     state.player_id = hero.id
     items_by_id = {t["id"]: t for t in rdef.get("item_templates", ())}
     for tid in ch.get("inventory", ()):
@@ -382,6 +391,8 @@ def new_game(
             qty=(
                 max(12, int(tpl.get("stats", {}).get("bundle", 12) or 12) * 2)
                 if is_ammo_item(tpl, rdef)
+                else _KIT_LOCKPICKS
+                if is_lockpick(tpl)
                 else 1
             ),
         )
@@ -418,8 +429,8 @@ def update_fov(
     if player is None or player.pos is None:
         return
     if radius is None:
-        eff = skill_effect_ranks(player.state)
-        radius = min(14, DEFAULT_FOV_RADIUS + eff["sight"] // 3)
+        eff = skill_ranks(player.state)
+        radius = min(14, DEFAULT_FOV_RADIUS + eff["perception"] // 3)
     level = state.levels[player.pos[0]]
     vis = compute_fov(level, (player.pos[1], player.pos[2]), radius, terrain_map(rules_def))
     level.mark_visible(vis)
@@ -428,8 +439,8 @@ def update_fov(
 def render_help(screen: Screen, *, tick: int = 0) -> None:
     """Display keyboard controls overlay inside an animated fairy frame."""
     lines = [
-        "hjkl / arrows / numpad : move / bump-attack / open door",
-        "y u b n / 7 9 1 3      : diagonal movement",
+        "arrows / 8 2 4 6       : move / bump-attack / open door / pick a lock",
+        "7 9 1 3                : diagonal movement",
         ". / 5                  : wait one turn",
         ", / g                  : pick up item (walk onto gold and containers & to take them)",
         "d                      : drop item",
@@ -440,6 +451,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "D                      : drink at once; next to water it also refills the waterskin",
         "Z                      : sleep until rested",
         "t                      : shoot the closest enemy (takes the ranged weapon in hand)",
+        "k                      : kick a locked door or chest (without lockpicks: walk into it)",
         "z / a                  : use class ability",
         ">                      : descend stairs / enter town or dungeon",
         "<                      : ascend stairs / leave location",
@@ -581,6 +593,13 @@ class GameEngine:
             if table:
                 least = table[max(1, min(int(hero.stats.get("level", 1)), len(table))) - 1]
                 hero.stats["xp"] = max(float(least), float(hero.stats.get("xp", 0)))
+            refund = refund_old_skills(hero)
+            if refund is not None:
+                state.add_message(
+                    f"There are new skills. Your {refund} old ranks are points again: "
+                    "press @ to spend them.",
+                    "important",
+                )
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)
@@ -1894,6 +1913,8 @@ class GameEngine:
             return self._run_inventory()
         if action == "throw":
             return self._run_shoot()
+        if action == "kick":
+            return kick_lock(self.state).cost
         if action == "swap_weapon":
             return swap_weapon(self.state, player.id, self.rules.define(), rules=self.rules).cost
         if action in _ITEM_ACTIONS:

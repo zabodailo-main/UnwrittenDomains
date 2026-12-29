@@ -119,14 +119,14 @@ def test_apply_gm_ops_enforces_limits_bounds_and_engine_check() -> None:
 def test_adjudicate_action_offline_and_live_budget_and_rate_limit() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=19, offline_mode=True)
-    assert classify_action_skill("bribe the gatekeeper") == ("cha", 12)
-    assert classify_action_skill("pry open the iron grate") == ("str", 12)
+    assert classify_action_skill("bribe the gatekeeper") == ("persuasion", 12)
+    assert classify_action_skill("pry open the iron grate") == ("athletics", 12)
 
     limiter = GMRateLimiter(max_per_turn=1)
     r1 = adjudicate_action(state, "pry open the chest", rules, limiter=limiter)
     assert not r1.used_ai
     assert len(r1.checks_run) == 1
-    assert r1.checks_run[0]["stat_or_skill"] == "str"
+    assert r1.checks_run[0]["stat_or_skill"] == "athletics"
 
     r2 = adjudicate_action(state, "kick it again", rules, limiter=limiter)
     assert r2.rate_limited
@@ -216,3 +216,29 @@ def test_long_npc_replies_end_with_a_whole_sentence() -> None:
     said = run_dialogue_turn(state, "npc_x", "Caleb", "any work?", rules, provider=_Talker())
     assert said.used_ai and 500 < len(said.reply) <= 600
     assert said.reply.endswith("yellow sky.")
+
+
+def test_checks_count_trained_skills_by_id_or_world_name() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=19, world_concept={"name": "Rust", "tech_era": "scifi"})
+    state.player().state["skills"] = {"persuasion": 7}
+
+    def _check(key: str) -> dict:
+        ops = [{"op": "check", "stat_or_skill": key, "difficulty": 12}]
+        return apply_gm_ops(state, ops, rules).checks_run[0]
+
+    for key in ("persuasion", "Barter", "Bargaining"):
+        math = _check(key)["math"]
+        assert math.startswith("Check Barter:")
+        assert "+7(rank)" in math
+    assert "(WIL)" in _check("reactor_splicing")["math"]
+    assert "(STR)" in _check("Strength")["math"]
+
+
+def test_help_is_not_cut_off() -> None:
+    from udom.gm.chat import MAX_CHAT_CHARS, UI_CONTROLS_SUMMARY, handle_chat_command
+
+    rules = InProcessRules()
+    reply = handle_chat_command(new_game(rules, seed=19), "/help", rules)["reply"]
+    assert reply.endswith(UI_CONTROLS_SUMMARY)
+    assert len(reply) <= MAX_CHAT_CHARS

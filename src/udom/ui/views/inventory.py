@@ -75,6 +75,7 @@ _ICONS: dict[str, tuple[str, ...]] = {
     "drink": ("   __", "  _||_", " |~~~~|", " |    |", " |    |", " |____|"),
     "scroll": (" _______", "(_______)", " | ~~~ |", " | ~~  |", " | ~~~ |", "(_______)"),
     "food": ("   _____", "  /  /  \\", " /  /  / \\", "|  /  /   |", " \\_______/"),
+    "tool": ("  ___", " / _ \\", " \\___/", "   |", "   |", "   |_", "   |_"),
     "treasure": ("   ____", "  /____\\", " |  $$  |", " |  $$  |", "  \\____/"),
 }
 
@@ -92,6 +93,7 @@ _ABOUT: dict[str, str] = {
     "drink": "Drink it once. It quenches your thirst.",
     "scroll": "Read it once, and its magic is spent.",
     "food": "Eat it once. It fills you up and heals a little.",
+    "tool": "Walk into a locked door or chest to use one. It breaks if the attempt fails.",
     "treasure": "Open it to add it to your purse.",
 }
 
@@ -131,6 +133,7 @@ _SECTIONS: tuple[tuple[str, str, frozenset[str]], ...] = (
         frozenset({"shield", "armor", "head", "feet", "ring", "amulet"}),
     ),
     ("Food and drink", "green", frozenset({"food", "drink"})),
+    ("Tools", "yellow", frozenset({"tool"})),
     ("Potions and scrolls", "magenta", frozenset({"potion", "scroll"})),
 )
 _OTHER = ("Other", "yellow")
