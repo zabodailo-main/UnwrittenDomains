@@ -1,133 +1,343 @@
 {
   "type": "object",
   "properties": {
-    "autopilot": {
-      "type": "object",
-      "properties": {
-        "action": {
-          "type": "string",
-          "enum": [
-            "sequence",
-            "go",
-            "pickup",
-            "loot",
-            "pickup_all",
-            "explore",
-            "equip",
-            "unequip",
-            "drop",
-            "use",
-            "drink",
-            "wait",
-            "sleep",
-            "descend",
-            "ascend",
-            "attack",
-            "shoot",
-            "ability",
-            "buy",
-            "sell",
-            "sell_all",
-            "go_to_exit",
-            "climb_to_surface",
-            "train_stat",
-            "train_skill",
-            "sacrifice",
-            "swear_patron",
-            "convert_altar",
-            "desecrate_altar"
-          ]
-        },
-        "target": {"type": "integer"},
-        "item_id": {"type": "integer"},
-        "name": {"type": "string"},
-        "scope": {"type": "string", "enum": ["here", "visible", "floor"]},
-        "filter": {"type": "string"},
-        "only": {"type": "array", "items": {"type": "string"}},
-        "except": {"type": "array", "items": {"type": "string"}},
-        "ignore_enemies": {"type": "boolean"},
-        "slot": {"type": "string"},
-        "ability_id": {"type": "string"},
-        "stat": {"type": "string"},
-        "skill": {"type": "string"},
-        "god_id": {"type": "string"},
-        "pos": {
-          "type": "array",
-          "items": {"type": "integer"},
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "direction": {"type": "string", "enum": ["n", "ne", "e", "se", "s", "sw", "w", "nw"]},
-        "steps": {"type": "integer"},
-        "actions": {
-          "type": "array",
-          "maxItems": 20,
-          "items": {
+    "steps": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "anyOf": [
+          {
             "type": "object",
             "properties": {
               "action": {
                 "type": "string",
                 "enum": [
-                  "go",
-                  "pickup",
-                  "loot",
-                  "pickup_all",
-                  "explore",
-                  "equip",
-                  "unequip",
-                  "drop",
-                  "use",
-                  "drink",
-                  "wait",
-                  "sleep",
-                  "descend",
-                  "ascend",
-                  "attack",
-                  "shoot",
-                  "ability",
-                  "buy",
-                  "sell",
-                  "sell_all",
-                  "go_to_exit",
-                  "climb_to_surface",
-                  "train_stat",
-                  "train_skill",
-                  "sacrifice",
-                  "swear_patron",
-                  "convert_altar",
-                  "desecrate_altar"
+                  "go"
                 ]
               },
-              "target": {"type": "integer"},
-              "item_id": {"type": "integer"},
-              "name": {"type": "string"},
-              "scope": {"type": "string", "enum": ["here", "visible", "floor"]},
-              "filter": {"type": "string"},
-              "only": {"type": "array", "items": {"type": "string"}},
-              "except": {"type": "array", "items": {"type": "string"}},
-              "ignore_enemies": {"type": "boolean"},
-              "slot": {"type": "string"},
-              "ability_id": {"type": "string"},
-              "stat": {"type": "string"},
-              "skill": {"type": "string"},
-              "god_id": {"type": "string"},
-              "pos": {
-                "type": "array",
-                "items": {"type": "integer"},
-                "minItems": 2,
-                "maxItems": 2
+              "target": {
+                "type": "string"
               },
-              "direction": {"type": "string", "enum": ["n", "ne", "e", "se", "s", "sw", "w", "nw"]},
-              "steps": {"type": "integer"}
+              "ignore_enemies": {
+                "type": "boolean"
+              }
             },
-            "required": ["action"],
+            "required": [
+              "action",
+              "target"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "go"
+                ]
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "n",
+                  "ne",
+                  "e",
+                  "se",
+                  "s",
+                  "sw",
+                  "w",
+                  "nw"
+                ]
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "ignore_enemies": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "action",
+              "direction"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "explore"
+                ]
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "n",
+                  "ne",
+                  "e",
+                  "se",
+                  "s",
+                  "sw",
+                  "w",
+                  "nw"
+                ]
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "pickup",
+                  "equip",
+                  "unequip",
+                  "use",
+                  "drop",
+                  "buy",
+                  "sacrifice"
+                ]
+              },
+              "item": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "item"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "loot"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "visible",
+                  "floor"
+                ]
+              },
+              "filter": {
+                "type": "string"
+              },
+              "ignore_enemies": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "action",
+              "scope"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "sell_all"
+                ]
+              },
+              "only": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "action",
+              "only"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "drink",
+                  "sleep",
+                  "descend",
+                  "swear_patron",
+                  "desecrate_altar"
+                ]
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "ascend",
+                  "go_to_exit",
+                  "climb_to_surface"
+                ]
+              },
+              "ignore_enemies": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "wait"
+                ]
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "action",
+              "steps"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "attack",
+                  "shoot"
+                ]
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "target"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "ability"
+                ]
+              },
+              "ability_id": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "ability_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "train_stat"
+                ]
+              },
+              "stat": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "stat"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "train_skill"
+                ]
+              },
+              "skill": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "skill"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "convert_altar"
+                ]
+              },
+              "god_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "god_id"
+            ],
             "additionalProperties": false
           }
-        }
-      },
-      "required": ["action"],
-      "additionalProperties": false
+        ]
+      }
     }
   },
+  "required": [
+    "steps"
+  ],
   "additionalProperties": false
 }

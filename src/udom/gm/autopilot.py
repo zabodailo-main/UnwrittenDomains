@@ -60,7 +60,6 @@ from udom.gods.pantheon import (
     altar_god_for_pos,
     convert_altar,
     desecrate_altar,
-    get_god,
     is_altar_shattered,
     swear_patron,
 )
@@ -476,6 +475,68 @@ def nearby_merchants(state: GameState, rules: RulesInterface) -> list[dict[str, 
     return out
 
 
+def order_context(state: GameState, rules: RulesInterface) -> str:
+    """Describe in a few lines what an order can be about.
+
+    It uses names, as small models mix up ids. Only equal things in different places get a ``#id``.
+    """
+    rdef, player = rules.define(), state.player()
+    seen = in_sight(state, rdef)
+    names = [str(e["name"]) for e in seen]
+
+    def _kind(item: Entity) -> str:
+        return next((k for k, tags in LOOT_KINDS.items() if tags & item.tags), "")
+
+    def _line(title: str, parts: Iterable[str]) -> list[str]:
+        text = "; ".join(p for p in parts if p)
+        return [f"{title}: {text}"] if text else []
+
+    floor, folk, places = [], [], []
+    for e in seen:
+        ent = state.entities.get(e["id"]) if "id" in e else None
+        name = str(e["name"])
+        if ent is not None and names.count(name) > 1:
+            name = f"{name} #{ent.id}"
+        notes = [f"{e['steps']} steps {e['direction']}" if e["direction"] else "here"]
+        if ent is None:
+            places.append(f"{name} ({notes[0]})")
+        elif ent.kind == "item":
+            notes.insert(0, _kind(ent))
+            notes += [] if e["visible"] else ["seen earlier"]
+            notes += [] if e["reachable"] else ["can't be reached"]
+            floor.append(f"{name} ({', '.join(n for n in notes if n)})")
+        else:
+            role = "enemy" if _is_hostile(player, ent) else "merchant" if is_merchant(ent) else ""
+            folk.append(f"{name} ({', '.join(n for n in (role, *notes) if n)})")
+    worn = {i: slot for slot, i in player.equipment.items()}
+    pack = []
+    for item in (e for i in player.inventory if (e := state.entities.get(i)) is not None):
+        notes = [_kind(item), "worn" if item.id in worn else ""]
+        extra = ", ".join(n for n in notes if n)
+        pack.append(f"{item.name} ({extra})" if extra else item.name)
+    known = set(player.state.get("abilities", ()))
+    stat_pts, skill_pts = pending_points(player)
+    skills = collect_available_skills(rdef, state.world_concept, player.state) if skill_pts else []
+    lines = [
+        *_line("On the floor", floor),
+        *_line("People and monsters", folk),
+        *_line("Places", places),
+        *_line("In the pack", dict.fromkeys(pack)),
+        *_line(
+            "Abilities",
+            (str(a.get("name", a["id"])) for a in rdef.get("abilities", ()) if a["id"] in known),
+        ),
+        *_line(
+            f"Stats to raise ({stat_pts} points)",
+            (str(s.get("name", s["id"])) for s in trainable_stats(rdef)) if stat_pts else (),
+        ),
+        *_line(f"Skills to train ({skill_pts} points)", (str(s["name"]) for s in skills)),
+    ]
+    for shop in nearby_merchants(state, rules):
+        lines += _line(f"For sale at {shop['name']}", (str(i["name"]) for i in shop["stock"]))
+    return "\n".join(lines)
+
+
 # --- Understanding the player -------------------------------------------------------------
 
 _DIRECTION_RE = re.compile(
@@ -841,6 +902,26 @@ def _not_seen(state: GameState, kinds: Iterable[str], ref: Any = None) -> OrderE
     )
 
 
+def _plain_ref(ref: Any) -> Any:
+    """Return the id in ``"12"`` or ``"Hand Axe #12"``, and anything else as it is."""
+    match = re.search(r"(?:^|#)(\d+)$", ref.strip()) if isinstance(ref, str) else None
+    return int(match[1]) if match else ref
+
+
+def _named(pool: Iterable[Entity], text: str) -> list[Entity] | OrderError:
+    """Return the things called ``text``, or an error if it fits different ones."""
+    pool = list(pool)
+    hits = [e for e in pool if e.name.lower() == text.strip().lower()]
+    words = _singular(text)
+    hits = hits or [e for e in pool if words and words <= _singular(e.name)]
+    if len({"gold" if "gold" in e.tags else e.template_id or e.name for e in hits}) > 1:
+        names = ", ".join(dict.fromkeys(e.name for e in hits))
+        return OrderError(
+            "ambiguous_name", f"'{text[:40]}' could mean several things.", f"{names}."
+        )
+    return hits
+
+
 def resolve_entity(
     state: GameState,
     ref: Any,
@@ -862,9 +943,7 @@ def resolve_entity(
     refs = [r for r in refs if r not in (None, "", [])]
     if not refs:
         return OrderError("missing_target", "The order doesn't say what is meant.")
-    for one in refs:
-        if isinstance(one, str) and one.strip().isdigit():
-            one = int(one)
+    for one in map(_plain_ref, refs):
         tile = _tile_arg(one)
         for pool in pools:
             if _is_int(one):
@@ -872,15 +951,10 @@ def resolve_entity(
             elif tile is not None:
                 hits = [e for e in pool if e.pos is not None and e.pos[1:] == tile]
             elif isinstance(one, str):
-                hits = [e for e in pool if e.name.lower() == one.strip().lower()]
-                words = _singular(one)
-                hits = hits or [e for e in pool if words and words <= _singular(e.name)]
-                sorts = {"gold" if "gold" in e.tags else e.template_id or e.name for e in hits}
-                if len(sorts) > 1:
-                    names = ", ".join(dict.fromkeys(e.name for e in hits))
-                    return OrderError(
-                        "ambiguous_name", f"'{one[:40]}' could mean several things.", f"{names}."
-                    )
+                named_so = _named(pool, one)
+                if isinstance(named_so, OrderError):
+                    return named_so
+                hits = named_so
             else:
                 hits = []
             if hits:
@@ -891,14 +965,55 @@ def resolve_entity(
 
 
 def _pack_item(state: GameState, raw: dict[str, Any], sim: _ValidationSim) -> Entity | OrderError:
-    """Return the item in the pack that the order means."""
-    iid = _item_id_arg(raw)
-    if iid is None:
+    """Return the item in the pack that the order means by id or name."""
+    player = state.player()
+    pack = [
+        state.entities.require(i)
+        for i in dict.fromkeys([*player.inventory, *sorted(sim.pending_items)])
+        if sim.has_item(state, i)
+    ]
+    worn = set(player.equipment.values()) | set(sim.pending_equipped)
+    found = _pick(pack, raw)
+    if found is None:
         return OrderError("missing_item", "The order doesn't say which item in your pack.")
-    item = state.entities.get(iid)
-    if item is None or not sim.has_item(state, iid):
+    if isinstance(found, OrderError):
+        return found
+    if not found:
         return OrderError("not_in_pack", "That item isn't in your pack.")
-    return item
+    # Of two equal things, the spare one is meant.
+    return min(found, key=lambda e: e.id in worn)
+
+
+def _pick(pool: list[Entity], raw: dict[str, Any]) -> list[Entity] | OrderError | None:
+    """Return what an order means in ``pool`` by id or name; ``None`` if it names nothing."""
+    refs = [raw.get(key) for key in ("item_id", "target", "id", "name")]
+    refs = [_plain_ref(r) for r in refs]
+    refs = [r for r in refs if _is_int(r) or (isinstance(r, str) and r.strip())]
+    for ref in refs:
+        found = _named(pool, ref) if isinstance(ref, str) else [e for e in pool if e.id == ref]
+        if found:
+            return found
+    return [] if refs else None
+
+
+def _aim(state: GameState, raw: dict[str, Any], missing: str) -> dict[str, Any] | OrderError:
+    """Return what a shot or an ability is aimed at, as fields of an ``Order``."""
+    target = raw.get("target") or raw.get("name")
+    pos = _tile_arg(raw.get("pos")) or _tile_arg(target)
+    if target and _tile_arg(target) is None:
+        foe = resolve_entity(state, target, kinds=("actor",))
+        return foe if isinstance(foe, OrderError) else {"entity_id": foe.id}
+    if pos is not None and state.current_level().is_remembered(*pos):
+        return {"pos": pos}
+    return OrderError("missing_target", missing)
+
+
+def _by_id_or_name(defs: Iterable[dict[str, Any]], ref: Any) -> dict[str, Any] | None:
+    text = str(ref or "").strip().lower()
+    defs = [d for d in defs if text]
+    return next(
+        (d for key in ("id", "name") for d in defs if str(d.get(key, "")).lower() == text), None
+    )
 
 
 def _loot_names(raw: dict[str, Any]) -> tuple[str, ...]:
@@ -961,12 +1076,151 @@ def _loot_order(
     return Order("loot", label, items=items, names=names, whole_floor=whole, bold=bold)
 
 
+#: The compact commands with an ``op``, and the action each one stands for.
+_OPS: dict[str, dict[str, str]] = {
+    "item": {"equip": "equip", "unequip": "unequip", "use": "use", "drop": "drop"},
+    "combat": {"attack": "attack", "shoot": "shoot", "ability": "ability"},
+    "trade": {"buy": "buy", "sell": "sell"},
+    "travel": {
+        "descend": "descend",
+        "ascend": "ascend",
+        "exit": "go_to_exit",
+        "surface": "climb_to_surface",
+    },
+    "rest": {"wait": "wait", "sleep": "sleep", "drink": "drink"},
+    "altar": {
+        "sacrifice": "sacrifice",
+        "swear_patron": "swear_patron",
+        "convert": "convert_altar",
+        "desecrate": "desecrate_altar",
+    },
+    "train": {"stat": "train_stat", "skill": "train_skill"},
+}
+_DIRECTION_IDS = {name.replace("-", ""): key for key, name in _DIRECTION_NAMES.items()}
+
+
+def _plain_steps(raw: Any) -> list[Any]:
+    """Return the single actions in the GM model's answer, with compact commands spelled out.
+
+    A command that can't be spelled out becomes an ``OrderError``.
+    """
+    if isinstance(raw, list):
+        return [step for one in raw for step in _plain_steps(one)]
+    if not isinstance(raw, dict):
+        return [raw]
+    raw = dict(raw)
+    action = raw.get("action")
+    if action in ("sequence", "seq"):
+        steps = raw.get("actions") or raw.get("steps")
+        return _plain_steps(steps) if isinstance(steps, list) else []
+    if action == "move":
+        raw["action"] = "go"
+    elif isinstance(action, str) and action in _OPS:
+        ops = _OPS[action]
+        plain = ops.get(str(raw.pop("op", "")).lower())
+        if plain is None:
+            return [
+                OrderError(
+                    "unknown_op",
+                    f"The order '{action}' has no valid `op`.",
+                    f"Use {', '.join(ops)}.",
+                )
+            ]
+        raw["action"] = action = plain
+
+    where = raw.pop("to", None)
+    if isinstance(where, str):
+        key = where.strip().lower()
+        key = key if key in DIRECTIONS else _DIRECTION_IDS.get(re.sub(r"[ -]", "", key), "")
+        raw["direction" if key else "target"] = key or where
+    elif where is not None:
+        raw["pos" if _tile_arg(where) else "target"] = where
+    trained = {"train_stat": "stat", "train_skill": "skill"}.get(str(action), "")
+    for short, field_name in (
+        ("ref", trained or "item_id"),
+        ("item", "item_id"),
+        ("turns", "steps"),
+        ("using", "ability_id" if action == "ability" else "item_id"),
+        ("target", trained),
+    ):
+        if field_name and short in raw:
+            raw.setdefault(field_name, raw.pop(short))
+
+    goods = raw.pop("items", None)
+    if goods is None and action == "buy":
+        goods = raw.pop("only", None)
+    if goods in (None, []):
+        return [raw]
+    goods = goods if isinstance(goods, list) else [goods]
+    if action == "sell" and all(isinstance(g, str) and not g.strip().isdigit() for g in goods):
+        return [{**raw, "only": goods}]
+    return [{**raw, "item_id": g} for g in goods]
+
+
+def _altar_order(
+    state: GameState, rules_def: dict[str, Any], raw: dict[str, Any], sim: _ValidationSim
+) -> Order | OrderError:
+    """Return an altar rite, with the walk to the nearest known altar if it needs one."""
+    action, level = raw["action"], state.current_level()
+    known = [t for t in _landmarks(state, terrain_map(rules_def)) if level.tile_at(*t) == "altar"]
+    here = _player_tile(state)
+    if level.tile_at(*here) == "altar" and here not in known:
+        known.append(here)
+    gods: dict[Tile, dict[str, Any] | None] = {}
+    for x, y in known:
+        broken = is_altar_shattered(state.altar_overrides, level.id, x, y)
+        gods[(x, y)] = (
+            None
+            if broken
+            else altar_god_for_pos(state.pantheon, level.id, x, y, overrides=state.altar_overrides)
+        )
+    if not known:
+        return OrderError("no_altar", "I haven't seen an altar here yet.", "Explore first.")
+    wanted = _by_id_or_name(state.pantheon, raw.get("god_id"))
+    convert = action == "convert_altar"
+    if raw.get("god_id") and wanted is None or (convert and wanted is None):
+        return OrderError("unknown_god", "The order names no god of this world.")
+    if not convert:
+        gods = {t: g for t, g in gods.items() if g is not None}
+        if not gods:
+            return OrderError("no_altar", "This altar is shattered.")
+        if wanted is not None:
+            gods = {t: g for t, g in gods.items() if g is not None and g["id"] == wanted["id"]}
+            if not gods:
+                return OrderError("no_altar", f"I haven't seen an altar of {wanted['name']} here.")
+    tile = _nearest(state, [(t, t) for t in gods], "")
+    god = wanted if convert else gods[tile]
+    assert god is not None
+    gid, name = str(god["id"]), str(god.get("name", god["id"]))
+    if action == "sacrifice":
+        item = _pack_item(state, raw, sim)
+        if isinstance(item, OrderError):
+            return item
+        sim.pending_removed.add(item.id)
+        sim.pending_equipped.pop(item.id, None)
+        rite = Order(action, f"sacrificing {item.name} to {name}", item_id=item.id, god_id=gid)
+    else:
+        label = {
+            "convert_altar": f"consecrating altar to {name}",
+            "swear_patron": f"swearing oath to {name}",
+            "desecrate_altar": f"desecrating altar of {name}",
+        }[action]
+        rite = Order(action, label, god_id=gid)
+    if tile == here and not sim.will_move:
+        return rite
+    sim.will_move = True
+    walk = Order("go", "walking to the altar", pos=tile)
+    return Order("sequence", f"walking to the altar and {rite.label}", queue=(walk, rite))
+
+
 def _validate_step(
     state: GameState,
     rules_def: dict[str, Any],
     raw: Any,
     sim: _ValidationSim,
 ) -> Order | OrderError:
+    if isinstance(raw, OrderError):
+        return raw
     action = raw.get("action") if isinstance(raw, dict) else None
     if not isinstance(action, str):
         return OrderError("missing_action", "The order names no action.")
@@ -1031,11 +1285,19 @@ def _validate_step(
         target = None if isinstance(found, OrderError) else found
         if target is not None:
             sim.will_move = True
-            return Order("go", f"walking to {target.name}", entity_id=target.id)
+            return Order("go", f"walking to {target.name}", entity_id=target.id, bold=bold)
+        name = raw.get("target") or raw.get("name")
+        if pos is None and isinstance(name, str) and (words := _singular(name)):
+            if words & {"exit", "out"}:
+                return _validate_step(
+                    state, rules_def, {"action": "go_to_exit", "ignore_enemies": bold}, sim
+                )
+            marks = _landmarks(state, terrain_map(rules_def)).items()
+            pos = _nearest(state, [(t, t) for t, n in marks if words <= _singular(n)], "")
         if pos is not None:
             sim.will_move = True
-            name = _terrain_name(level.tile_at(*pos), terrain_map(rules_def))
-            return Order("go", f"walking to the {name.lower()}", pos=pos)
+            place = _terrain_name(level.tile_at(*pos), terrain_map(rules_def))
+            return Order("go", f"walking to the {place.lower()}", pos=pos, bold=bold)
         steps = raw.get("steps")
         if direction:
             order = _go_direction(
@@ -1046,7 +1308,7 @@ def _validate_step(
                     "no_way", f"I see no open way to the {_DIRECTION_NAMES[direction]}."
                 )
             sim.will_move = True
-            return order
+            return replace(order, bold=bold)
         if isinstance(found, OrderError) and found.code != "missing_target":
             return found
         if raw_pos:
@@ -1075,8 +1337,19 @@ def _validate_step(
         return Order("use", f"using {item.name}", item_id=iid)
 
     if action == "unequip":
-        iid = _item_id_arg(raw)
+        worn = {**player.equipment, **{s: i for i, s in sim.pending_equipped.items()}}
         slot = str(raw.get("slot") or "").strip()
+        names = [str(raw.get(k) or "").strip().lower() for k in ("item_id", "target", "name")]
+        slot = slot or next((s for s in worn if {s, SLOT_LABELS.get(s, s).lower()} & {*names}), "")
+        iid = _item_id_arg(raw)
+        if iid is None and not slot:
+            pool = [e for i in worn.values() if (e := state.entities.get(i)) is not None]
+            picked = _pick(pool, raw)
+            if isinstance(picked, OrderError):
+                return picked
+            if picked == []:
+                return OrderError("not_equipped", "You aren't wearing that item.")
+            iid = picked[0].id if picked else None
         if iid is not None:
             cur_slot = next((s for s, eq in player.equipment.items() if eq == iid), None)
             if cur_slot is None:
@@ -1164,36 +1437,17 @@ def _validate_step(
             return item
         if not is_ranged_item(item, rules_def):
             return OrderError("no_weapon", f"{item.name} is not a ranged weapon.")
-        tid = raw.get("target")
-        raw_pos = raw.get("pos")
-        if _is_int(tid):
-            tgt = next((e for e in _visible(state, "actor") if e.id == tid), None)
-            if tgt is None or tgt.pos is None:
-                return _not_seen(state, ("actor",))
-            return Order(
-                "shoot",
-                f"shooting {item.name} at {tgt.name}",
-                entity_id=tgt.id,
-                item_id=item.id,
-            )
-        if (
-            isinstance(raw_pos, list)
-            and len(raw_pos) == 2
-            and all(_is_int(v) for v in raw_pos)
-            and level.is_remembered(*raw_pos)
-        ):
-            return Order(
-                "shoot",
-                f"shooting {item.name}",
-                pos=(raw_pos[0], raw_pos[1]),
-                item_id=item.id,
-            )
-        return OrderError("missing_target", "The order doesn't say what to shoot at.")
+        aim = _aim(state, raw, "The order doesn't say what to shoot at.")
+        if isinstance(aim, OrderError):
+            return aim
+        foe_name = state.entities.require(aim["entity_id"]).name if "entity_id" in aim else ""
+        label = f"shooting {item.name}" + (f" at {foe_name}" if foe_name else "")
+        return Order("shoot", label, item_id=item.id, **aim)
 
     if action == "ability":
-        ab_id = str(raw.get("ability_id") or "").strip()
+        ab = _by_id_or_name(rules_def.get("abilities", ()), raw.get("ability_id"))
+        ab_id = str(ab["id"]) if ab is not None else ""
         known = set(player.state.get("abilities", ()))
-        ab = next((a for a in rules_def.get("abilities", ()) if a.get("id") == ab_id), None)
         if ab is None or ab_id not in known:
             abilities = rules_def.get("abilities", ())
             names = [str(a.get("name", a["id"])) for a in abilities if a.get("id") in known]
@@ -1206,34 +1460,20 @@ def _validate_step(
         name = str(ab.get("name", ab_id))
         if targeting == "self":
             return Order("ability", f"using {name}", ability_id=ab_id)
-        tid = raw.get("target")
-        raw_pos = raw.get("pos")
-        if _is_int(tid):
-            tgt = next((e for e in _visible(state, "actor") if e.id == tid), None)
-            if tgt is None or tgt.pos is None:
-                return _not_seen(state, ("actor",))
-            return Order(
-                "ability",
-                f"casting {name} on {tgt.name}",
-                entity_id=tgt.id,
-                ability_id=ab_id,
-            )
-        if (
-            isinstance(raw_pos, list)
-            and len(raw_pos) == 2
-            and all(_is_int(v) for v in raw_pos)
-            and level.is_remembered(*raw_pos)
-        ):
-            return Order(
-                "ability", f"casting {name}", pos=(raw_pos[0], raw_pos[1]), ability_id=ab_id
-            )
-        return OrderError("missing_target", f"The order doesn't say where to aim {name}.")
+        aim = _aim(state, raw, f"The order doesn't say where to aim {name}.")
+        if isinstance(aim, OrderError):
+            return aim
+        foe_name = state.entities.require(aim["entity_id"]).name if "entity_id" in aim else ""
+        label = f"casting {name}" + (f" on {foe_name}" if foe_name else "")
+        return Order("ability", label, ability_id=ab_id, **aim)
 
     if action in ("buy", "sell"):
-        mid, iid = raw.get("target"), raw.get("item_id")
-        merch = next(
-            (e for e in _visible(state, "actor") if e.id == mid and is_merchant(e)), None
-        )
+        shops = [e for e in _visible(state, "actor") if is_merchant(e) and e.pos is not None]
+        mid = raw.get("target")
+        if mid is not None:
+            chosen_shop = _pick(shops, {"target": mid})
+            shops = chosen_shop if isinstance(chosen_shop, list) else []
+        merch = _nearest(state, [((e.pos[1], e.pos[2]), e) for e in shops if e.pos], "")
         if merch is None:
             traders = [e.name for e in _visible(state, "actor") if is_merchant(e)]
             return OrderError(
@@ -1242,87 +1482,54 @@ def _validate_step(
                 f"In sight: {', '.join(traders)}." if traders else "Walk to a merchant first.",
             )
         if action == "sell":
-            item = _pack_item(state, {"item_id": iid}, sim)
+            item = _pack_item(state, {k: raw.get(k) for k in ("item_id", "name")}, sim)
             if isinstance(item, OrderError):
                 return item
             sim.pending_removed.add(item.id)
             sim.pending_equipped.pop(item.id, None)
             sim.will_move = True
             return Order("sell", f"selling {item.name}", entity_id=merch.id, item_id=item.id)
-        item = state.entities.get(iid) if _is_int(iid) else None
-        if item is None or iid not in merch.inventory or iid in sim.pending_stock_taken:
+        stock = [
+            e
+            for i in merch.inventory
+            if i not in sim.pending_stock_taken and (e := state.entities.get(i)) is not None
+        ]
+        offers = _pick(stock, {k: raw.get(k) for k in ("item_id", "name")})
+        if isinstance(offers, OrderError):
+            return offers
+        if not offers:
             return OrderError("not_for_sale", f"{merch.name} doesn't sell that item.")
+        item, iid = offers[0], offers[0].id
         sim.pending_items.add(iid)
         sim.pending_stock_taken.add(iid)
         sim.will_move = True
         return Order("buy", f"buying {item.name}", entity_id=merch.id, item_id=iid)
 
     if action == "train_stat":
-        stat_id = str(raw.get("stat") or "").strip().lower()
         sp, _ = pending_points(player)
         if sp - sim.used_stat_pts <= 0:
             return OrderError("no_points", "You have no stat points to spend.")
-        sdef = next((s for s in trainable_stats(rules_def) if str(s.get("id")) == stat_id), None)
+        sdef = _by_id_or_name(trainable_stats(rules_def), raw.get("stat"))
         if sdef is None:
             return OrderError("unknown_stat", "There is no such stat to raise.")
+        stat_id = str(sdef["id"])
         sim.used_stat_pts += 1
         return Order("train_stat", f"raising {sdef.get('name', stat_id)}", stat_id=stat_id)
 
     if action == "train_skill":
-        skill_id = str(raw.get("skill") or "").strip().lower()
         _, kp = pending_points(player)
         if kp - sim.used_skill_pts <= 0:
             return OrderError("no_points", "You have no skill points to spend.")
         avail = collect_available_skills(rules_def, state.world_concept, player.state)
-        sdef = next((s for s in avail if str(s.get("id")) == skill_id), None)
+        sdef = _by_id_or_name(avail, raw.get("skill"))
         if sdef is None:
             return OrderError("unknown_skill", "You can't train such a skill.")
+        skill_id = str(sdef["id"])
         sim.used_skill_pts += 1
         return Order("train_skill", f"training {sdef.get('name', skill_id)}", skill_id=skill_id)
 
     if action in ("sacrifice", "swear_patron", "convert_altar", "desecrate_altar"):
-        if player.pos is None or level.tile_at(player.pos[1], player.pos[2]) != "altar":
-            return OrderError("no_altar", "You must stand on an altar for that.")
-        _, ax, ay = player.pos
-        shattered = is_altar_shattered(state.altar_overrides, level.id, ax, ay)
-        agod = (
-            None
-            if shattered
-            else altar_god_for_pos(
-                state.pantheon, level.id, ax, ay, overrides=state.altar_overrides
-            )
-        )
-        if action == "convert_altar":
-            gid = str(raw.get("god_id") or "").strip()
-            god = get_god(state.pantheon, gid)
-            if god is None:
-                return OrderError("unknown_god", "The order names no god of this world.")
-            return Order(
-                "convert_altar",
-                f"consecrating altar to {god.get('name', gid)}",
-                god_id=gid,
-            )
-        if shattered or agod is None:
-            return OrderError("no_altar", "This altar is shattered.")
-        agid = str(agod.get("id", ""))
-        agname = str(agod.get("name", agid))
-        if action == "sacrifice":
-            item = _pack_item(state, raw, sim)
-            if isinstance(item, OrderError):
-                return item
-            iid = item.id
-            sim.pending_removed.add(iid)
-            sim.pending_equipped.pop(iid, None)
-            return Order(
-                "sacrifice",
-                f"sacrificing {item.name} to {agname}",
-                item_id=iid,
-                god_id=agid,
-            )
-        if action == "swear_patron":
-            return Order("swear_patron", f"swearing oath to {agname}", god_id=agid)
-        if action == "desecrate_altar":
-            return Order("desecrate_altar", f"desecrating altar of {agname}", god_id=agid)
+        return _altar_order(state, rules_def, raw, sim)
 
     return OrderError("unknown_action", f"I don't know the action '{action[:30]}'.")
 
@@ -1412,12 +1619,12 @@ def parse_order_from_ai(
     with an error about those left out.
     """
     sim = _ValidationSim()
-    if isinstance(raw, dict) and raw.get("action") == "sequence":
-        raw = raw.get("actions")
-        if not isinstance(raw, list):
-            raw = []
-    if not isinstance(raw, list):
-        checked = _validate_step(state, rules_def, raw, sim)
+    several = isinstance(raw, list) or (
+        isinstance(raw, dict) and raw.get("action") in ("sequence", "seq")
+    )
+    raw = _plain_steps(raw)
+    if not several and len(raw) == 1:
+        checked = _validate_step(state, rules_def, raw[0], sim)
         return (None, checked) if isinstance(checked, OrderError) else (checked, None)
 
     built: list[Order] = []

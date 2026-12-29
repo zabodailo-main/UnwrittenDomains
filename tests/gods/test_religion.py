@@ -297,8 +297,9 @@ def test_gm_context_look_and_autopilot_altar_actions() -> None:
     assert player.pos is not None
     lid, px, py = player.pos
 
-    # Off altar: autopilot rejects altar actions.
-    assert order_from_ai(state, rules.define(), {"action": "swear_patron"}) is None
+    # Off altar: the hero first walks to the altar in view.
+    walk = order_from_ai(state, rules.define(), {"action": "swear_patron"})
+    assert walk is not None and walk.label.startswith("walking to the altar")
 
     # Place hero on an altar consecrated to korr.
     level.terrain[level.index(px, py)] = "altar"

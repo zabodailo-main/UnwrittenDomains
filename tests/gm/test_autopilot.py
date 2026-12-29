@@ -604,9 +604,9 @@ def test_a_bulk_sale_waits_for_a_yes(keys: list[str], sells: bool) -> None:
 @pytest.mark.parametrize(
     ("answer", "local_calls"),
     [
-        ({"reply": "Selling.", "autopilot": {"action": "sell", "item_id": 9999}}, 2),
-        ({"reply": "Up.", "autopilot": {"action": "train_stat", "stat": "str"}}, 1),
-        ({"reply": "You walk to the east."}, 1),
+        ({"reply": "Selling.", "autopilot": {"action": "sell", "item_id": 9999}}, 3),
+        ({"reply": "Up.", "autopilot": {"action": "train_stat", "stat": "str"}}, 2),
+        ({"reply": "You walk to the east."}, 2),
     ],
 )
 def test_agy_takes_over_what_the_local_model_cannot_do(
@@ -631,7 +631,7 @@ def test_agy_takes_over_what_the_local_model_cannot_do(
     text = "wander over there, would you"
     _say(engine, text)
 
-    # An order that is only badly worded gets a second try first.
+    # The action-only call comes first. A badly worded order also gets a second try.
     models = [r.model for r in provider.requests]
     assert models == ["ollama:phi4-mini:latest"] * local_calls + ["gemini-test"]
     assert text in provider.requests[-1].prompt
@@ -1041,17 +1041,21 @@ def test_model_corrects_its_refused_order_once() -> None:
 
         async def generate(self, req: AIRequest) -> AIResponse:
             if req.kind == "gm_order":
-                self.data = {"autopilot": {"action": "pickup", "item_id": axe.id}}
+                self.requests.append(req)
+                # The first call only looks for actions, and finds none.
+                repairs = "9999" in req.prompt
+                step = {"action": "pickup", "item": "Hand Axe"}
+                return AIResponse({"steps": [step] if repairs else []}, "{}", "m", 0.1, {})
             return await super().generate(req)
 
     provider = _Learner({"reply": "Yours.", "autopilot": {"action": "pickup", "item_id": 9999}})
     engine = _engine(ROOM, ai_provider=provider)
     engine._gm_model = lambda: "ollama:phi4-mini:latest"  # type: ignore[method-assign]
-    axe = _add(engine, "item", "hand_axe", 7, 5)
+    _add(engine, "item", "hand_axe", 7, 5)
 
     assert "picked up Hand Axe" in _say(engine, "I would love to own that chopping tool")
-    assert [r.kind for r in provider.requests] == ["gm_chat", "gm_order"]
-    assert "9999" in provider.requests[1].prompt and str(axe.id) in provider.requests[1].prompt
+    assert [r.kind for r in provider.requests] == ["gm_order", "gm_chat", "gm_order"]
+    assert "9999" in provider.requests[2].prompt and "Hand Axe" in provider.requests[2].prompt
     chat = [str(m["text"]) for m in engine.state.gm_chat_history]
     assert not any("Asking" in line or "can't do" in line for line in chat)
 
@@ -1098,3 +1102,62 @@ def test_the_report_tells_what_a_run_did() -> None:
     report = engine.autopilot.last_report
     assert (report["status"], report["reason"]) == ("stopped", "took_damage")
     assert report["hp_delta"] <= -7 and len(report["spotted"]) == 1
+
+
+def test_compact_commands_mean_the_same_as_the_old_actions() -> None:
+    engine = _engine(["#####", "#@..#", "#..>#", "#####"])
+    state = engine.state
+    state.player().state["pending_stat_pts"] = 1
+    rat = _add(engine, "actor", "cave_rat", 4, 3)
+    helm = _give(engine, "iron_helm")
+    pairs: list[tuple[Any, Any]] = [
+        ({"action": "move", "to": "south-east"}, {"action": "go", "direction": "se"}),
+        ({"action": "move", "to": [4, 2]}, {"action": "go", "pos": [4, 2]}),
+        (
+            {"action": "item", "op": "equip", "ref": "Iron Helm"},
+            {"action": "equip", "item_id": helm.id},
+        ),
+        (
+            {"action": "combat", "op": "attack", "target": rat.name},
+            {"action": "attack", "target": rat.id},
+        ),
+        ({"action": "travel", "op": "descend"}, {"action": "descend"}),
+        ({"action": "rest", "op": "wait", "turns": 5}, {"action": "wait", "steps": 5}),
+        (
+            {"action": "train", "op": "stat", "ref": "Strength"},
+            {"action": "train_stat", "stat": "str"},
+        ),
+        (
+            [{"action": "item", "op": "equip", "ref": f"#{helm.id}"}, {"action": "explore"}],
+            {
+                "action": "sequence",
+                "actions": [{"action": "equip", "item_id": helm.id}, {"action": "explore"}],
+            },
+        ),
+    ]
+    for compact, plain in pairs:
+        order = order_from_ai(state, RDEF, compact)
+        assert order is not None, compact
+        assert order == order_from_ai(state, RDEF, plain), compact
+
+    order, error = parse_order_from_ai(state, RDEF, {"action": "item", "op": "polish"})
+    assert order is None and error is not None
+    assert error.code == "unknown_op" and error.repairable
+
+
+def test_a_local_model_is_first_asked_for_actions_only() -> None:
+    provider = _Provider({"steps": [{"action": "pickup", "item": "Hand Axe"}]})
+    engine = _engine(ROOM, ai_provider=provider)
+    engine._gm_model = lambda: "ollama:phi4-mini:latest"  # type: ignore[method-assign]
+    _add(engine, "item", "hand_axe", 7, 5)
+    assert "picked up Hand Axe" in _say(engine, "that chopping tool should be mine")
+    assert [r.schema_id for r in provider.requests] == ["gm_order"]
+    assert "Hand Axe" in provider.requests[0].prompt
+
+    # Questions, and the online models, get the full chat at once.
+    provider.data = {"reply": "It is sharp."}
+    provider.requests.clear()
+    assert _say(engine, "should I buy an axe") == "It is sharp."
+    engine._gm_model = lambda: "gemini-test"  # type: ignore[method-assign]
+    assert _say(engine, "that chopping tool should be mine") == "It is sharp."
+    assert [r.schema_id for r in provider.requests] == ["gm_chat", "gm_chat"]

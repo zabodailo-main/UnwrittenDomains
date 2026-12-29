@@ -512,7 +512,7 @@ def test_local_prompt_fewshot_and_fake_action_safeguard() -> None:
         can_walk=True,
     )
     assert seen_prompts
-    prompt = seen_prompts[0]
+    prompt = seen_prompts[-1]  # After the action-only call, which found nothing.
     assert "CRITICAL RULE:" in prompt
     assert "transform_terrain" not in prompt
     assert '"autopilot": {"action": "descend"}' in prompt

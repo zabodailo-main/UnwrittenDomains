@@ -21,7 +21,7 @@ from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.engine.skills import pending_points, trainable_stats
 from udom.gm.adjudicator import _call_provider
-from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants
+from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants, order_context
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
@@ -1152,26 +1152,35 @@ def handover_model(provider: AIProvider | None, model: str) -> str:
     return str(find("gm")) if is_local_model(model) and callable(find) else ""
 
 
-_ORDER_CONTEXT_KEYS = (
-    "in_sight",
-    "nearby_merchants",
-    "inventory",
-    "ability_defs",
-    "level_up_pending",
-    "current_altar",
-)
-
-
-def _order_context(state: GameState, rules: RulesInterface) -> str:
-    """Return only what is needed to turn an order into an action, as compact JSON."""
-    ctx = pack_chat_context(state, rules, god_mode=False)
-    ctx["in_sight"] = in_sight(state, rules.define())
-    ctx["nearby_merchants"] = nearby_merchants(state, rules)
-    slim = _compact_context_for_local(state, rules, ctx)
-    kept = {k: slim[k] for k in _ORDER_CONTEXT_KEYS if slim.get(k)}
-    for item in kept.get("inventory", ()):
-        item.pop("stats_text", None)
-    return json.dumps(kept, sort_keys=True, separators=(",", ":"))
+def _ask_for_order(
+    state: GameState,
+    rules: RulesInterface,
+    prompt_id: str,
+    *,
+    provider: AIProvider,
+    budget: BudgetManager | None,
+    model: str,
+    **fields: str,
+) -> dict[str, Any]:
+    """Return the GM model's still unchecked ``autopilot`` steps in a dict, or an empty one."""
+    req = AIRequest(
+        role="gm",
+        kind="gm_order",
+        # Only the local schema ties each action to its own fields, with `anyOf`.
+        schema_id="gm_order" if is_local_model(model) else "gm_order_flat",
+        prompt=render_prompt(prompt_id, context=order_context(state, rules), **fields),
+        model=model,
+        max_latency_s=30.0,
+    )
+    try:
+        resp = _call_provider(provider, req)
+    except Exception:  # like the chat itself: a failed call must not end the game
+        return {}
+    if budget is not None:
+        budget.record("gm", resp.usage)
+        state.budget = budget.to_dict()
+    data = resp.data if resp.error is None and isinstance(resp.data, dict) else {}
+    return {"autopilot": data["steps"]} if data.get("steps") else {}
 
 
 def repair_order(
@@ -1185,34 +1194,55 @@ def repair_order(
     budget: BudgetManager | None = None,
     model: str,
 ) -> dict[str, Any]:
-    """Ask ``model`` once to correct its refused order. The prompt is short and has no history.
-
-    Returns a dict with the new, unchecked ``autopilot``, or an empty one.
-    """
-    req = AIRequest(
-        role="gm",
-        kind="gm_order",
-        schema_id="gm_order",
-        prompt=render_prompt(
-            "gm_order_repair",
-            autopilot_instruction=AUTOPILOT_INSTRUCTION,
-            context=_order_context(state, rules),
-            user_message=user_text.strip(),
-            rejected=json.dumps(rejected, sort_keys=True)[:600],
-            problem=problem,
-        ),
+    """Ask ``model`` once to correct its refused order. The prompt is short and has no history."""
+    return _ask_for_order(
+        state,
+        rules,
+        "gm_order_repair",
+        provider=provider,
+        budget=budget,
         model=model,
-        max_latency_s=30.0,
+        user_message=user_text.strip(),
+        rejected=json.dumps(rejected, sort_keys=True)[:600],
+        problem=problem,
     )
-    try:
-        resp = _call_provider(provider, req)
-    except Exception:  # like the chat itself: a failed call must not end the game
-        return {}
-    if budget is not None:
-        budget.record("gm", resp.usage)
-        state.budget = budget.to_dict()
-    data = resp.data if resp.error is None and isinstance(resp.data, dict) else {}
-    return {"autopilot": data["autopilot"]} if data.get("autopilot") else {}
+
+
+_QUESTION_WORDS = frozenset(
+    "am are did do does how is should was were what when where which who whose why".split()
+)
+
+
+def _is_question(text: str) -> bool:
+    """Whether ``text`` asks something. "Can you ...?" may still be an order."""
+    words = re.findall(r"[a-z]+", text.lower())
+    return bool(words) and words[0] in _QUESTION_WORDS
+
+
+def local_order(
+    state: GameState,
+    user_text: str,
+    rules: RulesInterface,
+    *,
+    provider: AIProvider,
+    budget: BudgetManager | None = None,
+    model: str,
+) -> dict[str, Any]:
+    """Ask a local ``model`` only which actions the player wants. Empty if it finds none.
+
+    Small models do this far better than they fill in the full chat answer.
+    """
+    recent = [m for m in state.gm_chat_history if m.get("role") in ("user", "gm")][-4:]
+    return _ask_for_order(
+        state,
+        rules,
+        "gm_order",
+        provider=provider,
+        budget=budget,
+        model=model,
+        user_message=user_text.strip(),
+        history="\n".join(f"{m['role']}: {str(m['text'])[:160]}" for m in recent) or "(none)",
+    )
 
 
 def send_chat_message(
@@ -1266,7 +1296,18 @@ def send_chat_message(
     reasoning_text = ""
     provider_error = ""
     can_call = provider is not None and not state.offline_mode
-    if can_call and provider is not None:
+    if (
+        can_call
+        and provider is not None
+        and can_walk
+        and is_local_model(model)
+        and not (state.god_mode or handover or cleaned.startswith("/") or _is_question(cleaned))
+    ):
+        found = local_order(state, cleaned, rules, provider=provider, budget=budget, model=model)
+        if found:
+            payload = {"reply": "On it.", **found}
+            used_ai = True
+    if can_call and provider is not None and payload is None:
         win = model_context_window(model)
         prev_in = int((state.gm_last_usage or {}).get("input_tokens", 0) or 0)
         if state.gm_conversation_id and prev_in >= int(win * AUTO_COMPACT_THRESHOLD):
