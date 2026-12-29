@@ -89,6 +89,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "grey",
+      "desc": "A chrome fender shield polished bright for deflecting teeth and spotting scrap.",
+      "glyph": ")",
+      "id": "relic_lv9_1",
+      "name": "Corvega Hubcap Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 5,
+        "dex_bonus": 5,
+        "skill_scavenging_bonus": 2,
+        "value": 162
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A gleaming tin ring stamped with mint marks that charms every wasteland trader.",
+      "glyph": "=",
+      "id": "relic_lv9_2",
+      "name": "Golden Bottlecap Band",
+      "slot": "ring_l",
+      "stats": {
+        "skill_endurance_bonus": 3,
+        "skill_persuasion_bonus": 2,
+        "value": 162
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -148,6 +183,65 @@
       },
       "tags": [
         "giant"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 9,
+      "desc": "A jittery, caffeine-soaked wasp that bolts the second you swat back.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv9_1",
+      "name": "Sugar-Buzz Stingwing",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 59,
+        "hp_max": 59,
+        "int": 9,
+        "level": 9,
+        "speed": 94,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 10,
+      "desc": "A waddling retro bot that kites backward while lobbing shaken soda cans.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv9_2",
+      "name": "Protectron Soda-Jockey",
+      "stats": {
+        "armor": 5,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 58,
+        "hp_max": 58,
+        "int": 9,
+        "level": 10,
+        "speed": 119,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "machine",
+        "ranged"
       ]
     }
   ],

@@ -2,7 +2,7 @@
   "api_version": 1,
   "created_by": "genesis",
   "files": {
-    "content.json": "933e81c2b95f6211253c4384b675f8f3ecbe7f4e6cf7cf0bd016cab6295e8840",
+    "content.json": "716dba81b80bc42f9cfa56b0b50b4fc95268c64874ef9d61bb2e1f3a96b0d8e9",
     "laws/law_arcane_echo.json": "6e91a2018bd400c2c807821bff775f4d7e716eeccd57d65d35392de1554a9147",
     "laws/law_blessed_vigor.json": "ccf6d433fc01da1de9219e92feccc4d18b6e4f259cc47fe2d0817e637e3c921a",
     "laws/law_blood_tithe.json": "dc785be4a17921640bff8186470ecaf477bdcd26bb6b4f41e8c8146d2f9ca5ad",
