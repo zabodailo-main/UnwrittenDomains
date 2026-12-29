@@ -139,6 +139,9 @@ def test_one_call_fills_the_gallery_for_later_requests(tmp_path: Path) -> None:
 def test_nearby_content_is_drawn_first() -> None:
     state = _state()
     last = RDEF["monster_templates"][-1]["name"]
+    for other in state.entities.actors_on(state.current_level_id):
+        if other.id != state.player_id:
+            state.entities.remove(other.id)
     state.entities.create(
         kind="actor", name=last, glyph="x", color="white", pos=(state.current_level_id, 1, 1)
     )

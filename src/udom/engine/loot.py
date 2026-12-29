@@ -264,6 +264,22 @@ def is_container(item: Entity) -> bool:
     return "container" in item.tags
 
 
+def put_container(
+    state: GameState, level: Level, rng: Rng, tile: tuple[int, int], *, danger: int
+) -> None:
+    """Put one small container on a tile."""
+    name, color = rng.choice(_SMALL)
+    state.entities.create(
+        "item",
+        name,
+        _GLYPH,
+        color,
+        pos=(level.id, *tile),
+        tags={"container"},
+        state={"danger": danger, "main": False},
+    )
+
+
 def place_containers(
     state: GameState,
     level: Level,

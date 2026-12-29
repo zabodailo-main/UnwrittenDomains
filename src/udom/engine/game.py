@@ -56,6 +56,7 @@ from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_e
 from udom.engine.skills import init_character_skills, pending_points, skill_effect_ranks
 from udom.engine.trade import ensure_merchants, greet, merchant_at
 from udom.engine.universe import save_universe
+from udom.engine.wilds import roam, settle_chunk
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import Autopilot, Order
@@ -517,8 +518,12 @@ class GameEngine:
         self.universe_sync = universe_sync
         self.running = True
         self.saved = False
-        # Worlds from before there were merchants get theirs now.
+        # Worlds from before there were merchants, or life outdoors, get theirs now.
         for level in list(state.levels.values()):
+            if settle_chunk(state, level, rules.define()):
+                state.add_message(
+                    f"New places have appeared in {level.name}. Paths lead to them.", "important"
+                )
             ensure_merchants(state, level, rules.define())
         if state.entities.get(state.player_id) is not None:
             migrate_ranged_slots(state.player(), state.entities, rules.define())
@@ -1439,6 +1444,8 @@ class GameEngine:
         tick_actor_turn(self.state, player.id, self.rules)
         tick_needs(self.state, self.rules, asleep=asleep)
         spend_energy(player, cost)
+        if not asleep:
+            roam(self.state, self.rules.define())
 
     def _run_gm_action(self) -> int:
         text = self._prompt_line("Describe your action:")

@@ -56,6 +56,7 @@ class Level:
     feeling: str = ""
     chunk_coord: tuple[int, int] | None = None
     depth: int = 0
+    settled: bool = False  # Overworld maps: `wilds.settle_chunk` has filled it.
     visible: set[tuple[int, int]] = field(default_factory=set, repr=False, compare=False)
 
     def in_bounds(self, x: int, y: int) -> bool:
@@ -132,6 +133,7 @@ class Level:
             "feeling": self.feeling,
             "chunk_coord": list(self.chunk_coord) if self.chunk_coord is not None else None,
             "depth": self.depth,
+            "settled": self.settled,
         }
 
     @classmethod
@@ -154,6 +156,7 @@ class Level:
             feeling=str(data.get("feeling", "")),
             chunk_coord=chunk_coord,
             depth=int(data.get("depth", 0)),
+            settled=bool(data.get("settled", False)),
         )
 
 
@@ -237,6 +240,7 @@ def ensure_overworld_chunk(
 ) -> Level:
     """Return existing overworld chunk ``(cx, cy)``, generating and caching it if absent."""
     from udom.engine.trade import ensure_merchants
+    from udom.engine.wilds import place_names, settle_chunk
     from udom.gen.fallback.overworld import generate_overworld_chunk
 
     if state.overworld is None:
@@ -245,9 +249,12 @@ def ensure_overworld_chunk(
     if existing_id is not None and existing_id in state.levels:
         return state.levels[existing_id]
     cw, ch = state.overworld.chunk_size
-    lvl = generate_overworld_chunk(state.seed, cx, cy, rules_def, width=cw, height=ch)
+    lvl = generate_overworld_chunk(
+        state.seed, cx, cy, rules_def, width=cw, height=ch, taken=place_names(state)
+    )
     state.levels[lvl.id] = lvl
     state.overworld.register_chunk(cx, cy, lvl.id)
+    settle_chunk(state, lvl, rules_def)
     ensure_merchants(state, lvl, rules_def)
     return lvl
 
@@ -365,8 +372,9 @@ def provide_location_level(
         lid = f"dng:{d_num}:1"
         rng = Rng(derive_seed(state.seed, lid))
         name = str(exit_info.get("name") or dungeon_name(rng))
+        danger = int(exit_info.get("danger", from_level.danger))
         lvl, up_pos, _ = generate_bsp(
-            lid, f"{name} (D1)", from_level.danger, rules_def, state.entities, rng, depth=1
+            lid, f"{name} (D1)", danger, rules_def, state.entities, rng, depth=1
         )
         for ex in lvl.exits:
             if ex.get("kind") == "up":
@@ -376,6 +384,8 @@ def provide_location_level(
         add_provisions(state, lvl, rules_def)
         place_containers(state, lvl, rules_def)
         state.add_message(f"{name} goes {last_floor(state.seed, f'dng:{d_num}')} floors down.")
+        if danger > from_level.danger:
+            state.add_message("What lives here is stronger than anything outside.", "important")
         _link_exit(from_level, fx, fy, lid, up_pos, "enter", lvl.name)
         return lid, up_pos[0], up_pos[1]
 

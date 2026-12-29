@@ -126,6 +126,8 @@ You are warned at 30 and weakened at 10. With no food or water left you lose 1 H
 
 ### Bosses
 
+Every map outdoors has one or two settlements and two or three dungeons, joined to the main roads by paths. The dungeon on the main road is the easy one, and the others start deeper in danger. Creatures roam outdoors, sometimes around a container, and they get tougher with distance and with your level. New ones turn up when a map gets quiet. Older saves get all this when you load them.
+
 Every dungeon has 3 to 5 floors, and the log says how many when you enter. A boss rules the last one and drops a unique item, better than any ordinary gear of its kind. Come prepared: starting gear is rarely enough in dangerous dungeons.
 
 ### Loot and gold

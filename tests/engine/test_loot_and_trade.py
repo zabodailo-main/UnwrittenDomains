@@ -156,7 +156,8 @@ def test_a_merchant_stands_at_every_dungeon_entrance_and_old_saves_get_one(tmp_p
     assert _merchant(loaded).inventory
     ensure_merchants(loaded, loaded.current_level(), RDEF)
     count = sum(is_merchant(e) for e in loaded.entities.actors_on(loaded.current_level_id))
-    assert count == 1
+    dungeons = [e for e in loaded.current_level().exits if e["loc_kind"] == "dungeon"]
+    assert count == len(dungeons)
 
 
 @pytest.mark.parametrize("skill", ["persuasion", "haggling"])

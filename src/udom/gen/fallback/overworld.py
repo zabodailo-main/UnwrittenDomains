@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+from collections.abc import Collection
 from typing import Any
 
 from udom.engine.level import Level
@@ -60,8 +61,12 @@ def generate_overworld_chunk(
     *,
     width: int = 64,
     height: int = 32,
+    taken: Collection[str] = (),
 ) -> Level:
-    """Generate a seamless overworld chunk at chunk coords ``(cx, cy)``."""
+    """Generate a seamless overworld chunk at chunk coords ``(cx, cy)``.
+
+    Its town and dungeon get none of the names in ``taken``, if the world is themed.
+    """
     chunk_seed = int.from_bytes(
         hashlib.sha256(f"{world_seed}:ow:{cx},{cy}".encode()).digest()[:8], "big"
     )
@@ -74,10 +79,10 @@ def generate_overworld_chunk(
     )
 
     def _town() -> str:
-        return themed_place(rules_def, "towns", cx, cy) or town_name(rng)
+        return themed_place(rules_def, "towns", cx, cy, taken) or town_name(rng)
 
     def _dungeon() -> str:
-        return themed_place(rules_def, "dungeons", cx, cy) or dungeon_name(rng)
+        return themed_place(rules_def, "dungeons", cx, cy, taken) or dungeon_name(rng)
 
     terrain: list[str] = []
     for y in range(height):

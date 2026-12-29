@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from udom.engine.rng import Rng
@@ -137,16 +138,26 @@ def _chunk_index(cx: int, cy: int) -> int:
     return (2 * r - 1) ** 2 + ring.index((cx, cy))
 
 
-def themed_place(rules_def: dict[str, Any], kind: str, cx: int, cy: int) -> str | None:
+def themed_place(
+    rules_def: dict[str, Any], kind: str, cx: int, cy: int, taken: Collection[str] = ()
+) -> str | None:
     """Name the ``kind`` ("towns", "dungeons" or "regions") of a chunk, if the world is themed.
 
-    Nearby chunks never share a name. A number is added once all names are used.
+    Nearby chunks never share a name, and names in ``taken`` are skipped.
+    A number is added once all names are used.
     """
     names = rules_def.get("places", {}).get(kind)
     if not names:
         return None
-    lap, idx = divmod(_chunk_index(cx, cy), len(names))
-    return f"{names[idx]} {lap + 1}" if lap else str(names[idx])
+    index = _chunk_index(cx, cy)
+    if taken:
+        index %= len(names)  # The first free name, before any with a number.
+    while True:
+        lap, idx = divmod(index, len(names))
+        name = f"{names[idx]} {lap + 1}" if lap else str(names[idx])
+        if name not in taken:
+            return name
+        index += 1
 
 
 def npc_name(rng: Rng, role: str | None = None, first_names: list[str] | None = None) -> str:
