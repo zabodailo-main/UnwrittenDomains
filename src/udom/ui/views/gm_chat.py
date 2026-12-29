@@ -895,6 +895,7 @@ def view_illustration(
     entry: dict[str, Any],
     *,
     art_style: str = "blocks",
+    back: str = "back to chat",
 ) -> str:
     """Show one picture full screen until a key is pressed, and return that key."""
     art = entry.get("art")
@@ -916,7 +917,7 @@ def view_illustration(
         screen.put(1, 0, name[: screen.width - 2], "yellow", bold=True)
         for i, row in enumerate(rows):
             _put_art_row(screen, left, top + i, row)
-        screen.put(1, screen.height - 1, "[any key] back to chat", "cyan")
+        screen.put(1, screen.height - 1, f"[any key] {back}", "cyan")
         screen.refresh()
 
     while True:

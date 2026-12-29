@@ -33,6 +33,7 @@ from udom.gm.chat_subjects import (
     just_taken,
     npc_named,
 )
+from udom.gm.hero_art import MIN_STANCES, STANCES, HeroPictures, hero_prompt
 from udom.gm.narrator import latest_slain
 from udom.gm.picture_checks import PictureChecks
 from udom.gm.picture_files import MAX_PER_NAME
@@ -49,6 +50,7 @@ from udom.gm.picture_sync import PictureSync
 from udom.gm.picture_web import WebSheets, copy_text, downloads_dir, new_downloads, typed_path
 from udom.rules.content import stat_name
 from udom.ui.art import pillow_available, slice_sheet
+from udom.ui.turning import slice_turns
 
 if TYPE_CHECKING:
     from udom.engine.entities import Entity
@@ -564,6 +566,10 @@ def _is_person(state: GameState, key: str) -> bool:
     )
 
 
+# The subject of a web prompt for the hero's turning picture, and what the player types for it.
+HERO_SHEET = "your turning picture"
+_HERO_WORDS = {"hero", "@", "my turning picture", HERO_SHEET}
+
 _OFFLINE_REASON = "Illustrations need live AI, and this game is running offline."
 
 
@@ -607,6 +613,9 @@ class Illustrator:
         self._result: dict[str, Any] = {}
         self._web_plan: dict[str, Any] | None = None  # Set while a web sheet is imported.
         self._web_auto = False
+        self._hero: HeroPictures | None = None
+        self._drawing_hero = False
+        self._hero_attempted = False
         # The subject of a failed drawing, and whether the player had asked for it.
         self._web_offer: tuple[str, bool] | None = None
         self._waiting: dict[str, Any] | None = None
@@ -1085,11 +1094,13 @@ class Illustrator:
         """
         self._rules_def = rules_def
         subject = _named_subject(state, " ".join(subject.split())[:MAX_SUBJECT_CHARS])
-        subject = money_subject(subject, rules_def) or subject
+        hero = subject.lower() in _HERO_WORDS
+        subject = HERO_SHEET if hero else money_subject(subject, rules_def) or subject
         name = subject.split(":", 1)[0]
         web = self._web_sheets(state)
         waiting = self._waiting_plan(state)
-        if waiting is not None and waiting.get("subject") == subject:
+        # What the hero wears may have changed since, so their prompt is always made anew.
+        if waiting is not None and waiting.get("subject") == subject and not hero:
             try:
                 prompt = web.prompt_path.read_text(encoding="utf-8")
             except OSError:
@@ -1098,7 +1109,9 @@ class Illustrator:
                 self._tell_web_prompt(state, name, prompt, failed=failed)
                 return
         cells = []
-        if not subject or not self._library.is_full(subject):
+        if hero:
+            cells = [Cell(stance, stance) for stance in STANCES]
+        elif not subject or not self._library.is_full(subject):
             cells = self._plan(state, rules_def, subject)
         if not cells:
             if failed:
@@ -1107,9 +1120,12 @@ class Illustrator:
             text = f"{what} already has {MAX_PER_NAME} pictures, and no more are kept."
             _append_chat(state, "gm", text, kind="system")
             return
-        prompt = _sheet_prompt(
-            "illustration_web", cells, state.world_name, state.world_concept, SHEET_GRID
-        )
+        if hero:
+            prompt = hero_prompt("illustration_web", state, rules_def)
+        else:
+            prompt = _sheet_prompt(
+                "illustration_web", cells, state.world_name, state.world_concept, SHEET_GRID
+            )
         plan = {"seed": state.seed, "subject": subject, "cells": [asdict(c) for c in cells]}
         if not web.save(prompt, plan):
             text = f"The prompt could not be saved in {web.prompt_path.parent}."
@@ -1118,7 +1134,7 @@ class Illustrator:
         self._waiting_read = False
         self._waiting_plan(state)
         old = ""
-        if waiting is not None:
+        if waiting is not None and waiting.get("subject") != subject:
             old = str(waiting.get("subject", "")).split(":", 1)[0] or "your world"
         self._tell_web_prompt(state, name, prompt, failed=failed, replaced=old)
 
@@ -1206,14 +1222,14 @@ class Illustrator:
         self._result = {}
         self._thread = threading.Thread(
             target=self._read_web_sheet,
-            args=(files, cells, frozenset(plan["imported"])),
+            args=(files, cells, frozenset(plan["imported"]), plan.get("subject") == HERO_SHEET),
             name="udom-import",
             daemon=True,
         )
         self._thread.start()
 
     def _read_web_sheet(
-        self, files: list[Path], cells: list[Cell], imported: frozenset[str]
+        self, files: list[Path], cells: list[Cell], imported: frozenset[str], hero: bool
     ) -> None:
         """Cut up the first of ``files`` that is a new sheet."""
         error = ""
@@ -1225,7 +1241,12 @@ class Illustrator:
                 if digest in imported:
                     error = error or f"{path.name} was already added."
                     continue
-                pictures = _cut(data, SHEET_GRID, cells, regroup=True) if _is_square(data) else []
+                if not _is_square(data):
+                    pictures = []
+                elif hero:
+                    pictures = slice_turns(data)
+                else:
+                    pictures = _cut(data, SHEET_GRID, cells, regroup=True)
             except OSError as exc:
                 error = error or f"{path.name} could not be read ({exc.strerror or 'no image'})."
                 continue
@@ -1238,7 +1259,7 @@ class Illustrator:
             }
             # Another picture from the downloads must not end up under these names.
             if 2 * len(usable) < subjects:
-                size = f"{SHEET_GRID}x{SHEET_GRID}"
+                size = "8x8" if hero else f"{SHEET_GRID}x{SHEET_GRID}"
                 error = error or f"{path.name} is not a clean {size} sheet, so nothing was added."
                 continue
             thumbs, looks = _main_and_looks(cells, pictures)
@@ -1255,6 +1276,10 @@ class Illustrator:
                 text += " Still waiting for the picture of your prompt."
             _append_chat(state, "gm", text, kind="system")
             return False
+        if plan.get("subject") == HERO_SHEET:
+            self._mark_imported(state, plan, result)
+            self._keep_hero(state, result["thumbs"])
+            return False
         room: dict[str, int] = {}
 
         def _fits(key: str) -> bool:
@@ -1266,9 +1291,7 @@ class Illustrator:
         gallery = self._load_gallery(state)
         self._add_pictures(state, gallery, thumbs, looks)
         self._save_gallery(state, gallery)
-        self._web_sheets(state).mark_imported(plan, result["digest"])
-        self._waiting_read = False
-        self._waiting_plan(state)
+        self._mark_imported(state, plan, result)
         if self.sync is not None and self.sync.share:
             self.sync.start()
         added = [*thumbs.values(), *(t for _, t in looks)]
@@ -1284,6 +1307,107 @@ class Illustrator:
         self._show(state, subject, thumb)
         self._times_shown[subject_key(subject)] = 1
         return True
+
+    def _mark_imported(
+        self, state: GameState, plan: dict[str, Any], result: dict[str, Any]
+    ) -> None:
+        self._web_sheets(state).mark_imported(plan, result["digest"])
+        self._waiting_read = False
+        self._waiting_plan(state)
+
+    def _heroes(self, state: GameState) -> HeroPictures:
+        if self._hero is None:
+            path = self._gallery_path(state)
+            self._hero = HeroPictures(path.parent, path.stem, state.seed)
+        return self._hero
+
+    def hero_picture(
+        self, state: GameState, rules_def: dict[str, Any], *, draw: bool = True
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Return the turning hero as they are dressed now, and a note to show below.
+
+        If there is none and ``draw`` is set, it is drawn in the background, once per session.
+        Until then a portrait of the hero stands in, if there is one.
+        """
+        heroes = self._heroes(state)
+        if not heroes and draw and not self._hero_attempted and not self._auto_blocked(state):
+            self._draw_hero(state, rules_def)
+        note = ""
+        if self._drawing_hero:
+            note = "Drawing you from all sides..."
+        elif not heroes:
+            waiting = self._waiting_plan(state)
+            if waiting is not None and waiting.get("subject") == HERO_SHEET:
+                note = "Waiting for your download..."
+            elif pillow_available():
+                note = "[p] get your turning picture"
+        if heroes:
+            return heroes.show(state, rules_def), note
+        kinds = (state.player_race, state.player_class)
+        portrait = self.portrait(
+            state, rules_def, hero_subject(state), *kinds, own=True, draw=False
+        )
+        return portrait, note
+
+    def renew_hero(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        """Draw the turning hero, or copy a prompt for the web. Returns what happened."""
+        if self._drawing_hero:
+            return "Your picture is being drawn, please wait."
+        if self.pending:
+            return "One drawing at a time, please wait."
+        if not self.unavailable_reason(state):
+            self._draw_hero(state, rules_def)
+            return "Drawing you from all sides, about 45 seconds. You can keep playing."
+        if not pillow_available():
+            return self._blocked_reason()
+        self.make_web_prompt(state, rules_def, HERO_SHEET)
+        return "Copied a prompt to draw it on the web. The GM chat tells how it works."
+
+    def _draw_hero(self, state: GameState, rules_def: dict[str, Any]) -> None:
+        if self.pending:
+            return
+        self._rules_def = rules_def
+        self._hero_attempted = self._drawing_hero = True
+        self._library_keys = frozenset()
+        self._started = time.monotonic()
+        self._result = {}
+        prompt = hero_prompt("illustration", state, rules_def)
+        self._thread = threading.Thread(
+            target=self._work, args=(prompt, [], 0), name="udom-illustrator", daemon=True
+        )
+        self._thread.start()
+
+    def _collect_hero(self, state: GameState, result: dict[str, Any]) -> None:
+        pause = self._settle(state, result)
+        if result.get("thumbs"):
+            self._keep_hero(state, result["thumbs"])
+            return
+        error = str(result.get("error") or "the picture came out unusable")[:160]
+        text = pause or f"Your turning picture could not be drawn ({error})."
+        _append_chat(state, "gm", f"{text} {self._hero_offer()}", kind="system")
+        self._heroes(state).mark_announced()
+
+    def _keep_hero(self, state: GameState, thumbs: dict[str, Any]) -> None:
+        self._heroes(state).replace(thumbs)
+        text = "Your turning picture is ready. Press @ to see it."
+        _append_chat(state, "gm", text, kind="system")
+        state.add_message(text)
+
+    @staticmethod
+    def _hero_offer() -> str:
+        return "/web hero copies a prompt to draw it on the web, for the character screen (@)."
+
+    def _announce_hero(self, state: GameState) -> None:
+        """Tell once per game that the web can draw the hero while the game itself cannot."""
+        reason = self.unavailable_reason(state)
+        if not reason or reason == _OFFLINE_REASON or not pillow_available():
+            return
+        heroes = self._heroes(state)
+        if heroes or heroes.announced:
+            return
+        text = f"A new web prompt is available: your hero, turning around. {self._hero_offer()}"
+        _append_chat(state, "gm", text, kind="system")
+        heroes.mark_announced()
 
     def _start(
         self, cells: list[Cell], world_name: str, concept: dict[str, Any], grid: int = SHEET_GRID
@@ -1310,6 +1434,11 @@ class Illustrator:
             if image.data is None:
                 self._result["error"] = image.error or "no image"
                 return
+            if not cells:
+                pictures = zip(STANCES, slice_turns(image.data), strict=True)
+                usable = {stance: p for stance, p in pictures if p is not None}
+                self._result["thumbs"] = usable if len(usable) >= MIN_STANCES else {}
+                return
             thumbs, looks = _main_and_looks(cells, _cut(image.data, grid, cells))
             self._result.update(thumbs=thumbs, looks=looks)
         except Exception as exc:
@@ -1324,6 +1453,7 @@ class Illustrator:
             _append_chat(state, "gm", self._notice, kind="system")
             self._notice = ""
         if self._thread is None:
+            self._announce_hero(state)
             self._check_downloads(state)
             return False
         if self._thread.is_alive():
@@ -1333,11 +1463,28 @@ class Illustrator:
         if self._web_plan is not None:
             plan, self._web_plan = self._web_plan, None
             return self._collect_web_sheet(state, plan, result)
+        if self._drawing_hero:
+            self._drawing_hero = False
+            self._collect_hero(state, result)
+            return False
         shown = self._collect_drawing(state, result)
         if self._web_offer is not None:
             (subject, asked), self._web_offer = self._web_offer, None
             self._offer_web_prompt(state, subject, asked=asked)
         return shown
+
+    def _settle(self, state: GameState, result: dict[str, Any]) -> str:
+        """Count a drawing's cost. If the image server refused it, pause and return why."""
+        if self._budget is not None:
+            self._budget.record("illustration", result.get("usage"))
+            state.budget = self._budget.to_dict()
+        if result.get("busy"):
+            self._pause(_BUSY_PAUSE_S, "busy_until")
+            return self._busy_text()
+        if result.get("quota_reset_s") is not None:
+            self._pause(float(result["quota_reset_s"]))
+            return self._blocked_reason()
+        return ""
 
     def _collect_drawing(self, state: GameState, result: dict[str, Any]) -> bool:
         quiet = self._quiet
@@ -1345,15 +1492,8 @@ class Illustrator:
         asked = bool(subject) and not quiet and not self._silent_auto
         if not (result.get("thumbs") or result.get("looks")):
             self._web_offer = subject, asked
-        if self._budget is not None:
-            self._budget.record("illustration", result.get("usage"))
-            state.budget = self._budget.to_dict()
-        busy = bool(result.get("busy"))
-        if busy or result.get("quota_reset_s") is not None:
-            if busy:
-                self._pause(_BUSY_PAUSE_S, "busy_until")
-            else:
-                self._pause(float(result["quota_reset_s"]))
+        text = self._settle(state, result)
+        if text:
             # These were never drawn, so they may be tried again after the pause.
             waiting = "" if self._pending_grave_env else self._subject
             silent = self._silent_auto
@@ -1363,7 +1503,6 @@ class Illustrator:
             self._pending_grave_env = ""
             self._pending_grave_entry = None
             self._silent_auto = False
-            text = self._busy_text() if busy else self._blocked_reason()
             _append_chat(state, "gm", text, kind="system")
             if silent and just_taken(state, subject_key(waiting), self._asked_turn):
                 return False

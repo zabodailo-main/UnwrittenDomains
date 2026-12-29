@@ -919,6 +919,7 @@ def handle_chat_command(
             "  /library [sync | share on|off]\n"
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off] | /deco\n"
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
+            "  /web hero does the same for your turning picture on the character screen (@)\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
             "  /quests [drop N] lists your quests and the way\n"
             "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import textwrap
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from udom.config import DEFAULT_FOV_RADIUS
@@ -21,10 +22,15 @@ from udom.gods.religion import compute_divine_effects
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.inventory import draw_art_block
 from udom.ui.views.status import format_hint_bar, need_color, put_seg
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
+
+_TEXT_MIN = 76
+_PICTURE_MIN = 28
+_PICTURE_MAX = 56
 
 
 def _draw_detail_panel(
@@ -305,8 +311,15 @@ def render_character_sheet(
     offset: int = 0,
     *,
     tick: int = 0,
+    picture: dict[str, Any] | None = None,
+    note: str = "",
+    can_draw: bool = False,
+    art_style: str = "blocks",
 ) -> None:
-    """Render the hero's attributes, derived stats, abilities, and dynamic skillset."""
+    """Render the hero's attributes, derived stats, abilities, and dynamic skillset.
+
+    On a wide screen the hero's picture stands on the right, with ``note`` below it.
+    """
     rdef = rules.define()
     player = state.player()
     snap = snapshot_entity(player, state.entities)
@@ -325,6 +338,10 @@ def render_character_sheet(
     )
     hints = ["[j/k/UP/DN] scroll", "[ESC/q/@] close"]
     spend = stat_pts > 0 or skill_pts > 0
+    if can_draw:
+        hints.insert(1, "[p] new picture")
+    if picture is not None:
+        hints.insert(1, "[v] view")
     if spend:
         hints.insert(0, f"[+] spend {stat_pts} stat / {skill_pts} skill pts")
     render_fairy_frame(
@@ -348,8 +365,30 @@ def render_character_sheet(
         )
     # The needs take about 76 columns, and on a small screen one column more than the frame.
     width = min(screen.width - 4, max(76, *map(len, skills)))
-    left = (screen.width - width) // 2
+    room = screen.width - 4
+    pane = 0
+    if (picture is not None or note) and room - _TEXT_MIN - 2 >= _PICTURE_MIN:
+        # Long skill texts give way, but only until the picture has a fair size.
+        pane = min(_PICTURE_MAX, max(_PICTURE_MIN, room - 2 - width))
+        width = min(width, room - 2 - pane)
+    left = (screen.width - width - (pane + 2 if pane else 0)) // 2
     right = left + width
+    if pane:
+        bottom = screen.height - 2
+        draw_art_block(
+            screen,
+            picture,
+            (),
+            "grey",
+            right + 2,
+            2,
+            pane,
+            bottom - 4,
+            art_style=art_style,
+            note=note,
+            tick=tick,
+            pane_bottom=bottom,
+        )
 
     # Core trainable stats on row 2.
     stat_chunks = [
@@ -454,16 +493,41 @@ def run_character_sheet(
     screen: Screen,
     state: GameState,
     rules: RulesInterface,
+    *,
+    picture_for: Callable[[], tuple[dict[str, Any] | None, str]] | None = None,
+    renew: Callable[[], str] | None = None,
+    art_style: str = "blocks",
 ) -> None:
-    """Interactive Character & Skills Sheet loop with shortcut to spend pending points."""
+    """Interactive Character & Skills Sheet loop with shortcut to spend pending points.
+
+    ``picture_for`` returns the hero's picture and a note, and ``renew`` asks for another one.
+    """
     offset = 0
     tick = 0
-    while True:
-        key, tick = wait_animated_key(
+    said = ""
+    picture: dict[str, Any] | None = None
+
+    def _draw(t: int) -> None:
+        nonlocal picture
+        picture, note = picture_for() if picture_for is not None else (None, "")
+        render_character_sheet(
             screen,
-            lambda t, at=offset: render_character_sheet(screen, state, rules, at, tick=t),
-            start_tick=tick,
+            state,
+            rules,
+            offset,
+            tick=t,
+            picture=picture,
+            note=note,
+            can_draw=renew is not None,
+            art_style=art_style,
         )
+        if said:
+            screen.put(2, screen.height - 2, said[: screen.width - 4], "yellow")
+            screen.refresh()
+
+    while True:
+        key, tick = wait_animated_key(screen, _draw, start_tick=tick)
+        said = ""
         if key in ("ESC", "q", "@"):
             return
         if key in ("+", "ENTER"):
@@ -471,6 +535,13 @@ def run_character_sheet(
             if sp > 0 or kp > 0:
                 run_levelup_picker(screen, state, rules.define())
                 offset = 0
+        elif key == "p" and renew is not None:
+            said = renew()
+        elif key == "v" and picture is not None:
+            from udom.ui.views.gm_chat import view_illustration
+
+            entry = {"art": picture, "text": state.player().name}
+            view_illustration(screen, entry, art_style=art_style, back="back")
         elif key in ("j", "DOWN", "SCROLL_DOWN"):
             rows = player_skill_rows(state.player(), rules.define(), state.world_concept)
             if offset + 1 < len(rows):

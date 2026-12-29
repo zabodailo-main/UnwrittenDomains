@@ -1293,7 +1293,21 @@ class GameEngine:
                 offset -= 1
 
     def _run_character_sheet(self) -> None:
-        run_character_sheet(self.screen, self.state, self.rules)
+        rdef = self.rules.define()
+
+        def _picture() -> tuple[dict[str, Any] | None, str]:
+            self._collect_pictures(self._gm_chat_pinned())
+            draw = bool(self.settings.get("auto_illustrate_mentions", True))
+            return self.illustrator.hero_picture(self.state, rdef, draw=draw)
+
+        run_character_sheet(
+            self.screen,
+            self.state,
+            self.rules,
+            picture_for=_picture,
+            renew=lambda: self.illustrator.renew_hero(self.state, rdef),
+            art_style=self._art_style(),
+        )
 
     def _run_legends(self) -> None:
         legends = load_legends()

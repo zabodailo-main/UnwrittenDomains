@@ -71,7 +71,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `z` / `a` | Class ability |
 | `>` / `<` | Descend / ascend stairs or enter/leave location |
 | `;` / `x` | Look mode |
-| `@` | Character & skills sheet (spend level-up stat/skill points) |
+| `@` | Character & skills sheet (spend level-up stat/skill points), with a [turning picture](#your-hero) of you |
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | walk into a merchant | Trade |
@@ -208,6 +208,14 @@ Press `T` next to someone, or pick them in look mode. The dialog screen shows th
 - `ESC` leaves, which costs no time if you said nothing. While an answer is on its way, it cancels the wait and you get a simple offline answer.
 - People follow the conversation and remember you the next time. Everything said is also kept in the GM chat.
 - Your portrait is drawn in the background the first time you talk to someone, unless automatic pictures are off. Until then you see a similar picture from the library or a simple sketch. `/draw me` and `/web me` also make one.
+
+### Your hero
+
+- The character screen (`@`) shows you turning on the spot, armed with what you hold: bare hands, a light weapon, weapon and shield, a heavy weapon, a staff, a bow or rifle, a big gun, or something to throw.
+- Headgear, body armor, boots, weapon and shield take the color and material of what you wear. A change of gear needs no new drawing.
+- One picture holds all poses. It is drawn in the background the first time you open the screen, unless automatic pictures are off. The request describes your race, class, backstory, gear and world.
+- `p` on that screen draws a new one, and `v` shows it full screen. On screens narrower than about 110 columns the picture has no room beside the text, so use `v`.
+- While the game can't draw, for example because the picture quota is used up, `p` or `/web hero` in the GM chat copies the prompt for [drawing on the web](#illustrations) instead. The GM tells you once when that is worthwhile.
 
 ### Quests
 
