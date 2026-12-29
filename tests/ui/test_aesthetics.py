@@ -992,9 +992,11 @@ def test_gm_message_wraps_around_its_picture() -> None:
     def _lines(count: int, width: int, kind: str = "narrator"):
         text = " ".join(words[:count])
         state.gm_chat_history = [{"role": "gm", "kind": kind, "text": text}, _art_message()]
-        lines = _wrap_history(state, width, art_rows=30)
-        *body, caption = lines
-        assert "Illustration: Rusted Shield" in caption.text
+        body = _wrap_history(state, width, art_rows=30)
+        if any(line.art and "Rusted Shield" in line.art[-1][0] for line in body):
+            body = [line for line in body if not (line.art and "Shield" in line.art[-1][0])]
+        else:
+            assert "Illustration: Rusted Shield" in body.pop().text
         shown = " ".join(line.text for line in body).split()
         assert shown == ["GM:" if kind == "narrator" else "[Sys]", *words[:count]]
         rows = [i for i, line in enumerate(body) if line.art]
@@ -1017,6 +1019,44 @@ def test_gm_message_wraps_around_its_picture() -> None:
     for args in ((10, 70), (10, 110, "system")):
         body, _ = _lines(*args)
         assert not any(line.text and line.art for line in body)
+
+
+def test_later_messages_fill_the_space_beside_a_picture() -> None:
+    from udom.ui.views.gm_chat import _wrap_history
+
+    _, state, _ = _sample_world()
+
+    def _gm(text: str, kind: str = "narrator") -> dict:
+        return {"role": "gm", "kind": kind, "text": text}
+
+    def _row(lines, text: str) -> int:
+        return next(i for i, line in enumerate(lines) if text in line.text)
+
+    def _wrap(*messages: dict):
+        state.gm_chat_history = list(messages)
+        lines = _wrap_history(state, 120, art_rows=30)
+        assert all(len(line.text) < line.art_x for line in lines if line.art)
+        return lines
+
+    # The usual case in play: a short line, its picture, and then more short lines.
+    before = _wrap(_gm("It enters sight."), _art_message())
+    lines = _wrap(
+        _gm("It enters sight."), _art_message(), _gm("It falls."), {"role": "user", "text": "Hm?"}
+    )
+    assert len(lines) == len(before)
+    assert [_row(lines, t) for t in ("enters", "falls", "Hm?")] == [0, 1, 2]
+
+    # Text that does not fit beside the picture goes on below it in full width.
+    words = [f"word{i}" for i in range(500)]
+    lines = _wrap(_art_message(), _gm(" ".join(words)))
+    assert " ".join(line.text for line in lines).split() == ["GM:", *words]
+    assert lines[0].art and lines[0].text and not lines[-1].art
+    assert max(len(line.text) for line in lines if not line.art) > lines[0].art_x
+
+    # A message with its own picture, and a system notice, start below the previous picture.
+    for tail in ((_gm("Next one."), _art_message()), (_gm("Next one.", "system"),)):
+        lines = _wrap(_gm("First one."), _art_message(), *tail)
+        assert _row(lines, "Next one.") == len(before)
 
 
 def test_log_takes_the_rows_the_map_leaves_free() -> None:

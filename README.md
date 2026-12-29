@@ -98,7 +98,7 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 
 The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the map pane first grows from 70 to 80 columns, which fits a whole dungeon level and spreads out the status rows. The chat gets all the width after that. On tall terminals, the log takes the rows that the map leaves free.
 
-If the chat is at least 78 columns wide (a terminal of 160), a GM message is set beside the picture that follows it, like an article with a photo. In a narrower chat the picture comes below the text.
+If the chat is at least 78 columns wide (a terminal of 160), text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. In a narrower chat the picture comes below the text.
 
 ### Fight math
 

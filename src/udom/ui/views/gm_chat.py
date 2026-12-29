@@ -103,6 +103,8 @@ _MIN_INLINE_ART_ROWS = 14
 _MIN_TEXT_BESIDE_ART = 28
 _MIN_ART_BESIDE_TEXT = 48
 _ART_GAP = 2
+# A caption under a narrower picture may be this wide.
+_MIN_CAPTION_COLS = 40
 # A sale of at most this many kinds of items is spelled out before it happens.
 _MAX_NAMED_GOODS = 6
 _CHAT_SLASH_CMDS: tuple[str, ...] = (
@@ -522,62 +524,96 @@ def _message_style(msg: dict[str, Any]) -> tuple[str, str, bool]:
     }.get(str(msg.get("kind", "chat")), ("GM: ", "white", False))
 
 
-def _wrap_message(
-    msg: dict[str, Any], raw: str, wide: int, narrow: int = 0, full_rows: int = 0
-) -> list[ChatLine]:
-    """Wrap a message to ``wide`` columns, or to ``narrow`` from row ``full_rows`` on."""
-    prefix, color, bold = _message_style(msg)
-    wide = max(8, wide - len(prefix))
-    narrow = max(8, narrow - len(prefix)) if narrow else wide
+def _wrap_text(prefix: str, raw: str, first: int, rest: int, first_rows: int) -> list[str]:
+    """Wrap ``raw`` to ``first`` columns for ``first_rows`` rows and to ``rest`` columns after."""
+    first = max(8, first - len(prefix))
+    rest = max(8, rest - len(prefix))
     lines: list[str] = []
     for para in raw.splitlines() or [""]:
-        rest = para.expandtabs()
-        room = full_rows - len(lines)
+        left = para.expandtabs()
+        room = first_rows - len(lines)
         if room > 0:
-            wrapped = textwrap.wrap(rest, width=wide) or [""]
+            wrapped = textwrap.wrap(left, width=first) or [""]
             lines += wrapped[:room]
             if len(wrapped) <= room:
                 continue
             for line in wrapped[:room]:
-                rest = rest[rest.index(line) + len(line) :]
-            rest = rest.lstrip()
-        lines += textwrap.wrap(rest, width=narrow) or [""]
+                left = left[left.index(line) + len(line) :]
+            left = left.lstrip()
+        lines += textwrap.wrap(left, width=rest) or [""]
+    return [f"{' ' * len(prefix) if i else prefix}{line}" for i, line in enumerate(lines)]
+
+
+def _wrap_message(
+    msg: dict[str, Any], raw: str, first: int, rest: int = 0, first_rows: int = 0
+) -> list[ChatLine]:
+    prefix, color, bold = _message_style(msg)
     return [
-        ChatLine(f"{' ' * len(prefix) if i else prefix}{line}", color, bold and not i)
-        for i, line in enumerate(lines)
+        ChatLine(line, color, bold and not i)
+        for i, line in enumerate(_wrap_text(prefix, raw, first, rest or first, first_rows))
     ]
 
 
 def _illustrates(msg: dict[str, Any], following: dict[str, Any] | None) -> bool:
-    """Return whether ``following`` is a picture that belongs beside the GM message ``msg``."""
+    """Return whether ``following`` is a picture that belongs beside the message ``msg``."""
     return (
         following is not None
         and "art" in following
         and "art" not in msg
-        and str(msg.get("role", "gm")) == "gm"
         and str(msg.get("kind", "chat")) not in ("system", "art")
     )
 
 
-def _wrap_around_art(msg: dict[str, Any], art: tuple[ArtRow, ...], width: int) -> list[ChatLine]:
-    """Set a message to the left of a picture, as in a newspaper article.
+class _ChatFlow:
+    """Chat rows with pictures at the right edge and the messages flowing around them.
 
-    A message longer than the picture starts above it in full width, so that both end together
-    and the whole picture is on screen with the end of the text.
+    As in a newspaper article, messages fill the column to the left of a picture first and
+    continue in full width below it.
     """
-    art_x = width - max(sum(len(text) for text, _ in row) for row in art)
-    raw = str(msg.get("text", ""))
-    above = 0
-    while True:
-        lines = _wrap_message(msg, raw, width - 2, art_x - _ART_GAP, above)
-        if len(lines) <= above + len(art):
-            break
-        above += 1
-    lines += [ChatLine()] * (above + len(art) - len(lines))
-    return lines[:above] + [
-        line._replace(art=row, art_x=art_x)
-        for line, row in zip(lines[above:], art, strict=True)
-    ]
+
+    def __init__(self, width: int) -> None:
+        self.width = width
+        self.wrap_w = max(16, width - 2)
+        self.lines: list[ChatLine] = []
+        self._next = 0  # The row of the next text. Later rows hold only a picture.
+        self._art_x = 0
+
+    def clear(self) -> None:
+        """Continue below the picture."""
+        self._next = len(self.lines)
+
+    def add(self, wrap: Callable[[int, int, int], list[ChatLine]]) -> None:
+        """Add text. ``wrap`` takes the columns beside a picture, those below it, and the rows."""
+        for line in wrap(self._art_x - _ART_GAP, self.wrap_w, len(self.lines) - self._next):
+            if self._next < len(self.lines):
+                beside = self.lines[self._next]
+                self.lines[self._next] = line._replace(art=beside.art, art_x=beside.art_x)
+            else:
+                self.lines.append(line)
+            self._next += 1
+
+    def add_picture(self, rows: tuple[ArtRow, ...], art_x: int, msg: dict[str, Any] | None) -> None:
+        """Add a picture with its caption, and the message ``msg`` that it illustrates.
+
+        A message longer than the picture starts above it in full width, so that both end
+        together and the whole picture is on screen with the end of the text.
+        """
+        self.clear()
+        self._art_x = art_x
+        text: list[ChatLine] = []
+        above = 0
+        while msg is not None:
+            raw = str(msg.get("text", ""))
+            text = _wrap_message(msg, raw, self.wrap_w, art_x - _ART_GAP, above)
+            if len(text) <= above + len(rows):
+                break
+            above += 1
+        self.lines += text[:above]
+        beside = text[above:] + [ChatLine()] * (above + len(rows) - len(text))
+        self._next = len(self.lines) + max(0, len(text) - above)
+        self.lines += [
+            line._replace(art=row, art_x=art_x) for line, row in zip(beside, rows, strict=True)
+        ]
 
 
 def _wrap_history(
@@ -589,63 +625,85 @@ def _wrap_history(
     art_style: str = "blocks",
     frame: int = 0,
 ) -> list[ChatLine]:
-    """Return the wrapped chat. Wide panes set a GM message beside the picture that follows it."""
-    out: list[ChatLine] = []
-    wrap_w = max(16, width - 2)
+    """Return the wrapped chat. In wide panes the messages flow around the pictures."""
     if not state.gm_chat_history:
         return [
             ChatLine("GM Session ready. Ask UI/lore or /god on.", "yellow", True),
             ChatLine("Try: /model, /think, /comment, /context, /lore", "cyan"),
         ]
 
-    def _art(msg: dict[str, Any], cols: int) -> tuple[ArtRow, ...]:
-        return render_art(msg["art"], cols, art_rows, style=art_style, frame=frame)
+    def _art(msg: dict[str, Any], cols: int, rows: int = art_rows) -> tuple[ArtRow, ...]:
+        return render_art(msg["art"], cols, rows, style=art_style, frame=frame)
 
+    def _captioned(msg: dict[str, Any]) -> tuple[tuple[ArtRow, ...], int]:
+        """Return the rows of a picture and its caption, and the column where they start."""
+        rows = art_rows
+        while True:
+            art = _art(msg, beside_cols, rows)
+            if not art:
+                return (), 0
+            cols = max(sum(len(text) for text, _ in row) for row in art)
+            caption = _wrap_message(msg, str(msg.get("text", "")), max(cols, _MIN_CAPTION_COLS))
+            # One row stays free for the caption, so a longer one takes rows from the picture.
+            if rows + len(caption) - 1 <= art_rows or rows <= _MIN_INLINE_ART_ROWS:
+                break
+            rows -= 1
+        cols = max(cols, *(len(line.text) for line in caption))
+        pad = cols - max(sum(len(text) for text, _ in row) for row in art)
+        indent: ArtRow = ((" " * pad, "white"),) if pad else ()
+        labels = tuple(((line.text, line.color),) for line in caption)
+        return tuple(indent + row for row in art) + labels, width - cols
+
+    flow = _ChatFlow(width)
     show_art = art_rows >= _MIN_INLINE_ART_ROWS
     beside_cols = width - _ART_GAP - _MIN_TEXT_BESIDE_ART
+    beside = show_art and beside_cols >= _MIN_ART_BESIDE_TEXT
     history = list(state.gm_chat_history)  # The GM thread may add a message meanwhile.
-    caption_x: int | None = None
+    placed = False
     for msg, following in zip(history, [*history[1:], None], strict=True):
+        if placed:
+            placed = False
+            continue
         raw = str(msg.get("text", ""))
+        illustrated = beside and _illustrates(msg, following)
+        if illustrated or str(msg.get("kind", "chat")) == "system":
+            flow.clear()  # A message stays with its own picture, and tables need the width.
 
         if show_reasoning and str(msg.get("role", "gm")) == "gm":
             reasoning = str(msg.get("reasoning", "")).strip()
             t_toks = int(msg.get("thinking_tokens", 0) or 0)
             if reasoning or t_toks > 0:
                 head = f"[Think {t_toks}t] " if t_toks > 0 else "[Think] "
-                body = reasoning or "(model used internal reasoning)"
-                first_t = True
-                for line in textwrap.wrap(body, width=max(8, wrap_w - len(head))) or [""]:
-                    lead = head if first_t else " " * len(head)
-                    out.append(ChatLine(f"{lead}{line}", "magenta", dim=True))
-                    first_t = False
+                thought = reasoning or "(model used internal reasoning)"
+                flow.add(
+                    lambda first, rest, rows, head=head, thought=thought: [
+                        ChatLine(line, "magenta", dim=True)
+                        for line in _wrap_text(head, thought, first, rest, rows)
+                    ]
+                )
 
-        if caption_x is not None:
-            caption = _wrap_message(msg, raw, wrap_w)
-            if len(caption) == 1:
-                left = min(caption_x, width - len(caption[0].text))
-                caption = [caption[0]._replace(text=" " * left + caption[0].text)]
-            out += caption
-            caption_x = None
-            continue
-        if (
-            show_art
-            and beside_cols >= _MIN_ART_BESIDE_TEXT
-            and following is not None
-            and _illustrates(msg, following)
-        ):
-            art = _art(following, beside_cols)
-            if art:
-                out += _wrap_around_art(msg, art, width)
-                caption_x = out[-1].art_x
+        if illustrated and following is not None:
+            rows, art_x = _captioned(following)
+            if rows:
+                flow.add_picture(rows, art_x, msg)
+                placed = True
                 continue
         if "art" in msg:
+            if beside:
+                rows, art_x = _captioned(msg)
+                if rows:
+                    flow.add_picture(rows, art_x, None)
+                    continue
             if show_art:
-                out += [ChatLine(art=row) for row in _art(msg, width)]
+                flow.clear()
+                flow.lines += [ChatLine(art=row) for row in _art(msg, width)]
+                flow.clear()
             else:
                 raw += " (/view to see it)"
-        out += _wrap_message(msg, raw, wrap_w)
-    return out
+        flow.add(
+            lambda first, rest, rows, msg=msg, raw=raw: _wrap_message(msg, raw, first, rest, rows)
+        )
+    return flow.lines
 
 
 def _put_art_row(screen: Screen, x: int, y: int, row: ArtRow) -> None:
