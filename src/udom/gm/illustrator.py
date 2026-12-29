@@ -23,6 +23,16 @@ from udom.ai.provider import role_is_off
 from udom.config import ROLE_DEFAULTS, data_dir
 from udom.engine.items import item_stats_by_name
 from udom.gm.chat import _append_chat
+from udom.gm.chat_subjects import (
+    ART_MARKER,
+    GRAVE_MARKER,
+    caption_name,
+    has_picture,
+    is_picture,
+    just_taken,
+    npc_named,
+)
+from udom.gm.narrator import latest_slain
 from udom.gm.picture_files import MAX_PER_NAME
 from udom.gm.picture_library import (
     PictureLibrary,
@@ -592,6 +602,9 @@ class Illustrator:
         self._pending_grave_env = ""
         self._pending_grave_entry: dict[str, Any] | None = None
         self._last_grave_idx = -1
+        self._kills: int | None = None  # The hero's, as far as they have graves.
+        self._asked_turn = 0
+        self.dead_keys: set[str] = set()  # Killed since the last frame of the map.
         self._shown_graves: list[str] = []
         self._rules_def: dict[str, Any] | None = None
 
@@ -794,31 +807,52 @@ class Illustrator:
         state: GameState,
         slain_name: str,
         thumb: dict[str, Any],
+        slain_id: int | None = None,
     ) -> dict[str, Any]:
         """Update the slain monster's recent portrait in-place, or append a new grave entry."""
         slain_key = subject_key(slain_name)
-        caption = f"Illustration: Grave of {slain_name}"
+        name = f"{GRAVE_MARKER}{slain_name}"
         for entry in reversed(state.gm_chat_history[-8:]):
-            if entry.get("kind") != "art" and "art" not in entry:
+            if not is_picture(entry) or subject_key(caption_name(entry)) != slain_key:
                 continue
-            raw_name = (
-                str(entry.get("text", ""))
-                .removeprefix("Illustration: ")
-                .split(" (", 1)[0]
-                .strip()
-            )
-            if subject_key(raw_name) == slain_key:
-                entry["text"] = caption
-                entry["art"] = thumb
-                return entry
-        self._show(state, f"Grave of {slain_name}", thumb, mark_unseen=False)
+            if None not in (slain_id, entry.get("npc")) and entry["npc"] != slain_id:
+                continue  # Another creature of the same name.
+            entry["text"] = f"{ART_MARKER}{name}"
+            entry["art"] = thumb
+            entry.pop("full", None)
+            if slain_id is not None:
+                entry["npc"] = slain_id
+            return entry
+        self._show(state, name, thumb, mark_unseen=False, npc=slain_id)
         return state.gm_chat_history[-1]
+
+    def show_graves(
+        self, state: GameState, rules_def: dict[str, Any], *, show: bool, always: bool
+    ) -> None:
+        """Turn the pictures of creatures killed since the last call into graves.
+
+        With ``always``, the last one gets a grave without having had a picture.
+        """
+        kills = int(state.player().state.get("kills", 0) or 0)
+        before, self._kills = self._kills, kills
+        if before is None or kills <= before:
+            return
+        slain = latest_slain(state, kills - before) or [("your foe", None)]
+        for i, (name, npc) in reversed(list(enumerate(slain))):
+            recent = not i and any(
+                is_picture(m) and subject_key(caption_name(m)) == subject_key(name)
+                for m in state.gm_chat_history[-8:]
+            )
+            if show and ((always and not i) or recent or has_picture(state, npc)):
+                self.illustrate_grave(state, rules_def, name, npc)
+            self.dead_keys.add(subject_key(name))
 
     def illustrate_grave(
         self,
         state: GameState,
         rules_def: dict[str, Any],
         slain_name: str,
+        slain_id: int | None = None,
     ) -> bool:
         """Show a grave from the library. A sheet of 16 is drawn only while there are none."""
         self._rules_def = rules_def
@@ -827,14 +861,14 @@ class Illustrator:
         rng = state.rng.stream("graves")
         thumb = self._next_grave(state, rng)
         if thumb is not None:
-            self._replace_or_show_grave(state, clean_name, thumb)
+            self._replace_or_show_grave(state, clean_name, thumb, slain_id)
             return True
 
         proc_choices = [i for i in range(4) if i != self._last_grave_idx]
         variant = rng.choice(proc_choices)
         self._last_grave_idx = variant
         fallback = _procedural_grave_thumb(wall_rgb, floor_rgb, accent_rgb, variant)
-        entry = self._replace_or_show_grave(state, clean_name, fallback)
+        entry = self._replace_or_show_grave(state, clean_name, fallback, slain_id)
         if (
             not self.pending
             and not self._auto_blocked(state)
@@ -873,17 +907,15 @@ class Illustrator:
             return []
         excluded = set(exclude_keys or ())
         recent_art_keys = {
-            subject_key(
-                str(m.get("text", "")).removeprefix("Illustration: ").split(" (", 1)[0]
-            )
-            for m in state.gm_chat_history[-8:]
-            if m.get("kind") == "art" or "art" in m
+            subject_key(caption_name(m)) for m in state.gm_chat_history[-8:] if is_picture(m)
         }
         gallery = self._load_gallery(state)
         shown: list[str] = []
         started_draw = False
         for key, subject in matches:
-            if key in excluded or key in recent_art_keys:
+            if key in excluded or key in recent_art_keys or just_taken(state, key):
+                continue
+            if has_picture(state, npc_named(state, key)):
                 continue
             if money_subject(subject, rules_def):
                 continue
@@ -946,6 +978,7 @@ class Illustrator:
         self._subject = subject
         self._library_keys = frozenset()
         self._silent_auto = silent
+        self._asked_turn = state.turn
         self._pending_grave_env = ""
         self._pending_grave_entry = None
         self._start(cells, state.world_name, state.world_concept)
@@ -1277,6 +1310,8 @@ class Illustrator:
             self._silent_auto = False
             text = self._busy_text() if busy else self._blocked_reason()
             _append_chat(state, "gm", text, kind="system")
+            if silent and just_taken(state, subject_key(waiting), self._asked_turn):
+                return False
             return bool(waiting) and not quiet and self._show_borrowed(
                 state, waiting, loose=True, mark_unseen=not silent
             )
@@ -1317,7 +1352,10 @@ class Illustrator:
         thumb = thumbs.get(subject_key(self._subject))
         silent_auto = self._silent_auto
         self._silent_auto = False
+        taken = silent_auto and just_taken(state, subject_key(self._subject), self._asked_turn)
         if thumb is None:
+            if taken:
+                return False
             if not silent_auto:
                 error = str(result.get("error") or "the picture came out unusable")[:160]
                 _append_chat(
@@ -1331,6 +1369,8 @@ class Illustrator:
             name, count = self._subject.split(":", 1)[0], len(thumbs) + len(looks)
             text = f"{name} had no picture yet, so a sheet was drawn: {count} new pictures."
             _append_chat(state, "gm", text, kind="system")
+        if taken:
+            return False
         self._show(state, self._subject, thumb, mark_unseen=not silent_auto)
         self._times_shown[subject_key(self._subject)] = 1
         return True
@@ -1350,6 +1390,7 @@ class Illustrator:
         mark_unseen: bool = True,
         source: str = "",
         note: str = "",
+        npc: int | None = None,
     ) -> None:
         name = subject.split(":", 1)[0].strip()
         stats_map = item_stats_by_name(state, self._rules_def)
@@ -1358,8 +1399,14 @@ class Illustrator:
         if source:
             same = subject_key(source) == subject_key(name)
             caption += " (library)" if same else f" (library: {source})"
-        _append_chat(state, "gm", caption + note, kind="art", art=thumb)
-        if mark_unseen:
+        asked = mark_unseen
+        history = state.gm_chat_history
+        if asked and history and is_picture(history[-1]) and not history[-1].get("full"):
+            if subject_key(caption_name(history[-1])) == subject_key(name):
+                history.pop()  # The small one that came by itself, as in look mode.
+        _append_chat(state, "gm", caption + note, kind="art", art=thumb, npc=npc)
+        if asked:
+            state.gm_chat_history[-1]["full"] = True
             self.unseen = True
 
     def _gallery_path(self, state: GameState) -> Path:
@@ -1382,15 +1429,8 @@ class Illustrator:
             return False
         if state.gm_chat_history:
             last = state.gm_chat_history[-1]
-            if last.get("kind") == "art" or "art" in last:
-                last_name = (
-                    str(last.get("text", ""))
-                    .removeprefix("Illustration: ")
-                    .split(" (", 1)[0]
-                    .strip()
-                )
-                if subject_key(last_name) == key:
-                    return True
+            if is_picture(last) and subject_key(caption_name(last)) == key:
+                return True
         if item is not None:
             thumb, note = self.picture_for(state, rules_def, item, draw=allow_draw)
             if thumb is None:

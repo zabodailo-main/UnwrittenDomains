@@ -66,8 +66,8 @@ from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import Autopilot, Order
 from udom.gm.chat import compact_gm_session
 from udom.gm.dialogue import run_dialogue_turn
-from udom.gm.illustrator import Illustrator, subject_key
-from udom.gm.narrator import GMNarrator, _latest_slain_name, render_commentary_strip
+from udom.gm.illustrator import Illustrator, find_mentioned_subjects
+from udom.gm.narrator import GMNarrator, render_commentary_strip
 from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
 from udom.gods.pantheon import (
@@ -209,6 +209,8 @@ class GameState:
     gm_lore: list[dict[str, str]] = field(default_factory=list)
     gm_last_usage: dict[str, int] = field(default_factory=dict)
     gm_commentary: str = ""
+    # Not saved: the turn when the hero last picked up an item of that name.
+    picked_up: dict[str, int] = field(default_factory=dict)
 
     def add_message(self, text: str, importance: str = "normal", *, tag: str = "") -> None:
         """Append a message to the log and, unless it is fight math, the unread queue."""
@@ -556,7 +558,6 @@ class GameEngine:
         self._gm_chat_input_history: list[str] = []
         self._hud_tick = 0
         self._last_gm_level_id: str = state.current_level_id
-        self._last_grave_kills: int | None = None
         set_active_deco(
             resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
         )
@@ -630,25 +631,14 @@ class GameEngine:
             stream_to_chat=pinned,
             ai_enabled=bool(self.settings.get("gm_narrator_ai", True)),
         )
-        exclude_keys: set[str] = set()
-        cur_kills = int(self.state.player().state.get("kills", 0) or 0)
-        if self._last_grave_kills is None:
-            self._last_grave_kills = cur_kills
-        elif cur_kills > self._last_grave_kills:
-            self._last_grave_kills = cur_kills
-            slain_name = _latest_slain_name(self.state)
-            exclude_keys.add(subject_key(slain_name))
-            has_recent_art = any(
-                (m.get("kind") == "art" or "art" in m)
-                and subject_key(str(m.get("text", "")).removeprefix("Illustration: ").strip())
-                == subject_key(slain_name)
-                for m in self.state.gm_chat_history[-8:]
-            )
-            if bool(self.settings.get("auto_illustrate_mentions", True)) and (
-                pinned or has_recent_art
-            ):
-                self.illustrator.illustrate_grave(self.state, rdef, slain_name)
-        if pinned and bool(self.settings.get("auto_illustrate_mentions", True)):
+        auto_art = bool(self.settings.get("auto_illustrate_mentions", True))
+        self.illustrator.show_graves(self.state, rdef, show=auto_art, always=pinned)
+        taken = "\n".join(m for m in fresh_msgs if m.startswith("You pick up "))
+        exclude_keys = self.illustrator.dead_keys | {
+            key for key, _ in find_mentioned_subjects(taken, self.state, rdef)
+        }
+        self.illustrator.dead_keys = set()
+        if pinned and auto_art:
             mention_text = "\n".join(p for p in (*fresh_msgs, new_comment or "") if p)
             if mention_text:
                 self.illustrator.illustrate_mentions(

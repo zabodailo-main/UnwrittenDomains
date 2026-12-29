@@ -616,7 +616,8 @@ def test_mentioned_creatures_and_items_auto_illustrate_and_dedupe(
     assert settings["auto_illustrate_mentions"] is False
     assert "Illustration: Goblin Archer" not in _chat_text(state5)
 
-    # GameEngine.render() with pinned chat auto-shows gallery art for unread pickup messages.
+    # GameEngine.render() with pinned chat auto-shows gallery art for unread messages,
+    # but not for pickups.
     state6 = _state()
     state6.entities.create(
         kind="item",
@@ -630,6 +631,9 @@ def test_mentioned_creatures_and_items_auto_illustrate_and_dedupe(
     eng = GameEngine(state6, RULES, BufferScreen(130, 40), settings=eng_settings)
     eng.illustrator = Illustrator(provider, gallery_dir=tmp_path / "gal6")
     eng.illustrator._gallery = {"healing potion": thumb}
+    eng.render()
+    assert "Illustration: Healing Potion" not in _chat_text(state6)
+    state6.add_message("You see a Healing Potion.")
     eng.render()
     assert "Illustration: Healing Potion" in _chat_text(state6)
 

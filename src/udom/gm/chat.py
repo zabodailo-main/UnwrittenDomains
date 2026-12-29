@@ -22,6 +22,7 @@ from udom.engine.ops import apply_ops
 from udom.engine.skills import pending_points, trainable_stats
 from udom.gm.adjudicator import _call_provider
 from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants, order_context
+from udom.gm.chat_subjects import find_npc
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
@@ -715,7 +716,9 @@ def _append_chat(
     reasoning: str = "",
     thinking_tokens: int = 0,
     art: dict[str, Any] | None = None,
+    npc: int | None = None,
 ) -> None:
+    """Add a chat entry. ``npc`` is the creature it is about, by default the one it names."""
     cleaned = text.strip()
     if not cleaned:
         return
@@ -732,6 +735,14 @@ def _append_chat(
         entry["thinking_tokens"] = int(thinking_tokens)
     if art is not None:
         entry["art"] = art
+    if npc is None:
+        npc = find_npc(state, entry)
+    if npc is not None:
+        entry["npc"] = npc
+        if art is not None:
+            for old in state.gm_chat_history:
+                if old.get("npc") == npc:
+                    old.pop("art", None)  # Its messages need one place to go.
     state.gm_chat_history.append(entry)
     if art is not None:
         # Pixel data is saved with the run, so keep only the newest pictures.

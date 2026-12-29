@@ -151,15 +151,22 @@ def _direction_word(dx: int, dy: int) -> str:
     return f"{ns}{ew}" or "here"
 
 
-def _latest_slain_name(state: GameState) -> str:
-    """Extract the most recently slain victim name from the Chronicle."""
+def latest_slain(state: GameState, count: int = 1) -> list[tuple[str, int | None]]:
+    """Return ``(name, id)`` of the hero's last ``count`` victims in the Chronicle, newest first."""
+    hero = f"e:{state.player_id}"
+    slain: list[tuple[str, int | None]] = []
     for ev in reversed(state.chronicle):
-        if str(ev.get("type", "")) != "kill":
-            continue
+        if len(slain) >= count:
+            break
+        actors = list(ev.get("actors", ()))
         summary = str(ev.get("summary", ""))
-        if " slew " in summary:
-            return summary.split(" slew ", 1)[1].rstrip(".").strip() or "your foe"
-    return "your foe"
+        if ev.get("type") != "kill" or " slew " not in summary or (actors and actors[0] != hero):
+            continue
+        # Runs saved by older versions don't tell the id.
+        known = len(actors) > 2 and actors[2].startswith("e:")
+        name = summary.split(" slew ", 1)[1].rstrip(".").strip() or "your foe"
+        slain.append((name, int(actors[2][2:]) if known else None))
+    return slain
 
 
 def scan_visible_situation(state: GameState, rules_def: dict[str, Any]) -> dict[str, Any]:
@@ -611,13 +618,15 @@ class GMNarrator:
         self.subject_ids = []
         state.gm_commentary = ""
 
-    def _push_chat_commentary(self, state: GameState, text: str) -> dict[str, Any] | None:
+    def _push_chat_commentary(
+        self, state: GameState, text: str, npc: int | None = None
+    ) -> dict[str, Any] | None:
         """Append a live narrator entry to GM chat history without creating a circular import."""
         from udom.gm.chat import _append_chat
 
         before_len = len(state.gm_chat_history)
         before_last = state.gm_chat_history[-1] if state.gm_chat_history else None
-        _append_chat(state, "gm", text, kind="narrator")
+        _append_chat(state, "gm", text, kind="narrator", npc=npc)
         if not state.gm_chat_history:
             return None
         after_last = state.gm_chat_history[-1]
@@ -791,6 +800,7 @@ class GMNarrator:
         trigger_kind: str | None = None
         trigger_desc = ""
         slain_name = ""
+        slain_id: int | None = None
         actors: list[Any] = []
         if new_enemies:
             trigger_kind = "enemy_spotted"
@@ -798,7 +808,7 @@ class GMNarrator:
             trigger_desc = f"Hostile spotted: {new_enemies[0].name}"
         elif just_killed:
             trigger_kind = "victory"
-            slain_name = _latest_slain_name(state)
+            slain_name, slain_id = next(iter(latest_slain(state)), ("your foe", None))
             trigger_desc = f"Victory: defeated {slain_name}"
         elif new_npcs:
             trigger_kind = "npc_spotted"
@@ -846,7 +856,10 @@ class GMNarrator:
             self._seq += 1
         self.subject_ids = [a.id for a in actors]
         state.gm_commentary = text
-        chat_entry = self._push_chat_commentary(state, text) if text and stream_to_chat else None
+        about = actors[0].id if actors else slain_id
+        chat_entry = (
+            self._push_chat_commentary(state, text, about) if text and stream_to_chat else None
+        )
 
         ai_cooldown = VICTORY_AI_COOLDOWN_TURNS if trigger_kind == "victory" else AI_COOLDOWN_TURNS
         can_ai = (

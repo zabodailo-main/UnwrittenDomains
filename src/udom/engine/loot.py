@@ -12,6 +12,7 @@ from udom.engine.items import (
     player_carried_ammo_types,
 )
 from udom.engine.rng import Rng, derive_seed
+from udom.gm.chat_subjects import item_taken
 from udom.rules.content import stat_name
 
 if TYPE_CHECKING:
@@ -248,6 +249,7 @@ def take_from_floor(state: GameState, rules_def: dict[str, Any]) -> None:
             amount = int(item.stats["gold_amount"])
             _add_gold(state, amount)
             state.entities.remove(item.id)
+            item_taken(state, item.name)
             state.add_message(f"You pick up {amount} {stat_name(rules_def, 'gold').lower()}.")
 
 

@@ -36,6 +36,7 @@ from udom.engine.level import Level
 from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
 from udom.engine.skills import SKILL_POINTS_PER_LEVEL, STAT_POINTS_PER_LEVEL
+from udom.gm.chat_subjects import item_taken
 from udom.gods.piety import is_engine_deed
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
@@ -192,7 +193,7 @@ def handle_post_effects(
                     state,
                     "kill",
                     f"{killer.name} slew {victim.name}.",
-                    actors=[f"e:{killer.id}", f"tpl:{victim.template_id}"],
+                    actors=[f"e:{killer.id}", f"tpl:{victim.template_id}", f"e:{victim.id}"],
                     weight=weight,
                     tags=["combat", *known_first[:2]],
                 )
@@ -475,6 +476,7 @@ def pickup(
         return ActionResult(False, 0, "item not here")
     stored, taken = _merge_or_append(state, actor, target, rules_def)
     if actor.id == state.player_id:
+        item_taken(state, stored.name)
         if taken > 1:
             state.add_message(f"You pick up {taken} {stored.name} (total {item_qty(stored)}).")
         else:

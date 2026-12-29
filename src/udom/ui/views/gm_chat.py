@@ -5,7 +5,8 @@ from __future__ import annotations
 import textwrap
 import threading
 import time
-from collections.abc import Callable
+from bisect import bisect_left
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
@@ -64,6 +65,7 @@ from udom.gm.chat import (
     repair_order,
     send_chat_message,
 )
+from udom.gm.chat_subjects import ART_MARKER, is_picture
 from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
@@ -119,7 +121,6 @@ _MIN_TEXT_BESIDE_ART = 28
 _MIN_ART_BESIDE_TEXT = 40
 _ART_GAP = 2
 # Marks pictures in the chat history, where saves and lookups rely on it. Never shown.
-_ART_MARKER = "Illustration: "
 # A sale of at most this many kinds of items is spelled out before it happens.
 _MAX_NAMED_GOODS = 6
 _CHAT_SLASH_CMDS: tuple[str, ...] = (
@@ -563,7 +564,7 @@ def _wrap_message(
     msg: dict[str, Any], raw: str, first: int, rest: int = 0, first_rows: int = 0
 ) -> list[ChatLine]:
     prefix, color, bold = _message_style(msg)
-    raw = raw.removeprefix(_ART_MARKER)
+    raw = raw.removeprefix(ART_MARKER)
     return [
         ChatLine(line, color, bold and not i)
         for i, line in enumerate(_wrap_text(prefix, raw, first, rest or first, first_rows))
@@ -586,6 +587,10 @@ def _beside_art_rows(body_h: int) -> int:
     return min(body_h - 1, half)
 
 
+# Takes the columns of the first rows, the columns of the others, and how many are first.
+WrapFn = Callable[[int, int, int], list[ChatLine]]
+
+
 class _ChatFlow:
     """Chat rows with pictures at the right edge and the messages flowing around them.
 
@@ -605,7 +610,7 @@ class _ChatFlow:
         """Continue below the picture."""
         self._next = len(self.lines)
 
-    def add(self, wrap: Callable[[int, int, int], list[ChatLine]]) -> None:
+    def add(self, wrap: WrapFn) -> None:
         """Add text. ``wrap`` takes the columns beside a picture, those below it, and the rows."""
         room = max(0, self._caption_y - self._next)
         for line in wrap(self._art_x - _ART_GAP, self.wrap_w, room):
@@ -623,12 +628,12 @@ class _ChatFlow:
         rows: tuple[ArtRow, ...],
         art_x: int,
         picture: dict[str, Any],
-        msg: dict[str, Any] | None,
+        wraps: Sequence[WrapFn] = (),
     ) -> None:
-        """Add a picture with its name at its foot, and the message ``msg`` that it illustrates.
+        """Add a picture with its name at its foot, and the messages that belong beside it.
 
-        A message longer than the picture starts above it in full width, so that both end
-        together and the whole picture is on screen with the end of the text.
+        Text longer than the picture starts above it in full width, so that both end together
+        and the whole picture is on screen with the end of the text.
         """
         self.clear()
         self._art_x = art_x
@@ -639,14 +644,18 @@ class _ChatFlow:
         ]
         rows += ((),) * (len(caption) - len(rows))
         free = len(rows) - len(caption)
-        text: list[ChatLine] = []
-        above = 0
-        while msg is not None:
-            raw = str(msg.get("text", ""))
-            text = _wrap_message(msg, raw, self.wrap_w, column, above)
-            if len(text) <= above + free:
-                break
-            above += 1
+
+        def _text(above: int) -> list[ChatLine]:
+            text: list[ChatLine] = []
+            for wrap in wraps:
+                text += wrap(self.wrap_w, column, max(0, above - len(text)))
+            return text
+
+        # The fewest rows above that let the rest fit beside the picture.
+        text = _text(0)
+        sizes = range(max(0, len(text) - free) + 1)
+        above = bisect_left(sizes, True, key=lambda n: len(_text(n)) <= n + free)
+        text = _text(above)
         self.lines += text[:above]
         beside = text[above:] + [ChatLine()] * (above + free - len(text)) + caption
         self._next = len(self.lines) + max(0, len(text) - above)
@@ -654,6 +663,17 @@ class _ChatFlow:
             line._replace(art=row, art_x=art_x) for line, row in zip(beside, rows, strict=True)
         ]
         self._caption_y = len(self.lines) - len(caption)
+
+
+def _npc_groups(history: Sequence[dict[str, Any]]) -> dict[int, tuple[int, list[int]]]:
+    """Return, by creature, the position of its picture and of the messages about it."""
+    groups: dict[int, tuple[int, list[int]]] = {
+        m["npc"]: (i, []) for i, m in enumerate(history) if "art" in m and m.get("npc") is not None
+    }
+    for i, msg in enumerate(history):
+        if "art" not in msg and msg.get("npc") in groups:
+            groups[msg["npc"]][1].append(i)
+    return groups
 
 
 def _wrap_history(
@@ -669,7 +689,8 @@ def _wrap_history(
 ) -> list[ChatLine]:
     """Return the wrapped chat. In wide panes the messages flow around the pictures.
 
-    Pictures get up to ``art_rows`` rows, or ``beside_rows`` where text stands beside them.
+    Pictures get up to ``art_rows`` rows, or ``beside_rows`` where text stands beside them and
+    the player did not ask for them.
     Without ``wait``, those that are not ready are left blank.
     """
     if not state.gm_chat_history:
@@ -682,59 +703,91 @@ def _wrap_history(
         return render_art(msg["art"], cols, rows, style=art_style, frame=frame, wait=wait)
 
     def _beside(msg: dict[str, Any]) -> tuple[tuple[ArtRow, ...], int]:
-        """Return the rows of a picture at the right edge, and the column where they start."""
-        art = _art(msg, beside_cols, art_rows if beside_rows is None else beside_rows)
-        return art, width - max((sum(len(text) for text, _ in row) for row in art), default=0)
+        """Return the rows of a picture at the right edge, and the column where they start.
 
-    flow = _ChatFlow(width)
-    show_art = art_rows >= _MIN_INLINE_ART_ROWS
-    beside_cols = width - _ART_GAP - _MIN_TEXT_BESIDE_ART
-    beside = show_art and beside_cols >= _MIN_ART_BESIDE_TEXT
-    history = list(state.gm_chat_history)  # The GM thread may add a message meanwhile.
-    placed = False
-    for msg, following in zip(history, [*history[1:], None], strict=True):
-        if placed:
-            placed = False
-            continue
-        raw = str(msg.get("text", ""))
-        illustrated = beside and _illustrates(msg, following)
-        if illustrated or str(msg.get("kind", "chat")) == "system":
-            flow.clear()  # A message stays with its own picture, and tables need the width.
+        One that the player asked for keeps its size, so there may be no room for it.
+        """
+        if msg.get("full"):
+            art = _art(msg, width)
+        else:
+            art = _art(msg, beside_cols, art_rows if beside_rows is None else beside_rows)
+        cols = max((sum(len(text) for text, _ in row) for row in art), default=0)
+        return (art, width - cols) if cols <= beside_cols else ((), 0)
 
+    def _wraps(msg: dict[str, Any], raw: str) -> list[WrapFn]:
+        """Return the parts of a message: the model's reasoning, if it is shown, and the text."""
+        parts: list[WrapFn] = [partial(_wrap_message, msg, raw)]
         if show_reasoning and str(msg.get("role", "gm")) == "gm":
             reasoning = str(msg.get("reasoning", "")).strip()
             t_toks = int(msg.get("thinking_tokens", 0) or 0)
             if reasoning or t_toks > 0:
                 head = f"[Think {t_toks}t] " if t_toks > 0 else "[Think] "
                 thought = reasoning or "(model used internal reasoning)"
-                flow.add(
-                    lambda first, rest, rows, head=head, thought=thought: [
+                parts.insert(
+                    0,
+                    lambda first, rest, rows: [
                         ChatLine(line, "magenta", dim=True)
                         for line in _wrap_text(head, thought, first, rest, rows)
-                    ]
+                    ],
                 )
+        return parts
 
-        if illustrated and following is not None:
-            rows, art_x = _beside(following)
+    flow = _ChatFlow(width)
+    show_art = art_rows >= _MIN_INLINE_ART_ROWS
+    beside_cols = width - _ART_GAP - _MIN_TEXT_BESIDE_ART
+    beside = show_art and beside_cols >= _MIN_ART_BESIDE_TEXT
+
+    def _add_picture(picture: dict[str, Any], wraps: Sequence[WrapFn] = ()) -> None:
+        """Add a picture with the messages beside it, or above it if there is no room."""
+        if beside:
+            rows, art_x = _beside(picture)
             if rows:
-                flow.add_picture(rows, art_x, following, msg)
-                placed = True
-                continue
+                flow.add_picture(rows, art_x, picture, wraps)
+                return
+        for wrap in wraps:
+            flow.add(wrap)
+        flow.clear()
+        flow.lines += [ChatLine(art=row) for row in _art(picture, width)]
+        flow.clear()
+        flow.add(partial(_wrap_message, picture, str(picture.get("text", ""))))
+
+    history = list(state.gm_chat_history)  # The GM thread may add a message meanwhile.
+    # What is said about a creature stands with its picture, where the newest of it was said.
+    blocks: dict[int, tuple[int, list[int]]] = {}
+    grouped: set[int] = set()
+    if show_art:
+        for at, about in _npc_groups(history).values():
+            blocks[max([at, *about[-1:]])] = at, about
+            grouped.update((at, *about))
+    placed = False
+    for i, msg in enumerate(history):
+        if placed:
+            placed = False
+            continue
+        if i in blocks:
+            at, about = blocks[i]
+            wraps: list[WrapFn] = []
+            for j in about:
+                if not is_picture(history[j]):  # An expired one has the same name.
+                    wraps += _wraps(history[j], str(history[j].get("text", "")))
+            _add_picture(history[at], wraps)
+        if i in grouped:
+            continue
+        raw = str(msg.get("text", ""))
+        following = history[i + 1] if i + 1 < len(history) and i + 1 not in grouped else None
+        if "art" in msg and show_art:
+            _add_picture(msg)
+            continue
+        if beside and following is not None and _illustrates(msg, following):
+            _add_picture(following, _wraps(msg, raw))
+            placed = True
+            continue
+        if str(msg.get("kind", "chat")) == "system":
+            flow.clear()  # Tables need the width.
         if "art" in msg:
-            if beside:
-                rows, art_x = _beside(msg)
-                if rows:
-                    flow.add_picture(rows, art_x, msg, None)
-                    continue
-            if show_art:
-                flow.clear()
-                flow.lines += [ChatLine(art=row) for row in _art(msg, width)]
-                flow.clear()
-            else:
-                raw += " (/view to see it)"
-        flow.add(
-            lambda first, rest, rows, msg=msg, raw=raw: _wrap_message(msg, raw, first, rest, rows)
-        )
+            raw += " (/view to see it)"
+        for wrap in _wraps(msg, raw):
+            flow.add(wrap)
     return flow.lines
 
 
@@ -745,7 +798,11 @@ def _put_art_row(screen: Screen, x: int, y: int, row: ArtRow) -> None:
 
 
 def _latest_art(state: GameState) -> dict[str, Any] | None:
-    return next((m for m in reversed(state.gm_chat_history) if "art" in m), None)
+    """Return the lowest picture in the chat."""
+    history = list(state.gm_chat_history)
+    lowest = {i: i for i, m in enumerate(history) if "art" in m}
+    lowest |= {at: max([at, *about[-1:]]) for at, about in _npc_groups(history).values()}
+    return history[max(lowest, key=lambda i: lowest[i])] if lowest else None
 
 
 def has_moving_art(screen: Screen, state: GameState) -> bool:
@@ -780,7 +837,7 @@ def view_illustration(
         cols = max((sum(len(text) for text, _ in row) for row in rows), default=0)
         left = max(0, (screen.width - cols) // 2)
         top = 1 + max(0, (screen.height - 2 - len(rows)) // 2)
-        name = str(entry.get("text", "")).removeprefix(_ART_MARKER)
+        name = str(entry.get("text", "")).removeprefix(ART_MARKER)
         screen.put(1, 0, name[: screen.width - 2], "yellow", bold=True)
         for i, row in enumerate(rows):
             _put_art_row(screen, left, top + i, row)
@@ -1518,9 +1575,13 @@ def _hostile_ids(state: GameState, rules: RulesInterface) -> set[int]:
     return {e["id"] for e in in_sight(state, rules.define()) if e.get("hostile")}
 
 
+def _sale_steps(order: Order) -> list[Order]:
+    return [o for o in (order, *order.queue) if o.kind == "sell_many"]
+
+
 def _sale_question(state: GameState, order: Order, rules: RulesInterface) -> str:
     """Return what to ask before ``order`` sells several items, or an empty string."""
-    sale = next((o for o in (order, *order.queue) if o.kind == "sell_many"), None)
+    sale = next(iter(_sale_steps(order)), None)
     merchant = state.entities.get(sale.entity_id or 0) if sale is not None else None
     if sale is None or merchant is None:
         return ""
@@ -1608,6 +1669,8 @@ def run_gm_chat(
             _close_page()
         known = _hostile_ids(state, rules) if page is not None else set()
 
+        illustrator.show_graves(state, rules.define(), show=auto_art, always=page is None)
+
         def _draw(status: str) -> None:
             buckets, models = (
                 status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
@@ -1634,6 +1697,8 @@ def run_gm_chat(
             )
 
         words = walk(order, _draw)
+        # The answer goes beside the grave if the creature is dead now.
+        illustrator.show_graves(state, rules.define(), show=auto_art, always=page is None)
         if page is not None and state.alive and _hostile_ids(state, rules) - known:
             _close_page()
         if words and autopilot is not None:
@@ -1718,8 +1783,9 @@ def run_gm_chat(
                     view.offset = 0
                     continue
             elif key in ("ESC", "\t") or (not editor.buf and key in _NUMPAD_MOVE_KEYS):
+                merchant_id = next((o.entity_id for o in _sale_steps(unconfirmed)), None)
                 unconfirmed = None
-                _append_chat(state, "gm", "Nothing sold.", kind="system")
+                _append_chat(state, "gm", "Nothing sold.", kind="system", npc=merchant_id)
                 view.offset = 0
                 if key == "ESC":
                     editor.clear()
