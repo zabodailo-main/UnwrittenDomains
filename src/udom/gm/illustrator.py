@@ -672,6 +672,44 @@ class Illustrator:
         summary = PictureLibrary(self._gallery_dir or data_dir() / "gallery").summary()
         return f"{summary}\n{self.sync_summary()}"
 
+    def status(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        """Tell how many creatures and items have a picture, and what waits to be drawn."""
+        self._rules_def = rules_def
+        drawn = self._load_gallery(state)
+        counts: dict[str, Counter[str]] = {"creature": Counter(), "item": Counter()}
+        missing = []
+        for key, want in catalog(rules_def).items():
+            if key in drawn or self._library.count(key):
+                kind = "own"
+            else:
+                kind = "similar" if self._library.find(key, want) is not None else "none"
+            counts[want["group"]][kind] += 1
+            if kind != "own" and want["group"] == "item":
+                missing.append(want["name"])
+        lines = [
+            f"This world's {group}s: {n['own']} of {n.total()} have their own picture, "
+            f"{n['similar']} borrow a similar one, {n['none']} have none."
+            for group, n in counts.items()
+        ]
+        if sum(n["own"] for n in counts.values()) < sum(n.total() for n in counts.values()):
+            if missing:  # Names of creatures could spoil a surprise.
+                more = f" and {len(missing) - 5} more" if len(missing) > 5 else ""
+                lines.append(f"Items without their own: {', '.join(missing[:5])}{more}.")
+            lines.append("/web copies a prompt that draws the missing ones on the web.")
+        plan = self._waiting_plan(state)
+        if plan is not None:
+            what = str(plan.get("subject", "")).split(":", 1)[0] or "this world"
+            until = _clock(float(plan["created"]) + _WATCH_S)
+            lines.append(
+                f"A web prompt for {what} waits for its picture; the game watches "
+                f"{downloads_dir()} until {until}."
+            )
+        else:
+            lines.append("No web prompt waits for its picture.")
+        if not self._heroes(state):
+            lines.append(f"The hero has no turning picture yet. {self._hero_offer()}")
+        return "\n".join(lines)
+
     def sync_summary(self) -> str:
         if self.sync is None:
             return "Sharing between machines is off: offline, or the game was not started from git."

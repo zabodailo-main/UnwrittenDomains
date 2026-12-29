@@ -1531,6 +1531,7 @@ def _send_with_spinner(
     show_reasoning: bool,
     can_illustrate: bool,
     can_draw: bool = True,
+    picture_status: str = "",
     can_walk: bool = False,
     pinned: bool = False,
     art_style: str = "blocks",
@@ -1578,6 +1579,7 @@ def _send_with_spinner(
                 show_reasoning=show_reasoning,
                 can_illustrate=can_illustrate,
                 can_draw=can_draw,
+                picture_status=picture_status,
                 can_walk=can_walk,
                 handover=handover,
                 last_run=last_run,
@@ -2138,7 +2140,11 @@ def run_gm_chat(
                         sync.share = share
                 if args and sync is not None:
                     sync.start()
-                text = illustrator.sync_summary() if args else illustrator.library_summary()
+                if args:
+                    text = illustrator.sync_summary()
+                else:
+                    text = f"{illustrator.library_summary()}\n"
+                    text += illustrator.status(state, rules.define())
                 _append_chat(state, "gm", text, kind="system")
                 view.offset = 0
                 continue
@@ -2181,6 +2187,7 @@ def run_gm_chat(
                 show_reasoning=show_reasoning,
                 can_illustrate=page is None and illustrator.can_show(state),
                 can_draw=not illustrator.unavailable_reason(state),
+                picture_status=illustrator.status(state, rules.define()) if page is None else "",
                 can_walk=walk is not None,
                 pinned=pinned,
                 art_style=art_style,

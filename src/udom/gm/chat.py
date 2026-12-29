@@ -107,6 +107,10 @@ NO_DRAWING_INSTRUCTION: str = (
     " Drawing is paused at the moment: the game shows the closest picture it already has. Never "
     "say that you draw something new or that a new picture will appear."
 )
+PICTURE_STATUS_INSTRUCTION: str = (
+    "\nWhen the player asks which pictures exist, are missing or are waiting, answer from this "
+    "status, and name the command that helps. Otherwise don't mention it.\n"
+)
 
 UI_CONTROLS_SUMMARY: str = (
     "Move: arrows or 1-9 (7 9 1 3 diagonal). Wait: '.' or '5'. "
@@ -1335,6 +1339,7 @@ def send_chat_message(
     show_reasoning: bool = False,
     can_illustrate: bool = False,
     can_draw: bool = True,
+    picture_status: str = "",
     can_walk: bool = False,
     handover: bool = False,
     last_run: dict[str, Any] | None = None,
@@ -1347,6 +1352,7 @@ def send_chat_message(
     page the player writes from, with its ``id``, ``name`` and ``details``.
 
     Without ``can_draw``, pictures only come from the library, and the GM must say so.
+    ``picture_status`` tells which pictures exist and which web prompt waits.
 
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
     Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
@@ -1354,6 +1360,8 @@ def send_chat_message(
     picture_rules = "Omit `illustration`."
     if can_illustrate:
         picture_rules = ILLUSTRATION_INSTRUCTION + ("" if can_draw else NO_DRAWING_INSTRUCTION)
+    if picture_status:
+        picture_rules += PICTURE_STATUS_INSTRUCTION + picture_status
     cleaned = user_text.strip()
     if not cleaned:
         return {"reply": "", "used_ai": False}

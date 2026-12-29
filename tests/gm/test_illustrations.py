@@ -827,3 +827,36 @@ def test_the_gm_promises_no_new_picture_while_drawing_is_paused() -> None:
             can_illustrate=True, can_draw=can_draw,
         )
     assert ["Drawing is paused" in text for text in asked] == [False, True]
+
+
+def test_the_gm_knows_which_pictures_exist_and_which_prompt_waits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("udom.gm.illustrator.copy_text", lambda text: True)
+    state, rdef = _state(), RULES.define()
+    art = Illustrator(_Provider(), gallery_dir=tmp_path)
+    creatures = len({t["name"].lower() for t in rdef["monster_templates"]})
+    before = art.status(state, rdef)
+    assert f"creatures: 0 of {creatures} have their own" in before
+    assert rdef["item_templates"][0]["name"] in before
+    assert rdef["monster_templates"][0]["name"] not in before
+    assert "/web copies" in before and "No web prompt waits" in before
+
+    gallery = art._load_gallery(state)
+    gallery[rdef["monster_templates"][0]["name"].lower()] = {}
+    art.make_web_prompt(state, rdef, "")
+    after = art.status(state, rdef)
+    assert f"creatures: 1 of {creatures} have their own" in after
+    assert "prompt for this world waits" in after
+
+    asked: list[str] = []
+
+    class _Listener(_Provider):
+        async def generate(self, req: AIRequest) -> AIResponse:
+            asked.append(str(req))
+            return await super().generate(req)
+
+    send_chat_message(
+        state, "any pending web image?", RULES, provider=_Listener(), picture_status=after
+    )
+    assert "prompt for this world waits" in asked[0]
