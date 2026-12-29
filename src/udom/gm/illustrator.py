@@ -1575,8 +1575,11 @@ class Illustrator:
             return self._item_look(gallery, kind_key, item), note
         if found is None:
             found = self._find_borrowed(state, kind, loose=True)
+            want = catalog(rules_def).get(kind_key)
+            if found is not None and not self._library.alike(self._borrowed[kind_key][0], want):
+                found = None  # A bow on the page of a sling is worse than no picture.
         if found is None:
-            return None, note
+            return None, note or "No fitting picture yet"
         return found[0], note or f"Picture: {found[1]} (library)"
 
     @staticmethod

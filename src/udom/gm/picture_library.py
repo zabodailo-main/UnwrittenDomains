@@ -24,6 +24,7 @@ from udom.gm.picture_files import (
     SCENES,
     folder_for,
     folder_of_word,
+    item_kind,
     main_words,
     read_picture,
     sort_of,
@@ -130,6 +131,7 @@ class Picture:
     words: frozenset[str] = field(repr=False)
     main: frozenset[str] = field(repr=False)
     fitting: str = ""
+    kind: str = ""
 
     @classmethod
     def from_about(cls, path: str, about: dict[str, Any]) -> Picture:
@@ -155,6 +157,7 @@ class Picture:
             ),
             # Files that somebody added by hand have no description, only their folder.
             fitting=folder_for(about) if about.get("desc") else "",
+            kind=item_kind(about) if about.get("group") == "item" else "",
         )
 
     @property
@@ -250,7 +253,8 @@ class PictureLibrary:
         """Return the best picture for ``subject``, or ``None``.
 
         ``want`` describes the subject like ``describe_world``. A match has the same name, or the
-        same type and color, or all the words of a subject that is no creature or item. With
+        same type and color, or all the words of a subject that is no creature or item. An item
+        whose name says what it is, like a sling, never matches a bow. With
         ``loose``, the closest picture of the same sort is returned, however different it is.
         ``salt`` varies the choice between equally good pictures from world to world.
         """
@@ -280,6 +284,11 @@ class PictureLibrary:
         key, want = subject_key(subject), want or _plain(subject)
         return pic is not None and self._score(pic, key, "", want, False) > 0
 
+    def alike(self, picture_id: str, want: dict[str, Any] | None) -> bool:
+        """Return whether a picture shows the same sort of thing, as far as names tell."""
+        pic = self._by_id().get(picture_id)
+        return pic is not None and (want is None or _alike(pic, want))
+
     @staticmethod
     def _score(pic: Picture, key: str, folder: str, want: dict[str, Any], loose: bool) -> int:
         if subject_key(pic.name) == key:
@@ -295,7 +304,10 @@ class PictureLibrary:
         if solid and pic.group != want["group"]:
             return 0
         if not loose:
-            fits = same_type and same_color if solid else bool(words) and shown == words
+            if solid:
+                fits = same_type and same_color and _alike(pic, want)
+            else:
+                fits = bool(words) and shown == words
             if not fits:
                 return 0
         score = (
@@ -404,6 +416,13 @@ class PictureLibrary:
             if complete:
                 write_json(file, {"seed": raw.get("seed"), "pictures": ids})
         return imported
+
+
+def _alike(pic: Picture, want: dict[str, Any]) -> bool:
+    if want["group"] != "item" or subject_key(pic.name) == subject_key(str(want["name"])):
+        return True
+    kind = item_kind(want, by_name=True)
+    return not kind or pic.kind == kind
 
 
 def _plain(subject: str) -> dict[str, Any]:

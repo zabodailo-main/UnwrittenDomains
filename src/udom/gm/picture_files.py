@@ -78,18 +78,19 @@ _OTHER_CREATURES = {
     "plant": {"mushrooms": "mushroom fungus spore", "flowers": "flower lotus bloom"},
 }
 _ITEMS = {
-    "swords": "sword blade scimitar sabre saber rapier katana longsword shortsword cutlass",
+    "swords": "sword blade scimitar sabre saber rapier katana longsword shortsword cutlass machete",
     "knives": "knife dagger dirk stiletto",
     "axes": "axe hatchet cleaver",
     "hammers": "hammer mace maul gavel club mallet cudgel",
-    "spears": "spear pike lance halberd glaive trident javelin",
+    "spears": "spear pike lance halberd glaive trident javelin harpoon",
     "sickles": "sickle scythe",
     "flails": "flail whip",
-    "staves": "staff stave wand rod",
+    "staves": "staff stave wand rod baton crozier",
     "crossbows": "crossbow arbalest",
     "bows": "bow longbow shortbow",
     "slings": "sling",
-    "guns": "gun rifle pistol revolver musket shotgun blaster carbine cannon scattergun",
+    "guns": "gun rifle pistol revolver musket shotgun blaster carbine cannon scattergun popgun "
+    "launcher",
     "arrows": "arrow bolt quiver",
     "darts": "dart",
     "bullets": "bullet cartridge shell slug cell canister glande stone",
@@ -99,7 +100,7 @@ _ITEMS = {
     "gloves": "glove gauntlet",
     "belts": "belt buckle",
     "robes": "robe coat cloak cape frock",
-    "armor": "armor armour mail hauberk plate jerkin tunic vest",
+    "armor": "armor armour mail hauberk plate jerkin tunic vest cuirass",
     "rings": "ring",
     "bracelets": "bracelet cuff bangle",
     "brooches": "brooch",
@@ -199,6 +200,8 @@ _DETAIL = re.compile(
     r"aiming|wearing|draped|mounted|strapped|beneath|beside|behind|above|below|in|on|over) "
 )
 _TRAITS = 3
+_NO_TYPE = "unknown"
+_BROAD_TYPES = ("", None, "weapon", "ranged weapon", "ammunition")
 _NAME_CHARS = 48
 
 
@@ -279,6 +282,21 @@ def folder_for(about: dict[str, Any]) -> str:
     if kind:
         return re.sub(r"[^a-z]+", "-", kind.lower()).strip("-") + "s"
     return "other"
+
+
+def item_kind(about: dict[str, Any], *, by_name: bool = False) -> str:
+    """Return what sort of thing an item is, like ``slings``, or an empty string if unknown.
+
+    With ``by_name`` only the name counts, because a description may mention other things.
+    """
+    if by_name:
+        about = {**about, "desc": ""}
+    folder = folder_for({**about, "group": "item"})
+    named = folder_for({**about, "group": "item", "type": _NO_TYPE})
+    if named != f"{_NO_TYPE}s":
+        return folder
+    # "Weapon" or "ammunition" alone does not say what the thing looks like.
+    return "" if by_name or about.get("type") in _BROAD_TYPES else folder
 
 
 def _base_name(about: dict[str, Any], colors: list[str]) -> str:

@@ -15,6 +15,7 @@ import pytest
 
 from udom.ai.cli_backend import ImageResult
 from udom.engine.game import GameState, new_game
+from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm import illustrator as illustrator_mod
 from udom.gm.illustrator import Illustrator, grave_env_info, plan_sheet
 from udom.gm.picture_files import MAX_PER_NAME, folder_for, subject_key
@@ -388,3 +389,43 @@ def test_the_closest_picture_is_of_the_same_kind(tmp_path: Path) -> None:
     for subject in ("goblin", "dark elf"):
         art.request(state, RDEF, subject)
         assert "Vault Bailiff" in _last(state)
+
+
+def test_a_bow_does_not_stand_in_for_a_sling(tmp_path: Path) -> None:
+    library = PictureLibrary(tmp_path)
+    ranged = {"group": "item", "type": "ranged weapon"}
+
+    def _add(name: str) -> str:
+        return library.add(_unique(name, "brown"), {**ranged, "name": name, "key": name.lower()})
+
+    def _want(name: str) -> dict[str, Any]:
+        return {**ranged, "name": name, "desc": "", "tags": [], "color": "brown"}
+
+    bow = _add("Short Bow")
+    assert library.find("Woven Sling", _want("Woven Sling")) is None
+    assert not library.fits(bow, "Woven Sling", _want("Woven Sling"))
+    found = library.find("Yew Longbow", _want("Yew Longbow"))
+    assert found is not None and found.id == bow
+    # A name that does not say what it is still takes what has its type and color.
+    assert library.find("Old Whisper", _want("Old Whisper")) is not None
+    sling = _add("Leather Sling")
+    found = library.find("Woven Sling", _want("Woven Sling"))
+    assert found is not None and found.id == sling
+
+
+def test_an_item_page_shows_no_picture_of_another_kind(tmp_path: Path) -> None:
+    tpl = next(t for t in RDEF["item_templates"] if t["name"] == "Woven Sling")
+    state = _state(offline=True)
+    sling = spawn_entity_from_template(state.entities, "item", tpl, state.current_level_id, 1, 1)
+    art = Illustrator(None, gallery_dir=tmp_path)
+    about = {"group": "item", "type": "ranged weapon"}
+    bow = art._library.add(
+        _unique("b", "brown"), {**about, "name": "Short Bow", "key": "short bow"}
+    )
+    # The choice that an older version saved is not kept.
+    art._load_gallery(state)
+    art._borrowed["woven sling"] = [bow, "Short Bow", True]
+    assert art.picture_for(state, RDEF, sling) == (None, "No fitting picture yet")
+    art._library.add(_unique("s", "blue"), {**about, "name": "Hide Sling", "key": "hide sling"})
+    picture, note = art.picture_for(state, RDEF, sling)
+    assert picture is not None and "Hide Sling" in note
