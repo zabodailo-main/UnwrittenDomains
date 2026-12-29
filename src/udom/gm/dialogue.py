@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 DEFAULT_TOPICS: tuple[str, ...] = ("rumors", "world laws", "nearby dangers", "farewell")
+MAX_REPLY = 600
 
 
 @dataclass
@@ -33,6 +35,13 @@ class DialogueResponse:
     disposition_delta: int = 0
     end_dialogue: bool = False
     used_ai: bool = False
+
+
+def _whole_sentences(text: str) -> str:
+    """Shorten ``text`` to ``MAX_REPLY`` after a sentence, or after a word if it has none."""
+    cut = text[:MAX_REPLY]
+    ends = [m.end() for m in re.finditer(r"[.!?][\"'”’]*(?=\s)", cut)]
+    return cut[: ends[-1]] if ends else cut[: MAX_REPLY - 3].rsplit(" ", 1)[0] + "..."
 
 
 def get_npc_record(story: StoryState | None, npc_id: str, npc_name: str) -> dict[str, Any]:
@@ -164,7 +173,9 @@ def run_dialogue_turn(
             memories=memories,
         )
 
-    reply = str(payload.get("reply", "")).strip()[:240]
+    reply = str(payload.get("reply", "")).strip()
+    if len(reply) > MAX_REPLY:
+        reply = _whole_sentences(reply)
     topics = [str(t)[:40] for t in payload.get("topics", DEFAULT_TOPICS)][:6]
     mem_note = str(payload.get("memory_note", "")).strip()[:120]
     disp_delta = max(-10, min(10, int(payload.get("disposition_delta", 0) or 0)))
