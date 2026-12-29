@@ -178,11 +178,11 @@ def test_combat_kill_ability_and_consumable() -> None:
     # Ranged throw.
     arrow = state.entities.create(
         "item",
-        "Iron Arrow",
+        "Throwing Knife",
         "-",
         "grey",
         pos=None,
-        template_id="iron_arrow",
+        template_id="throwing_knife",
         tags={"ammo", "throwable"},
         stats={"dmg_min": 2, "dmg_max": 4, "range": 7},
     )

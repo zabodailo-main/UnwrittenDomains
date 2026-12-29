@@ -198,10 +198,16 @@ def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
     }
 
 
-_CONTENT_SCHEMAS = {"monsters": "content_monsters", "places": "content_places"}
+_CONTENT_SCHEMAS = {
+    "items": "content_items",
+    "monsters": "content_monsters",
+    "places": "content_places",
+}
 _PART_RULES = {
     "people": "",
     "items": (
+        "- `hands`: 1 if a person uses the weapon you named with one hand, so that a shield fits "
+        "in the other, 2 if it takes both hands, 0 for anything that isn't a weapon\n\n"
         "Keep every melee weapon, ranged weapon, and paired ammunition strictly true to the "
         "world's era and technology (ancient: slings/stones/recurve bows/javelins/bronze blades, "
         "never guns or crossbows; medieval: bows/crossbows/swords/axes; blackpowder: flintlocks/"

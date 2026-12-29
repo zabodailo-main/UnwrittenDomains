@@ -297,8 +297,7 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
         qty=12,
     )
     player.inventory.extend([bow.id, arrows.id])
-    player.equipment["ranged"] = bow.id
-    player.equipment["missile"] = arrows.id
+    player.equipment = {"ranged": bow.id}
 
     # Seed a gallery portrait for Goblin so looking shows it in GM chat (no duplicate on re-render).
     rgb = base64.b64encode(bytes([90, 200, 90] * 16)).decode("ascii")

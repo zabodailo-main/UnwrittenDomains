@@ -10,7 +10,15 @@ from udom.ai.schemas import load_schema, schema_path
 
 @pytest.mark.parametrize(
     "schema_id",
-    ["world_concept", "cursor_glitter", "ruleset_code", "pantheon", "character_backstory"],
+    [
+        "world_concept",
+        "cursor_glitter",
+        "ruleset_code",
+        "pantheon",
+        "character_backstory",
+        "content_items",
+        "weapon_hands",
+    ],
 )
 def test_schema_loads_validly(schema_id: str) -> None:
     assert schema_path(schema_id).is_file()

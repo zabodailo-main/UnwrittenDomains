@@ -102,7 +102,12 @@ def _template_for(
 def item_slot(
     item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
 ) -> str | None:
-    """Return the equipment slot ID for an item entity or template, or ``None``."""
+    """Return the equipment slot ID for an item entity or template, or ``None``.
+
+    Ammo has none: the weapon takes it from the pack.
+    """
+    if is_weapon_ammo(item_or_tpl, rules_def):
+        return None
     tpl = _template_for(item_or_tpl, rules_def)
     if tpl is not None and tpl.get("slot"):
         return str(tpl["slot"])
@@ -115,6 +120,8 @@ def item_slot(
     return None
 
 
+# The hero holds one weapon at a time, in one of these slots.
+WEAPON_SLOTS: tuple[str, ...] = ("main_hand", "ranged")
 _RANGED_TAGS: frozenset[str] = frozenset({"ranged", "ammo", "throwable", "missile"})
 _AMMO_TAG_PREFIX = "ammo_type:"
 _FALLBACK_AMMO_LABELS: dict[str, str] = {
@@ -213,14 +220,22 @@ def is_ammo_item(
     return category == "missile" or "ammo" in tags
 
 
+def is_weapon_ammo(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for ammo that only a matching weapon can use, unlike throwing knives."""
+    tags = _all_tags(item_or_tpl, rules_def)
+    return "ammo" in tags and bool(item_ammo_type(item_or_tpl, rules_def))
+
+
 def is_self_thrown(
     item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
 ) -> bool:
     """Return ``True`` for items meant to be thrown directly by hand without a launcher."""
     tags = _all_tags(item_or_tpl, rules_def)
-    if "self_thrown" in tags:
-        return True
-    return "throwable" in tags and not item_ammo_type(item_or_tpl, rules_def)
+    return bool({"self_thrown", "throwable"} & tags) and not item_ammo_type(
+        item_or_tpl, rules_def
+    )
 
 
 def is_stackable_item(
@@ -260,25 +275,25 @@ def is_ranged_item(
     return float(_extract_stats(item_or_tpl, rules_def).get("range", 0) or 0) > 0
 
 
+def can_shoot_now(
+    item: Entity, actor: Entity, rules_def: Mapping[str, Any] | None = None
+) -> bool:
+    """Return ``True`` for the ranged weapon in hand and for anything meant to be thrown."""
+    if is_launcher(item, rules_def):
+        return item.id in actor.equipment.values()
+    return is_ranged_item(item, rules_def) and not is_weapon_ammo(item, rules_def)
+
+
 def find_matching_ammo(
     actor: Entity,
     launcher: Any,
     store: EntityStore,
     rules_def: Mapping[str, Any] | None = None,
 ) -> Entity | None:
-    """Return the ready ammo stack for ``launcher``, or the first matching pack stack."""
+    """Return the first stack in the pack that ``launcher`` can fire."""
     want = item_ammo_type(launcher, rules_def)
     if not want:
         return None
-    eq_id = actor.equipment.get("missile")
-    if eq_id is not None and eq_id in actor.inventory:
-        eq_item = store.get(eq_id)
-        if (
-            eq_item is not None
-            and is_ammo_item(eq_item, rules_def)
-            and item_ammo_type(eq_item, rules_def) == want
-        ):
-            return eq_item
     for iid in actor.inventory:
         item = store.get(iid)
         if (
@@ -339,18 +354,131 @@ def player_carried_ammo_types(
     return found
 
 
+def item_hands(
+    item_or_tpl: Any, rules_def: Mapping[str, Any] | None = None
+) -> int:
+    """Return how many hands a weapon takes, 1 or 2, or 0 for anything that isn't a weapon."""
+    slot = item_slot(item_or_tpl, rules_def)
+    if slot != "main_hand" and not is_launcher(item_or_tpl, rules_def):
+        return 0
+    tpl = _template_for(item_or_tpl, rules_def)
+    own = item_or_tpl if isinstance(item_or_tpl, Mapping) else getattr(item_or_tpl, "state", {})
+    for source in (tpl or {}, own):
+        if source.get("hands") in (1, 2):
+            return int(source["hands"])
+    heavy = "heavy" in _all_tags(item_or_tpl, rules_def)
+    return 2 if heavy or slot != "main_hand" else 1
+
+
+def equipment_with(
+    entity: Entity, item: Entity, store: EntityStore, rules_def: Mapping[str, Any] | None = None
+) -> dict[str, int]:
+    """Return what ``entity`` would wear with ``item`` put on.
+
+    There is one weapon in hand, melee or ranged, and a shield needs a free hand beside it.
+    """
+    slot = item_slot(item, rules_def)
+    worn = dict(entity.equipment)
+    if slot is None:
+        return worn
+    if slot == "missile" and is_launcher(item, rules_def):
+        slot = "ranged"
+    if slot in WEAPON_SLOTS:
+        for other in WEAPON_SLOTS:
+            worn.pop(other, None)
+        if item_hands(item, rules_def) == 2:
+            worn.pop("off_hand", None)
+    elif slot == "off_hand":
+        for other in WEAPON_SLOTS:
+            held = store.get(worn.get(other, -1))
+            if held is not None and item_hands(held, rules_def) == 2:
+                del worn[other]
+    worn[slot] = item.id
+    return worn
+
+
+def wear_kit_item(
+    entity: Entity,
+    item: Entity,
+    store: EntityStore,
+    rules_def: Mapping[str, Any] | None = None,
+    *,
+    prefer: str = "ranged",
+) -> None:
+    """Put on a piece of a starting kit if its place is free.
+
+    Of a melee and a ranged weapon, the one for the slot ``prefer`` ends up in hand.
+    """
+    slot = item_slot(item, rules_def)
+    if slot is None or slot in entity.equipment:
+        return
+    worn = equipment_with(entity, item, store, rules_def)
+    if slot == prefer or set(entity.equipment) <= set(worn):
+        entity.equipment = worn
+
+
 def migrate_ranged_slots(
     entity: Entity, store: EntityStore, rules_def: Mapping[str, Any] | None = None
-) -> None:
-    """Move legacy launchers saved in ``'missile'`` into the dedicated ``'ranged'`` slot."""
-    eq_id = entity.equipment.get("missile")
-    if eq_id is None:
-        return
-    item = store.get(eq_id)
+) -> list[Entity]:
+    """Bring older equipment in line with today's slots and return what had to come off.
+
+    Launchers move from ``'missile'`` to ``'ranged'``, ammo goes back to the pack, and of two
+    weapons, or a two-handed weapon and a shield, only the melee weapon or the weapon stays.
+    """
+    worn = entity.equipment
+    off: list[Entity] = []
+    item = store.get(worn.get("missile", -1))
     if item is not None and is_launcher(item, rules_def):
-        entity.equipment.pop("missile", None)
-        if "ranged" not in entity.equipment:
-            entity.equipment["ranged"] = eq_id
+        worn.setdefault("ranged", worn.pop("missile"))
+    elif item is not None and is_weapon_ammo(item, rules_def):
+        del worn["missile"]
+        # The ammo that was ready tells which weapon the hero wants to use.
+        want = item_ammo_type(item, rules_def)
+        for other in filter(None, map(store.get, entity.inventory)):
+            if is_launcher(other, rules_def) and item_ammo_type(other, rules_def) == want:
+                sets = entity.state.setdefault("weapon_sets", {})
+                sets.setdefault("ranged", {"ranged": other.id})
+                break
+    if "main_hand" in worn and "ranged" in worn:
+        bow = store.get(worn.pop("ranged"))
+        if bow is not None:
+            entity.state.setdefault("weapon_sets", {})["ranged"] = {"ranged": bow.id}
+            off.append(bow)
+    weapon = next((w for s in WEAPON_SLOTS if (w := store.get(worn.get(s, -1)))), None)
+    if weapon is not None and "off_hand" in worn and item_hands(weapon, rules_def) == 2:
+        shield = store.get(worn.pop("off_hand"))
+        if shield is not None:
+            off.append(shield)
+    return off
+
+
+def held_weapon(entity: Entity, store: EntityStore) -> Entity | None:
+    """Return the weapon in hand, melee or ranged."""
+    return next((w for s in WEAPON_SLOTS if (w := store.get(entity.equipment.get(s, -1)))), None)
+
+
+def weapon_to_swap_to(
+    entity: Entity, store: EntityStore, rules_def: Mapping[str, Any] | None = None
+) -> Entity | None:
+    """Return the weapon of the other kind: the one used last, else the best in the pack."""
+    kinds = ("main_hand",) if "ranged" in entity.equipment else ("ranged",)
+    if held_weapon(entity, store) is None:
+        kinds = WEAPON_SLOTS
+    pack = [e for i in entity.inventory if (e := store.get(i)) is not None]
+
+    def _worth(item: Entity) -> tuple[bool, float]:
+        loaded = not is_launcher(item, rules_def) or total_matching_ammo(
+            entity, item, store, rules_def
+        )
+        return bool(loaded), sum(float(item.stats.get(k, 0)) for k in ("dmg_min", "dmg_max"))
+
+    for slot in kinds:
+        fitting = [i for i in pack if item_slot(i, rules_def) == slot]
+        used = entity.state.get("weapon_sets", {}).get(slot, {}).get(slot)
+        last = next((i for i in fitting if i.id == used), None)
+        if last is not None or fitting:
+            return last or max(fitting, key=_worth)
+    return None
 
 
 def _identity(item_or_tpl: Any) -> tuple[str, set[str], str]:
@@ -448,6 +576,10 @@ def format_item_stats(
         val = float(stats.get(key, 0) or 0)
         if val != 0:
             parts.append(f"{_fmt_signed(val)} {label}")
+
+    hands = item_hands(item_or_tpl, rules_def)
+    if hands:
+        parts.append(f"{hands}H")
 
     heal_hp = float(stats.get("heal_hp", 0) or 0)
     if heal_hp > 0:

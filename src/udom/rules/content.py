@@ -1,15 +1,16 @@
 """Themed content packs: AI-written names and looks laid over the trusted stock mechanics.
 
 A pack is ``content.json`` next to a ruleset's ``laws/``. It is keyed by stock id, and it can
-only change how something is named, described and drawn. Ids, numbers, abilities, slots and
-starting kits always come from ``stock/core.py``, so a pack cannot break balance or old saves.
+only change how something is named, described and drawn, and whether a weapon takes one hand or
+two. Ids, numbers, abilities, slots and starting kits always come from ``stock/core.py``, so a
+pack cannot break balance or old saves.
 """
 
 from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -272,7 +273,7 @@ _ERA_ITEM_ROLES: dict[str, dict[str, str]] = {
             "composite war bow (pairs with bolt_ammo war arrows), heavy ranged weapon"
         ),
         "hand_cannon": "heavy lead staff-sling (pairs with scatter_ammo glandes), ranged weapon",
-        "sling_stone": "smooth river sling stone (for sling; can be hand-thrown)",
+        "sling_stone": "smooth river sling stone (ammo for sling)",
         "iron_arrow": "bronze-tipped reed arrow (ammo for short_bow)",
         "steel_bolt": "heavy bronze war arrow (ammo for composite war bow)",
         "heavy_shot": "heavy cast-lead glande bullet (ammo for staff-sling, expended)",
@@ -283,7 +284,7 @@ _ERA_ITEM_ROLES: dict[str, dict[str, str]] = {
         "short_bow": "wooden hunting bow (pairs with arrow_ammo arrows), ranged weapon",
         "heavy_crossbow": "steel-prod crossbow (pairs with bolt_ammo bolts), heavy ranged weapon",
         "hand_cannon": "crude iron handgonne (pairs with scatter_ammo shot), heavy ranged weapon",
-        "sling_stone": "smooth sling stone (for sling; can be hand-thrown)",
+        "sling_stone": "smooth sling stone (ammo for sling)",
         "iron_arrow": "iron-tipped arrow (ammo for short_bow)",
         "steel_bolt": "steel crossbow bolt (ammo for heavy_crossbow)",
         "heavy_shot": "iron scatter shot (ammo for handgonne, expended)",
@@ -454,11 +455,14 @@ def _monster_role(tpl: dict[str, Any]) -> str:
 def part_slots(part: str, base: dict[str, Any], era: str = "medieval") -> list[dict[str, str]]:
     """List what the AI must name for ``part``: a neutral slot code, its section, id and role."""
     out: list[dict[str, str]] = []
+    single = _shield_partners(base)
     for section, key in _PART_SECTIONS[part].items():
         for entry in base.get(key, ()):
             eid = str(entry["id"])
             if section == "items":
                 role = _item_role(entry, era)
+                if eid in single:
+                    role += ", held in one hand beside a shield"
             elif section == "monsters":
                 role = _monster_role(entry)
             elif section == "laws":
@@ -543,6 +547,32 @@ def _clean_places(raw: Any) -> dict[str, Any]:
     return out
 
 
+def weapon_templates(base: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Return the templates that take one hand or two."""
+    return [t for t in base.get("item_templates", ()) if t.get("category") == "weapon"]
+
+
+def _shield_partners(base: Mapping[str, Any]) -> set[str]:
+    """Return the weapons that some hero starts with next to a shield."""
+    kinds = {t["id"]: t.get("category") for t in base.get("item_templates", ())}
+    kits = [c.get("starting_kit", ()) for c in base.get("classes", ())]
+    with_shield = [kit for kit in kits if "shield" in map(kinds.get, kit)]
+    return {i for kit in with_shield for i in kit if kinds.get(i) == "weapon"}
+
+
+def clean_hands(raw: Any, base: Mapping[str, Any]) -> dict[str, int]:
+    """Return the valid entries of a ``weapon id -> hands`` table."""
+    if not isinstance(raw, Mapping):
+        return {}
+    single = _shield_partners(base)
+    out: dict[str, int] = {}
+    for tpl in weapon_templates(base):
+        hands = raw.get(tpl["id"])
+        if type(hands) is int and hands in (1, 2):
+            out[tpl["id"]] = 1 if tpl["id"] in single else hands
+    return out
+
+
 def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
     """Return only the valid entries of a pack keyed by stock id. Never raises."""
     if not isinstance(raw, dict):
@@ -553,13 +583,18 @@ def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(entries, dict):
             continue
         seen: set[str] = set()
-        clean: dict[str, dict[str, str]] = {}
+        clean: dict[str, dict[str, Any]] = {}
         for entry in base.get(key, ()):
             eid = str(entry["id"])
             look = _clean_look(section, eid, entries.get(eid))
             if look and look["name"].lower() not in seen:
                 seen.add(look["name"].lower())
                 clean[eid] = look
+        if section == "items":
+            given = {i: e.get("hands") for i, e in entries.items() if isinstance(e, dict)}
+            for eid, hands in clean_hands(given, base).items():
+                if eid in clean:
+                    clean[eid]["hands"] = hands
         if clean:
             out[section] = clean
     if places := _clean_places(raw.get("places")):
@@ -627,7 +662,7 @@ def content_gaps(
 
 
 def apply_content(base: dict[str, Any], content: dict[str, Any]) -> dict[str, Any]:
-    """Return a copy of ``base`` with the pack's names, descriptions, colors and symbols."""
+    """Return a copy of ``base`` with the pack's names, looks and hands of weapons."""
     if not content:
         return base
     out = copy.deepcopy(base)

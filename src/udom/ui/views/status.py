@@ -32,10 +32,11 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[\\] pin",
     "[g] get",
     "[e] equip",
+    "[w] swap",
     "[q] use",
     "[D] drink",
-    "[Z] sleep",
     "[z] abil",
+    "[Z] sleep",
     "[X] look",
     "[>/<] stairs",
     "[P] pray",
@@ -134,26 +135,32 @@ def need_color(value: float) -> str:
     return ("green", "yellow", "red", "red")[tier(value)]
 
 
+def _short_name(name: str, limit: int = 18) -> str:
+    """Return the last words of a name, which say what the thing is, cut to ``limit``."""
+    words = name.split()
+    while len(words) > 1 and len(" ".join(words)) > limit:
+        words.pop(0)
+    return " ".join(words)[:limit]
+
+
 def ranged_hud_tag(
     player: Entity, store: Any, rules_def: dict[str, Any]
 ) -> tuple[str, str]:
-    """Return ``(compact_text, color)`` for equipped ranged weapon and ammo, or ``('', '')``."""
+    """Return ``(text, color)`` with the shots left for what is ready to fire, or ``('', '')``."""
     eq_r = player.equipment.get("ranged")
     if eq_r is not None:
         wpn = store.get(eq_r)
         if wpn is not None and is_launcher(wpn, rules_def):
             total = total_matching_ammo(player, wpn, store, rules_def)
-            short = wpn.name if len(wpn.name) <= 14 else wpn.name[:13] + "~"
             col = "red" if total == 0 else ("yellow" if total <= 5 else "green")
-            return f"Rgd:{short}[{total}]", col
+            return f"{_short_name(wpn.name)} {total}", col
     eq_m = player.equipment.get("missile")
     if eq_m is not None:
         ammo = store.get(eq_m)
         if ammo is not None:
             qty = item_qty(ammo)
-            short = ammo.name if len(ammo.name) <= 14 else ammo.name[:13] + "~"
             col = "yellow" if qty <= 3 else "white"
-            return f"Rgd:{short}[{qty}]", col
+            return f"{_short_name(ammo.name)} {qty}", col
     return "", ""
 
 
@@ -357,19 +364,20 @@ def render_status(
         render_stats(screen, state, rules_def, y0, max_w, tick)
 
     # Meta row: preserve exact text while highlighting badges and trailing ASCII glitter.
-    if len(meta_line) > max_w:
-        # The name of the world is the least urgent part of the line.
-        meta_line = meta_line.replace(f"  [{state.world_name}]", "", 1)
     rgd_text, rgd_col = (
         ranged_hud_tag(player, state.entities, rules_def) if player is not None else ("", "")
     )
-    if rgd_text and len(meta_line) + 2 + len(rgd_text) <= max_w:
-        meta_line = f"{meta_line}  {rgd_text}"
+    # The shots left always stand at the right end, and the rest of the line makes room.
+    full_w = max_w
+    if rgd_text:
+        max_w = max(0, max_w - len(rgd_text) - 2)
+    if len(meta_line) > max_w:
+        # The name of the world is the least urgent part of the line.
+        meta_line = meta_line.replace(f"  [{state.world_name}]", "", 1)
     screen.put(0, y0 + 1, meta_line[:max_w], "cyan")
-    if rgd_text and rgd_text in meta_line:
-        rx = meta_line.find(rgd_text)
-        if 0 <= rx < max_w:
-            screen.put(rx, y0 + 1, rgd_text[: max_w - rx], rgd_col, bold=(rgd_col == "red"))
+    if rgd_text:
+        rx = max(0, full_w - len(rgd_text))
+        screen.put(rx, y0 + 1, rgd_text[:full_w], rgd_col, bold=True)
     if player is not None and player.statuses:
         harmful = {
             s["id"] for s in rules_def.get("statuses", ()) if "harmful" in s.get("tags", ())
@@ -404,5 +412,5 @@ def render_status(
             screen.put(gx + i, y0 + 1, ch, col, bold=(ch == "*"), dim=(ch in ".~"))
 
     if rows == 4:
-        hint = format_hint_bar(_MAIN_SCREEN_HINTS, max_w)
+        hint = format_hint_bar(_MAIN_SCREEN_HINTS, full_w)
         screen.put(0, y0 + 2, hint, "grey", dim=True)

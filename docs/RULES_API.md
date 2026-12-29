@@ -44,7 +44,7 @@ def define() -> dict:
                      "transparent": True, "move_cost": 100, "tags": []}],
         "damage_kinds": ["physical", "fire", ...],
         "statuses": [{"id": "poisoned", "name": "Poisoned", "max_turns": 50, "tags": ["harmful"]}],
-        "slots": ["head", "body", "main_hand", "off_hand", "ring_l", "ring_r", "neck", "feet", "missile"],
+        "slots": ["head", "body", "main_hand", "off_hand", "ring_l", "ring_r", "neck", "feet", "missile", "ranged"],
         "races": [{"id", "name", "desc", "stat_mods": {...}, "traits": [...]}],
         "classes": [{"id", "name", "desc", "stat_mods", "starting_kit": [...], "abilities": [...]}],
         "abilities": [{"id", "name", "cost": {"stat": "pp", "amount": 5}, "targeting": "self|adjacent|ray|ball|any_visible", "range": 6, "radius": 0}],

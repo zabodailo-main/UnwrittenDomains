@@ -18,6 +18,7 @@ from udom.engine.actions import (
 from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
 from udom.engine.game import GameState
+from udom.engine.items import held_weapon, wear_kit_item
 from udom.engine.level import Level
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.rng import Rng, RngManager, derive_seed
@@ -98,9 +99,7 @@ def _create_hero(
             state=dict(tpl.get("state", {})),
         )
         hero.inventory.append(it.id)
-        slot = tpl.get("slot")
-        if slot and slot not in hero.equipment:
-            hero.equipment[str(slot)] = it.id
+        wear_kit_item(hero, it, state.entities, rules_def, prefer="main_hand")
 
     # Auto-level up to match target player_level.
     for _ in range(max(0, player_level - 1)):
@@ -324,7 +323,8 @@ def _explorer_fallback_step(
         if pickup(state, hero.id).ok:
             for iid in list(hero.inventory):
                 it = state.entities.get(iid)
-                if it is not None and "weapon" in it.tags and "main_hand" not in hero.equipment:
+                unarmed = held_weapon(hero, state.entities) is None
+                if it is not None and "weapon" in it.tags and unarmed:
                     equip(state, hero.id, iid, rdef)
             return False
 

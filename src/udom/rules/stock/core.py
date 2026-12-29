@@ -21,9 +21,13 @@ def _tr(tid, glyph, color, passable, transp, cost, tags):
     return {"id": tid, "glyph": glyph, "color": color, "passable": passable,
             "transparent": transp, "move_cost": cost, "tags": tags}
 
+# Weapons that take both hands. A world's content pack can say otherwise.
+_TWO_HANDED = {"battle_axe", "oak_staff", "short_bow", "heavy_crossbow", "hand_cannon"}
+
 def _it(iid, name, glyph, color, cat, slot, tags, stats):
+    hands = {"hands": 2 if iid in _TWO_HANDED else 1} if cat == "weapon" else {}
     return {"id": iid, "name": name, "glyph": glyph, "color": color,
-            "category": cat, "slot": slot, "tags": tags, "stats": stats}
+            "category": cat, "slot": slot, "tags": tags, "stats": stats, **hands}
 
 def _mn(mid, name, glyph, color, danger, ai, faction, tags, stats):
     return {"id": mid, "name": name, "glyph": glyph, "color": color,
@@ -85,10 +89,10 @@ def _make_items() -> list[dict]:
         _it('heavy_crossbow', 'Heavy Crossbow', '}', 'white', 'weapon', 'ranged', ['weapon', 'ranged', 'heavy', 'ammo_type:bolt_ammo'], {'dmg_min': 3, 'dmg_max': 6, 'to_hit': 1, 'range': 8, 'value': 95}),
         _it('hand_cannon', 'Scatter Launcher', '}', 'red', 'weapon', 'ranged', ['weapon', 'ranged', 'heavy', 'ammo_type:scatter_ammo'], {'dmg_min': 4, 'dmg_max': 7, 'to_hit': 0, 'range': 5, 'value': 120}),
         _it('ember_blade', 'Ember Blade', '/', 'red', 'weapon', 'main_hand', ['weapon', 'fire', 'magic'], {'dmg_min': 5, 'dmg_max': 11, 'to_hit': 2, 'value': 160}),
-        _it('sling_stone', 'Sling Stone', '*', 'grey', 'missile', 'missile', ['ammo', 'throwable', 'self_thrown', 'ammo_type:light_ammo'], {'dmg_min': 1, 'dmg_max': 3, 'range': 6, 'value': 1, 'bundle': 16}),
-        _it('iron_arrow', 'Iron Arrow', '-', 'grey', 'missile', 'missile', ['ammo', 'throwable', 'ammo_type:arrow_ammo'], {'dmg_min': 1, 'dmg_max': 3, 'range': 7, 'value': 3, 'bundle': 12}),
-        _it('steel_bolt', 'Steel Bolt', '-', 'white', 'missile', 'missile', ['ammo', 'throwable', 'ammo_type:bolt_ammo'], {'dmg_min': 2, 'dmg_max': 4, 'range': 8, 'value': 5, 'bundle': 10}),
-        _it('heavy_shot', 'Lead Shot', '*', 'red', 'missile', 'missile', ['ammo', 'throwable', 'expended', 'ammo_type:scatter_ammo'], {'dmg_min': 2, 'dmg_max': 5, 'range': 5, 'value': 4, 'bundle': 12}),
+        _it('sling_stone', 'Sling Stone', '*', 'grey', 'missile', 'missile', ['ammo', 'ammo_type:light_ammo'], {'dmg_min': 1, 'dmg_max': 3, 'range': 6, 'value': 1, 'bundle': 16}),
+        _it('iron_arrow', 'Iron Arrow', '-', 'grey', 'missile', 'missile', ['ammo', 'ammo_type:arrow_ammo'], {'dmg_min': 1, 'dmg_max': 3, 'range': 7, 'value': 3, 'bundle': 12}),
+        _it('steel_bolt', 'Steel Bolt', '-', 'white', 'missile', 'missile', ['ammo', 'ammo_type:bolt_ammo'], {'dmg_min': 2, 'dmg_max': 4, 'range': 8, 'value': 5, 'bundle': 10}),
+        _it('heavy_shot', 'Lead Shot', '*', 'red', 'missile', 'missile', ['ammo', 'expended', 'ammo_type:scatter_ammo'], {'dmg_min': 2, 'dmg_max': 5, 'range': 5, 'value': 4, 'bundle': 12}),
         _it('throwing_knife', 'Throwing Knife', '-', 'cyan', 'missile', 'missile', ['ammo', 'throwable', 'self_thrown'], {'dmg_min': 3, 'dmg_max': 6, 'range': 6, 'value': 8, 'bundle': 6}),
         _it('cloth_robe', 'Cloth Robe', '[', 'blue', 'armor', 'body', ['armor'], {'armor': 1, 'wil_bonus': 1, 'value': 18}),
         _it('leather_armor', 'Leather Armor', '[', 'brown', 'armor', 'body', ['armor'], {'armor': 3, 'value': 40}),
@@ -259,6 +263,30 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
     }
 
 
+# Hitting someone with a bow or a rifle is clumsy, and so is shooting at arm's length.
+_BUTT_TO_HIT = -2.0
+_POINT_BLANK_TO_HIT = -4.0
+
+
+def _butt(e: Snapshot) -> dict | None:
+    """Return the ranged weapon that has to serve as a club, if nothing better is in hand."""
+    return None if "main_hand" in e.equipment else e.equipment.get("ranged")
+
+
+def _base_damage(e: Snapshot, gear: dict[str, float]) -> tuple[float, float]:
+    """Return melee damage before strength and skill: the weapon's, or that of bare hands.
+
+    A ranged weapon used as a club adds a little for its weight.
+    """
+    if gear["dmg_max"] > 0:
+        return gear["dmg_min"], gear["dmg_max"]
+    club = _butt(e)
+    heavy = club is not None and "heavy" in club.get("tags", ())
+    lo = max(1.0, e.stat("atk", 2.0) * 0.7) + (1 if heavy else 0)
+    hi = max(2.0, e.stat("atk", 3.0) * 1.2) + (2 if heavy else 1 if club else 0)
+    return lo, hi
+
+
 def _divine(e: Snapshot | None) -> dict:
     """Return active divine modifier dict mirrored onto ``e.state['divine']``, or ``{}``."""
     if e is None:
@@ -366,8 +394,7 @@ def derive(e: Snapshot) -> dict:
         + float(div.get("defense", 0.0) or 0.0)
     )
     atk_bonus = max(0.0, (eff_str - 8.0) * 0.5)
-    dmg_lo = gear["dmg_min"] if gear["dmg_max"] > 0 else max(1.0, e.stat("atk", 2.0) * 0.7)
-    dmg_hi = gear["dmg_max"] if gear["dmg_max"] > 0 else max(2.0, e.stat("atk", 3.0) * 1.2)
+    dmg_lo, dmg_hi = _base_damage(e, gear)
     div_dmg = int(div.get("dmg", 0) or 0)
     div_crit = int(div.get("crit_shift", 0) or 0)
 
@@ -417,10 +444,11 @@ def _hit_math(
     roll_expr: str | None = None,
     actor_div: dict | None = None,
     target_div: dict | None = None,
+    handicap: str = "",
 ) -> str:
     """Spell out an attack roll (including divine modifiers) for the log."""
     r_txt = roll_expr or f"d20 {roll}"
-    hit_note = _divine_hit_note(actor_div) if actor_div else ""
+    hit_note = " ".join(filter(None, (_divine_hit_note(actor_div or {}), handicap)))
     hit_tag = f" [{hit_note}]" if hit_note else ""
     t_def = float(target_div.get("defense", 0.0) or 0.0) if target_div else 0.0
     t_arm = float(target_div.get("armor", 0.0) or 0.0) if target_div else 0.0
@@ -440,10 +468,7 @@ def _hit_math(
 
 def _damage_range(e: Snapshot, derived: dict) -> str:
     """Spell out where a melee damage range comes from: the weapon, then strength and skill."""
-    gear = _gear_bonuses(e)
-    armed = gear["dmg_max"] > 0
-    lo = int(gear["dmg_min"] if armed else max(1.0, e.stat("atk", 2.0) * 0.7))
-    hi = int(gear["dmg_max"] if armed else max(2.0, e.stat("atk", 3.0) * 1.2))
+    lo, hi = (int(v) for v in _base_damage(e, _gear_bonuses(e)))
     more_lo, more_hi = derived["dmg_min"] - lo, derived["dmg_max"] - hi
     bonus = f"+{more_lo}" if more_lo == more_hi else f"+{more_lo}..{more_hi}"
     return f"{lo}-{hi} {bonus}"
@@ -525,15 +550,18 @@ def melee(ctx: Ctx, data: dict | None = None) -> list[dict]:
     t_div = _divine(target)
     ad = derive(actor)
     td = derive(target)
+    club = _butt(actor)
+    to_hit = ad["to_hit"] + (_BUTT_TO_HIT if club else 0.0)
     roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
-    hit_threshold = td["defense"] - ad["to_hit"] + 6.0
+    hit_threshold = td["defense"] - to_hit + 6.0
     hit_math = _hit_math(
         roll,
-        ad["to_hit"],
+        to_hit,
         td["defense"] + 6.0,
         roll_expr=roll_expr,
         actor_div=a_div,
         target_div=t_div,
+        handicap=f"{_BUTT_TO_HIT:+g} clubbing" if club else "",
     )
     if roll == 1 or (roll < 20 and roll < hit_threshold):
         miss_ops = [
@@ -571,11 +599,19 @@ def melee(ctx: Ctx, data: dict | None = None) -> list[dict]:
         msg = f"{actor.name} lands a critical blow on {target.name} for {mitigated}!"
     else:
         msg = f"{actor.name} hits {target.name} for {mitigated}."
+    if club:
+        msg = f"{msg[:-1]}, clubbing with the {club['name']}{msg[-1]}"
     return [
         ops.message(msg),
         ops.damage(target.id, mitigated, "physical", actor.id, math),
         *(_afflict(ctx, data or define()) if mitigated < target.stat("hp") else []),
     ]
+
+
+def _adjacent(a: Snapshot, b: Snapshot) -> bool:
+    if a.pos is None or b.pos is None or a.pos[0] != b.pos[0]:
+        return False
+    return max(abs(a.pos[1] - b.pos[1]), abs(a.pos[2] - b.pos[2])) <= 1
 
 
 def ranged(ctx: Ctx) -> list[dict]:
@@ -603,7 +639,8 @@ def ranged(ctx: Ctx) -> list[dict]:
         hi = max(lo, int(pst.get("dmg_max", 5)))
         r_hit_bonus = float(pst.get("to_hit", 0.0))
         rng_src = ""
-    total_to_hit = ad["to_hit"] + r_hit_bonus
+    close = combined and _adjacent(actor, target)
+    total_to_hit = ad["to_hit"] + r_hit_bonus + (_POINT_BLANK_TO_HIT if close else 0.0)
     dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
     ranged_bonus = eff["finesse"] // 2
     div_dmg = int(a_div.get("dmg", 0) or 0)
@@ -615,6 +652,7 @@ def ranged(ctx: Ctx) -> list[dict]:
         roll_expr=roll_expr,
         actor_div=a_div,
         target_div=t_div,
+        handicap=f"{_POINT_BLANK_TO_HIT:+g} too close" if close else "",
     )
     if roll == 1 or (roll < 20 and roll < td["defense"] - total_to_hit + 7.0):
         miss_ops = [

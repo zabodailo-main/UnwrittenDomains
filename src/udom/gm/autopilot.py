@@ -34,10 +34,15 @@ from udom.engine.fov import has_line_of_sight
 from udom.engine.items import (
     SLOT_LABELS,
     _fmt_num,
+    ammo_type_label,
+    find_matching_ammo,
     format_equip_stat_changes,
     format_item_label,
     format_item_stats,
+    is_launcher,
     is_ranged_item,
+    is_weapon_ammo,
+    item_ammo_type,
     item_qty,
     item_slot,
 )
@@ -130,7 +135,8 @@ AUTOPILOT_INSTRUCTION = (
     "(`ability_id`), `player.skills` (`skill`), `level_up_pending` (`stat`), "
     "`pantheon_status` / `current_altar` (`god_id`). "
     "`go`/`explore` take `direction` (n, ne, e, se, s, sw, w, nw); `go`/`wait` take `steps`; "
-    "`unequip` takes `slot` or `item_id`; `shoot` takes ranged `item_id` plus `target` or `pos`. "
+    "`unequip` takes `slot` or `item_id`; `shoot` takes `target` or `pos`, and `item_id` only for "
+    "a certain weapon; it takes a weapon from the pack in hand first and finds the ammo itself. "
     "The engine executes real turns right after your reply, stops for danger, and prints the "
     "exact outcome and before->after derived stats itself — so keep `reply` to one short "
     "sentence about starting the action(s) and do NOT guess outcomes or post-action stats. "
@@ -1025,6 +1031,29 @@ def _pick(pool: list[Entity], raw: dict[str, Any]) -> list[Entity] | OrderError 
     return [] if refs else None
 
 
+def _launcher_for(
+    state: GameState, rules_def: dict[str, Any], ammo_type: str | None = None
+) -> Entity | None:
+    """Return the weapon in hand if it fits, else the strongest in the pack, loaded ones first."""
+    player = state.player()
+    pack = [e for i in player.inventory if (e := state.entities.get(i)) is not None]
+    fitting = [
+        e
+        for e in pack
+        if is_launcher(e, rules_def)
+        and (ammo_type is None or item_ammo_type(e, rules_def) == ammo_type)
+    ]
+    return max(
+        fitting,
+        key=lambda e: (
+            player.equipment.get("ranged") == e.id,
+            find_matching_ammo(player, e, state.entities, rules_def) is not None,
+            float(e.stats.get("dmg_max", 0)),
+        ),
+        default=None,
+    )
+
+
 def _aim(state: GameState, raw: dict[str, Any], missing: str) -> dict[str, Any] | OrderError:
     """Return what a shot or an ability is aimed at, as fields of an ``Order``."""
     target = raw.get("target") or raw.get("name")
@@ -1460,10 +1489,17 @@ def _validate_step(
         if raw_iid is None:
             raw_iid = player.equipment.get("ranged") or player.equipment.get("missile")
         if raw_iid is None:
-            return OrderError("no_weapon", "You have no ranged weapon ready.")
+            spare = _launcher_for(state, rules_def)
+            raw_iid = spare.id if spare is not None else None
+        if raw_iid is None:
+            return OrderError("no_weapon", "You have no ranged weapon.")
         item = _pack_item(state, {"item_id": raw_iid}, sim)
         if isinstance(item, OrderError):
             return item
+        if is_weapon_ammo(item, rules_def):
+            ammo, item = item, _launcher_for(state, rules_def, item_ammo_type(item, rules_def))
+            if item is None:
+                return OrderError("no_weapon", f"You have no weapon that fires {ammo.name}.")
         if not is_ranged_item(item, rules_def):
             return OrderError("no_weapon", f"{item.name} is not a ranged weapon.")
         aim = _aim(state, raw, "The order doesn't say what to shoot at.")
@@ -2357,19 +2393,18 @@ class Autopilot:
             return self._abort(state, rules, f"Out of range ({max_range}). {_ASK}")
         if not has_line_of_sight(level, origin, tpos, tdefs):
             return self._abort(state, rules, f"No clear line of sight. {_ASK}")
-        from udom.engine.items import (
-            ammo_type_label,
-            find_matching_ammo,
-            is_launcher,
-            item_ammo_type,
-        )
-
         if (
             is_launcher(item, rdef)
             and find_matching_ammo(player, item, state.entities, rdef) is None
         ):
             lbl = ammo_type_label(item_ammo_type(item, rdef), rdef) or "ammo"
             return self._abort(state, rules, f"Out of {lbl} for your {item.name}. {_ASK}")
+        if is_launcher(item, rdef) and player.equipment.get("ranged") != iid:
+            # Taking the weapon in hand is a turn of its own. The shot follows in the next one.
+            res = equip(state, player.id, iid, rdef, rules=rules)
+            if not res.ok:
+                return self._abort(state, rules, f"Cannot equip {item.name}. {_ASK}")
+            return res.cost
         res = throw_or_shoot(state, player.id, iid, tpos, rules)
         if not res.ok:
             msg = state.messages[-1].text if state.messages else f"Cannot shoot {item.name}."

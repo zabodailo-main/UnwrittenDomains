@@ -417,12 +417,11 @@ def render_character_sheet(
     if eq_r is not None and is_launcher(eq_r, rdef):
         have = total_matching_ammo(player, eq_r, state.entities, rdef)
         albl = ammo_type_label(item_ammo_type(eq_r, rdef), rdef) or "ammo"
-        ready = f" (ready: {eq_m.name} x{item_qty(eq_m)})" if eq_m is not None else ""
         r_col = "red" if have == 0 else ("yellow" if have <= 5 else "green")
         screen.put(
             left,
             top,
-            f"Ranged: {eq_r.name} — {have} {albl}{ready}"[: width],
+            f"Ranged: {eq_r.name} — {have} {albl}"[: width],
             r_col,
         )
         top += 1
@@ -430,7 +429,7 @@ def render_character_sheet(
         screen.put(
             left,
             top,
-            f"Ammo: {eq_m.name} x{item_qty(eq_m)}"[: width],
+            f"To throw: {eq_m.name} x{item_qty(eq_m)}"[: width],
             "cyan",
         )
         top += 1

@@ -578,7 +578,7 @@ def test_ranged_ammo_hud_and_inventory_aesthetics() -> None:
     state = new_game(rules, seed=5, class_id="archer")
     rdef = rules.define()
     tag, col = ranged_hud_tag(state.player(), state.entities, rdef)
-    assert tag == "Rgd:Short Bow[24]" and col == "green"
+    assert tag == "Short Bow 24" and col == "green"
 
     for w, h in ((80, 25), (106, 30), (140, 40)):
         inv = BufferScreen(w, h)

@@ -105,7 +105,11 @@ ILLUSTRATION_INSTRUCTION: str = (
 UI_CONTROLS_SUMMARY: str = (
     "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
     "Pickup: ',' or 'g'. Drop: 'd'. Inventory: 'i'. Equip: 'e'. Use, eat, drink: 'q'. "
-    "Fire equipped ranged weapon: 'f'. Throw/pick ammo: 't'. "
+    "Fire the ranged weapon in hand: 'f'. Throw a knife, spear, ...: 't'. "
+    "Swap between the last melee and ranged weapon: 'w'. Only one weapon is in hand at a time, "
+    "and a two-handed one (2H) leaves no room for a shield. Ammo is used from the pack and is "
+    "never equipped or thrown. Hitting with a ranged weapon in melee is weak (-2 to hit), and "
+    "shooting at an adjacent enemy has -4 to hit. "
     "Drink at once: 'D' (from the waterskin; next to water, or by walking into it, the hero drinks "
     "his fill and refills the skin; new dungeon floors have a spring, towns a well). Sleep: 'Z'. "
     "Trade: walk into a merchant (one stands at every dungeon entrance). "
@@ -529,15 +533,12 @@ def pack_chat_context(
             "weapon": eq_r.name,
             "ammo_type": atype,
             "ammo_label": ammo_type_label(atype, rdef),
-            "ready_ammo": eq_m.name if eq_m is not None else None,
-            "ready_qty": item_qty(eq_m) if eq_m is not None else 0,
             "total_ammo": total_matching_ammo(player, eq_r, state.entities, rdef),
         }
     elif eq_m is not None:
         ctx["ranged_loadout"] = {
             "weapon": None,
-            "ready_ammo": eq_m.name,
-            "ready_qty": item_qty(eq_m),
+            "ready_to_throw": eq_m.name,
             "total_ammo": item_qty(eq_m),
         }
     ctx["controls_guide"] = UI_CONTROLS_SUMMARY

@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from udom.engine.actions import equip, fire_equipped_ranged, pickup, throw_or_shoot
+from udom.engine.actions import (
+    equip,
+    fire_equipped_ranged,
+    pickup,
+    swap_weapon,
+    throw_or_shoot,
+)
 from udom.engine.entities import Entity
-from udom.engine.game import new_game, update_fov
+from udom.engine.game import GameState, new_game, update_fov
 from udom.engine.items import (
     ammo_type_label,
     find_matching_ammo,
@@ -21,7 +27,9 @@ from udom.engine.rng import Rng
 from udom.engine.save import deserialize_state, serialize_state
 from udom.engine.trade import _restock, buy, buy_price
 from udom.gen.fallback._common import spawn_entity_from_template
-from udom.rules.client import InProcessRules
+from udom.rules.api import Ctx
+from udom.rules.api import Rng as ApiRng
+from udom.rules.client import InProcessRules, snapshot_entity
 from udom.rules.content import _item_role, infer_tech_era
 
 
@@ -35,9 +43,10 @@ def test_entity_qty_serialization_and_legacy_slot_migration() -> None:
     state = new_game(rules, seed=11, class_id="archer")
     player = state.player()
 
-    # Archer starts with both ranged bow and a full stack of 24 arrows equipped.
+    # Archer starts with the bow in hand and the arrows and the dagger in the pack.
     eq_r = state.entities.get(player.equipment.get("ranged", -1))
-    eq_m = state.entities.get(player.equipment.get("missile", -1))
+    eq_m = find_matching_ammo(player, eq_r, state.entities, rdef)
+    assert not {"missile", "main_hand"} & set(player.equipment)
     assert eq_r is not None and eq_r.template_id == "short_bow"
     assert eq_m is not None and eq_m.template_id == "iron_arrow"
     assert item_qty(eq_m) == 24
@@ -48,7 +57,7 @@ def test_entity_qty_serialization_and_legacy_slot_migration() -> None:
     assert Entity.from_dict(single.to_dict()).qty == 1
 
     restored = deserialize_state(serialize_state(state))
-    rm = restored.entities.get(restored.player().equipment["missile"])
+    rm = restored.entities.get(eq_m.id)
     assert rm is not None and rm.qty == 24
 
     # Legacy save with bow stored in 'missile' migrates to 'ranged'.
@@ -86,29 +95,29 @@ def test_pickup_merge_two_slot_fire_combined_math_and_dry_fire() -> None:
 
     assert set(player_carried_ammo_types(state, rdef)) == {"arrow_ammo", "bolt_ammo"}
 
-    # Switching to crossbow auto-draws bolts even though arrows sit in 'missile'.
+    # Switching to crossbow auto-draws bolts and puts the bow away.
     assert equip(state, player.id, xbow.id, rdef, rules=rules).ok
     assert find_matching_ammo(player, xbow, state.entities, rdef).id == bolts.id
 
     # Spawn target in clear LOS and fire crossbow: combined wpn+ammo math logged.
     foe = spawn_entity_from_template(
-        state.entities, "actor", rdef["monster_templates"][0], lid, px + 1, py
+        state.entities, "actor", rdef["monster_templates"][0], lid, px + 2, py
     )
     foe.stats["hp"] = foe.stats["hp_max"] = 200.0
     foe.ai = None
     update_fov(state, rdef)
 
-    res = fire_equipped_ranged(state, player.id, (px + 1, py), rules)
+    res = fire_equipped_ranged(state, player.id, (px + 2, py), rules)
     assert res.ok
     assert total_matching_ammo(player, "bolt_ammo", state.entities, rdef) == 1
     assert any("wpn+ammo" in m.text for m in state.messages if m.importance == "math")
 
     # Spend the last bolt, then verify dry-fire is blocked with clear message.
-    res2 = throw_or_shoot(state, player.id, xbow.id, (px + 1, py), rules)
+    res2 = throw_or_shoot(state, player.id, xbow.id, (px + 2, py), rules)
     assert res2.ok
     assert total_matching_ammo(player, "bolt_ammo", state.entities, rdef) == 0
 
-    res3 = fire_equipped_ranged(state, player.id, (px + 1, py), rules)
+    res3 = fire_equipped_ranged(state, player.id, (px + 2, py), rules)
     assert not res3.ok and res3.reason == "no ammo"
     assert any("Out of" in m.text and "Heavy Crossbow" in m.text for m in state.messages)
 
@@ -220,3 +229,134 @@ def test_tech_era_inference_and_era_appropriate_item_roles() -> None:
     assert "shotgun" in _item_role(cannon, "modern").lower()
     assert "rail" in _item_role(_tpl(rdef, "heavy_crossbow"), "scifi").lower()
     assert "flintlock" in _item_role(bow, "blackpowder").lower()
+
+
+def _give(state: GameState, rdef: dict, tid: str, qty: int = 1) -> Entity:
+    item = spawn_entity_from_template(state.entities, "item", _tpl(rdef, tid), "x", 0, 0)
+    item.pos, item.qty = None, qty
+    state.player().inventory.append(item.id)
+    return item
+
+
+def _foe(state: GameState, rdef: dict, dx: int) -> Entity:
+    lid, px, py = state.player().pos
+    foe = spawn_entity_from_template(
+        state.entities, "actor", rdef["monster_templates"][0], lid, px + dx, py
+    )
+    foe.stats["hp"] = foe.stats["hp_max"] = 500.0
+    return foe
+
+
+def _worn(state: GameState) -> dict[str, str]:
+    worn = state.player().equipment
+    return {s: state.entities.require(i).template_id for s, i in worn.items() if s != "body"}
+
+
+def test_one_weapon_in_hand_and_swap_brings_the_shield_back() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=33, class_id="fighter")
+    pid = state.player_id
+    sword_set = {"main_hand": "short_sword", "off_hand": "wooden_shield"}
+    assert _worn(state) == sword_set
+
+    # Without a ranged weapon there is nothing to swap to, and no time passes.
+    assert swap_weapon(state, pid, rdef, rules=rules).cost == 0
+    assert "no ranged weapon" in state.messages[-1].text
+
+    _give(state, rdef, "hand_cannon")
+    bow = _give(state, rdef, "short_bow")
+    arrows = _give(state, rdef, "iron_arrow", 9)
+    # The first swap prefers a weapon that has ammo.
+    assert swap_weapon(state, pid, rdef, rules=rules).cost == 100
+    assert _worn(state) == {"ranged": "short_bow"}
+    assert swap_weapon(state, pid, rdef, rules=rules).cost == 100
+    assert _worn(state) == sword_set
+
+    # A two-handed weapon takes the shield off, and a shield takes that weapon away again.
+    axe = _give(state, rdef, "battle_axe")
+    equip(state, pid, axe.id, rdef, rules=rules)
+    assert _worn(state) == {"main_hand": "battle_axe"}
+    shield = next(
+        i
+        for i in state.player().inventory
+        if state.entities.require(i).template_id == "wooden_shield"
+    )
+    equip(state, pid, shield, rdef, rules=rules)
+    assert _worn(state) == {"off_hand": "wooden_shield"}
+    assert "put away the Battle Axe" in state.messages[-1].text
+
+    # A sling needs one hand, so the shield can stay.
+    equip(state, pid, _give(state, rdef, "sling").id, rdef, rules=rules)
+    assert _worn(state) == {"ranged": "sling", "off_hand": "wooden_shield"}
+
+    # Ammo can be neither worn nor thrown, and a bow in the pack doesn't shoot.
+    assert not equip(state, pid, arrows.id, rdef, rules=rules).ok
+    lid, px, py = state.player().pos
+    for item in (arrows, bow):
+        assert not throw_or_shoot(state, pid, item.id, (px + 1, py), rules).ok
+    assert arrows.qty == 9
+
+
+def test_old_save_with_two_weapons_and_shield_is_put_in_order() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=33, class_id="fighter")
+    player = state.player()
+    bow = _give(state, rdef, "short_bow")
+    player.equipment["ranged"] = bow.id
+    player.equipment["missile"] = _give(state, rdef, "iron_arrow", 9).id
+    assert migrate_ranged_slots(player, state.entities, rdef) == [bow]
+    assert _worn(state) == {"main_hand": "short_sword", "off_hand": "wooden_shield"}
+    # The bow is the one a swap takes up.
+    swap_weapon(state, player.id, rdef, rules=rules)
+    assert player.equipment["ranged"] == bow.id
+    assert migrate_ranged_slots(player, state.entities, rdef) == []
+
+    # Ammo that was ready picks the weapon if none was in hand.
+    state = new_game(rules, seed=33, class_id="fighter")
+    player = state.player()
+    _give(state, rdef, "hand_cannon")
+    _give(state, rdef, "heavy_shot", 9)
+    _give(state, rdef, "short_bow")
+    player.equipment["missile"] = _give(state, rdef, "iron_arrow", 9).id
+    migrate_ranged_slots(player, state.entities, rdef)
+    swap_weapon(state, player.id, rdef, rules=rules)
+    assert _worn(state) == {"ranged": "short_bow"}
+
+
+def test_clubbing_is_weak_and_shooting_up_close_is_hard() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=33, class_id="fighter")
+    player = state.player()
+
+    def _damage() -> tuple[float, float]:
+        d = rules.derive(snapshot_entity(player, state.entities))
+        return d["dmg_min"], d["dmg_max"]
+
+    armed = _damage()
+    player.equipment.pop("main_hand")
+    fists = _damage()
+    equip(state, player.id, _give(state, rdef, "short_bow").id, rdef, rules=rules)
+    club = _damage()
+    assert fists[0] <= club[0] < armed[0] and fists[1] < club[1] < armed[1]
+
+    _give(state, rdef, "iron_arrow", 9)
+    near, far = _foe(state, rdef, 1), _foe(state, rdef, 3)
+    actor = snapshot_entity(player, state.entities)
+
+    def _math(hook: str, foe: Entity) -> str:
+        ctx = Ctx(
+            rng=ApiRng(5),
+            turn=1,
+            actor=actor,
+            target=snapshot_entity(foe, state.entities),
+            weapon=actor.equipment["ranged"] if hook == "ranged" else None,
+            item={"stats": {"dmg_min": 1, "dmg_max": 2}, "tags": ["ammo"]},
+        )
+        return " ".join(str(op) for op in getattr(rules, hook)(ctx))
+
+    assert "-2 clubbing" in _math("melee", near)
+    assert "-4 too close" in _math("ranged", near)
+    assert "too close" not in _math("ranged", far)

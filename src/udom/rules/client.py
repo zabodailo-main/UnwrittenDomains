@@ -83,6 +83,8 @@ class RulesInterface(Protocol):
     """Unified interface for trusted core + declarative JSON World Laws."""
 
     def define(self) -> dict[str, Any]: ...
+    def content_hands(self) -> dict[str, int]: ...
+    def assign_hands(self, hands: dict[str, int]) -> None: ...
     def laws_metadata(self) -> list[dict[str, Any]]: ...
     def create_character(self, race_id: str, class_id: str, rng: Rng) -> dict[str, Any]: ...
     def derive(self, e: Snapshot) -> dict[str, Any]: ...
@@ -133,6 +135,7 @@ class InProcessRules:
         self.core = _get_stock_core()
         self.laws: list[dict[str, Any]] = load_json_laws(target)
         self.content = load_content(target, self.core.define)
+        self._hands: dict[str, int] = {}
         self._define_cache: dict[str, Any] | None = None
 
     def close(self) -> None:
@@ -147,8 +150,25 @@ class InProcessRules:
     def define(self) -> dict[str, Any]:
         """Return the cached stock definition, worded by this world's content pack if it has one."""
         if self._define_cache is None:
-            self._define_cache = apply_content(dict(self.core.define()), self.content)
+            rdef = apply_content(dict(self.core.define()), self.content)
+            if self._hands:
+                rdef["item_templates"] = [
+                    {**t, "hands": self._hands[t["id"]]} if t["id"] in self._hands else t
+                    for t in rdef["item_templates"]
+                ]
+            self._define_cache = rdef
         return self._define_cache
+
+    def content_hands(self) -> dict[str, int]:
+        """Return the weapons whose hands this world's content pack decides."""
+        items = self.content.get("items", {})
+        return {i: look["hands"] for i, look in items.items() if "hands" in look}
+
+    def assign_hands(self, hands: dict[str, int]) -> None:
+        """Set how many hands weapons take in a world whose content pack doesn't say."""
+        if hands != self._hands:
+            self._hands = dict(hands)
+            self._define_cache = None
 
     def laws_metadata(self) -> list[dict[str, Any]]:
         """Return metadata dicts for all loaded declarative JSON laws ordered by ID."""

@@ -22,6 +22,7 @@ from udom.engine.actions import (
     fire_equipped_ranged,
     move_or_bump,
     pickup,
+    swap_weapon,
     terrain_map,
     throw_or_shoot,
     tick_actor_turn,
@@ -34,14 +35,17 @@ from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
 from udom.engine.items import (
     ammo_type_label,
+    can_shoot_now,
     food_value,
+    held_weapon,
     is_ammo_item,
     is_launcher,
-    is_ranged_item,
     item_ammo_type,
     item_qty,
     migrate_ranged_slots,
     total_matching_ammo,
+    weapon_to_swap_to,
+    wear_kit_item,
 )
 from udom.engine.level import (
     Overworld,
@@ -64,6 +68,7 @@ from udom.gm.chat import compact_gm_session
 from udom.gm.dialogue import run_dialogue_turn
 from udom.gm.illustrator import Illustrator, subject_key
 from udom.gm.narrator import GMNarrator, _latest_slain_name, render_commentary_strip
+from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
 from udom.gods.pantheon import (
     altar_god_for_pos,
@@ -346,9 +351,7 @@ def new_game(
             ),
         )
         hero.inventory.append(item.id)
-        slot = tpl.get("slot")
-        if slot and slot not in hero.equipment:
-            hero.equipment[str(slot)] = item.id
+        wear_kit_item(hero, item, store, rdef)
 
     ration = items_by_id.get("ration")
     if ration is not None and not any(food_value(store.require(i)) for i in hero.inventory):
@@ -396,12 +399,13 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         ", / g                  : pick up item (walk onto gold and containers & to take them)",
         "d                      : drop item",
         "i                      : inventory (pick an item for its picture & details)",
-        "e                      : equip / unequip item",
+        "e                      : equip / unequip item (a two-handed weapon leaves no shield)",
+        "w                      : swap between your melee and ranged weapon",
         "q                      : use: eat, drink (waterskin, water beside you), read, ...",
         "D                      : drink at once; next to water it also refills the waterskin",
         "Z                      : sleep until rested",
-        "f                      : fire equipped ranged weapon (uses matching ammo)",
-        "t                      : throw / shoot item from pack",
+        "f                      : fire the ranged weapon in hand (uses matching ammo)",
+        "t                      : throw a knife, spear, ... from your pack",
         "z / a                  : use class ability",
         ">                      : descend stairs / enter town or dungeon",
         "<                      : ascend stairs / leave location",
@@ -536,7 +540,7 @@ class GameEngine:
                 )
             ensure_merchants(state, level, rules.define())
         if state.entities.get(state.player_id) is not None:
-            migrate_ranged_slots(state.player(), state.entities, rules.define())
+            self._settle_hands()
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)
@@ -545,6 +549,7 @@ class GameEngine:
         self.agy_status = AgyStatusCache()
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
         self.cursor_glitter = CursorGlitterGenerator(ai_provider, budget)
+        self.weapon_hands = WeaponHands(ai_provider, budget)
         self.autopilot = Autopilot()
         self._gm_chat_draft: list[str] = []
         self.chat_view = ChatScroll()
@@ -555,6 +560,19 @@ class GameEngine:
         set_active_deco(
             resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
         )
+
+    def _settle_hands(self) -> None:
+        """Apply what this world says about the hands of weapons to the rules and the hero."""
+        state = self.state
+        self.rules.assign_hands(stored_hands(state, self.rules.define()))
+        off = migrate_ranged_slots(state.player(), state.entities, self.rules.define())
+        if off:
+            held = held_weapon(state.player(), state.entities)
+            state.add_message(
+                f"You put away the {' and the '.join(e.name for e in off)}: "
+                f"the {held.name if held else 'weapon'} leaves no hand free.",
+                "important",
+            )
 
     def _flavor_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -877,11 +895,15 @@ class GameEngine:
                 return 0
             res = fire_equipped_ranged(state, player.id, tpos, self.rules)
             return res.cost if res.ok else 0
+        spare = weapon_to_swap_to(player, state.entities, rdef)
+        if spare is not None and is_launcher(spare, rdef):
+            state.add_message(f"Your {spare.name} is in your pack. Press [w] to take it in hand.")
+            return 0
         iid = self._pick_inventory_item(
             "Fire / Throw",
             "shoot",
-            item_filter=lambda it: is_ranged_item(it, rdef),
-            empty_text="(No ranged weapons or ammo in your pack.)",
+            item_filter=lambda it: can_shoot_now(it, player, rdef),
+            empty_text="(Nothing to throw, and no ranged weapon in your hands.)",
         )
         return self._act_on_item("throw", iid) if iid is not None else 0
 
@@ -1081,8 +1103,8 @@ class GameEngine:
                 iid = self._pick_inventory_item(
                     "Shoot at Target",
                     "shoot",
-                    item_filter=lambda it: is_ranged_item(it, rdef),
-                    empty_text="(No shooting weapons or ammo in your pack.)",
+                    item_filter=lambda it: can_shoot_now(it, player, rdef),
+                    empty_text="(Nothing to throw, and no ranged weapon in your hands.)",
                 )
                 if iid is None:
                     continue
@@ -1698,6 +1720,7 @@ class GameEngine:
             else:
                 old_rules = self.rules
                 self.rules = new_rules
+                self._settle_hands()
                 close_fn = getattr(old_rules, "close", None)
                 if callable(close_fn):
                     close_fn()
@@ -1734,13 +1757,15 @@ class GameEngine:
             return self._run_inventory()
         if action == "fire":
             return self._run_fire_equipped()
+        if action == "swap_weapon":
+            return swap_weapon(self.state, player.id, self.rules.define(), rules=self.rules).cost
         if action in _ITEM_ACTIONS:
             rdef = self.rules.define()
             if action == "throw":
                 iid = self._pick_inventory_item(
                     *_ITEM_ACTIONS[action],
-                    item_filter=lambda it: is_ranged_item(it, rdef),
-                    empty_text="(No shooting weapons or ammo in your pack.)",
+                    item_filter=lambda it: can_shoot_now(it, player, rdef),
+                    empty_text="(Nothing to throw, and no ranged weapon in your hands.)",
                 )
             else:
                 iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
@@ -1883,7 +1908,10 @@ class GameEngine:
         return self.screen.get_key()
 
     def _run_loop(self) -> GameState:
+        self.weapon_hands.ensure_started(self.state, self.rules, model=self._flavor_model())
         while self.running and self.state.alive:
+            if self.weapon_hands.collect(self.state):
+                self._settle_hands()
             self._run_world_until_player()
             if not self.state.alive:
                 break

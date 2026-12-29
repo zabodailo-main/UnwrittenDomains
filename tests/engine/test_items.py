@@ -123,7 +123,6 @@ def test_ammo_has_its_own_section() -> None:
     rules = InProcessRules()
     rdef = rules.define()
     state = new_game(rules, seed=5, class_id="archer")
-    del state.player().equipment["missile"]
     scr = BufferScreen(100, 40)
     render_inventory(scr, state, rules_def=rdef)
     text = scr.render_text()
@@ -200,12 +199,12 @@ def test_pane_shows_the_item_under_the_cursor() -> None:
         asked.append(item.name)
         return None, "Picture: a sketch"
 
-    scr = BufferScreen(154, 41, keys=["DOWN", "DOWN", "ESC"])
+    scr = BufferScreen(154, 41, keys=["DOWN", "ESC"])
     pick_item(scr, state, rdef, pane=ItemPane(rules, _picture))
     bar = next(scr.row_text(y).index("█") for y in range(2, 39) if "█" in scr.row_text(y))
     side = "\n".join(scr.row_text(y)[bar + 1 :] for y in range(2, 39))
     assert asked[-1] in side and "Picture: a sketch" in side and "in use now" in side
-    assert len(set(asked)) == 3
+    assert len(set(asked)) == 2
 
     # The waterskin isn't an item, and an empty list has nothing to show.
     render_inventory(scr, state, rules_def=rdef, cursor=-1, water="Drink", pane=ItemPane(rules))
@@ -309,7 +308,7 @@ def test_inventory_and_action_messages_show_item_stats() -> None:
 
     state.levels[lid].visible.add((px, py))
     look = look_at(state, px, py, rdef)
-    assert "Oak Staff (Dmg 2-5, +2 INT)" in look["summary"]
+    assert "Oak Staff (Dmg 2-5, +2 INT, 2H)" in look["summary"]
 
     assert pickup(state, player.id, staff.id).ok
     assert "Dmg 2-5" in state.messages[-1].text
@@ -399,7 +398,7 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
         stats={"dmg_min": 2, "dmg_max": 5, "range": 7, "value": 3},
     )
     player.inventory.extend([bow.id, arrow.id])
-    player.equipment["missile"] = bow.id
+    equip(state, player.id, bow.id, rdef, rules=rules)
 
     shots: list[str] = []
 
@@ -408,7 +407,7 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
             shots.append(self.render_text())
             return super().get_key()
 
-    # Pressing 't' shows only ranged weapons & ammo, and ENTER selects the bow (not the sword).
+    # Pressing 't' shows the weapon in hand but no ammo, and ENTER selects the bow (not the sword).
     scr = _CaptureScreen(100, 25, keys=["ENTER", "ESC"])
     engine = GameEngine(state, rules, scr)
     turn_before = state.turn
@@ -416,7 +415,7 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
     picker_txt = shots[0]
     assert "Throw / Shoot" in picker_txt
     assert "Short Bow" in picker_txt
-    assert "Iron Arrow" in picker_txt
+    assert "Iron Arrow (" not in picker_txt and "- Iron Arrow" not in picker_txt
     assert "Short Sword" not in picker_txt
     assert "Wooden Shield" not in picker_txt
     assert "Healing Potion" not in picker_txt
@@ -424,12 +423,12 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
     assert state.turn == turn_before
 
     # When the player has no ranged items, Throw / Shoot shows an explicit empty message.
-    player.equipment.pop("missile", None)
+    player.equipment.pop("ranged", None)
     player.inventory.remove(bow.id)
     player.inventory.remove(arrow.id)
     shots.clear()
     scr_empty = _CaptureScreen(80, 25, keys=["ESC"])
     engine_empty = GameEngine(state, rules, scr_empty)
     assert engine_empty.handle_player_key("t") == 0
-    assert "(No shooting weapons or ammo in your pack.)" in shots[0]
+    assert "(Nothing to throw, and no ranged weapon in your hands.)" in shots[0]
     assert state.turn == turn_before

@@ -9,12 +9,15 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
 from udom.engine.items import (
+    equipment_with,
     format_equip_stat_changes,
     format_item_stats,
     is_ammo_item,
     is_expended_ammo,
     is_launcher,
+    is_weapon_ammo,
     item_ammo_type,
+    item_hands,
     item_qty,
     item_slot,
     pack_piles,
@@ -77,8 +80,8 @@ _ICONS: dict[str, tuple[str, ...]] = {
 
 _ABOUT: dict[str, str] = {
     "weapon": "A weapon for close combat. Its damage is rolled for every hit.",
-    "bow": "A ranged launcher. Equip it in your ranged slot and press 'f' to fire matching ammo.",
-    "missile": "Ammo or thrown weapon. Stacks automatically; equip or keep in your pack to fire.",
+    "bow": "It fires ammo from your pack with 'f'. In a melee it is only a clumsy club.",
+    "missile": "Ammo stays in your pack and is used by the matching weapon in your hands.",
     "shield": "Worn on the off hand. It takes part of the damage of every hit.",
     "armor": "Worn on the body. It takes part of the damage of every hit.",
     "head": "Worn on the head. It takes part of the damage of every hit.",
@@ -406,11 +409,10 @@ def _comparison(state: GameState, item: Entity, slot: str, rules: RulesInterface
         if worn.get(slot) == item.id:
             del player.equipment[slot]
         else:
-            player.equipment[slot] = item.id
+            player.equipment = equipment_with(player, item, state.entities, rules.define())
         after = snapshot_entity(player, state.entities)
     finally:
-        player.equipment.clear()
-        player.equipment.update(worn)
+        player.equipment = worn
     return format_equip_stat_changes(before, after, rules=rules)
 
 
@@ -431,10 +433,14 @@ def _detail_lines(
         worn = player.equipment.get(slot) == item.id
         place = "ring" if slot.startswith("ring") else slot.replace("_", " ")
         _add(f"{place.capitalize()}{', in use now' if worn else ''}", "cyan")
+    hands = item_hands(item, rdef)
+    if hands:
+        _add("Two-handed: no shield" if hands == 2 else "One-handed: leaves a shield arm", "cyan")
     _add("", "white")
     stats = format_item_stats(item, rules_def=rdef, include_slot=False, include_value=True)
     for part in filter(None, stats.split(", ")):
-        _add(part, "white")
+        if part != f"{hands}H":
+            _add(part, "white")
     if item_qty(item) > 1:
         _add(f"Quantity: {item_qty(item)}", "cyan")
     if is_launcher(item, rdef) and item_ammo_type(item, rdef):
@@ -445,15 +451,21 @@ def _detail_lines(
         _add(recov, "grey")
     about = item.state.get("desc") or _template(item, rdef).get("desc")
     _add("", "white")
-    _add(str(about or _ABOUT[_kind(item, rdef)]), "grey")
+    kind = _kind(item, rdef)
+    fallback = _ABOUT[kind]
+    if kind == "missile" and not is_weapon_ammo(item, rdef):
+        fallback = "Made for throwing. Ready it with 'e' and throw with 'f', or throw with 't'."
+    _add(str(about or fallback), "grey")
     if slot:
-        old = state.entities.get(player.equipment.get(slot, -1))
-        if old is None:
-            head = "If you put it on:"
-        elif old.id == item.id:
+        stays = equipment_with(player, item, state.entities, rdef).values()
+        gone = [i for i in player.equipment.values() if i not in stays]
+        names = [e.name for i in gone if (e := state.entities.get(i)) is not None]
+        if player.equipment.get(slot) == item.id:
             head = "If you take it off:"
+        elif names:
+            head = f"Instead of your {' and '.join(names)}:"
         else:
-            head = f"Instead of your {old.name}:"
+            head = "If you put it on:"
         _add("", "white")
         _add(head, "yellow")
         changes = _comparison(state, item, slot, rules)

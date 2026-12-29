@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "properties": {
+    "weapons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hands": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "hands"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "weapons"
+  ],
+  "additionalProperties": false
+}

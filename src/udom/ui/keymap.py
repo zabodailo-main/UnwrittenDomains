@@ -21,6 +21,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "drop": ["d"],
     "inventory": ["i"],
     "equip": ["e"],
+    "swap_weapon": ["w"],
     "use": ["q"],
     "fire": ["f"],
     "throw": ["t"],

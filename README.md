@@ -64,6 +64,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `.` / `5` | Wait one turn |
 | `,` / `g` / `d` | Pick up / drop item |
 | `i` / `e` / `q` / `t` | Inventory (pick an item for its page) / equip / use / throw |
+| `f` / `w` | Fire the ranged weapon in hand / swap between melee and ranged weapon |
 | `D` / `Z` | Drink / sleep |
 | `z` / `a` | Class ability |
 | `>` / `<` | Descend / ascend stairs or enter/leave location |
@@ -162,6 +163,12 @@ Prices depend on charisma, including worn items, and on trade skills such as per
 The inventory lists what you wear first, then your pack in colored sections: weapons, ammo and throwables, apparel, food and drink, potions and scrolls, and the rest. Identical items share a row with their number (`x2`), and an action takes one of them. Move with the arrows or the mouse wheel and press `ENTER`. If the list is longer than the screen, a scrollbar shows how long it is and where you are. From about 100 columns, a pane beside the list shows the selected item's picture, stats and what changes if you put it on; moving through the list never starts a drawing. The page shows the item's picture, its stats and what changes if you put it on. From there you can equip, use, throw or drop it. An item without a picture gets one drawn in the background, unless automatic pictures are off.
 
 Press `/` on an item's page to talk to the GM about it. The GM knows which item is open, so "is it better than mine?" or "sell it" is enough, and it can suggest what to do. It is the same conversation as beside the map, only without pictures. `ESC` goes back to the item's keys. "Equip it", "take it off", "use it" and "drop it" work without AI. These happen on the page. For orders that walk, fight or trade, and when a new enemy appears or the item is gone, the game goes back to the map with the chat open.
+
+### Weapons and ammo
+
+You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
+
+A ranged weapon takes its ammo from your pack, and the right end of the status line shows the shots left. Ammo can't be equipped or thrown by hand, unlike throwing knives, darts and spears. Shooting at an adjacent enemy costs 4 to hit. Hitting it with the ranged weapon costs 2 to hit and does little more damage than your fists.
 
 ### Illustrations
 

@@ -18,6 +18,7 @@ from udom.engine.actions import (
 )
 from udom.engine.entities import Entity
 from udom.engine.game import GameState
+from udom.engine.items import equipment_with, item_slot
 from udom.rules.api import chebyshev
 from udom.rules.client import RulesInterface
 
@@ -138,14 +139,15 @@ def try_offensive_ability(
 
 
 def try_equip_best(state: GameState, hero: Entity, rules_def: dict[str, Any]) -> bool:
-    items_by_id = {t["id"]: t for t in rules_def.get("item_templates", ())}
     for iid in list(hero.inventory):
         it = state.entities.get(iid)
         if it is None:
             continue
-        tpl = items_by_id.get(it.template_id)
-        slot = tpl.get("slot") if tpl is not None else None
-        if slot and slot not in hero.equipment:
+        slot = item_slot(it, rules_def)
+        if slot is None or slot in hero.equipment:
+            continue
+        # Only what fills a free place: nothing that is in use has to make room for it.
+        if set(hero.equipment) <= set(equipment_with(hero, it, state.entities, rules_def)):
             return equip(state, hero.id, iid, rules_def).ok
     return False
 
