@@ -37,6 +37,7 @@ from udom.gm.picture_files import MAX_PER_NAME
 from udom.gm.picture_library import (
     PictureLibrary,
     catalog,
+    describe_person,
     describe_world,
     read_json,
     subject_key,
@@ -540,6 +541,13 @@ def _is_square(data: bytes) -> bool:
         return 0.9 <= image.width / image.height <= 1.1
 
 
+def _is_person(state: GameState, key: str) -> bool:
+    """Return whether ``key`` names somebody like "caleb the town warden"."""
+    return bool(re.fullmatch(r"[\w'’-]+ the [\w'’ -]+", key)) or any(
+        "npc" in e.tags and subject_key(e.name) == key for e in state.entities.all()
+    )
+
+
 _OFFLINE_REASON = "Illustrations need live AI, and this game is running offline."
 
 
@@ -767,6 +775,10 @@ class Illustrator:
             reason = self._busy_text()
         loose = bool(reason)
         if not fresh and not coming and self._show_borrowed(state, asked, loose=loose):
+            if explain and loose and reason != _OFFLINE_REASON and not self._borrowed[key][2]:
+                hint = f"This is only the closest picture. /web {asked.split(':', 1)[0]} copies a "
+                hint += "prompt to draw it on the web."
+                _append_chat(state, "gm", f"{reason} {hint}", kind="system")
             return
         if self._library.is_full(key):
             self._show_full(state, subject)
@@ -1504,6 +1516,8 @@ class Illustrator:
         known = self._borrowed.get(key)
         # A poor match is looked up again, because the library may have a better one by now.
         want = describe_world(self._rules_def or {}, state.pantheon).get(key)
+        if want is None and _is_person(state, key):
+            want = describe_person(subject)
         if known is not None and known[2] and not loose:
             thumb = self._library.thumb(known[0])
             if thumb is not None and self._library.fits(known[0], subject, want):

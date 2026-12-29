@@ -147,6 +147,8 @@ def test_without_drawing_the_type_alone_is_enough(tmp_path: Path, offline: bool)
         assert "on the web instead" in str(state.gm_chat_history.pop()["text"])
     assert _last(state) == "Illustration: Cave Rat (library: Frost Hog)"
     art.request(state, RDEF, "an old gate")
+    if not offline:
+        assert "only the closest picture" in str(state.gm_chat_history.pop()["text"])
     assert _last(state).endswith("(library: Sun Gate)")
 
     # Nothing fits: the player is told why and, if online, gets a web prompt.
@@ -429,3 +431,22 @@ def test_an_item_page_shows_no_picture_of_another_kind(tmp_path: Path) -> None:
     art._library.add(_unique("s", "blue"), {**about, "name": "Hide Sling", "key": "hide sling"})
     picture, note = art.picture_for(state, RDEF, sling)
     assert picture is not None and "Hide Sling" in note
+
+
+def test_a_townsperson_never_borrows_a_picture_of_a_town(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _world(tmp_path, "old", {"town": ("other", "", "grey")})
+    art, state = Illustrator(_Provider(), gallery_dir=tmp_path), _state()
+    monkeypatch.setattr(art, "_blocked_reason", lambda: "Drawing is paused until tomorrow.")
+    art.request(state, RDEF, "Caleb the Town Warden")
+    assert not any("(library: Town)" in str(m["text"]) for m in state.gm_chat_history)
+
+    _world(tmp_path, "older", {"marshal": ("creature", "person", "blue")})
+    art = Illustrator(_Provider(), gallery_dir=tmp_path)
+    monkeypatch.setattr(art, "_blocked_reason", lambda: "Drawing is paused until tomorrow.")
+    art.request(state, RDEF, "Caleb the Town Warden")
+    picture, note = (str(m["text"]) for m in state.gm_chat_history[-2:])
+    assert "(library: Marshal)" in picture
+    # The player learns why it is not Caleb, and how to get a real portrait.
+    assert "paused until tomorrow" in note and "/web Caleb the Town Warden" in note

@@ -303,6 +303,10 @@ class PictureLibrary:
         solid = want["group"] in ("creature", "item")
         if solid and pic.group != want["group"]:
             return 0
+        # "Caleb the Town Warden" is no town. Files added by hand have only their folder.
+        person = pic.type == "person" or (not pic.type and sort_of(pic.folder) == "figure")
+        if want["group"] == "person" and not person:
+            return 0
         if not loose:
             if solid:
                 fits = same_type and same_color and _alike(pic, want)
@@ -423,6 +427,11 @@ def _alike(pic: Picture, want: dict[str, Any]) -> bool:
         return True
     kind = item_kind(want, by_name=True)
     return not kind or pic.kind == kind
+
+
+def describe_person(subject: str) -> dict[str, Any]:
+    """Describe somebody who is not part of the world's content, like a townsperson."""
+    return {**_plain(subject), "group": "person", "type": "person"}
 
 
 def _plain(subject: str) -> dict[str, Any]:

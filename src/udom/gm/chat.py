@@ -102,6 +102,10 @@ ILLUSTRATION_INSTRUCTION: str = (
     "The game draws it and shows it below your reply, usually within a minute. Otherwise omit "
     "`illustration`. In GAMER mode never picture unseen secrets. Never put ASCII art in `reply`."
 )
+NO_DRAWING_INSTRUCTION: str = (
+    " Drawing is paused at the moment: the game shows the closest picture it already has. Never "
+    "say that you draw something new or that a new picture will appear."
+)
 
 UI_CONTROLS_SUMMARY: str = (
     "Move: hjkl/arrows/numpad (yubn/7913 diagonal). Wait: '.' or '5'. "
@@ -1295,6 +1299,7 @@ def send_chat_message(
     model: str = "gemini-helium-low",
     show_reasoning: bool = False,
     can_illustrate: bool = False,
+    can_draw: bool = True,
     can_walk: bool = False,
     handover: bool = False,
     last_run: dict[str, Any] | None = None,
@@ -1306,9 +1311,14 @@ def send_chat_message(
     ``last_run`` is the autopilot's report on what it did last. ``open_item`` is the item whose
     page the player writes from, with its ``id``, ``name`` and ``details``.
 
+    Without ``can_draw``, pictures only come from the library, and the GM must say so.
+
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
     Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
     """
+    picture_rules = "Omit `illustration`."
+    if can_illustrate:
+        picture_rules = ILLUSTRATION_INSTRUCTION + ("" if can_draw else NO_DRAWING_INSTRUCTION)
     cleaned = user_text.strip()
     if not cleaned:
         return {"reply": "", "used_ai": False}
@@ -1419,9 +1429,7 @@ def send_chat_message(
                 history="\n".join(hist_lines) or "(start of conversation)",
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
-                illustration_instruction=(
-                    ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
-                ),
+                illustration_instruction=picture_rules,
                 autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
             )
         else:
@@ -1432,9 +1440,7 @@ def send_chat_message(
                 history="\n".join(hist_lines) or "(start of conversation)",
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
-                illustration_instruction=(
-                    ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
-                ),
+                illustration_instruction=picture_rules,
                 autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
             )
         req = AIRequest(

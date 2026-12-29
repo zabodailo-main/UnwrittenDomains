@@ -19,7 +19,7 @@ from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.save import load_game, save_game
 from udom.gm import illustrator as illustrator_mod
-from udom.gm.chat import MAX_STORED_ILLUSTRATIONS, _append_chat
+from udom.gm.chat import MAX_STORED_ILLUSTRATIONS, _append_chat, send_chat_message
 from udom.gm.illustrator import (
     SHEET_GRID,
     Illustrator,
@@ -811,3 +811,19 @@ def test_killing_monster_updates_portrait_to_environment_grave_canvas(
     )
     assert hound_grave["art"] != rat_grave["art"]
     assert hound_grave["art"] in gallery.values() and rat_grave["art"] in gallery.values()
+
+
+def test_the_gm_promises_no_new_picture_while_drawing_is_paused() -> None:
+    asked: list[str] = []
+
+    class _Listener(_Provider):
+        async def generate(self, req: AIRequest) -> AIResponse:
+            asked.append(str(req))
+            return await super().generate(req)
+
+    for can_draw in (True, False):
+        send_chat_message(
+            _state(), "show me the warden", RULES, provider=_Listener(),
+            can_illustrate=True, can_draw=can_draw,
+        )
+    assert ["Drawing is paused" in text for text in asked] == [False, True]
