@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {"type": "integer"},
+          "fits": {"type": "boolean"}
+        },
+        "required": ["n", "fits"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["pairs"],
+  "additionalProperties": false
+}

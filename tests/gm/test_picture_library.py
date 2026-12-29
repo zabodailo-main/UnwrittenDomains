@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from udom.ai.cli_backend import ImageResult
+from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import GameState, new_game
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm import illustrator as illustrator_mod
@@ -450,3 +451,40 @@ def test_a_townsperson_never_borrows_a_picture_of_a_town(
     assert "(library: Marshal)" in picture
     # The player learns why it is not Caleb, and how to get a real portrait.
     assert "paused until tomorrow" in note and "/web Caleb the Town Warden" in note
+
+
+def test_a_borrowed_picture_is_checked_once_and_replaced_if_it_does_not_fit(
+    tmp_path: Path,
+) -> None:
+    class _Judge:
+        prompts: list[str] = []
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            self.prompts.append(req.prompt)
+            data = {"pairs": [{"n": 1, "fits": False}, {"n": 9, "fits": False}]}
+            return AIResponse(data=data, raw="", model="m", latency_s=0.0)
+
+    pictures = {
+        "ash hound": ("creature", "beast", "grey"),
+        "clay hound": ("creature", "beast", "brown"),
+    }
+    _world(tmp_path, "run_old", pictures)
+    judge = _Judge()
+    art, state = Illustrator(judge, gallery_dir=tmp_path), _state()
+    first = art._find_borrowed(state, "dust hound", loose=True)
+    assert first is not None
+    art.checks.ensure_started(_state(offline=True), "m")
+    art.checks.ensure_started(state, "ollama:tiny")
+    assert art.checks.thread is None  # Neither offline nor with a local model.
+    art.checks.ensure_started(state, "m")
+    assert art.checks.thread is not None
+    art.checks.thread.join()
+    assert f"wanted: dust hound | picture: {first[1]}" in judge.prompts[0]
+
+    second = art._find_borrowed(state, "dust hound", loose=True)
+    assert second is not None and second[1] != first[1]
+
+    # The answer also holds in the next session and in other worlds.
+    later = Illustrator(judge, gallery_dir=tmp_path)
+    again = later._find_borrowed(_state(seed=8), "dust hound", loose=True)
+    assert again is not None and again[1] == second[1]

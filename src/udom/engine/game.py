@@ -1908,6 +1908,7 @@ class GameEngine:
                 break
             self.piety_tracker.observe_new_events(self.state)
             self.render()
+            self.illustrator.checks.ensure_started(self.state, self._flavor_model())
             try:
                 key = self._wait_for_key()
             except EOFError:

@@ -213,6 +213,11 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - With a local GM model, the chat header shows the local tokens of this run. If there is room, a line below shows what the run used online and what is left of the Gemini quota, because pictures and world building still use Gemini. The setup check at startup is not counted.
 - Colors look best on a 256-color terminal.
 
+When a picture is borrowed under another name, the flavor model checks once in the background
+whether it can stand for the thing. A picture that doesn't fit is replaced, and the answer is kept
+for all worlds in `gallery/.checks.json`. This is a short text request, so it also works while
+drawing is paused. It is skipped offline, and local models leave it to the `agy` fallback model.
+
 ### AI credits
 
 When your plan quota runs out, `agy` can continue on your Google AI credits. Turn it on with **Use AI Credits** in `/settings` inside `agy`, on each computer you play on. The GM chat shows the balance next to the quota bar, or `credits off`.

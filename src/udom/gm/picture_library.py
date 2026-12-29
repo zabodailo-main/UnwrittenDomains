@@ -39,6 +39,7 @@ from udom.ui.art import art_id, compact_art, pillow_available
 LIBRARY = "library"
 _INDEX = ".index.json"
 _INDEX_VERSION = 3
+_CHECKS = ".checks.json"
 # Stock tags on the left, creature kinds of themed worlds on the right. The first hit wins.
 _CREATURE_TYPES = (
     ("undead", "undead"),
@@ -177,6 +178,7 @@ class PictureLibrary:
         self._gallery = gallery
         self.root = gallery / LIBRARY
         self._pictures: dict[str, Picture] | None = None
+        self._verdicts: dict[str, bool] | None = None
         self._lock = threading.RLock()  # Importing old files adds pictures while listing them.
 
     def pictures(self) -> list[Picture]:
@@ -189,6 +191,38 @@ class PictureLibrary:
                 if self._import_old_files():
                     self._pictures = self._load()
             return self._pictures
+
+    def _checked(self) -> dict[str, bool]:
+        with self._lock:
+            if self._verdicts is None:
+                raw = read_json(self._gallery / _CHECKS)
+                self._verdicts = {k: v for k, v in raw.items() if isinstance(v, bool)}
+            return self._verdicts
+
+    def verdict(self, picture_id: str, subject: str) -> bool | None:
+        """Return whether the model found the picture fitting, or ``None`` if it wasn't asked."""
+        return self._checked().get(f"{picture_id}|{subject_key(subject)}")
+
+    def remember(self, said: dict[tuple[str, str], bool]) -> None:
+        """Save answers about ``(picture id, subject)`` pairs for all worlds."""
+        with self._lock:
+            # Another running game may have saved answers since.
+            self._verdicts = None
+            fresh = {f"{pid}|{subject_key(subject)}": ok for (pid, subject), ok in said.items()}
+            self._verdicts = {**self._checked(), **fresh}
+            write_json(self._gallery / _CHECKS, self._verdicts)
+
+    def name_of(self, picture_id: str) -> str:
+        picture = self._by_id().get(picture_id)
+        return picture.name if picture is not None else ""
+
+    def caption(self, picture_id: str) -> str:
+        """Return the name and description of a picture as one line for the model."""
+        found = self.load(picture_id)
+        about = found[1] if found is not None else {}
+        name = " ".join(self.name_of(picture_id).split())
+        desc = " ".join(str(about.get("desc") or about.get("type") or "").split())[:120]
+        return f"{name} ({desc})" if desc else name
 
     def load(self, picture_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """Return a picture and its description, or ``None`` if its file is gone or damaged."""
@@ -270,6 +304,8 @@ class PictureLibrary:
                 continue
             if pic.id in used and not loose:
                 continue
+            if self.verdict(pic.id, key) is False:
+                continue
             score = self._score(pic, key, folder, want, loose)
             if score <= 0:
                 continue
@@ -282,7 +318,9 @@ class PictureLibrary:
         """Return whether a picture found earlier is still a match, and not just the closest."""
         pic = self._by_id().get(picture_id)
         key, want = subject_key(subject), want or _plain(subject)
-        return pic is not None and self._score(pic, key, "", want, False) > 0
+        if pic is None or self.verdict(picture_id, key) is False:
+            return False
+        return self._score(pic, key, "", want, False) > 0
 
     def alike(self, picture_id: str, want: dict[str, Any] | None) -> bool:
         """Return whether a picture shows the same sort of thing, as far as names tell."""

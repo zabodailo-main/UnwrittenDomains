@@ -33,6 +33,7 @@ from udom.gm.chat_subjects import (
     npc_named,
 )
 from udom.gm.narrator import latest_slain
+from udom.gm.picture_checks import PictureChecks
 from udom.gm.picture_files import MAX_PER_NAME
 from udom.gm.picture_library import (
     PictureLibrary,
@@ -583,6 +584,7 @@ class Illustrator:
         self._file_in_use = False
         self._gallery_lock = threading.RLock()
         self._library = PictureLibrary(gallery_dir or data_dir() / "gallery")
+        self.checks = PictureChecks(self._library, provider, budget)
         self.sync: PictureSync | None = None
         self._notice = ""
         self._cancel = threading.Event()
@@ -1521,6 +1523,7 @@ class Illustrator:
         if known is not None and known[2] and not loose:
             thumb = self._library.thumb(known[0])
             if thumb is not None and self._library.fits(known[0], subject, want):
+                self.checks.add(known[0], subject, str((want or {}).get("desc", "")))
                 return thumb, str(known[1])
         search: dict[str, Any] = {
             "used": {
@@ -1542,6 +1545,7 @@ class Illustrator:
         thumb = self._library.thumb(found.id) if found is not None else None
         if found is None or thumb is None:
             return None
+        self.checks.add(found.id, subject, str((want or {}).get("desc", "")))
         source = found.name if found.name != found.key else found.name.title()
         entry = [found.id, source, good]
         if known != entry:
