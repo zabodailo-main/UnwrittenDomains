@@ -1,0 +1,27 @@
+{
+  "api_version": 1,
+  "created_by": "genesis",
+  "files": {
+    "content.json": "7a258d2a4e3cedf9efc75fde8fa5d0765c28c4027db63c66f19bf60ef5c76a23",
+    "laws/law_arcane_echo.json": "c54175ebc07c6de89699b75cd8f4002a3ee36b4cfd5e34a50e4ca9b78af34b77",
+    "laws/law_blessed_vigor.json": "ef9878c9cf001e92cfe93a7ea49f09448b45ec79bc962b4951aac22b3dc58ed8",
+    "laws/law_blood_tithe.json": "b57b1bc18675a2ce8697e8a0ee2bd17778e272006010ad5d0fafac55ee00cadf",
+    "laws/law_ember_ash.json": "a1fdac2788e191db78c16933803dc2b746cb034b33d7acb86101307e1ec33430",
+    "laws/law_iron_momentum.json": "f245350d532462d48b273a185b1a1fb13780ff61da2d3018537eb00c32e4d8c0",
+    "laws/law_pack_fury.json": "22474530f86e8191740af1fba13a84328d8f3bf541ffa4d3d6569c6726f55421",
+    "laws/law_relay_overcharge.json": "7e00521216ed9fbd7ebc0a0f60081e86d792da0b648364d7b92862ae2a45ca52",
+    "laws/law_warden_beacon.json": "879dd09e1ef33b6d3436392875916bd787ec61f6aa5096f17907318ada9aef9d"
+  },
+  "laws": [
+    "arcane_echo",
+    "blessed_vigor",
+    "blood_tithe",
+    "ember_ash",
+    "iron_momentum",
+    "pack_fury",
+    "relay_overcharge",
+    "warden_beacon"
+  ],
+  "parent": null,
+  "version": 1
+}

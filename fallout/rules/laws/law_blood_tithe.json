@@ -1,0 +1,23 @@
+{
+  "god": null,
+  "great": false,
+  "id": "blood_tithe",
+  "mechanics": "Slaying a creature heals the player for 2 HP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 50,
+      "when": {
+        "actor_has_tag": "player"
+      }
+    }
+  ],
+  "text": "Slaying any foe restores 2 HP in heroic resolve",
+  "title": "Beacon Resolve"
+}

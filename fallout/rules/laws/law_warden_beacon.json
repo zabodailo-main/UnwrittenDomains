@@ -1,0 +1,41 @@
+{
+  "god": null,
+  "great": false,
+  "id": "warden_beacon",
+  "mechanics": "Defeating a foe restores 2 HP and 1 PP; wounded actors gain +1 to skill checks.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 50
+    },
+    {
+      "effect": {
+        "amount": 1,
+        "stat": "pp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 55
+    },
+    {
+      "effect": {
+        "delta": 1,
+        "type": "skill_bonus"
+      },
+      "hook": "skill_check",
+      "priority": 50,
+      "when": {
+        "actor_hp_below_max": true
+      }
+    }
+  ],
+  "text": "Where a frontier warden stands beneath the yellow sky, grit sharpens under injury and every downed threat sends a steadying pulse down the relay.",
+  "title": "The Law of the Warden's Beacon"
+}

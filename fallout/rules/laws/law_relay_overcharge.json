@@ -1,0 +1,48 @@
+{
+  "god": null,
+  "great": false,
+  "id": "relay_overcharge",
+  "mechanics": "Damaging ranged attacks deal +1 radiation damage. Damaging abilities have a 35% chance to inflict irradiated (1 damage per turn for 2 turns). Killing a target restores 2 PP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 1,
+        "kind": "radiation",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "ranged",
+      "priority": 55,
+      "when": {
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "status_dmg": 1,
+        "status_id": "irradiated",
+        "turns": 2,
+        "type": "add_status",
+        "who": "target"
+      },
+      "hook": "ability",
+      "priority": 55,
+      "when": {
+        "chance_pct": 35,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "pp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 55
+    }
+  ],
+  "text": "Under the pulsing orbital relay, ranged fire bites with phosphor charge, damaging abilities can leave foes irradiated, and each fallen threat feeds fresh energy into a warden's cells.",
+  "title": "The Law of Relay Overcharge"
+}

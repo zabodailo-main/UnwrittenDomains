@@ -1,0 +1,175 @@
+{
+  "codex_history": [],
+  "counts": {
+    "creatures": 25,
+    "items": 48,
+    "laws": 8,
+    "maps": 21,
+    "pictures": 361
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "Fallout",
+  "pantheon": [
+    {
+      "alignment": "lawful_good",
+      "altar_color": "yellow",
+      "altar_glyph": "_",
+      "dislikes": [
+        "person",
+        "betray",
+        "theft"
+      ],
+      "domain": "light",
+      "id": "solen",
+      "law_affinities": [
+        "blessed_vigor",
+        "ember_ash"
+      ],
+      "likes": [
+        "undead",
+        "mercy",
+        "heal"
+      ],
+      "name": "Solen the Ash-Lantern",
+      "temperament": "stern"
+    },
+    {
+      "alignment": "chaotic_neutral",
+      "altar_color": "red",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "spare"
+      ],
+      "domain": "blood",
+      "id": "vael",
+      "law_affinities": [
+        "blood_tithe",
+        "iron_momentum"
+      ],
+      "likes": [
+        "kill",
+        "near_death"
+      ],
+      "name": "Vael of the Red Ledger",
+      "temperament": "hungry"
+    },
+    {
+      "alignment": "neutral",
+      "altar_color": "cyan",
+      "altar_glyph": "_",
+      "dislikes": [
+        "machine",
+        "destroy"
+      ],
+      "domain": "arcana",
+      "id": "myrr",
+      "law_affinities": [
+        "arcane_echo"
+      ],
+      "likes": [
+        "discover",
+        "law_change"
+      ],
+      "name": "Myrr the Hollow Weaver",
+      "temperament": "curious"
+    },
+    {
+      "alignment": "neutral_evil",
+      "altar_color": "magenta",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "mercy"
+      ],
+      "domain": "hunt",
+      "id": "korr",
+      "law_affinities": [
+        "pack_fury"
+      ],
+      "likes": [
+        "combat",
+        "beast"
+      ],
+      "name": "Korr the Pale Hound",
+      "temperament": "relentless"
+    },
+    {
+      "alignment": "lawful_neutral",
+      "altar_color": "white",
+      "altar_glyph": "_",
+      "dislikes": [
+        "betray"
+      ],
+      "domain": "endurance",
+      "id": "bren",
+      "law_affinities": [
+        "iron_momentum",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "survival",
+        "pray"
+      ],
+      "name": "Bren Stone-Oath",
+      "temperament": "patient"
+    }
+  ],
+  "saved_at": "2026-12-29T15:10:01+00:00",
+  "seed": 2020244783,
+  "source_run_id": "run_2020244783",
+  "universe_id": "fallout",
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Rusted chrome billboards, flickering phosphor-green terminals, and rain-slicked concrete under yellow radiation skies.",
+      "palette": [
+        "green",
+        "yellow",
+        "cyan",
+        "grey"
+      ]
+    },
+    "cosmology": "Atomic science, mutating radiation, and sentient alloy androids reshape this ruined coast, where survivors revere the pulsing orbital relay and the brave wardens uniting scattered towns. Death is final, yet heroes endure through the sanctuaries and beacons they leave behind.",
+    "cursor_glitter": {
+      "colors": [
+        "cyan",
+        "grey",
+        "white",
+        "magenta"
+      ],
+      "glyphs": [
+        "X",
+        "x",
+        "!",
+        ".",
+        "x"
+      ],
+      "name": "Frost Shiver"
+    },
+    "name": "The Phosphor Coast",
+    "premise": "Two centuries after atomic fire glassed an industrial seaboard, shelter survivors emerge to rebuild the glowing ruins. As toxic storms swell and rival factions race for a waking fusion spire, one frontier hero can forge a brighter tomorrow.",
+    "seed_conflicts": [
+      "Ironclad salvage crusaders seize vital reactor cells from struggling frontier townships.",
+      "Clandestine lab directors replace elected town mayors with obedient alloy replicas.",
+      "Irradiated cultists sabotage coastal water purifiers to spread their glowing mutation."
+    ],
+    "tone": "heroic",
+    "weapon_hands": {
+      "battle_axe": 2,
+      "dagger": 1,
+      "ember_blade": 2,
+      "hand_axe": 1,
+      "hand_cannon": 2,
+      "heavy_crossbow": 2,
+      "long_sword": 1,
+      "mace": 1,
+      "oak_staff": 1,
+      "short_bow": 2,
+      "short_sword": 1,
+      "sling": 1,
+      "spear": 2
+    }
+  },
+  "world_name": "The Phosphor Coast"
+}

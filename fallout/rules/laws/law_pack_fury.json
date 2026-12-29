@@ -1,0 +1,25 @@
+{
+  "god": null,
+  "great": true,
+  "id": "pack_fury",
+  "mechanics": "Pack creatures gain +1 melee damage when their HP is above half.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 1,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 40,
+      "when": {
+        "actor_has_tag": "pack",
+        "actor_hp_pct_gt": 50,
+        "result_has_op": "damage"
+      }
+    }
+  ],
+  "text": "Pack creatures deal +1 melee damage above half HP",
+  "title": "Shorepack Fury"
+}
