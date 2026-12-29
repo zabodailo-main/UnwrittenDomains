@@ -137,7 +137,8 @@ UI_CONTROLS_SUMMARY: str = (
     "Alt+D, Ctrl+U/K, Ctrl+Y yank, Delete/Ctrl+D, Ctrl+T transpose. "
     "Scroll GM Chat: PgUp/PgDn, wheel, Ctrl+Up/Down, Ctrl+L. "
     "Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
-    "Level-ups trigger automatically on XP threshold (+1 stat & +2 skill pts)."
+    "Level-ups trigger automatically on XP threshold (+1 stat & +2 skill pts), up to the "
+    "highest level in `leveling`."
 )
 
 
@@ -257,6 +258,7 @@ def _compact_context_for_local(
         "energy_name",
         "current_altar",
         "level_up_pending",
+        "leveling",
         "ranged_loadout",
         "ability_defs",
         "divine_effects",
@@ -523,6 +525,14 @@ def pack_chat_context(
         for a in rdef.get("abilities", ())
         if a.get("id") in known_ab_ids
     ]
+    xp_table = rdef.get("xp_table", ())
+    hero_level = int(player.stats.get("level", 1))
+    ctx["leveling"] = {
+        "highest_level": len(xp_table),
+        "xp_for_next_level": (
+            xp_table[hero_level] if hero_level < len(xp_table) else "none, at the highest level"
+        ),
+    }
     sp, kp = pending_points(player)
     if sp > 0 or kp > 0:
         ctx["level_up_pending"] = {

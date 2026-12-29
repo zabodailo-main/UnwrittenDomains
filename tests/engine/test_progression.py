@@ -414,3 +414,29 @@ def test_every_skill_domain_has_real_mechanical_hero_impact() -> None:
     spark = next(r for r in rows if r["id"] == "spark_sight")
     _, bullets = describe_skill_benefit(spark, p, rules.define())
     assert any("Hero Impact" in b and "Vision" in b for b in bullets)
+
+
+def test_surplus_xp_from_the_old_limit_gives_the_missed_levels() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=9)
+    hero = state.player()
+    hero.stats.update(level=20.0, xp=16069.0)
+    assert check_level_up(state, hero, rules) == 4
+    assert hero.stats["level"] == 24
+    assert hero.state["pending_stat_pts"] == 4 and hero.state["pending_skill_pts"] == 8
+
+    top = len(rules.define()["xp_table"])
+    hero.stats.update(level=float(top), xp=9e6)
+    assert check_level_up(state, hero, rules) == 0
+
+
+def test_floors_beyond_the_strongest_monster_have_strong_ones() -> None:
+    from udom.engine.rng import Rng
+    from udom.gen.fallback.bsp import generate_bsp
+
+    rdef = InProcessRules().define()
+    store = EntityStore()
+    generate_bsp("dng:1:9", "Deep", 30, rdef, store, Rng(3), depth=9)
+    dangers = {t["id"]: t["danger"] for t in rdef["monster_templates"]}
+    found = [dangers[a.template_id] for a in store.actors_on("dng:1:9")]
+    assert found and min(found) >= max(dangers.values()) - 2

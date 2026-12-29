@@ -80,7 +80,7 @@ def test_status_shows_xp_against_next_level_threshold() -> None:
     assert f"XP:7/{rdef['xp_table'][lvl]}" in stat_line
     player.stats["level"] = float(len(rdef["xp_table"]))
     stat_line, _ = format_status_lines(state, rdef)
-    assert "XP:7 " in stat_line + " "
+    assert "XP:7 MAX" in stat_line
 
 
 def test_map_fov_distinguishes_lit_and_remembered_tiles() -> None:

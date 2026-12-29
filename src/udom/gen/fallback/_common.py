@@ -85,13 +85,10 @@ def populate_level(
         return
     rng.shuffle(candidates)
 
-    monsters = [
-        m
-        for m in rules_def.get("monster_templates", ())
-        if m.get("danger", 1) <= level.danger + 2 and m.get("danger", 1) >= max(1, level.danger - 2)
-    ]
-    if not monsters:
-        monsters = list(rules_def.get("monster_templates", ()))
+    templates = list(rules_def.get("monster_templates", ()))
+    # Deeper than the strongest monster, that one's floor is the measure.
+    danger = min(level.danger, max((m.get("danger", 1) for m in templates), default=1))
+    monsters = [m for m in templates if abs(m.get("danger", 1) - danger) <= 2] or templates
 
     items = list(rules_def.get("item_templates", ()))
     idx = 0

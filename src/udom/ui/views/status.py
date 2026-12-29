@@ -94,7 +94,7 @@ def format_status_lines(state: GameState, rules_def: dict[str, Any]) -> tuple[st
             parts.append(f"{abbr}:{val}/{max_v}")
         elif sid == "xp" and xp_table:
             lvl = int(player.stats.get("level", 1))
-            cap = f"/{xp_table[lvl]}" if 0 < lvl < len(xp_table) else ""
+            cap = f"/{xp_table[lvl]}" if 0 < lvl < len(xp_table) else " MAX"
             parts.append(f"{abbr}:{val}{cap}")
         else:
             parts.append(f"{abbr}:{val}")
@@ -254,7 +254,7 @@ def _build_stat_tokens(
                 frac = max(0.0, min(1.0, (raw_val - prev_xp) / span))
                 out.append((sid, f"{abbr}:{val}/{next_xp}", frac))
             else:
-                out.append((sid, f"{abbr}:{val}", 1.0))
+                out.append((sid, f"{abbr}:{val} MAX", 1.0))
         else:
             out.append((sid, f"{abbr}:{val}", None))
     return out
