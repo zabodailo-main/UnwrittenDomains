@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 
 from udom.ui.deco import get_active_deco
 from udom.ui.screen import Screen
-from udom.ui.views.console import ALERT_TAGS, HARM_TAGS, alert_style, wrap_message
+from udom.ui.views.console import (
+    ALERT_TAGS,
+    HARM_TAGS,
+    alert_style,
+    put_log_text,
+    wrap_message,
+)
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.status import format_hint_bar
 
@@ -55,11 +61,11 @@ def render_message_bar(
 
     has_more = consumed < len(state.unread_messages)
     if has_more:
-        screen.put(0, 0, combined, "white")
+        put_log_text(screen, 0, 0, combined, "white")
         screen.put(len(combined), 0, more_tag, "yellow", bold=True)
         state.unread_messages = state.unread_messages[consumed:]
     else:
-        screen.put(0, 0, combined, "white")
+        put_log_text(screen, 0, 0, combined, "white")
         state.unread_messages = []
     return has_more
 
@@ -134,7 +140,9 @@ def render_message_history(
         for line in wrapped:
             if row >= page_size:
                 break
-            screen.put(box.left, box.top + row, line[: box.width], color)
+            put_log_text(
+                screen, box.left, box.top + row, line[: box.width], color, skip=len(head)
+            )
             row += 1
         if row >= page_size:
             break

@@ -11,11 +11,12 @@ Layout (bare dim grey ``.`` dot rulers)::
 
 The log section uses its own color (green; fresh lines bold, older lines dim) so it
 never blends with the yellow Game Master prose below the divider. Fight math follows each
-blow in cyan.
+blow in cyan. Numbers stand out from the text around them in every line.
 """
 
 from __future__ import annotations
 
+import re
 import textwrap
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -36,6 +37,21 @@ GM_COLOR = "yellow"
 RULE_COLOR = "grey"
 MATH_COLOR = "cyan"
 MIN_CONSOLE_HEIGHT = 16
+
+_NUM = r"(?:\d*d)?\d+(?:\.\d+)?%?"
+# One match covers a whole value: ``+16``, ``45.3->55.1``, ``2/3``, ``4-9``, ``x1.5``, ``10t``.
+# Digits that belong to a word (``tier-1``, ``D5``) don't count.
+_NUMBER_RE = re.compile(
+    rf"(?<![\w.])(?<![A-Za-z]-)[-+x]?{_NUM}(?:(?:->|\.\.|<=|>=|[-/=<>+,])[-+]?{_NUM})*t?(?!\w)"
+)
+_NUMBER_BRIGHT = "x222"
+_NUMBER_SOFT = "x180"
+# Gold would vanish in text that is yellow or orange itself.
+_NUMBER_ON_WARM = "x159"
+_NUMBER_ON_WARM_SOFT = "x187"
+_WARM_BRIGHT: frozenset[str] = frozenset({"yellow", "x186", "x215", "x216", "x222", "x229"})
+_WARM_SOFT: frozenset[str] = frozenset({"x101", "x137", "x174"})
+_MUTED: frozenset[str] = frozenset({"x65", "x67", "x95", "x96", "x109", "x131", "x132"})
 DAMAGE_PULSE_GLYPHS: tuple[str, ...] = ("!", "*", "!", "!")
 HARM_TAGS: frozenset[str] = frozenset(
     {
@@ -234,6 +250,33 @@ def console_height(
     return rows[0] + rows[1] + 3
 
 
+def number_color(text_color: str, *, dim: bool = False) -> str:
+    """Return the color for numbers inside log text of ``text_color``."""
+    if text_color in _WARM_SOFT:
+        return _NUMBER_ON_WARM_SOFT
+    if text_color in _WARM_BRIGHT and not dim:
+        return _NUMBER_ON_WARM
+    return _NUMBER_SOFT if dim or text_color in _MUTED else _NUMBER_BRIGHT
+
+
+def put_log_text(
+    screen: Screen,
+    x: int,
+    y: int,
+    text: str,
+    color: str,
+    *,
+    bold: bool = False,
+    dim: bool = False,
+    skip: int = 0,
+) -> None:
+    """Draw log text with its numbers set off. The first ``skip`` columns stay plain."""
+    screen.put(x, y, text, color, bold=bold, dim=dim)
+    num_color = number_color(color, dim=dim)
+    for match in _NUMBER_RE.finditer(text, skip):
+        screen.put(x + match.start(), y, match.group(), num_color, bold=bold)
+
+
 def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
     """Build a bare horizontal ruler ``-- Left ------- Right --`` ``width`` columns wide."""
     left = f"{h}{h} {left_label} " if left_label else h * 2
@@ -351,6 +394,10 @@ def render_console(
         if text and 0 <= y < screen.height:
             screen.put(left + 1, y, text[:inner_w], color, bold=bold, dim=dim)
 
+    def _put_log_row(y: int, text: str, color: str, *, bold: bool, dim: bool) -> None:
+        if text and 0 <= y < screen.height:
+            put_log_text(screen, left + 1, y, text[:inner_w], color, bold=bold, dim=dim)
+
     def _put_rule(y: int, text: str, *, parallax: bool = False) -> None:
         if not (0 <= y < screen.height):
             return
@@ -377,7 +424,7 @@ def render_console(
         row_y = top + 1 + pad + i
         if not entry.tag:
             color = MATH_COLOR if entry.is_math else LOG_COLOR
-            _put_row(
+            _put_log_row(
                 row_y,
                 entry.text,
                 color,
@@ -410,7 +457,8 @@ def render_console(
             screen.put(left + 1, row_y, m_ch, m_col, bold=m_bold)
             body = entry.text[2:] if len(entry.text) >= 2 else ""
             if body:
-                screen.put(
+                put_log_text(
+                    screen,
                     left + 3,
                     row_y,
                     body[: max(0, inner_w - 2)],
@@ -419,7 +467,7 @@ def render_console(
                 )
         else:
             use_fresh = entry.is_current and not entry.is_math
-            _put_row(
+            _put_log_row(
                 row_y,
                 entry.text,
                 style.text_fresh if use_fresh else style.text_dim,

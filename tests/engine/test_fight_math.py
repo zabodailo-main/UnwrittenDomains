@@ -100,7 +100,7 @@ def test_log_shows_the_math_under_its_blow_and_keeps_it_out_of_the_story() -> No
     render_console(screen, state, top=0, log_rows=8)
     rows = [screen.row_text(y).strip() for y in range(9)]
     assert rows[7:9] == [f"> {blow.text}", math.text]
-    assert screen._cells[8][3].color == "cyan"
+    assert screen._cells[8][screen.row_text(8).index("dmg")].color == "cyan"
 
 
 def test_narrow_log_never_splits_the_health_across_lines() -> None:
@@ -314,7 +314,8 @@ def test_damage_console_styling_animation_and_palettes() -> None:
     assert s1._cells[blow_y][1].ch == "*"
     assert s1._cells[blow_y][1].color == "x167"
     assert s0._cells[blow_y][3].color == "x210"
-    assert s0._cells[blow_y + 1][3].color == "x131"
+    math_x = s0.row_text(blow_y + 1).index("dmg")
+    assert s0._cells[blow_y + 1][math_x].color == "x131"
 
     # Once a later turn passes, the marker settles to static '!' and muted soft red.
     state.turn = 6

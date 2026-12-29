@@ -111,7 +111,7 @@ If the chat is at least 70 columns wide, text flows around the pictures, like an
 
 ### Fight math
 
-Under each blow, the log shows the math in cyan:
+Numbers in the log have a color of their own, so they are easy to find. Under each blow, the log shows the math in cyan:
 
 ```
 > Wanderer hits Hungry Ghoul for 9.
