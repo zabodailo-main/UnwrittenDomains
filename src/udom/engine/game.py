@@ -589,12 +589,7 @@ class GameEngine:
             ensure_merchants(state, level, rules.define())
         if state.entities.get(state.player_id) is not None:
             self._settle_hands()
-            # A run from before levels cost more keeps its level.
-            hero, table = state.player(), rules.define().get("xp_table", ())
-            if table:
-                least = table[max(1, min(int(hero.stats.get("level", 1)), len(table))) - 1]
-                hero.stats["xp"] = max(float(least), float(hero.stats.get("xp", 0)))
-            refund = refund_old_skills(hero)
+            refund = refund_old_skills(state.player())
             if refund is not None:
                 state.add_message(
                     f"There are new skills. Your {refund} old ranks are points again: "

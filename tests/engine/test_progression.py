@@ -67,7 +67,7 @@ def test_level_up_points_gm_xp_and_spend_roundtrip(tmp_path: Path) -> None:
     assert pending_points(player) == (0, 0)
 
     # Non-combat GM grant_xp immediately triggers level-up & awards points.
-    apply_gm_ops(state, [{"op": "grant_xp", "target": player.id, "amount": 70}], rules)
+    apply_gm_ops(state, [{"op": "grant_xp", "target": player.id, "amount": 40}], rules)
     assert int(player.stats["level"]) == 2
     assert pending_points(player) == (1, 2)
     _, meta = format_status_lines(state, rdef)
@@ -89,7 +89,7 @@ def test_level_up_points_gm_xp_and_spend_roundtrip(tmp_path: Path) -> None:
     assert pending_points(lp) == (0, 1)
 
     # Direct check_level_up for another level.
-    lp.stats["xp"] = 160.0
+    lp.stats["xp"] = 80.0
     assert check_level_up(loaded, lp, rules) == 1
     assert pending_points(lp) == (1, 3)
 
@@ -363,7 +363,7 @@ def test_surplus_xp_gives_the_missed_levels() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=9)
     hero = state.player()
-    hero.stats.update(level=20.0, xp=26000.0)
+    hero.stats.update(level=20.0, xp=15000.0)
     assert check_level_up(state, hero, rules) == 4
     assert hero.stats["level"] == 24
     assert hero.state["pending_stat_pts"] == 4 and hero.state["pending_skill_pts"] == 8
@@ -371,16 +371,6 @@ def test_surplus_xp_gives_the_missed_levels() -> None:
     top = len(rules.define()["xp_table"])
     hero.stats.update(level=float(top), xp=9e6)
     assert check_level_up(state, hero, rules) == 0
-
-
-def test_a_hero_from_before_levels_cost_more_keeps_the_level() -> None:
-    rules = InProcessRules()
-    state = new_game(rules, seed=9)
-    hero = state.player()
-    hero.stats.update(level=10.0, xp=1325.0)
-    GameEngine(state, rules, BufferScreen(80, 25), settings={})
-    assert hero.stats["xp"] == rules.define()["xp_table"][9]
-    assert check_level_up(state, hero, rules) == 0 and hero.stats["level"] == 10
 
 
 def test_floors_beyond_the_strongest_monster_have_strong_ones() -> None:
