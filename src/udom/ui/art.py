@@ -155,8 +155,9 @@ def _cut_lines(sheet: Any, grid: int, *, axis: int) -> list[int]:
 def _erase_grid_lines(sheet: Any, grid: int) -> None:
     """Black out thin lines between the cells, which would make every cell look cut through.
 
-    Models sometimes draw them although the prompt forbids it. Only a line is lit along almost
-    the whole sheet, because sprites have black gaps between them.
+    Models sometimes draw them although the prompt forbids it. A line is lit along almost the
+    whole sheet. So is a column through tall figures below each other, but not near the border
+    of a cell.
     """
     from PIL import Image
 
@@ -170,7 +171,9 @@ def _erase_grid_lines(sheet: Any, grid: int) -> None:
             if value >= 230 and start is None:
                 start = pos
             elif value < 230 and start is not None:
-                if pos - start <= max(2, size // grid // 12):
+                cell = size / grid
+                off_border = abs((start + pos) / 2 - round((start + pos) / 2 / cell) * cell)
+                if pos - start <= max(2, cell // 12) and off_border <= cell / 4:
                     # The pixels beside a line can hold a faint rest of it.
                     a, b = max(0, start - 1), min(size, pos + 1)
                     sheet.paste("black", (a, 0, b, length) if axis == 0 else (0, a, length, b))

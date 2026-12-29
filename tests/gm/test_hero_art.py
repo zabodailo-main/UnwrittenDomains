@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import base64
+import io
 import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 from tests.gm.hero_sheet import hero_sheet
 
 from udom.ai.cli_backend import ImageResult
@@ -94,6 +95,23 @@ def test_views_stand_on_one_spot_and_a_missing_one_is_mirrored() -> None:
             left, _, right, bottom = frame.crop((0, frame.height - 8, *frame.size)).getbbox()
             assert abs((left + right) / 2 - frame.width / 2) <= 2
             assert bottom == 8
+
+
+def test_tall_figures_are_not_taken_for_grid_lines() -> None:
+    sheet = Image.new("RGB", (1024, 1024))
+    draw = ImageDraw.Draw(sheet)
+    for at in range(64):
+        x, y = at % 8 * 128, at // 8 * 128
+        draw.rectangle((x + 40, y + 8, x + 88, y + 118), "#00a000")
+        draw.rectangle((x + 60, y + 3, x + 64, y + 124), "#00ff00")  # Lit along 95% of the sheet.
+    data = io.BytesIO()
+    sheet.save(data, "PNG")
+    for row in slice_turns(data.getvalue()):
+        assert row is not None
+        for frame in _frames(row):
+            middle = frame.crop((0, frame.height // 2, frame.width, frame.height // 2 + 1))
+            lit = [max(c) > 60 for c in middle.get_flattened_data()]
+            assert lit == sorted(lit[: len(lit) // 2]) + sorted(lit[len(lit) // 2 :], reverse=True)
 
 
 def test_only_the_key_colors_are_replaced() -> None:
