@@ -859,6 +859,35 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
     return None
 
 
+def refers_to_it(text: str) -> bool:
+    return "it" in _words(text)
+
+
+def parse_item_order(
+    state: GameState, rules_def: dict[str, Any], text: str, item: Entity
+) -> Order | None:
+    """Understand a plain order about the ``item`` whose page is open, like "put it on"."""
+    verb, rest, direction = _read(text)
+    if direction or _has_non_direct_phrasing(text):
+        return None
+    left = set(rest) - {"it", "item", "one", "thing"} - _words(item.name)
+    spoken = _words(text)
+    if (verb in _EQUIP_VERBS or (verb == "put" and "on" in spoken)) and not left:
+        if item_slot(item, rules_def):
+            return Order("equip", f"equipping {item.name}", item_id=item.id)
+    elif (verb in _UNEQUIP_VERBS and not left) or (verb == "take" and left == {"off"}):
+        worn = next((s for s, i in state.player().equipment.items() if i == item.id), "")
+        if worn:
+            return Order("unequip", f"unequipping {item.name}", item_id=item.id, slot=worn)
+    elif (verb in _DROP_VERBS and not left) or (verb == "put" and left == {"down"}):
+        return Order("drop", f"dropping {item.name}", item_id=item.id)
+    elif verb in _USE_VERBS | _DRINK_VERBS and not left and "consumable" in item.tags:
+        # A bare "drink" means the waterskin, unless this is a drink.
+        if verb not in _DRINK_VERBS or rest or "drink" in item.tags:
+            return Order("use", f"using {item.name}", item_id=item.id)
+    return None
+
+
 @dataclass
 class _ValidationSim:
     """Tracks expected inventory/position changes while validating a multi-step sequence."""

@@ -1069,10 +1069,28 @@ def handle_chat_command(
     }
 
 
+def item_note(open_item: dict[str, Any] | None) -> str:
+    """Return what to add to a message written on an item's page, so that "it" is clear."""
+    if not open_item:
+        return ""
+    return (
+        f"\n(The player has the page of {open_item['name']} open, item_id {open_item['id']}. "
+        '"It" and "this" mean that item.)'
+    )
+
+
+_ITEM_ADVICE = (
+    "\n(`open_item` in the context says what the page shows. If the player asks for advice, "
+    'compare it with their other things and name one short order they can type, like "equip it". '
+    "Act only on a clear order.)"
+)
+
+
 def _offline_reply(
     state: GameState,
     user_text: str,
     rules: RulesInterface,
+    open_item: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """World-aware offline GM fallback answering UI, screen, lore, and God requests."""
     low = user_text.lower()
@@ -1110,6 +1128,16 @@ def _offline_reply(
 
     if re.search(r"\b(keys?|controls?|exit|leave|ui|how do i|level)\b", low):
         return {"reply": UI_CONTROLS_SUMMARY, "new_lore": [], "god_ops": []}
+
+    if open_item:
+        return {
+            "reply": (
+                f"{open_item['name']}: {open_item['details']}. Without live AI I can only carry "
+                'out plain orders, like "equip it", "use it" or "drop it".'
+            ),
+            "new_lore": [],
+            "god_ops": [],
+        }
 
     if any(k in low for k in ("lore", "history", "story", "why", "who", "origin")):
         wname = state.world_name
@@ -1258,11 +1286,13 @@ def send_chat_message(
     can_walk: bool = False,
     handover: bool = False,
     last_run: dict[str, Any] | None = None,
+    open_item: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Process one user turn in the Game Master session chat.
 
     With ``handover``, ``user_text`` is already in the chat and another model failed at it.
-    ``last_run`` is the autopilot's report on what it did last.
+    ``last_run`` is the autopilot's report on what it did last. ``open_item`` is the item whose
+    page the player writes from, with its ``id``, ``name`` and ``details``.
 
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
     Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
@@ -1303,7 +1333,14 @@ def send_chat_message(
         and is_local_model(model)
         and not (state.god_mode or handover or cleaned.startswith("/") or _is_question(cleaned))
     ):
-        found = local_order(state, cleaned, rules, provider=provider, budget=budget, model=model)
+        found = local_order(
+            state,
+            cleaned + item_note(open_item),
+            rules,
+            provider=provider,
+            budget=budget,
+            model=model,
+        )
         if found:
             payload = {"reply": "On it.", **found}
             used_ai = True
@@ -1332,6 +1369,10 @@ def send_chat_message(
             ctx["last_autopilot_run"] = last_run
         if local_mode:
             ctx = _compact_context_for_local(state, rules, ctx)
+        asked = effective_msg
+        if open_item:
+            ctx["open_item"] = open_item
+            asked += item_note(open_item) + _ITEM_ADVICE
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
         cur_lid = state.current_level_id
         local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]
@@ -1364,7 +1405,7 @@ def send_chat_message(
                 mode_rules=_LOCAL_GOD_MODE_RULES if state.god_mode else _LOCAL_GAMER_MODE_RULES,
                 context=ctx_json,
                 history="\n".join(hist_lines) or "(start of conversation)",
-                user_message=effective_msg,
+                user_message=asked,
                 reasoning_instruction=reasoning_hint,
                 illustration_instruction=(
                     ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
@@ -1377,7 +1418,7 @@ def send_chat_message(
                 mode="GOD" if state.god_mode else "GAMER",
                 context=ctx_json,
                 history="\n".join(hist_lines) or "(start of conversation)",
-                user_message=effective_msg,
+                user_message=asked,
                 reasoning_instruction=reasoning_hint,
                 illustration_instruction=(
                     ILLUSTRATION_INSTRUCTION if can_illustrate else "Omit `illustration`."
@@ -1434,7 +1475,7 @@ def send_chat_message(
                 )
             payload = {"reply": msg, "new_lore": [], "god_ops": []}
         else:
-            payload = _offline_reply(state, effective_msg, rules)
+            payload = _offline_reply(state, effective_msg, rules, open_item)
 
     raw_reply = str(payload.get("reply", "")).strip()
     reply = (

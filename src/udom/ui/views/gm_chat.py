@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from udom.ai.agy_info import (
     FALLBACK_MODELS,
@@ -40,14 +40,18 @@ from udom.config import (
     ROOMY_MAP_PANE_WIDTH,
     save_settings,
 )
+from udom.engine.entities import Entity
 from udom.engine.trade import sell_price
 from udom.gm.autopilot import (
     Autopilot,
     Order,
     OrderError,
     WalkFn,
+    in_sight,
     looks_like_order,
+    parse_item_order,
     parse_order_from_ai,
+    refers_to_it,
     run_facts,
 )
 from udom.gm.chat import (
@@ -56,6 +60,7 @@ from udom.gm.chat import (
     estimate_model_context_tokens,
     format_role_models,
     handover_model,
+    item_note,
     repair_order,
     send_chat_message,
 )
@@ -779,6 +784,108 @@ def _chat_body_rows(screen: Screen, model: str, *, offline: bool) -> int:
     return max(1, ch - _header_rows(cw, ch, model, offline=offline) - 2)
 
 
+def _draw_input(
+    screen: Screen,
+    state: GameState,
+    x: int,
+    y: int,
+    width: int,
+    text: str,
+    cursor: int | None = None,
+    tick: int | None = None,
+) -> None:
+    g_tick = glitter_frame_index(screen) if tick is None else tick
+    g_ch, g_col, g_bold, g_dim = cursor_glitter_frame(resolve_cursor_glitter(state), g_tick)
+    avail = max(4, width - 4)
+    pos = (
+        len(text)
+        if cursor is None
+        else max(0, min(cursor, len(text)))
+    )
+    vis, rel = visible_window(text, pos, avail)
+    screen.put(x, y, "> ", "white", bold=True)
+    if vis:
+        screen.put(x + 2, y, vis[: max(0, width - 2)], "white", bold=True)
+    cur_x = x + 2 + rel
+    if cur_x < x + width:
+        if pos >= len(text):
+            screen.put(cur_x, y, "_", "white", bold=True)
+            if cur_x + 1 < x + width:
+                screen.put(cur_x + 1, y, g_ch, g_col, bold=g_bold, dim=g_dim)
+        else:
+            screen.put(cur_x, y, text[pos], f"cursor:{g_col}", bold=True)
+
+
+class ChatPage(Protocol):
+    """A full-screen page with its own text-only chat. The GM knows which item it shows."""
+
+    item: Entity
+    closed: bool
+
+    def draw(self, *, focused: bool, busy: bool = False) -> tuple[int, int, int, int]:
+        """Draw all but the chat, and return its place. ``busy``: the GM thread is running."""
+        ...
+
+    def refresh(self) -> bool:
+        """Return whether the page still has an item to show."""
+        ...
+
+    def subject(self) -> dict[str, Any]:
+        """Describe the item to the GM."""
+        ...
+
+
+def render_page_chat(
+    screen: Screen,
+    state: GameState,
+    rect: tuple[int, int, int, int],
+    *,
+    input_buf: str = "",
+    input_cursor: int | None = None,
+    scroll_offset: int = 0,
+    model: str = "offline",
+    thinking: bool = False,
+    spinner_idx: int = 0,
+    show_reasoning: bool = False,
+    focused: bool = False,
+    status: str | None = None,
+) -> int:
+    """Draw the chat of a ``ChatPage``: a title, the messages without pictures, the input."""
+    x, y, width, height = rect
+    name = "offline" if state.offline_mode else model_display_name(model)
+    title = f"-- GM chat ({name}) "
+    color = "cyan" if focused else "grey"
+    screen.put(x, y, title.ljust(width, "-")[:width], color, bold=focused, dim=not focused)
+    body_h = max(1, height - 2)
+    if state.gm_chat_history:
+        lines = _wrap_history(state, width, show_reasoning=show_reasoning)
+    else:
+        lines = [
+            ChatLine(line, "grey")
+            for line in textwrap.wrap(
+                'Ask about this item, or say what to do with it: "is it worth keeping?", '
+                '"equip it", "sell it".',
+                width,
+            )
+        ]
+    limit = max(0, len(lines) - body_h)
+    end = len(lines) - max(0, min(scroll_offset, limit))
+    for i, line in enumerate(lines[max(0, end - body_h) : end]):
+        screen.put(x, y + 1 + i, line.text[:width], line.color, bold=line.bold, dim=line.dim)
+    input_y = y + height - 1
+    if status is not None:
+        screen.put(x, input_y, status[:width], "yellow", bold=True)
+    elif thinking:
+        spin = _SPINNER[spinner_idx % len(_SPINNER)]
+        screen.put(x, input_y, f"{spin} GM thinking... [ESC cancel]"[:width], "yellow", bold=True)
+    elif focused:
+        _draw_input(screen, state, x, input_y, width, input_buf, input_cursor)
+    else:
+        shown = f"(draft) {input_buf}" if input_buf else "[/] ask the GM about this item"
+        screen.put(x, input_y, shown[:width], "grey", dim=True)
+    return limit
+
+
 def render_gm_chat(
     screen: Screen,
     state: GameState,
@@ -807,8 +914,29 @@ def render_gm_chat(
     map_cursor: tuple[int, int] | None = None,
     map_header: str | None = None,
     map_footer: str | None = None,
+    page: ChatPage | None = None,
 ) -> int:
-    """Render the live map AND the docked GM session chat panel in the same frame."""
+    """Render the live map AND the docked GM session chat panel in the same frame.
+
+    With a ``page``, draw that with its own chat instead.
+    """
+    if page is not None:
+        limit = render_page_chat(
+            screen,
+            state,
+            page.draw(focused=focused, busy=thinking),
+            input_buf=input_buf,
+            input_cursor=input_cursor,
+            scroll_offset=scroll_offset,
+            model=model,
+            thinking=thinking,
+            spinner_idx=spinner_idx,
+            show_reasoning=show_reasoning,
+            focused=focused,
+            status=status_override,
+        )
+        screen.refresh()
+        return limit
     rdef = rules.define()
     screen.clear()
     mode, (mx, my, mw, mh), (cx, cy, cw, ch) = compute_chat_layout(screen.width, screen.height)
@@ -1017,26 +1145,7 @@ def render_gm_chat(
         spin = _SPINNER[spinner_idx % len(_SPINNER)]
         screen.put(cx, input_y, f"{spin} GM thinking... [ESC cancel]"[:cw], "yellow", bold=True)
     elif focused:
-        g_tick = glitter_frame_index(screen) if glitter_tick is None else glitter_tick
-        g_ch, g_col, g_bold, g_dim = cursor_glitter_frame(resolve_cursor_glitter(state), g_tick)
-        avail = max(4, cw - 4)
-        pos = (
-            len(input_buf)
-            if input_cursor is None
-            else max(0, min(input_cursor, len(input_buf)))
-        )
-        vis, rel = visible_window(input_buf, pos, avail)
-        screen.put(cx, input_y, "> ", "white", bold=True)
-        if vis:
-            screen.put(cx + 2, input_y, vis[: max(0, cw - 2)], "white", bold=True)
-        cur_x = cx + 2 + rel
-        if cur_x < cx + cw:
-            if pos >= len(input_buf):
-                screen.put(cur_x, input_y, "_", "white", bold=True)
-                if cur_x + 1 < cx + cw:
-                    screen.put(cur_x + 1, input_y, g_ch, g_col, bold=g_bold, dim=g_dim)
-            else:
-                screen.put(cur_x, input_y, input_buf[pos], f"cursor:{g_col}", bold=True)
+        _draw_input(screen, state, cx, input_y, cw, input_buf, input_cursor, glitter_tick)
     elif input_buf:
         shown = input_buf[-(max(6, cw - 11)) :]
         screen.put(cx, input_y, f"  (draft) {shown}"[:cw], "grey", dim=True)
@@ -1285,6 +1394,8 @@ def _send_with_spinner(
     handover: bool = False,
     last_run: dict[str, Any] | None = None,
     job: Callable[[], dict[str, Any]] | None = None,
+    open_item: dict[str, Any] | None = None,
+    page: ChatPage | None = None,
 ) -> dict[str, Any]:
     """Send ``text`` to the GM, or run ``job``, while the chat shows that it thinks."""
     if (
@@ -1300,6 +1411,7 @@ def _send_with_spinner(
             budget=budget,
             model=model,
             show_reasoning=show_reasoning,
+            open_item=open_item,
         )
 
     done_box: dict[str, Any] = {"error": None, "result": {}}
@@ -1325,6 +1437,7 @@ def _send_with_spinner(
                 can_walk=can_walk,
                 handover=handover,
                 last_run=last_run,
+                open_item=open_item,
             )
         except BaseException as exc:
             done_box["error"] = exc
@@ -1353,6 +1466,7 @@ def _send_with_spinner(
             focused=True,
             pinned=pinned,
             art_style=art_style,
+            page=page,
         )
         idx += 1
         key = poll_fn(120) if callable(poll_fn) else None
@@ -1372,6 +1486,16 @@ def _send_with_spinner(
 
 
 _NUMPAD_MOVE_KEYS: frozenset[str] = frozenset("123456789")
+# Orders that take one turn and stay in the pack. All others need a view of the map.
+_PAGE_ORDERS = frozenset({"equip", "unequip", "use", "drink", "drop"})
+
+
+def _runs_on_page(order: Order) -> bool:
+    return all(o.kind in _PAGE_ORDERS for o in (order.queue or (order,)))
+
+
+def _hostile_ids(state: GameState, rules: RulesInterface) -> set[int]:
+    return {e["id"] for e in in_sight(state, rules.define()) if e.get("hostile")}
 
 
 def _sale_question(state: GameState, order: Order, rules: RulesInterface) -> str:
@@ -1424,10 +1548,13 @@ def run_gm_chat(
     walk: WalkFn | None = None,
     universe_sync: Any = None,
     view: ChatScroll | None = None,
+    page: ChatPage | None = None,
 ) -> str | None:
     """Run the docked GM chat session loop while keeping the live map visible.
 
     ``walk`` carries out autopilot orders. Without it the GM can't move the hero.
+    With a ``page``, the chat runs there until the player leaves it. If the item is gone or the
+    map matters, the page is closed and the chat goes on beside the map.
     """
     illustrator = illustrator or Illustrator(provider, budget)
     poll_fn = getattr(screen, "poll_key", None)
@@ -1449,8 +1576,17 @@ def run_gm_chat(
     if status_cache is not None and provider is not None and not state.offline_mode:
         status_cache.refresh_async()
 
+    def _close_page() -> None:
+        nonlocal page
+        if page is not None:
+            page.closed = True
+            page = None
+
     def _walk(order: Order) -> None:
         assert walk is not None
+        if not _runs_on_page(order):
+            _close_page()
+        known = _hostile_ids(state, rules) if page is not None else set()
 
         def _draw(status: str) -> None:
             buckets, models = (
@@ -1474,9 +1610,12 @@ def run_gm_chat(
                 pinned=pinned,
                 status_override=status,
                 art_style=art_style,
+                page=page,
             )
 
         words = walk(order, _draw)
+        if page is not None and state.alive and _hostile_ids(state, rules) - known:
+            _close_page()
         if words and autopilot is not None:
             rdef = rules.define()
             life = stat_name(rdef, str(rdef.get("life_stat", "hp")))
@@ -1486,6 +1625,8 @@ def run_gm_chat(
             _append_chat(state, "gm", words, kind="chat")
 
     def _body_rows() -> int:
+        if page is not None:
+            return max(1, screen.height // 2)
         return _chat_body_rows(screen, active_model, offline=state.offline_mode)
 
     while True:
@@ -1493,6 +1634,8 @@ def run_gm_chat(
             return
         if illustrator.collect(state):
             view.offset = 0
+        if page is not None and not page.refresh():
+            _close_page()
         view.follow(state)
         glitter_gen.collect(state)
         usage_buckets, catalog = (
@@ -1517,9 +1660,10 @@ def run_gm_chat(
             focused=True,
             pinned=pinned,
             art_style=art_style,
+            page=page,
         )
         art_entry = _latest_art(state)
-        if illustrator.unseen and art_entry is not None and not buf:
+        if page is None and illustrator.unseen and art_entry is not None and not buf:
             illustrator.unseen = False
             if _body_rows() - 1 < _MIN_INLINE_ART_ROWS:
                 key = view_illustration(screen, art_entry, art_style=art_style)
@@ -1567,7 +1711,7 @@ def run_gm_chat(
                 editor.clear()
                 continue
             return None
-        if not editor.buf and key in _NUMPAD_MOVE_KEYS:
+        if page is None and not editor.buf and key in _NUMPAD_MOVE_KEYS:
             return key
         if key == "ENTER":
             msg = editor.text.strip()
@@ -1601,7 +1745,7 @@ def run_gm_chat(
 
             if low_cmd == "/close":
                 editor.clear()
-                if settings is not None and settings.get("gm_chat_pinned"):
+                if page is None and settings is not None and settings.get("gm_chat_pinned"):
                     settings["gm_chat_pinned"] = False
                     save_settings(settings)
                 return
@@ -1844,11 +1988,13 @@ def run_gm_chat(
                 view.offset = 0
                 continue
 
-            order = (
-                autopilot.parse(state, rules.define(), msg)
-                if walk is not None and autopilot is not None
-                else None
-            )
+            order = None
+            if walk is not None and autopilot is not None:
+                if page is not None:
+                    order = parse_item_order(state, rules.define(), msg, page.item)
+                # On a page "it" is that item, but the parser would look for one on the floor.
+                if order is None and not (page is not None and refers_to_it(msg)):
+                    order = autopilot.parse(state, rules.define(), msg)
             if order is not None:
                 _append_chat(state, "user", msg, kind="chat")
                 _walk(order)
@@ -1861,6 +2007,7 @@ def run_gm_chat(
                 view.offset = 0
                 continue
 
+            open_item = page.subject() if page is not None else None
             ask = partial(
                 _send_with_spinner,
                 screen,
@@ -1877,11 +2024,13 @@ def run_gm_chat(
                 usage_buckets=usage_buckets,
                 models_catalog=catalog,
                 show_reasoning=show_reasoning,
-                can_illustrate=illustrator.can_show(state),
+                can_illustrate=page is None and illustrator.can_show(state),
                 can_walk=walk is not None,
                 pinned=pinned,
                 art_style=art_style,
                 last_run=autopilot.last_report if autopilot is not None else None,
+                open_item=open_item,
+                page=page,
             )
             result = ask(model=active_model)
 
@@ -1904,7 +2053,7 @@ def run_gm_chat(
                     job=partial(
                         repair_order,
                         state,
-                        msg,
+                        msg + item_note(open_item),
                         result["autopilot"],
                         str(problem),
                         rules,
@@ -1938,7 +2087,7 @@ def run_gm_chat(
                 illustrator.request(
                     state, rules.define(), str(result["illustration"]), explain=False
                 )
-            if auto_art:
+            if auto_art and page is None:
                 combined = f"{msg}\n{result.get('reply', '')}"
                 illustrator.illustrate_mentions(
                     state,

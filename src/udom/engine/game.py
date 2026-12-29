@@ -101,10 +101,12 @@ from udom.ui.views.gm_chat import (
     compute_chat_layout,
     has_moving_art,
     render_gm_chat,
+    render_page_chat,
     run_gm_chat,
 )
 from udom.ui.views.inventory import (
     WATER_ROW,
+    ItemPage,
     ItemPane,
     flash_item,
     pack_ids,
@@ -770,18 +772,45 @@ class GameEngine:
             )
             if iid is None:
                 return 0
-            key, iid, tick = run_item_detail(
-                self.screen,
-                self.state,
-                iid,
-                self.rules,
-                picture_for=self._item_picture,
-                art_style=self._art_style(),
-                tick=tick,
-            )
+            while True:
+                key, iid, tick = run_item_detail(
+                    self.screen,
+                    self.state,
+                    iid,
+                    self.rules,
+                    picture_for=self._item_picture,
+                    art_style=self._art_style(),
+                    tick=tick,
+                    draw_chat=self._draw_item_chat,
+                )
+                if key != "/":
+                    break
+                page = ItemPage(
+                    self.screen,
+                    self.state,
+                    iid,
+                    self.rules,
+                    picture_for=self._item_picture,
+                    art_style=self._art_style(),
+                )
+                cost = self._run_gm_chat(page)
+                if page.closed or not self.state.alive or not self.running:
+                    return cost
+                iid = page.item.id
             if key:
                 return self._act_on_item(_DETAIL_KEYS[key], iid)
             cursor = pack_ids(self.state, rdef).index(iid)
+
+    def _draw_item_chat(self, rect: tuple[int, int, int, int]) -> None:
+        self.chat_view.follow(self.state)
+        render_page_chat(
+            self.screen,
+            self.state,
+            rect,
+            input_buf="".join(self._gm_chat_draft),
+            model=self._gm_model(),
+            show_reasoning=bool(self.settings.get("show_reasoning", False)),
+        )
 
     def _act_on_item(self, action: str, iid: int) -> int:
         state, player = self.state, self.state.player()
@@ -1406,7 +1435,8 @@ class GameEngine:
             return str(roles["gm"].get("model", "gemini-helium-low"))
         return "gemini-helium-low"
 
-    def _run_gm_chat(self) -> int:
+    def _run_gm_chat(self, page: ItemPage | None = None) -> int:
+        """Run the GM chat beside the map, or on an item's ``page``."""
         handoff = run_gm_chat(
             self.screen,
             self.state,
@@ -1428,6 +1458,7 @@ class GameEngine:
             walk=self._run_autopilot,
             universe_sync=self.universe_sync,
             view=self.chat_view,
+            page=page,
         )
         if handoff is not None:
             return self.handle_player_key(handoff)

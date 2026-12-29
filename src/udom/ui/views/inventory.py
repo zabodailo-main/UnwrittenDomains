@@ -23,8 +23,9 @@ from udom.engine.items import (
 )
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import current_frame, render_art
+from udom.ui.cursor_glitter import glitter_frame_index
 from udom.ui.screen import Screen
-from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -37,6 +38,11 @@ PictureSource = Callable[[Entity], tuple[dict[str, Any] | None, str]]
 _PANE_FROM = 90
 _PANE_MAX = 72
 _PANE_GAP = 3  # The dividing line with an empty column on both sides.
+
+Rect = tuple[int, int, int, int]  # x, y, width, height
+# The chat of an item page needs this much room. It stands beside the details if both fit.
+_CHAT_MIN_W, _CHAT_MIN_H = 40, 8
+_CHAT_BESIDE_FROM = 100
 
 
 @dataclass(frozen=True)
@@ -551,6 +557,21 @@ def draw_item_pane(
         screen.put(x, y + i, line[:width], color)
 
 
+def _chat_place(box: FrameBox, x: int, width: int, details: int, focused: bool) -> Rect | None:
+    """Return where the chat fits below ``details`` rows of text, or ``None``.
+
+    While the player types, it may cover the details, or the whole page if that is too narrow.
+    """
+    room = box.height - details - 1
+    if width >= _CHAT_MIN_W and room >= _CHAT_MIN_H:
+        return x, box.top + details + 1, width, room
+    if not focused:
+        return None
+    if width >= _CHAT_MIN_W:
+        return x, box.top, width, box.height
+    return box.left, box.top, box.width, box.height
+
+
 def render_item_detail(
     screen: Screen,
     state: GameState,
@@ -563,11 +584,14 @@ def render_item_detail(
     tick: int = 0,
     age: int | None = None,
     flash: bool = False,
-) -> None:
+    chat: bool = False,
+    chatting: bool = False,
+) -> Rect | None:
     """Draw one item: picture on the left, everything known about it on the right.
 
     ``age`` counts the ticks since the page opened and unrolls the picture; ``None`` shows
-    all of it.
+    all of it. With ``chat``, return the place left for the chat, if there is one, and leave
+    the refresh to the caller. ``chatting`` means the player is typing there.
     """
     rdef = rules.define()
     slot = item_slot(item, rdef)
@@ -577,7 +601,12 @@ def render_item_detail(
         hints.append("[e] take off" if worn else "[e] put on")
     if "consumable" in item.tags:
         hints.append("[q] use")
-    hints += ["[ESC] back", "[t] throw", "[d] drop", "[LEFT/RIGHT] next item"]
+    hints.append("[ESC] back")
+    if chat:
+        hints.append("[/] ask GM")
+    hints += ["[t] throw", "[d] drop", "[LEFT/RIGHT] next item"]
+    if chatting:
+        hints = ["[ENTER] send", "[ESC] back to the item", "[PgUp/PgDn] scroll"]
     unique = bool(item.state.get("unique"))
     box = render_fairy_frame(
         screen,
@@ -588,6 +617,23 @@ def render_item_detail(
     )
     art_w = max(16, min(box.width // 2 - 1, 64))
     art_h = max(1, box.height - 1)
+    text_x = box.left + art_w + 2
+    text_w = max(1, box.left + box.width - text_x)
+    place: Rect | None = None
+    if chat and text_w >= _CHAT_BESIDE_FROM:
+        right = text_x + text_w
+        text_w = min(48, text_w // 3)
+        line_x = text_x + text_w + 1
+        for y in range(box.top, box.top + box.height):
+            screen.put(line_x, y, "|", "grey", dim=True)
+        place = (line_x + 2, box.top, right - line_x - 2, box.height)
+    lines = _detail_lines(state, item, rules, text_w)
+    if chat and place is None:
+        place = _chat_place(box, text_x, text_w, len(lines), chatting)
+        if place is not None and place[1] == box.top:
+            lines = []
+        if place is not None and place[0] == box.left:
+            return place
     rows = render_art(picture, art_w, art_h, style=art_style, frame=current_frame(screen))
     if not rows:
         rows = tuple(((line, item.color),) for line in _ICONS[_kind(item, rdef)])
@@ -606,11 +652,66 @@ def render_item_detail(
         dots = "." * (tick % 4) if note.endswith("...") else ""
         text = note.removesuffix("...") + dots
         screen.put(box.left, box.top + box.height - 1, text[:art_w], "grey")
-    text_x = box.left + art_w + 2
-    text_w = max(1, box.left + box.width - text_x)
-    for i, (line, color) in enumerate(_detail_lines(state, item, rules, text_w)[: box.height]):
+    for i, (line, color) in enumerate(lines[: box.height]):
         screen.put(text_x, box.top + i, line[:text_w], color)
-    screen.refresh()
+    if not chat:
+        screen.refresh()
+    return place
+
+
+class ItemPage:
+    """An item's page while the player talks to the GM on it (a ``ChatPage``)."""
+
+    def __init__(
+        self,
+        screen: Screen,
+        state: GameState,
+        item_id: int,
+        rules: RulesInterface,
+        *,
+        picture_for: PictureSource,
+        art_style: str = "blocks",
+    ) -> None:
+        self.item = state.entities.require(item_id)
+        self.closed = False
+        self._screen, self._state, self._rules = screen, state, rules
+        self._picture_for, self._art_style = picture_for, art_style
+        self._picture: tuple[dict[str, Any] | None, str] = (None, "")
+
+    def draw(self, *, focused: bool, busy: bool = False) -> Rect:
+        # Looking for a picture can add chat messages, which the GM thread does as well.
+        if not busy:
+            self._picture = self._picture_for(self.item)
+        picture, note = self._picture
+        place = render_item_detail(
+            self._screen,
+            self._state,
+            self.item,
+            self._rules,
+            picture=picture,
+            note=note,
+            art_style=self._art_style,
+            tick=glitter_frame_index(self._screen),
+            chat=True,
+            chatting=True,
+        )
+        assert place is not None
+        return place
+
+    def refresh(self) -> bool:
+        """Go on with an identical item if this one is used up. False if there is none."""
+        state = self._state
+        if self.item.id in state.player().inventory:
+            return True
+        pack = (state.entities.require(i) for i in pack_ids(state, self._rules.define()))
+        twin = next((e for e in pack if e.name == self.item.name), None)
+        self.item = twin or self.item
+        return twin is not None
+
+    def subject(self) -> dict[str, Any]:
+        lines = _detail_lines(self._state, self.item, self._rules, 1000)
+        details = "; ".join(text.strip(" .") for text, _ in lines if text.strip())
+        return {"id": self.item.id, "name": self.item.name, "details": details.replace(":; ", ": ")}
 
 
 def run_item_detail(
@@ -622,11 +723,12 @@ def run_item_detail(
     picture_for: PictureSource,
     art_style: str = "blocks",
     tick: int = 0,
+    draw_chat: Callable[[Rect], None] | None = None,
 ) -> tuple[str, int, int]:
     """Show an item until the player leaves or picks an action.
 
     Returns ``(key, item_id, tick)``. The key is ``e``, ``q``, ``t`` or ``d``, or ``""`` to
-    go back.
+    go back. With ``draw_chat``, which draws the GM chat, it can also be ``/`` to type there.
     """
     ids = pack_ids(state, rules.define())
     moves = {"RIGHT": 1, "DOWN": 1, "LEFT": -1, "UP": -1, "SCROLL_DOWN": 1, "SCROLL_UP": -1}
@@ -637,7 +739,7 @@ def run_item_detail(
 
         def _draw(t: int, item: Entity = item, opened: int = opened) -> None:
             picture, note = picture_for(item)
-            render_item_detail(
+            place = render_item_detail(
                 screen,
                 state,
                 item,
@@ -647,11 +749,18 @@ def run_item_detail(
                 art_style=art_style,
                 tick=t,
                 age=t - opened if animated else None,
+                chat=draw_chat is not None,
             )
+            if draw_chat is not None:
+                if place is not None:
+                    draw_chat(place)
+                screen.refresh()
 
         key, tick = wait_animated_key(screen, _draw, tick_ms=160, start_tick=tick)
         if key in ("ESC", " ", "ENTER", "i"):
             return "", item_id, tick
+        if key in ("/", "\t") and draw_chat is not None:
+            return "/", item_id, tick
         if key in moves:
             item_id = ids[(ids.index(item_id) + moves[key]) % len(ids)]
         elif (
