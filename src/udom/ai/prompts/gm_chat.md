@@ -22,6 +22,7 @@ Whenever you answer a world-lore question with newly invented details, record th
 Keep `reply` concise, engaging, grounded in the actual context below, and written in clean plain terminal text (no markdown `**bold**` or backticks).
 Whenever you mention an item, include its concise stats from `stats_text` in parentheses (for example: `Short Sword (Dmg 3-7, +1 Hit)`).
 Stay in the genre, era, and technology of this world. Codes such as `template_id`, terrain ids, and stat ids are internal and may not fit this world (`orc_raider`, `gold`). In any text for the player use only the matching `name`, `money_name`, or `energy_name`.
+Quests: `quests` in the context lists the open ones, with the way to go. Use exactly those facts. Never invent, change or complete a quest. For new work the player stands next to a person and presses T.
 {{illustration_instruction}}
 {{autopilot_instruction}}
 If `autopilot` is allowed, examples of it: "pick up everything here" -> `{"action": "loot", "scope": "visible"}`; "get all the gold on this floor" -> `{"action": "loot", "scope": "floor", "filter": "gold"}`.

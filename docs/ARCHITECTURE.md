@@ -94,11 +94,11 @@ UnwrittenDomains/
     │   ├── state.py
     │   ├── summarizer.py
     │   ├── director.py
-    │   ├── quests.py
     │   └── arc.py
     ├── gm/
     │   ├── context.py
     │   ├── adjudicator.py
+    │   ├── quests.py         # delivery quests: offer, directions, hand-over, reward
     │   └── dialogue.py
     ├── gods/
     │   ├── pantheon.py

@@ -304,6 +304,10 @@ def move_or_bump(
         if actor.id == state.player_id and "merchant" in target.tags:
             return ActionResult(False, 0, "merchant")
         if actor.id == state.player_id and target.faction == "peaceful":
+            from udom.gm.quests import deliver
+
+            if deliver(state, target.id, rules) is not None:
+                return ActionResult(True, 100)
             state.add_message(f"{target.name} nods quietly as you pass.")
             return ActionResult(False, 0, "peaceful npc")
         return ActionResult(False, 0, "occupied")
@@ -914,6 +918,18 @@ def use_ability(
     return ActionResult(True, 100)
 
 
+def _record_entry(state: GameState, actor: Entity) -> None:
+    level = state.current_level()
+    _record_chronicle(
+        state,
+        "enter",
+        f"Entered {level.name}.",
+        actors=[f"e:{actor.id}"],
+        weight=0.5,
+        tags=["discovery", level.kind],
+    )
+
+
 def descend_or_enter(
     state: GameState,
     actor_id: int,
@@ -925,6 +941,8 @@ def descend_or_enter(
     | None = None,
 ) -> ActionResult:
     """Descend stairs or enter a location marker beneath ``actor_id``."""
+    from udom.gm.quests import announce
+
     actor = state.entities.get(actor_id)
     if actor is None or actor.pos is None:
         return ActionResult(False, 0, "actor missing")
@@ -945,6 +963,9 @@ def descend_or_enter(
         actor.pos = (dest_lvl, int(dx), int(dy))
         state.current_level_id = dest_lvl
         state.add_message(f"You enter {state.levels[dest_lvl].name}.")
+        if ex.pop("unseen", False):
+            _record_entry(state, actor)
+        announce(state)
         return ActionResult(True, 100, transitioned=True)
 
     if level_provider is not None:
@@ -954,14 +975,8 @@ def descend_or_enter(
             actor.pos = (dest_lvl, dx, dy)
             state.current_level_id = dest_lvl
             state.add_message(f"You enter {state.levels[dest_lvl].name}.")
-            _record_chronicle(
-                state,
-                "enter",
-                f"Entered {state.levels[dest_lvl].name}.",
-                actors=[f"e:{actor.id}"],
-                weight=0.5,
-                tags=["discovery", state.levels[dest_lvl].kind],
-            )
+            _record_entry(state, actor)
+            announce(state)
             return ActionResult(True, 100, transitioned=True)
 
     state.add_message("The passage is sealed.")
@@ -974,6 +989,8 @@ def ascend_or_leave(
     rules: RulesInterface,
 ) -> ActionResult:
     """Ascend stairs or leave a location back to its linked exit."""
+    from udom.gm.quests import announce
+
     actor = state.entities.get(actor_id)
     if actor is None or actor.pos is None:
         return ActionResult(False, 0, "actor missing")
@@ -997,6 +1014,7 @@ def ascend_or_leave(
     actor.pos = (dest_lvl, int(dx), int(dy))
     state.current_level_id = dest_lvl
     state.add_message(f"You return to {state.levels[dest_lvl].name}.")
+    announce(state)
     return ActionResult(True, 100, transitioned=True)
 
 

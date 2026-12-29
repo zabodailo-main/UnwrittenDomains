@@ -7,7 +7,7 @@ from typing import Any
 from udom.engine.entities import EntityStore
 from udom.engine.level import Level
 from udom.engine.rng import Rng
-from udom.gen.fallback.names import npc_name
+from udom.gen.fallback.names import _NPC_FIRST, npc_name
 from udom.gen.fallback.text import level_feeling
 
 
@@ -82,12 +82,17 @@ def generate_town(
             ("green", (mid_x + 4, mid_y + 1)),
             ("yellow", (mid_x - 6, mid_y + 1)),
         )
+        # Two people called Caleb in the same region would be easy to confuse.
+        used = {e.name.split()[0] for e in store.all() if "npc" in e.tags and e.name}
+        firsts = list(places.get("first_names") or _NPC_FIRST)
         for role, (color, (nx, ny)) in zip(roles, spots, strict=False):
             slug = "_".join(role.lower().split())
             if level.in_bounds(nx, ny):
+                name = npc_name(rng, role, [n for n in firsts if n not in used] or firsts)
+                used.add(name.split()[0])
                 store.create(
                     "actor",
-                    npc_name(rng, role, places.get("first_names")),
+                    name,
                     "t",
                     color,
                     pos=(level_id, nx, ny),

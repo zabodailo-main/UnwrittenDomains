@@ -267,6 +267,8 @@ def handle_overworld_edge(
     rules_def: dict[str, Any],
 ) -> bool:
     """Transition onto the adjacent overworld chunk, or leave a town across its border."""
+    from udom.gm.quests import announce
+
     if actor.pos is None:
         return False
     cur: Level = state.levels[actor.pos[0]]
@@ -286,6 +288,7 @@ def handle_overworld_edge(
         actor.pos = (dest_lvl, int(tx), int(ty))
         state.current_level_id = dest_lvl
         state.add_message(f"You leave {cur.name} for {state.levels[dest_lvl].name}.")
+        announce(state)
         return True
     if cur.kind != "overworld_chunk" or cur.chunk_coord is None:
         return False
@@ -323,6 +326,7 @@ def handle_overworld_edge(
     actor.pos = (dest.id, px, py)
     state.current_level_id = dest.id
     state.add_message(f"You enter {dest.name} ({ncx}, {ncy}).")
+    announce(state)
     return True
 
 
@@ -342,6 +346,7 @@ def provide_location_level(
     from udom.gen.fallback.names import dungeon_name, town_name
     from udom.gen.fallback.town import generate_town
     from udom.gen.fallback.tunnels import generate_tunnels
+    from udom.gm.quests import plant_items
 
     pos = exit_info.get("pos", [0, 0])
     fx, fy = int(pos[0]), int(pos[1])
@@ -387,6 +392,7 @@ def provide_location_level(
         if danger > from_level.danger:
             state.add_message("What lives here is stronger than anything outside.", "important")
         _link_exit(from_level, fx, fy, lid, up_pos, "enter", lvl.name)
+        plant_items(state, lvl, rules_def)
         return lid, up_pos[0], up_pos[1]
 
     if from_level.kind == "dungeon":
@@ -434,6 +440,7 @@ def provide_location_level(
         add_provisions(state, lvl, rules_def)
         place_containers(state, lvl, rules_def, beside=down_pos if is_last else None)
         _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
+        plant_items(state, lvl, rules_def)
         return lid, up_pos[0], up_pos[1]
 
     return None

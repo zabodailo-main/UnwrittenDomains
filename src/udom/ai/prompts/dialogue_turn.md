@@ -8,6 +8,9 @@ NPC persona:
 Known memories about the player:
 {{memories}}
 
+Work and quests (the game checks these, so never contradict them):
+{{quest}}
+
 Player says:
 {{player_input}}
 

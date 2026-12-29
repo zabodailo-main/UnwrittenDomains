@@ -12,6 +12,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
 from udom.gm.context import pack_gm_context
+from udom.gm.quests import announce_new, offer, quest_talk
 from udom.rules.client import RulesInterface
 from udom.story.chronicle import append_event
 from udom.story.state import StoryState
@@ -133,6 +134,11 @@ def run_dialogue_turn(
     cleaned = player_input.strip() or "rumors"
     payload: dict[str, Any] | None = None
     used_ai = False
+    ref = npc_id.removeprefix("e:")
+    npc = state.entities.get(int(ref)) if ref.isdigit() else None
+    facts, line, may_offer = ("You have no work for the hero.", "", False)
+    if npc is not None and npc.faction == "peaceful":
+        facts, line, may_offer = quest_talk(state, npc, cleaned, rules)
 
     can_call_ai = (
         provider is not None
@@ -146,6 +152,7 @@ def run_dialogue_turn(
             npc_persona=str(rec.get("persona", npc_name)),
             memories="\n".join(f"- {m}" for m in memories[-6:]) or "(none yet)",
             player_input=cleaned,
+            quest=facts,
             context=json.dumps(ctx, sort_keys=True),
         )
         req = AIRequest(
@@ -172,6 +179,8 @@ def run_dialogue_turn(
             world_name=state.world_name,
             memories=memories,
         )
+        if line:
+            payload["reply"] = f"{npc_name} says, {line}"
 
     reply = str(payload.get("reply", "")).strip()
     if len(reply) > MAX_REPLY:
@@ -193,6 +202,12 @@ def run_dialogue_turn(
         apply_gm_ops(state, ops[:5], rules, story=story)
 
     state.add_message(reply)
+    if npc is not None and may_offer and payload.get("wants_work") is True:
+        quest = offer(state, npc, rules.define())
+        if quest is not None:
+            announce_new(state, quest)
+        else:
+            state.add_message(f"{npc_name} has no work for you after all.")
     append_event(
         state,
         "talk",

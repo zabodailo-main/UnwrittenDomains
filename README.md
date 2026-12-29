@@ -73,7 +73,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | walk into a merchant | Trade |
-| `T` | Talk to adjacent NPC (memory-persistent dialogue) |
+| `T` | Talk to adjacent NPC (memory-persistent dialogue), ask for a [quest](#quests) |
 | `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `m` / `Tab` | Categorized Quick Action Menu |
@@ -159,6 +159,20 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to trade: `TAB` switches between buying and selling, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
 
 Prices depend on charisma, including worn items, and on trade skills such as persuasion or haggling. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
+
+### Quests
+
+Stand next to a townsperson or traveller, press `T` and ask for work ("Do you have a quest?"). They
+ask you to bring a certain weapon or shield to a real person in another town or on another map. The
+log says which dungeon has one and which way everything is: outside it points to the town, and
+inside it points to the person. Any copy counts, also a bought one.
+
+Talk to that person, or walk into them, with the item in your pack; a wielded one has to come off
+first. The reward is the XP of ten monsters of your level, times 60% to 150% (1d10). At the highest
+level you also get money. If the recipient dies, the quest fails.
+
+`/quests` in the chat lists open quests, `/quests drop <number>` gives one up. You can have three at
+a time, one from each person. It all works offline too.
 
 ### Item pages
 

@@ -200,6 +200,7 @@ class GameState:
     world_concept: dict[str, Any] = field(default_factory=dict)
     pantheon: list[dict[str, Any]] = field(default_factory=list)
     story_threads: list[dict[str, Any]] = field(default_factory=list)
+    quests: list[dict[str, Any]] = field(default_factory=list)
     backstory: str = ""
     codex_history: list[dict[str, Any]] = field(default_factory=list)
     rules_dir: str | None = None

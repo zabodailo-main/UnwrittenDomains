@@ -25,6 +25,7 @@ from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants,
 from udom.gm.chat_subjects import find_npc
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
+from udom.gm.quests import describe, drop, goal, known_places, next_step, open_quests
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
 from udom.gods.piety import PietyTracker
 from udom.gods.religion import (
@@ -121,7 +122,8 @@ UI_CONTROLS_SUMMARY: str = (
     "Gold and containers ('&') on the floor: walk onto them. "
     "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
     "Look: ';'/'x'. Character & Skills Sheet / level-up points: '@'. "
-    "Free-text GM action: '&'. Talk to NPC: 'T'. Altar hub: 'P' (when standing on an altar: "
+    "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'T'. "
+    "Altar hub: 'P' (when standing on an altar: "
     "'p' pray for law, 's' sacrifice item, 'o' swear patron oath at +20 favor, 'c' convert "
     "altar, 'X' desecrate altar). Favor/wrath tiers strongly shift d20 rolls, combat, magic, "
     "skill checks, healing, loot, and trade; full roll math appears in cyan in '[M] history'. "
@@ -262,6 +264,7 @@ def _compact_context_for_local(
         "nearby_merchants",
         "last_autopilot_run",
         "patron_god_id",
+        "quests",
     ):
         if key in ctx and ctx[key] is not None:
             compact[key] = ctx[key]
@@ -499,6 +502,11 @@ def pack_chat_context(
                 ],
             }
     ctx["gm_lore"] = select_lore_for_context(state, limit=20)
+    ctx["quests"] = [
+        {"goal": goal(q), "from": q["from"], "next": next_step(state, q)}
+        for q in open_quests(state)
+    ]
+    ctx["known_places"] = known_places(state)
     ctx["derived_stats"] = rules.derive(snapshot_entity(player, state.entities))
     ctx["abilities"] = [
         a["name"] for a in rdef["abilities"] if a["id"] in player.state.get("abilities", ())
@@ -892,6 +900,7 @@ def handle_chat_command(
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off] | /deco\n"
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
+            "  /quests [drop N] lists your quests and the way\n"
             "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"
             "  Autopilot: \"explore\", \"pick that axe\", \"equip all this\", \"use potion\", "
             "\"buy ...\", \"continue\" (any key stops)\n"
@@ -957,6 +966,11 @@ def handle_chat_command(
 
     if cmd == "/lore":
         return {"reply": _format_lore_list(state), "kind": "lore", "applied": 0, "notes": []}
+
+    if cmd in ("/quests", "/quest"):
+        dropping = len(args) >= 2 and args[0].lower() == "drop"
+        reply = drop(state, args[1]) if dropping else describe(state)
+        return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
 
     if cmd == "/god":
         target = args[0].lower() if args else ("off" if state.god_mode else "on")

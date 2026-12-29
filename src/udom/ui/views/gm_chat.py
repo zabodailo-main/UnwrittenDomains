@@ -136,6 +136,7 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/lore",
     "/close",
     "/help",
+    "/quests",
     "/library",
     "/web",
     "/import",

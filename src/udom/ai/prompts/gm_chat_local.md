@@ -59,6 +59,7 @@ Style rules:
 - Keep "reply" to 1-2 short sentences grounded in the context below.
 - Whenever you mention an item, include its stats_text in parentheses.
 - Use in-world names (never raw template_id/terrain_id codes).
+- Quests: `quests` in the context lists the open ones, with the way to go. Use exactly those facts. Never invent, change or complete a quest. For new work the player stands next to a person and presses T.
 {{illustration_instruction}}
 {{autopilot_instruction}}
 {{reasoning_instruction}}
