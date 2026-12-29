@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
+from udom.ai.provider import role_is_off
 from udom.config import ROLE_DEFAULTS, data_dir
 from udom.engine.items import item_stats_by_name
 from udom.gm.chat import _append_chat
@@ -550,6 +551,7 @@ class Illustrator:
         *,
         gallery_dir: Path | None = None,
     ) -> None:
+        self._provider = provider
         self._generate = getattr(provider, "generate_image", None)
         self._budget = budget
         if budget is not None:
@@ -655,6 +657,11 @@ class Illustrator:
     def _blocked_reason(self) -> str:
         if not callable(self._generate):
             return _OFFLINE_REASON
+        if role_is_off(self._provider, "illustration"):
+            return (
+                "Drawing is off with the current AI models. Settings (=) changes that. "
+                "Pictures you already have still work."
+            )
         if not pillow_available():
             return "Illustrations need the Pillow package. Quit and run 'make setup' to add it."
         if self._budget is not None and not self._budget.can_spend("illustration"):

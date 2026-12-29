@@ -12,7 +12,7 @@ from typing import Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
-from udom.ai.provider import AIProvider, AIRequest
+from udom.ai.provider import AIProvider, AIRequest, role_is_off
 from udom.engine.rng import Rng
 from udom.gen.scene_store import load_scene, save_scene
 from udom.gen.validators.ruleset import (
@@ -319,7 +319,7 @@ async def _generate_scene(
     if saved is not None:
         emit("scene_done", scene=saved, reused=True)
         return
-    if not budget.can_spend("loading_art"):
+    if role_is_off(provider, "loading_art") or not budget.can_spend("loading_art"):
         return
     req = AIRequest(
         role="loading_art",
@@ -388,18 +388,30 @@ async def run_genesis(
 
     errors: list[str] = _ErrorLog(_emit)
 
-    def _skipped() -> bool:
+    ai_off = role_is_off(provider, "genesis")
+    if ai_off:
+        mode = "stock"
+
+    def _user_skipped() -> bool:
         return bool(should_skip is not None and should_skip())
 
+    def _skipped() -> bool:
+        return ai_off or _user_skipped()
+
     scene_task: asyncio.Task[None] | None = None
-    if scene_size is not None and not _skipped() and not config.surprise:
+    if scene_size is not None and not _user_skipped() and not config.surprise:
         scene_task = asyncio.create_task(
             _generate_scene(provider, budget, config.theme, scene_size, _emit)
         )
 
     # 1. World concept.
     world_concept = default_world_concept(config)
-    _emit("concept_start", detail="Envisioning theme and cosmology...")
+    _emit(
+        "concept_start",
+        detail="The AI is off for new worlds, so The Old Law applies."
+        if ai_off
+        else "Envisioning theme and cosmology...",
+    )
     if not _skipped() and budget.can_spend("genesis"):
         prompt_theme = (
             "SURPRISE ME — pick a beloved legendary classic video game or iconic cinema/TV "
@@ -443,7 +455,7 @@ async def run_genesis(
     _emit("concept_done", world_concept=world_concept)
 
     effective_theme = str(world_concept.get("name") or config.theme)
-    if scene_task is None and scene_size is not None and not _skipped():
+    if scene_task is None and scene_size is not None and not _user_skipped():
         scene_task = asyncio.create_task(
             _generate_scene(provider, budget, effective_theme, scene_size, _emit)
         )

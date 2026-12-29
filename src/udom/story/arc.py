@@ -7,7 +7,7 @@ from typing import Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
-from udom.ai.provider import AIProvider, AIRequest
+from udom.ai.provider import AIProvider, AIRequest, role_is_off
 from udom.story.chronicle import top_highlights
 from udom.story.state import StoryState
 
@@ -84,7 +84,12 @@ async def generate_epilogue(
         "legend_summary": "; ".join(str(d.get("summary", "")) for d in deeds[:3])
         or "A quiet legend.",
     }
-    if provider is None or budget is None or not budget.can_spend("arc"):
+    if (
+        provider is None
+        or role_is_off(provider, "arc")
+        or budget is None
+        or not budget.can_spend("arc")
+    ):
         return fallback
     prompt = render_prompt(
         "epilogue",
@@ -99,7 +104,7 @@ async def generate_epilogue(
             schema_id="epilogue",
             prompt=prompt,
             context={"world": story_state.world_name},
-            max_latency_s=30.0,
+            max_latency_s=45.0,
         )
     )
     budget.record("arc", resp.usage)

@@ -184,7 +184,7 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
         assert smart_map[r] == ROLE_DEFAULTS[r]["model"]
 
     # Press 'd' to apply smart defaults, 'x' to clear 'arc' (first sorted role),
-    # 'ENTER' + 'b' to switch 'arc' to a custom model (flips smart_model_defaults False),
+    # 'ENTER' + 'b' to switch 'arc' to a custom model (the preset becomes custom),
     # then 'c' to clear all counters and 's' to save.
     catalog = [
         ("gemini-4-neon-medium", "Gemini Neon (Medium)"),
@@ -203,7 +203,7 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
     assert settings["roles"]["gm"]["model"] == "ollama:phi4-mini:latest"
     assert settings["roles"]["genesis"]["model"] == ROLE_DEFAULTS["genesis"]["model"]
     assert settings["roles"]["arc"]["model"] == "ollama:phi4-mini:latest"
-    assert settings["smart_model_defaults"] is False
+    assert settings["model_preset"] == "custom"
     assert budget.total_tokens_all() == 0
 
     # Image role picker must NOT offer local Ollama models.
@@ -215,7 +215,7 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
     assert img_entries[0][0] == "__smart_default__"
     assert all(not mid.startswith("ollama:") for mid, _ in img_entries)
 
-    # Toggling 'l' OFF while smart_model_defaults is True moves all roles back to cloud defaults.
+    # Toggling 'l' OFF with the default preset moves all roles back to cloud defaults.
     run_settings_view(
         _FakeScreen(["d", "l", "ESC"]),
         settings,
@@ -225,7 +225,7 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
         local_models=["phi4-mini:latest"],
     )
     assert settings["local_ai"]["enabled"] is False
-    assert settings["smart_model_defaults"] is True
+    assert settings["model_preset"] == "balanced"
     for r, cfg in ROLE_DEFAULTS.items():
         assert settings["roles"][r]["model"] == cfg["model"]
 

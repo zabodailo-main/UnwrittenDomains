@@ -16,7 +16,7 @@ from udom.ai.ollama_backend import (
     strip_local_prefix,
 )
 from udom.ai.prompts import render_prompt
-from udom.ai.provider import AIProvider, AIRequest
+from udom.ai.provider import MODEL_OFF, AIProvider, AIRequest
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.engine.skills import pending_points, trainable_stats
@@ -212,7 +212,7 @@ def format_role_models(
     ):
         rcfg = roles.get(rname) if isinstance(roles.get(rname), dict) else {}
         mid = str(rcfg.get("model") or (ROLE_DEFAULTS.get(rname) or {}).get("model", ""))
-        tag = "LOCAL" if is_local_model(mid) else "AGY  "
+        tag = "LOCAL" if is_local_model(mid) else "OFF  " if mid == MODEL_OFF else "AGY  "
         lines.append(f"  {rname:<12} [{tag}] {mid}")
     if probe:
         ok, pulled, err = check_ollama_health(host, timeout_s=0.6)

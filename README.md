@@ -29,6 +29,14 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 - **Disk:** ~2.5 GB (`phi4-mini`) to ~3.3 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
 - **RAM / VRAM:** ~2.5–3.5 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5 GB total while loaded; unloads automatically after 5 min idle).
 - **In-game runtime setup:** on startup (when not `--offline` and local AI is enabled), `udom` checks Ollama, the configured model, and Linux/SteamOS Vulkan iGPU offload (`OLLAMA_IGPU_ENABLE=1`), consults `agy` (with a built-in fallback) to document exact steps and disk/RAM/CPU impact, shows a single in-place progress bar during install/pull, runs a live inference smoke test, and on any failure consults `agy` to diagnose, offer safe whitelisted fixes, and save Markdown code change proposals under `~/.local/share/udom/proposals/` if a code flaw is found.
+- **AI model presets:** in Settings (`=`), `o` or the left and right arrows pick which models do the AI's work, and `d` returns to the default. `s` saves the choice.
+  - **Local only:** no online AI. New worlds use The Old Law, prayers get stock boons and no new pictures are drawn. Pictures you already have still show. If Ollama isn't running, there is no AI at all. Sharing pictures and universes has its own settings.
+  - **Mostly local:** chat and narrator are local. Online AI only builds worlds and answers prayers.
+  - **Balanced (default):** like Mostly local, plus online epilogues and pictures.
+  - **Online light:** everything online, with small, quick models for chat and narrator.
+  - **Online strong:** stronger models for chat, narrator and world building.
+  - **Full throttle:** the strongest model that answers in time for every task. The slowest, and it uses the most quota.
+  - A model you pick for one task makes it **Custom**. `Off` in the model list switches the AI off for that task.
 - **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any role (`gm`, `flavor`, `genesis`, `law_patch`, etc.) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
 
 ## CLI Flags
@@ -98,7 +106,7 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 
 The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the map pane first grows from 70 to 80 columns, which fits a whole dungeon level and spreads out the status rows. The chat gets all the width after that. On tall terminals, the log takes the rows that the map leaves free.
 
-If the chat is at least 78 columns wide (a terminal of 160), text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. In a narrower chat the picture comes below the text.
+If the chat is at least 78 columns wide (a terminal of 160), text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. The picture's name stands beside its foot. In a narrower chat the picture comes below the text, with its name under it.
 
 ### Fight math
 

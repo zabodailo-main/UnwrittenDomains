@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from udom.ai.cli_backend import ImageResult
-from udom.ai.provider import AIRequest, AIResponse
+from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse
 from udom.ai.schemas import load_schema
 
 LOCAL_PREFIX = "ollama:"
@@ -44,6 +44,7 @@ TEXT_ROLES: tuple[str, ...] = (
 )
 IMAGE_ROLES: frozenset[str] = frozenset({"illustration", "loading_art"})
 _MAX_SESSION_MESSAGES = 10
+_OFF_ERROR = "AI is switched off for this task. Change it in Settings (=)."
 _THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
@@ -724,6 +725,10 @@ class RoutingAIProvider:
         rcfg = self.role_config.get(req.role) or {}
         return str(rcfg.get("model") or "")
 
+    def role_is_off(self, role: str) -> bool:
+        """Return whether the player switched the AI off for ``role``."""
+        return str((self.role_config.get(role) or {}).get("model") or "") == MODEL_OFF
+
     def _non_local_fallback(self, role: str) -> str:
         rcfg = self.role_config.get(role) or {}
         fb = str(rcfg.get("fallback_model") or "")
@@ -757,6 +762,8 @@ class RoutingAIProvider:
         **kwargs: Any,
     ) -> ImageResult:
         """Delegate image generation to ``agy_backend`` (local LLMs cannot draw)."""
+        if self.role_is_off("illustration"):
+            return ImageResult(data=None, error=_OFF_ERROR)
         if self.agy_backend is not None and callable(
             getattr(self.agy_backend, "generate_image", None)
         ):
@@ -769,6 +776,10 @@ class RoutingAIProvider:
     async def generate(self, req: AIRequest) -> AIResponse:
         """Route ``req`` to local Ollama or cloud ``agy`` with graceful fallback."""
         model = self._effective_model(req)
+        if model == MODEL_OFF:
+            return AIResponse(
+                data=None, raw="", model=model, latency_s=0.0, error=_OFF_ERROR
+            )
         if is_local_model(model):
             backend, attach_err = self._try_attach_ollama(model)
             if backend is None:

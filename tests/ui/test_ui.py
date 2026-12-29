@@ -325,7 +325,7 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     assert "[t] shoot" in shots[0] and "[z] zap" in shots[0] and "[ESC] done" in shots[0]
     assert "Goblin Raider" in shots[1]
     assert "d=2, LOS" in shots[1]
-    assert "[Art] Illustration:" in shots[1]
+    assert "Illustration:" not in shots[1] and "Goblin Scout" in shots[1]
     ability_screen = shots[2]
     assert "Remote Abilities" in ability_screen
     assert "Arcane Bolt" in ability_screen

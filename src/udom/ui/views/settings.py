@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -16,12 +17,21 @@ from udom.ai.ollama_backend import (
     is_local_model,
     strip_local_prefix,
 )
+from udom.ai.presets import (
+    CUSTOM,
+    DEFAULT_PRESET,
+    LOCAL_ONLY,
+    PRESET_IDS,
+    apply_model_preset,
+    match_model_preset,
+    preset_label,
+    preset_summary,
+)
+from udom.ai.provider import MODEL_OFF
 from udom.config import (
     LOCAL_AI_DEFAULTS,
     ROLE_DEFAULTS,
-    apply_smart_role_defaults,
     compute_smart_role_models,
-    roles_match_smart_defaults,
     save_settings,
 )
 from udom.ui.deco import DECO_THEMES
@@ -96,7 +106,20 @@ def _picker_entries_for_role(
         if mid not in seen:
             entries.append((mid, label))
             seen.add(mid)
+    entries.append((MODEL_OFF, "Off (no AI for this task)"))
     return entries
+
+
+def _preset_note(settings: dict[str, Any], pulled_local: Sequence[str]) -> str:
+    preset = settings["model_preset"]
+    local_on = bool((settings.get("local_ai") or {}).get("enabled", True))
+    if preset == LOCAL_ONLY and not local_on:
+        return "Local only with Ollama off: no AI at all. Press l to switch it on."
+    if preset == LOCAL_ONLY and not pulled_local:
+        return "Local only, but Ollama has no model ready. Until then there is no AI."
+    if preset in ("mostly_local", DEFAULT_PRESET) and not (local_on and pulled_local):
+        return f"{preset_label(preset)}: no local model ready, so its tasks go online."
+    return preset_summary(preset)
 
 
 def render_settings(
@@ -121,7 +144,10 @@ def render_settings(
     auto_art = bool(settings.get("auto_illustrate_mentions", True))
     art_style = str(settings.get("art_style", "blocks"))
     narrator_ai = bool(settings.get("gm_narrator_ai", True))
-    smart_on = bool(settings.get("smart_model_defaults", True))
+    preset = str(settings.get("model_preset") or DEFAULT_PRESET)
+    level = f" {PRESET_IDS.index(preset) + 1}/{len(PRESET_IDS)}" if preset in PRESET_IDS else ""
+    preset_line = f"[o] AI Models     : {preset_label(preset)}{level}"
+    preset_color = "green" if preset == DEFAULT_PRESET else "yellow"
     local_ai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
     local_on = bool(local_ai.get("enabled", True))
     local_model = str(local_ai.get("model", LOCAL_AI_DEFAULTS["model"]))
@@ -151,8 +177,8 @@ def render_settings(
         screen.put(
             col2,
             4,
-            f"[d] Smart Models  : {'ON (default)' if smart_on else 'OFF (custom)'}",
-            "green" if smart_on else "yellow",
+            preset_line,
+            preset_color,
         )
         short_host = local_host.replace("http://", "").replace("https://", "")
         state_lbl = "ON" if local_on else "OFF"
@@ -162,6 +188,10 @@ def render_settings(
         screen.put(col2, 5, local_line[:max_col2], "white")
         screen.put(col2, 6, f"[v] Deco Theme    : {deco_theme}", "white")
         dash_y = 8
+        summary_shown = screen.height >= 28
+        if summary_shown:
+            screen.put(2, 8, preset_summary(preset)[: screen.width - 4], "grey")
+            dash_y = 10
     else:
         screen.put(2, 2, f"[t] Color Theme   : {theme}", "white")
         screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
@@ -175,8 +205,8 @@ def render_settings(
         screen.put(
             2,
             9,
-            f"[d] Smart Models  : {'ON (default)' if smart_on else 'OFF (custom)'}",
-            "green" if smart_on else "yellow",
+            preset_line,
+            preset_color,
         )
         local_line = (
             f"[l] Local Ollama  : {'ON' if local_on else 'OFF'} "
@@ -185,6 +215,10 @@ def render_settings(
         screen.put(2, 10, local_line[: max(20, screen.width - 4)], "white")
         screen.put(2, 11, f"[v] Deco Theme    : {deco_theme}", "white")
         dash_y = 12
+        summary_shown = screen.height >= 32
+        if summary_shown:
+            screen.put(2, 13, preset_summary(preset)[: screen.width - 4], "grey")
+            dash_y = 15
 
     screen.put(2, dash_y, "--- AI Budget Dashboard ---", "yellow", bold=True)
     roles = _role_list(budget)
@@ -273,7 +307,8 @@ def render_settings(
                     summary += f". Local: {local_all}"
                 screen.put(4, summary_row, summary[:max_line], "cyan")
 
-    if status_note:
+    # Tall screens already show the summary under the settings.
+    if status_note and not (summary_shown and status_note == preset_summary(preset)):
         screen.put(2, screen.height - 2, status_note[: screen.width - 4], "green")
     screen.put(
         0,
@@ -286,6 +321,7 @@ def render_settings(
                 "[s] save",
                 "[ESC/q/=] close",
                 "[j/k] task",
+                "[o] AI models",
                 "[t] theme",
                 "[v] deco",
                 "[g] glyphs",
@@ -319,6 +355,16 @@ def run_settings_view(
     cloud_catalog = list(models_catalog) if models_catalog else list(FALLBACK_MODELS)
     sel_idx = 0
     note = ""
+    own_roles: dict[str, Any] | None = None
+
+    def _relabel(available: Sequence[str]) -> None:
+        nonlocal own_roles
+        settings["model_preset"] = match_model_preset(settings, available)
+        if settings["model_preset"] == CUSTOM:
+            own_roles = copy.deepcopy(settings["roles"])
+
+    local_enabled = bool((settings.get("local_ai") or {}).get("enabled", True))
+    _relabel(pulled_local if local_enabled else [])
 
     while True:
         roles = _role_list(budget)
@@ -357,16 +403,24 @@ def run_settings_view(
             if picked is not None:
                 chosen = smart_mid if picked == _SMART_DEFAULT_ID else picked
                 rcfg["model"] = chosen
-                settings["smart_model_defaults"] = roles_match_smart_defaults(
-                    settings, eff_local
-                )
+                _relabel(eff_local)
                 if picked == _SMART_DEFAULT_ID:
                     note = f"{role} -> (default) {model_display_name(chosen, cloud_catalog)}"
                 else:
                     note = f"{role} -> {model_display_name(chosen, cloud_catalog)}"
         elif key == "d":
-            apply_smart_role_defaults(settings, eff_local)
-            note = "Applied smart (default) model allocation."
+            apply_model_preset(settings, DEFAULT_PRESET, eff_local)
+            note = _preset_note(settings, eff_local)
+        elif key in ("o", "RIGHT", "LEFT"):
+            choices = [*PRESET_IDS, CUSTOM] if own_roles is not None else list(PRESET_IDS)
+            step = -1 if key == "LEFT" else 1
+            choice = choices[(choices.index(settings["model_preset"]) + step) % len(choices)]
+            if choice == CUSTOM:
+                settings["roles"] = copy.deepcopy(own_roles)
+                settings["model_preset"] = CUSTOM
+            else:
+                apply_model_preset(settings, choice, eff_local)
+            note = _preset_note(settings, eff_local)
         elif key == "c":
             if budget is not None:
                 budget.reset_counters()
@@ -411,13 +465,11 @@ def run_settings_view(
                 lai_mut["enabled"] = new_state
                 if new_state and not pulled_local:
                     pulled_local = _probe_local_models(settings)
-                if settings.get("smart_model_defaults", True):
-                    apply_smart_role_defaults(settings, pulled_local if new_state else ())
-                    note = (
-                        "Local Ollama ON; smart defaults updated."
-                        if new_state
-                        else "Local Ollama OFF; smart defaults moved to agy."
-                    )
+                note = f"Local Ollama {'ON' if new_state else 'OFF'}."
+                if settings["model_preset"] != CUSTOM:
+                    now_local = pulled_local if new_state else []
+                    apply_model_preset(settings, settings["model_preset"], now_local)
+                    note += " " + _preset_note(settings, now_local)
         elif key == "+":
             settings["mists_timeout_s"] = min(
                 120.0, float(settings.get("mists_timeout_s", 20.0)) + 5.0

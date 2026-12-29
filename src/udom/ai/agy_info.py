@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from udom.ai.provider import MODEL_OFF
 from udom.ai.sessions import agy_home
 
 # Verified from `agy models` on SteamOS (2026-12-26).
@@ -74,6 +75,8 @@ def model_display_name(
 
     if not model_id or model_id == "offline":
         return "Offline"
+    if model_id == MODEL_OFF:
+        return "Off"
     source = catalog or FALLBACK_MODELS
     for mid, label in source:
         if mid == model_id:

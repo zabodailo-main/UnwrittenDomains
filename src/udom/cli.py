@@ -20,6 +20,7 @@ from udom.ai.ollama_backend import (
     ensure_local_ollama_running,
     format_local_model_id,
 )
+from udom.ai.presets import LOCAL_ONLY, PRESET_IDS, apply_model_preset
 from udom.ai.sessions import SESSIONS_DIR, SessionArchive
 from udom.config import (
     apply_hybrid_local_defaults,
@@ -184,9 +185,11 @@ def _prepare_live_backend(
                         f"`ollama pull {args.local_gm}`."
                     )
             elif pulled:
-                apply_hybrid_local_defaults(
-                    settings, pulled, user_pinned_roles=load_user_pinned_roles()
-                )
+                pinned = load_user_pinned_roles()
+                if pinned or settings["model_preset"] not in PRESET_IDS:
+                    apply_hybrid_local_defaults(settings, pulled, user_pinned_roles=pinned)
+                else:
+                    apply_model_preset(settings, settings["model_preset"], pulled)
             else:
                 note = f"Ollama is running with no models pulled. Run: ollama pull {pref_model}"
 
@@ -247,7 +250,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     ):
         consult_backend = (
             CliBackend(role_config=settings["roles"], max_retries=0)
-            if is_agy_available()
+            if is_agy_available() and settings["model_preset"] != LOCAL_ONLY
             else None
         )
         try:

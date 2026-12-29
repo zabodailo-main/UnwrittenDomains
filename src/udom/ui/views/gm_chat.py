@@ -30,6 +30,7 @@ from udom.ai.ollama_backend import (
     list_local_model_catalog,
     strip_local_prefix,
 )
+from udom.ai.presets import match_model_preset
 from udom.ai.provider import ROLES, AIProvider
 from udom.config import (
     MIN_CHAT_PANE_WIDTH,
@@ -103,8 +104,8 @@ _MIN_INLINE_ART_ROWS = 14
 _MIN_TEXT_BESIDE_ART = 28
 _MIN_ART_BESIDE_TEXT = 48
 _ART_GAP = 2
-# A caption under a narrower picture may be this wide.
-_MIN_CAPTION_COLS = 40
+# Marks pictures in the chat history, where saves and lookups rely on it. Never shown.
+_ART_MARKER = "Illustration: "
 # A sale of at most this many kinds of items is spelled out before it happens.
 _MAX_NAMED_GOODS = 6
 _CHAT_SLASH_CMDS: tuple[str, ...] = (
@@ -520,7 +521,7 @@ def _message_style(msg: dict[str, Any]) -> tuple[str, str, bool]:
         "lore": ("[Lore] ", "green", False),
         "narrator": ("GM: ", "yellow", False),
         "system": ("[Sys] ", "yellow", False),
-        "art": ("[Art] ", "green", False),
+        "art": ("", "green", False),
     }.get(str(msg.get("kind", "chat")), ("GM: ", "white", False))
 
 
@@ -548,6 +549,7 @@ def _wrap_message(
     msg: dict[str, Any], raw: str, first: int, rest: int = 0, first_rows: int = 0
 ) -> list[ChatLine]:
     prefix, color, bold = _message_style(msg)
+    raw = raw.removeprefix(_ART_MARKER)
     return [
         ChatLine(line, color, bold and not i)
         for i, line in enumerate(_wrap_text(prefix, raw, first, rest or first, first_rows))
@@ -577,6 +579,7 @@ class _ChatFlow:
         self.lines: list[ChatLine] = []
         self._next = 0  # The row of the next text. Later rows hold only a picture.
         self._art_x = 0
+        self._caption_y = 0
 
     def clear(self) -> None:
         """Continue below the picture."""
@@ -584,7 +587,10 @@ class _ChatFlow:
 
     def add(self, wrap: Callable[[int, int, int], list[ChatLine]]) -> None:
         """Add text. ``wrap`` takes the columns beside a picture, those below it, and the rows."""
-        for line in wrap(self._art_x - _ART_GAP, self.wrap_w, len(self.lines) - self._next):
+        room = max(0, self._caption_y - self._next)
+        for line in wrap(self._art_x - _ART_GAP, self.wrap_w, room):
+            if self._next >= self._caption_y:
+                self._next = max(self._next, len(self.lines))
             if self._next < len(self.lines):
                 beside = self.lines[self._next]
                 self.lines[self._next] = line._replace(art=beside.art, art_x=beside.art_x)
@@ -592,28 +598,42 @@ class _ChatFlow:
                 self.lines.append(line)
             self._next += 1
 
-    def add_picture(self, rows: tuple[ArtRow, ...], art_x: int, msg: dict[str, Any] | None) -> None:
-        """Add a picture with its caption, and the message ``msg`` that it illustrates.
+    def add_picture(
+        self,
+        rows: tuple[ArtRow, ...],
+        art_x: int,
+        picture: dict[str, Any],
+        msg: dict[str, Any] | None,
+    ) -> None:
+        """Add a picture with its name at its foot, and the message ``msg`` that it illustrates.
 
         A message longer than the picture starts above it in full width, so that both end
         together and the whole picture is on screen with the end of the text.
         """
         self.clear()
         self._art_x = art_x
+        column = art_x - _ART_GAP
+        caption = [
+            line._replace(text=line.text.rjust(column))
+            for line in _wrap_message(picture, str(picture.get("text", "")), column)
+        ]
+        rows += ((),) * (len(caption) - len(rows))
+        free = len(rows) - len(caption)
         text: list[ChatLine] = []
         above = 0
         while msg is not None:
             raw = str(msg.get("text", ""))
-            text = _wrap_message(msg, raw, self.wrap_w, art_x - _ART_GAP, above)
-            if len(text) <= above + len(rows):
+            text = _wrap_message(msg, raw, self.wrap_w, column, above)
+            if len(text) <= above + free:
                 break
             above += 1
         self.lines += text[:above]
-        beside = text[above:] + [ChatLine()] * (above + len(rows) - len(text))
+        beside = text[above:] + [ChatLine()] * (above + free - len(text)) + caption
         self._next = len(self.lines) + max(0, len(text) - above)
         self.lines += [
             line._replace(art=row, art_x=art_x) for line, row in zip(beside, rows, strict=True)
         ]
+        self._caption_y = len(self.lines) - len(caption)
 
 
 def _wrap_history(
@@ -635,24 +655,10 @@ def _wrap_history(
     def _art(msg: dict[str, Any], cols: int, rows: int = art_rows) -> tuple[ArtRow, ...]:
         return render_art(msg["art"], cols, rows, style=art_style, frame=frame)
 
-    def _captioned(msg: dict[str, Any]) -> tuple[tuple[ArtRow, ...], int]:
-        """Return the rows of a picture and its caption, and the column where they start."""
-        rows = art_rows
-        while True:
-            art = _art(msg, beside_cols, rows)
-            if not art:
-                return (), 0
-            cols = max(sum(len(text) for text, _ in row) for row in art)
-            caption = _wrap_message(msg, str(msg.get("text", "")), max(cols, _MIN_CAPTION_COLS))
-            # One row stays free for the caption, so a longer one takes rows from the picture.
-            if rows + len(caption) - 1 <= art_rows or rows <= _MIN_INLINE_ART_ROWS:
-                break
-            rows -= 1
-        cols = max(cols, *(len(line.text) for line in caption))
-        pad = cols - max(sum(len(text) for text, _ in row) for row in art)
-        indent: ArtRow = ((" " * pad, "white"),) if pad else ()
-        labels = tuple(((line.text, line.color),) for line in caption)
-        return tuple(indent + row for row in art) + labels, width - cols
+    def _beside(msg: dict[str, Any]) -> tuple[tuple[ArtRow, ...], int]:
+        """Return the rows of a picture at the right edge, and the column where they start."""
+        art = _art(msg, beside_cols)
+        return art, width - max((sum(len(text) for text, _ in row) for row in art), default=0)
 
     flow = _ChatFlow(width)
     show_art = art_rows >= _MIN_INLINE_ART_ROWS
@@ -683,16 +689,16 @@ def _wrap_history(
                 )
 
         if illustrated and following is not None:
-            rows, art_x = _captioned(following)
+            rows, art_x = _beside(following)
             if rows:
-                flow.add_picture(rows, art_x, msg)
+                flow.add_picture(rows, art_x, following, msg)
                 placed = True
                 continue
         if "art" in msg:
             if beside:
-                rows, art_x = _captioned(msg)
+                rows, art_x = _beside(msg)
                 if rows:
-                    flow.add_picture(rows, art_x, None)
+                    flow.add_picture(rows, art_x, msg, None)
                     continue
             if show_art:
                 flow.clear()
@@ -743,7 +749,8 @@ def view_illustration(
         cols = max((sum(len(text) for text, _ in row) for row in rows), default=0)
         left = max(0, (screen.width - cols) // 2)
         top = 1 + max(0, (screen.height - 2 - len(rows)) // 2)
-        screen.put(1, 0, str(entry.get("text", ""))[: screen.width - 2], "yellow", bold=True)
+        name = str(entry.get("text", "")).removeprefix(_ART_MARKER)
+        screen.put(1, 0, name[: screen.width - 2], "yellow", bold=True)
         for i, row in enumerate(rows):
             _put_art_row(screen, left, top + i, row)
         screen.put(1, screen.height - 1, "[any key] back to chat", "cyan")
@@ -1172,6 +1179,7 @@ def _apply_role_model_change(
                         rcfg["model"] = resolved
                 if rname == "gm":
                     new_gm = str(rcfg["model"]) if isinstance(rcfg, dict) else resolved
+        settings["model_preset"] = match_model_preset(settings)
         save_settings(settings)
     elif role in ("gm", "all"):
         new_gm = resolved

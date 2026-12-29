@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from udom.ai.provider import AIProvider, AIRequest, AIResponse, request_hash
+from udom.ai.provider import AIProvider, AIRequest, AIResponse, request_hash, role_is_off
 from udom.ai.replay_backend import _response_from_dict, save_entry
 
 
@@ -30,6 +30,9 @@ class CachedAIProvider:
         if callable(resolve):
             return str(resolve(req))
         return self.default_model
+
+    def role_is_off(self, role: str) -> bool:
+        return role_is_off(self.inner, role)
 
     async def generate(self, req: AIRequest) -> AIResponse:
         model = self._effective_model(req)

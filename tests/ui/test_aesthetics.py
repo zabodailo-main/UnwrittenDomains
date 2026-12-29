@@ -175,7 +175,7 @@ def test_all_screen_footers_and_headers_have_balanced_delimiters_and_exit_hints(
     ftr80 = s_set80.row_text(24)
     assert "[s] save" in ftr80
     assert "close" in ftr80.lower()
-    assert "Smart Models" in s_set80.render_text()
+    assert "[o] AI Models     : Balanced (default) 3/6" in s_set80.render_text()
 
 
 def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
@@ -964,14 +964,19 @@ def test_gm_message_wraps_around_its_picture() -> None:
         text = " ".join(words[:count])
         state.gm_chat_history = [{"role": "gm", "kind": kind, "text": text}, _art_message()]
         body = _wrap_history(state, width, art_rows=30)
-        if any(line.art and "Rusted Shield" in line.art[-1][0] for line in body):
-            body = [line for line in body if not (line.art and "Shield" in line.art[-1][0])]
+        assert "Illustration" not in " ".join(line.text for line in body)
+        name = body[-1]
+        assert name.text.strip() == "Rusted Shield"
+        if name.art:
+            # The name stands beside the foot of its picture and touches the gap.
+            assert len(name.text) == name.art_x - 2
+            body[-1] = name._replace(text="")
         else:
-            assert "Illustration: Rusted Shield" in body.pop().text
+            body.pop()
         shown = " ".join(line.text for line in body).split()
         assert shown == ["GM:" if kind == "narrator" else "[Sys]", *words[:count]]
         rows = [i for i, line in enumerate(body) if line.art]
-        # The picture is whole, and nothing separates it from its caption.
+        # The picture is whole, and nothing follows it.
         assert rows == list(range(rows[0], len(body)))
         return body, rows
 
@@ -1020,7 +1025,9 @@ def test_later_messages_fill_the_space_beside_a_picture() -> None:
     # Text that does not fit beside the picture goes on below it in full width.
     words = [f"word{i}" for i in range(500)]
     lines = _wrap(_art_message(), _gm(" ".join(words)))
-    assert " ".join(line.text for line in lines).split() == ["GM:", *words]
+    shown = [line for line in lines if line.text.strip() != "Rusted Shield"]
+    assert len(shown) == len(lines) - 1
+    assert " ".join(line.text for line in shown).split() == ["GM:", *words]
     assert lines[0].art and lines[0].text and not lines[-1].art
     assert max(len(line.text) for line in lines if not line.art) > lines[0].art_x
 

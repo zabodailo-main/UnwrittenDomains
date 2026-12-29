@@ -145,7 +145,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "art_style": "blocks",
         "share_pictures": False,
         "share_universes": True,
-        "smart_model_defaults": True,
+        "model_preset": "balanced",
         "local_ai": {
             **LOCAL_AI_DEFAULTS,
             "default_roles": list(LOCAL_AI_DEFAULTS["default_roles"]),
@@ -183,8 +183,10 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["share_pictures"] = bool(raw["share_pictures"])
             if "share_universes" in raw:
                 out["share_universes"] = bool(raw["share_universes"])
-            if "smart_model_defaults" in raw:
-                out["smart_model_defaults"] = bool(raw["smart_model_defaults"])
+            if isinstance(raw.get("model_preset"), str):
+                out["model_preset"] = raw["model_preset"]
+            elif raw.get("smart_model_defaults") is False:  # Written by older versions.
+                out["model_preset"] = "custom"
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
             user_local = raw.get("local_ai")
@@ -290,37 +292,6 @@ def compute_smart_role_models(
         else:
             out[rname] = str(rcfg["model"])
     return out
-
-
-def apply_smart_role_defaults(
-    settings: dict[str, Any],
-    available_local_models: Sequence[str] = (),
-) -> dict[str, str]:
-    """Write smart ``(default)`` model allocation into ``settings['roles']``."""
-    smart_map = compute_smart_role_models(settings, available_local_models)
-    roles = settings.setdefault("roles", {})
-    if isinstance(roles, dict):
-        for rname, mid in smart_map.items():
-            rcfg = roles.setdefault(rname, dict(ROLE_DEFAULTS.get(rname) or {}))
-            if isinstance(rcfg, dict):
-                rcfg["model"] = mid
-    settings["smart_model_defaults"] = True
-    return smart_map
-
-
-def roles_match_smart_defaults(
-    settings: dict[str, Any],
-    available_local_models: Sequence[str] = (),
-) -> bool:
-    """Return ``True`` when every role matches ``compute_smart_role_models``."""
-    smart_map = compute_smart_role_models(settings, available_local_models)
-    roles = settings.get("roles") if isinstance(settings.get("roles"), dict) else {}
-    for rname, expected in smart_map.items():
-        rcfg = roles.get(rname) if isinstance(roles.get(rname), dict) else {}
-        cur = str(rcfg.get("model") or "")
-        if cur != expected:
-            return False
-    return True
 
 
 def save_settings(settings: dict[str, Any], path: Path | None = None) -> Path:

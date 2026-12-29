@@ -359,7 +359,7 @@ def test_draw_command_shows_the_picture(tmp_path: Path, size: tuple[int, int]) -
     art = Illustrator(provider, gallery_dir=tmp_path)
     screen = _Screen(*size, keys=[*"/draw red box", "ENTER"])
     run_gm_chat(screen, state, RULES, provider=provider, illustrator=art)
-    assert frames and "Illustration: red box" in frames[0]
+    assert frames and "red box" in frames[0] and "Illustration" not in frames[0]
     # Small terminals open the picture full screen instead of squeezing it into the pane.
     assert ("back to chat" in frames[0]) == (size == (80, 25))
 

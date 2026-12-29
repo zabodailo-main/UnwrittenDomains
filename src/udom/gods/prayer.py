@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
-from udom.ai.provider import AIProvider, AIRequest
+from udom.ai.provider import AIProvider, AIRequest, role_is_off
 from udom.gen.validators.patch import validate_law_patch
 from udom.gm.adjudicator import _call_provider
 from udom.gods.codex import CodexEntry
@@ -174,7 +174,7 @@ def pray_at_altar(
     tracker: PietyTracker | None = None,
     provider: AIProvider | None = None,
     budget: BudgetManager | None = None,
-    model: str = "gemini-4-neon-medium",
+    model: str = "",
 ) -> PrayerResult:
     """Execute the full prayer flow: guardrails -> stage JSON -> contract -> commit."""
     pt = tracker or PietyTracker(rules.define())
@@ -191,6 +191,7 @@ def pray_at_altar(
     can_call_ai = (
         provider is not None
         and not state.offline_mode
+        and not role_is_off(provider, "law_patch")
         and (budget is None or budget.can_spend("law_patch"))
     )
     if can_call_ai and provider is not None:
@@ -206,6 +207,7 @@ def pray_at_altar(
             schema_id="law_patch",
             prompt=prompt,
             model=model,
+            max_latency_s=60.0,
         )
         try:
             resp = _call_provider(provider, req)

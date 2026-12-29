@@ -20,6 +20,15 @@ ROLES: tuple[str, ...] = (
     "loading_art",
 )
 
+MODEL_OFF = "off"
+"""Model id of a task that must not call any AI."""
+
+
+def role_is_off(provider: Any, role: str) -> bool:
+    """Return whether the player switched the AI off for ``role``."""
+    check = getattr(provider, "role_is_off", None)
+    return callable(check) and check(role) is True
+
 
 @dataclass(frozen=True, slots=True)
 class AIRequest:

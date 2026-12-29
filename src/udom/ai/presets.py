@@ -1,0 +1,177 @@
+"""Model presets: which model does each AI task, from local-only to full throttle."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from udom.ai.ollama_backend import (
+    IMAGE_ROLES,
+    format_local_model_id,
+    is_local_model,
+    pick_default_local_model,
+    strip_local_prefix,
+)
+from udom.ai.provider import MODEL_OFF
+from udom.config import ROLE_DEFAULTS, SMART_LOCAL_ROLES, compute_smart_role_models
+
+CUSTOM = "custom"
+DEFAULT_PRESET = "balanced"
+LOCAL_ONLY = "local_only"
+
+
+@dataclass(frozen=True, slots=True)
+class ModelPreset:
+    """A named set of models. ``models`` lists what differs from ``ROLE_DEFAULTS``."""
+
+    id: str
+    label: str
+    summary: str
+    models: Mapping[str, str] = field(default_factory=dict)
+    local_text: bool = False
+
+
+PRESETS: tuple[ModelPreset, ...] = (
+    ModelPreset(
+        LOCAL_ONLY,
+        "Local only",
+        "No online AI: worlds use The Old Law, stock boons, no new pictures.",
+        {role: MODEL_OFF for role in ROLE_DEFAULTS if role not in SMART_LOCAL_ROLES},
+        local_text=True,
+    ),
+    ModelPreset(
+        "mostly_local",
+        "Mostly local",
+        "Chat and narrator local. Online AI only builds worlds and answers prayers.",
+        {role: MODEL_OFF for role in ("arc", *sorted(IMAGE_ROLES))},
+        local_text=True,
+    ),
+    ModelPreset(
+        DEFAULT_PRESET,
+        "Balanced",
+        "Chat and narrator local. Worlds, prayers, epilogues and pictures online.",
+        local_text=True,
+    ),
+    ModelPreset(
+        "online_light",
+        "Online light",
+        "Everything online, with small quick models for chat and narrator.",
+    ),
+    ModelPreset(
+        "online_strong",
+        "Online strong",
+        "Stronger models for chat, narrator and worlds. Uses more of your quota.",
+        {
+            "genesis": "gemini-4-neon-high",
+            "map": "gemini-helium-high",
+            "content": "gemini-helium-medium",
+            "gm": "gemini-helium-medium",
+            "flavor": "gemini-4-hydrogen-medium",
+            "summarize": "gemini-4-hydrogen-medium",
+        },
+    ),
+    ModelPreset(
+        "full_throttle",
+        "Full throttle",
+        "The strongest usable model for every task. Slowest, most quota.",
+        {
+            "genesis": "gemini-4-neon-high",
+            "law_patch": "gemini-4-neon-high",
+            "arc": "gemini-4-neon-high",
+            "map": "gemini-4-neon-medium",
+            "content": "gemini-4-neon-medium",
+            "gm": "gemini-4-neon-medium",
+            "flavor": "gemini-helium-medium",
+            "summarize": "gemini-helium-medium",
+            "loading_art": "gemini-4-neon-medium",
+        },
+    ),
+)
+PRESET_IDS: tuple[str, ...] = tuple(p.id for p in PRESETS)
+_BY_ID = {p.id: p for p in PRESETS}
+
+
+def preset_label(preset_id: str) -> str:
+    """Return the name to show, with ``(default)`` on the default preset."""
+    preset = _BY_ID.get(preset_id)
+    if preset is None:
+        return "Custom"
+    return f"{preset.label} (default)" if preset_id == DEFAULT_PRESET else preset.label
+
+
+def preset_summary(preset_id: str) -> str:
+    """Return one line about what the preset does."""
+    preset = _BY_ID.get(preset_id)
+    return preset.summary if preset else "Your own choice of models, task by task."
+
+
+def _local_settings(settings: Mapping[str, Any]) -> Mapping[str, Any]:
+    lai = settings.get("local_ai")
+    return lai if isinstance(lai, Mapping) else {}
+
+
+def compute_preset_models(
+    settings: dict[str, Any], preset_id: str, available_local: Sequence[str] = ()
+) -> dict[str, str]:
+    """Return ``role -> model id``.
+
+    Without a usable local model, the local tasks go online, except in Local only. There they
+    keep the configured local model, or are off if local AI is switched off.
+    """
+    preset = _BY_ID[preset_id]
+    if not preset.local_text:
+        out = {role: str(cfg["model"]) for role, cfg in ROLE_DEFAULTS.items()}
+    else:
+        out = compute_smart_role_models(settings, available_local)
+    if preset_id == LOCAL_ONLY:
+        lai = _local_settings(settings)
+        tag = pick_default_local_model(available_local, str(lai.get("model") or "phi4-mini"))
+        local = format_local_model_id(tag) if lai.get("enabled", True) else MODEL_OFF
+        out.update({role: local for role in SMART_LOCAL_ROLES})
+    out.update(preset.models)
+    return out
+
+
+def apply_model_preset(
+    settings: dict[str, Any], preset_id: str, available_local: Sequence[str] = ()
+) -> None:
+    """Write the preset's models into ``settings["roles"]``."""
+    roles = settings.setdefault("roles", {})
+    for role, model in compute_preset_models(settings, preset_id, available_local).items():
+        cfg = roles.setdefault(role, dict(ROLE_DEFAULTS[role]))
+        cfg["model"] = model
+        if preset_id == LOCAL_ONLY:
+            # Otherwise an online model takes over what the local one can't do.
+            if role in SMART_LOCAL_ROLES:
+                cfg["fallback_model"] = None
+        elif not cfg.get("fallback_model"):
+            cfg["fallback_model"] = ROLE_DEFAULTS[role]["fallback_model"]
+    settings["model_preset"] = preset_id
+
+
+def _same_model(first: str, second: str) -> bool:
+    if is_local_model(first) and is_local_model(second):
+        first, second = (strip_local_prefix(m).removesuffix(":latest") for m in (first, second))
+    return first == second
+
+
+def match_model_preset(settings: dict[str, Any], available_local: Sequence[str] = ()) -> str:
+    """Return the preset that the current models belong to, or ``CUSTOM``.
+
+    The configured local model counts as available too, because Ollama may be down right now.
+    """
+    roles = settings.get("roles") or {}
+    current = {
+        role: str((roles.get(role) or {}).get("model") or cfg["model"])
+        for role, cfg in ROLE_DEFAULTS.items()
+    }
+    configured = str(_local_settings(settings).get("model") or "phi4-mini")
+    saved = str(settings.get("model_preset") or "")
+    order = sorted(PRESET_IDS, key=lambda p: (p != saved, p != DEFAULT_PRESET))
+    for preset_id in order:
+        for available in (available_local, [configured]):
+            wanted = compute_preset_models(settings, preset_id, available)
+            if all(_same_model(current[role], model) for role, model in wanted.items()):
+                return preset_id
+    return CUSTOM
