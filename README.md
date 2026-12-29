@@ -106,7 +106,7 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 
 The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the map pane first grows from 70 to 80 columns, which fits a whole dungeon level and spreads out the status rows. The chat gets all the width after that. On tall terminals, the log takes the rows that the map leaves free.
 
-If the chat is at least 78 columns wide (a terminal of 160), text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. The picture's name stands beside its foot. In a narrower chat the picture comes below the text, with its name under it.
+If the chat is at least 70 columns wide, text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. The picture's name stands beside its foot. In a narrower chat the picture comes below the text, with its name under it.
 
 ### Fight math
 
@@ -179,7 +179,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - All amounts of your world's money share one set of designs, shown in turn. Pictures that older versions drew for single amounts are among them. They are shown when you look at money or ask for a picture of it, not each time some turns up.
 - You can also draw on the web. If a drawing fails, or `/draw` is refused because the picture quota is used up, the game copies a prompt for a full sheet to your clipboard. `/web <subject>` does the same at any time and uses no tokens; `/web` alone fills the sheet with what your world still lacks. Paste the prompt into an image tool such as gemini.google.com and download the picture. The game watches `~/Downloads` for an hour and adds the picture by itself, also after a restart.
 - After that the game stops watching. `/import` adds further pictures made from the same prompt, and `/import <file>` takes one from another folder. A picture always belongs to the last prompt of the same world. A failed automatic drawing never replaces a prompt that still waits for its picture; `/web` and `/draw` do. `/web` and `/import` also work offline.
-- `/view` shows the latest picture full screen. On small terminals, pictures open full screen by themselves.
+- In the chat, a picture takes at most half the height and 20 rows. `/view` shows the latest one full screen, in its whole size. On small terminals, pictures open full screen by themselves.
 - The animated scene on the world-creation screen is drawn for your theme and appears after about 20 seconds. For richer art that takes about 50 seconds, set the `loading_art` model to `gemini-4-neon-medium` in `settings.json`. The scene is saved, so the same theme shows it at once next time.
 - Each run allows 40 drawing calls (`illustration` role in `settings.json`). Drawing new ones needs live AI.
 - Pictures have their own Google quota, and AI credits don't cover it. When it runs out, drawing pauses until it resets and the GM chat tells you when that is.

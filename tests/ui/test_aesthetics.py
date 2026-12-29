@@ -992,9 +992,25 @@ def test_gm_message_wraps_around_its_picture() -> None:
     assert all(len(line.text) < line.art_x for line in body[rows[0] :])
 
     # Narrow panes and system notices keep the picture below the text.
-    for args in ((10, 70), (10, 110, "system")):
+    for args in ((10, 69), (10, 110, "system")):
         body, _ = _lines(*args)
         assert not any(line.text and line.art for line in body)
+
+
+@pytest.mark.parametrize(("w", "h"), [(154, 41), (184, 45), (240, 70)])
+def test_chat_picture_takes_at_most_half_the_chat(w: int, h: int) -> None:
+    rules, state, _ = sample_world()
+    state.gm_chat_history = [
+        {"role": "gm", "kind": "narrator", "text": "A chest stands here."},
+        _art_message(80, 80),
+    ]
+    scr = BufferScreen(w, h)
+    render_gm_chat(scr, state, rules, focused=False, pinned=True)
+    _, _, (cx, cy, _, ch) = compute_chat_layout(w, h)
+    rows = [y for y in range(cy, cy + ch) if "█" * 20 in scr.row_text(y)[cx:]]
+    assert 14 <= len(rows) <= min(20, ch // 2)
+    # The message stands beside it.
+    assert any("A chest stands here." in scr.row_text(y) for y in rows)
 
 
 def test_later_messages_fill_the_space_beside_a_picture() -> None:

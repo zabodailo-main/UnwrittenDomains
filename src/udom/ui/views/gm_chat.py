@@ -100,9 +100,10 @@ if TYPE_CHECKING:
 _SPINNER = "|/-\\"
 # Below this pane height an inline picture is too small to recognize.
 _MIN_INLINE_ART_ROWS = 14
+_MAX_INLINE_ART_ROWS = 20  # /view shows the whole size.
 # Text and picture share the rows only if both keep at least this many columns.
 _MIN_TEXT_BESIDE_ART = 28
-_MIN_ART_BESIDE_TEXT = 48
+_MIN_ART_BESIDE_TEXT = 40
 _ART_GAP = 2
 # Marks pictures in the chat history, where saves and lookups rely on it. Never shown.
 _ART_MARKER = "Illustration: "
@@ -566,6 +567,13 @@ def _illustrates(msg: dict[str, Any], following: dict[str, Any] | None) -> bool:
     )
 
 
+def _inline_art_rows(body_h: int) -> int:
+    """Return the most rows a picture gets in the chat: half of it, within limits."""
+    # One row stays free so the caption is visible together with its picture.
+    half = max(_MIN_INLINE_ART_ROWS, min(_MAX_INLINE_ART_ROWS, body_h // 2))
+    return min(body_h - 1, half)
+
+
 class _ChatFlow:
     """Chat rows with pictures at the right edge and the messages flowing around them.
 
@@ -968,12 +976,11 @@ def render_gm_chat(
     header_rows = _header_rows(cw, ch, model, offline=state.offline_mode)
     body_top = cy + header_rows
     body_h = max(1, ch - header_rows - 2)
-    # One row stays free so the caption is visible together with its picture.
     lines = _wrap_history(
         state,
         cw,
         show_reasoning=show_reasoning,
-        art_rows=body_h - 1,
+        art_rows=_inline_art_rows(body_h),
         art_style=art_style,
         frame=current_frame(screen),
     )
