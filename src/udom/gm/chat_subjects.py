@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from heapq import merge
 from typing import TYPE_CHECKING, Any
 
 from udom.gm.picture_files import subject_key
@@ -14,6 +15,7 @@ ART_MARKER = "Illustration: "
 GRAVE_MARKER = "Grave of "
 _PICKED_UP_TURNS = 10
 _GRAVE_TURNS = 2
+_RECENT_MESSAGES = 40
 
 
 def caption_name(entry: dict[str, Any]) -> str:
@@ -38,11 +40,14 @@ def expire_graves(state: GameState) -> None:
 # --- Characters ---------------------------------------------------------------------------
 
 
-def _characters(state: GameState) -> list[tuple[int, str, tuple[int, int]]]:
+def _characters(
+    state: GameState, *, log: bool = False
+) -> list[tuple[int, str, tuple[int, int]]]:
     """Return ``(id, name, rank)`` of the creatures a message can be about.
 
-    These are the ones on this level and the ones with a picture or grave in the chat. The
-    lowest rank is the likeliest among creatures of the same name.
+    These are the ones on this level and the ones with a picture or grave in the chat. For the
+    ``log``, they are also the ones it just told about, because a dead creature is removed
+    before its loot is. The lowest rank is the likeliest among creatures of the same name.
     """
     last_told: dict[int, int] = {}
     pictured: dict[int, str] = {}
@@ -53,6 +58,13 @@ def _characters(state: GameState) -> list[tuple[int, str, tuple[int, int]]]:
         last_told[npc] = i
         if "art" in entry:
             pictured[npc] = caption_name(entry).removeprefix(GRAVE_MARKER)
+    just_told: dict[int, str] = {}
+    if log:
+        for i, msg in enumerate(state.messages[-_RECENT_MESSAGES:], len(state.gm_chat_history)):
+            if msg.npc is not None:
+                last_told[msg.npc] = i
+                if msg.turn >= state.turn - 1:
+                    just_told[msg.npc] = msg.about
     level = state.levels.get(state.current_level_id)
     visible = level.visible if level is not None else ()
     found: list[tuple[int, str, tuple[int, int]]] = []
@@ -63,7 +75,11 @@ def _characters(state: GameState) -> list[tuple[int, str, tuple[int, int]]]:
         rank = 0 if seen else 1 if actor.id in pictured else 2
         found.append((actor.id, str(actor.name), (rank, -last_told.get(actor.id, -1))))
         pictured.pop(actor.id, None)
-    found += [(npc, name, (1, -last_told[npc])) for npc, name in pictured.items()]
+        just_told.pop(actor.id, None)
+    found += [(npc, name, (0, -last_told[npc])) for npc, name in just_told.items()]
+    found += [
+        (npc, name, (1, -last_told[npc])) for npc, name in pictured.items() if npc not in just_told
+    ]
     return [c for c in found if len(c[1].strip()) >= 3]
 
 
@@ -79,7 +95,7 @@ def _ways_to_say(name: str) -> list[str]:
     return ways
 
 
-def npc_in_text(state: GameState, text: str) -> int | None:
+def npc_in_text(state: GameState, text: str, *, log: bool = False) -> int | None:
     """Return the id of the creature that ``text`` names first."""
     for item in state.entities.all():
         # "Orc Blade" is not about an orc.
@@ -88,7 +104,7 @@ def npc_in_text(state: GameState, text: str) -> int | None:
                 re.escape(item.name), lambda m: "." * len(m[0]), text, flags=re.IGNORECASE
             )
     best: tuple[Any, ...] | None = None
-    for npc, name, rank in _characters(state):
+    for npc, name, rank in _characters(state, log=log):
         for way in _ways_to_say(name):
             match = re.search(way, text, re.IGNORECASE)
             if match is not None:
@@ -142,6 +158,38 @@ def find_npc(state: GameState, entry: dict[str, Any]) -> int | None:
 # --- Items --------------------------------------------------------------------------------
 
 
+def item_in_text(state: GameState, text: str) -> str:
+    """Return the name of the item that ``text`` names first. Money doesn't count."""
+    names = {e.name for e in state.entities.all() if e.kind == "item" and "gold" not in e.tags}
+    # Used up or thrown away.
+    names |= {m.about for m in state.messages[-_RECENT_MESSAGES:] if m.npc is None and m.about}
+    low = text.lower()
+    hits: list[tuple[int, int, str]] = []
+    for name in names:
+        if len(name) >= 3 and name.lower() in low:
+            match = re.search(rf"\b{re.escape(name)}(?:es|s)?\b", text, re.IGNORECASE)
+            if match is not None:
+                hits.append((match.start(), -len(name), name))
+    return min(hits)[2] if hits else ""
+
+
+def find_item(state: GameState, entry: dict[str, Any]) -> str:
+    """Return the key of the item that a new chat entry is about.
+
+    An answer belongs to the item only if the question named it, as answers often list several.
+    """
+    if is_picture(entry):
+        return subject_key(caption_name(entry))
+    kind, role = entry.get("kind"), entry.get("role")
+    if kind == "narrator" or (kind == "chat" and role == "user"):
+        return subject_key(item_in_text(state, str(entry.get("text", ""))))
+    if kind == "chat" and state.gm_chat_history:
+        last = state.gm_chat_history[-1]
+        if last.get("role") == "user":
+            return str(last.get("item", ""))
+    return ""
+
+
 def item_taken(state: GameState, name: str) -> None:
     """Remove the pictures of an item the hero picked up. Their captions stay."""
     key = subject_key(name)
@@ -156,3 +204,83 @@ def just_taken(state: GameState, key: str, since: int | None = None) -> bool:
     turn = state.picked_up.get(key)
     start = state.turn - _PICKED_UP_TURNS if since is None else since
     return turn is not None and turn >= start
+
+
+# --- The log ------------------------------------------------------------------------------
+
+
+def message_subject(state: GameState, text: str, *, math: bool = False) -> tuple[int | None, str]:
+    """Return the creature a new log message is about and its name, or ``None`` and an item.
+
+    Fight ``math`` belongs to the message before it.
+    """
+    if math and state.messages and state.messages[-1].turn == state.turn:
+        return state.messages[-1].npc, state.messages[-1].about
+    npc = npc_in_text(state, text, log=True)
+    if npc is None:
+        return None, item_in_text(state, text)
+    actor = state.entities.get(npc)
+    if actor is not None:
+        return npc, str(actor.name)
+    told = (m.about for m in reversed(state.messages) if m.npc == npc)
+    pictured = (
+        caption_name(m).removeprefix(GRAVE_MARKER)
+        for m in state.gm_chat_history
+        if is_picture(m) and m.get("npc") == npc
+    )
+    return npc, next(told, "") or next(pictured, "")
+
+
+def place_old_messages(state: GameState) -> None:
+    """Give the messages and chat entries of a run saved by an older version order and subject."""
+    if not state.messages or state.messages[-1].seq:
+        return
+    messages, chat = state.messages, state.gm_chat_history
+    told: list[Any] = sorted([*messages, *chat], key=_turn_of)
+    state.messages = []
+    for seq, entry in enumerate(told, 1):
+        if isinstance(entry, dict):
+            entry["seq"] = seq
+            continue
+        turn, state.turn = state.turn, entry.turn
+        entry.npc, entry.about = message_subject(state, entry.text, math=entry.importance == "math")
+        state.turn = turn
+        entry.seq = seq
+        state.messages.append(entry)
+
+
+def _turn_of(entry: Any) -> int:
+    return int(entry.get("turn", 0) if isinstance(entry, dict) else entry.turn)
+
+
+def subject_of(entry: dict[str, Any]) -> int | str | None:
+    """Return what an entry is about: the id of a creature, or the key of an item or picture."""
+    if entry.get("npc") is not None:
+        return int(entry["npc"])
+    if entry.get("item"):
+        return str(entry["item"])
+    return subject_key(caption_name(entry)) or None if is_picture(entry) else None
+
+
+def timeline(state: GameState) -> list[dict[str, Any]]:
+    """Return the chat with the log in it, in the order in which things were told.
+
+    The chat already has some of the log as notes. Those messages are left out.
+    """
+    chat = list(state.gm_chat_history)  # The GM thread may add an entry meanwhile.
+    notes = {(m.get("turn"), m.get("text")) for m in chat if m.get("kind") == "system"}
+    log = [
+        {
+            "turn": m.turn,
+            "role": "log",
+            "kind": "log",
+            "text": m.text,
+            "seq": m.seq,
+            "npc": m.npc,
+            "item": subject_key(m.about) if m.npc is None else "",
+            "message": m,
+        }
+        for m in state.messages
+        if (m.turn, m.text) not in notes
+    ]
+    return list(merge(chat, log, key=lambda m: int(m.get("seq", 0))))

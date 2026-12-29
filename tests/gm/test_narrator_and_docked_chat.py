@@ -48,7 +48,8 @@ def test_docked_chat_shows_map_and_chat_at_80x25_and_130x35() -> None:
     assert "Game Master" in txt_wide
     assert "HP:" in txt_wide  # left pane keeps status HUD visible on wide screens
     assert "GM Session" in txt_wide
-    assert "[M] history" in txt_wide  # Log section remains visible
+    assert "Welcome to" in txt_wide  # The log stands in the chat.
+    assert "[M] history" not in txt_wide
     assert "[/] chat" not in txt_wide  # bottom GM section removed when big GM chat is open
 
 
@@ -445,8 +446,8 @@ def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     assert "[MAP FOCUS]" in txt_wide
     assert "to chat" in txt_wide
     assert "> _" not in txt_wide
-    assert "[M] history" in txt_wide
-    assert ".. Log .." in txt_wide
+    assert "Welcome to" in txt_wide
+    assert ".. Log .." not in txt_wide
     assert ".. Game Master" not in txt_wide
     assert "HP:" in txt_wide
     assert "Cold echoes roll" in txt_wide

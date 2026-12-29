@@ -386,7 +386,7 @@ def test_gm_can_send_a_picture_and_esc_does_not_disable_ai(tmp_path: Path) -> No
 
 def test_engine_announces_a_finished_picture(tmp_path: Path) -> None:
     state = _state()
-    engine = GameEngine(state, RULES, BufferScreen(), settings={})
+    engine = GameEngine(state, RULES, BufferScreen(), settings={"gm_chat_pinned": False})
     engine.illustrator = Illustrator(_Provider(), gallery_dir=tmp_path)
     engine.illustrator.request(state, RDEF, "rat")
     assert engine.illustrator._thread is not None

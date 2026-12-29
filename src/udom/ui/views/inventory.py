@@ -159,8 +159,9 @@ def pack_sections(
         worn = [p for p in worn if item_filter(p[0])]
         pack = [p for p in pack if item_filter(p[0])]
     sections = [("Equipped", "white", worn)]
+    placed = [(_section(p[0], rules_def)[0], p) for p in pack]
     for name, color in [*((name, color) for name, color, _ in _SECTIONS), _OTHER]:
-        sections.append((name, color, [p for p in pack if _section(p[0], rules_def)[0] == name]))
+        sections.append((name, color, [p for section, p in placed if section == name]))
     return [section for section in sections if section[2]]
 
 

@@ -209,8 +209,7 @@ def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
         assert "> _" in s_on.row_text(cy + ch - 2)
         left_on = "\n".join(s_on.row_text(y)[:mw] for y in range(h))
         assert ".. Game Master" not in left_on
-        assert ".. Log .." in left_on
-        assert "[M] history" in left_on
+        assert ".. Log .." not in left_on
 
         # Unfocused chat state (map focused).
         s_off = BufferScreen(w, h)
@@ -1067,7 +1066,7 @@ def test_later_messages_fill_the_space_beside_a_picture() -> None:
         assert _row(lines, "Next one.") == len(before)
 
 
-def test_log_takes_the_rows_the_map_leaves_free() -> None:
+def test_panel_takes_the_rows_the_map_leaves_free() -> None:
     from udom.ui.views.console import console_rows
 
     rules, state, _ = sample_world()
@@ -1075,9 +1074,10 @@ def test_log_takes_the_rows_the_map_leaves_free() -> None:
     h = level_h + 40
     scr = BufferScreen(150, h)
     render_gm_chat(scr, state, rules, focused=False, pinned=True)
-    log_y = next(y for y in range(h) if "Log" in scr.row_text(y)[:12])
-    assert log_y == level_h + 1
-    # A small screen keeps the log it had.
+    panel_y = next(y for y in range(h) if "In sight" in scr.row_text(y)[:14])
+    assert level_h <= panel_y <= level_h + 1
+    assert "Quest" in scr.row_text(panel_y)
+    # With the chat unpinned, a small screen keeps the log it had.
     assert console_rows(30, include_gm=False, reserved=level_h + 5) == (6, 0)
 
 

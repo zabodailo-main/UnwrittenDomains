@@ -5,10 +5,11 @@ from __future__ import annotations
 import textwrap
 import threading
 import time
-from bisect import bisect_left
+from bisect import bisect_left, insort
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-from functools import partial
+from dataclasses import dataclass, replace
+from functools import lru_cache, partial
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from udom.ai.agy_info import (
@@ -65,7 +66,7 @@ from udom.gm.chat import (
     repair_order,
     send_chat_message,
 )
-from udom.gm.chat_subjects import ART_MARKER, is_picture
+from udom.gm.chat_subjects import ART_MARKER, is_picture, subject_of, timeline
 from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
@@ -94,7 +95,13 @@ from udom.ui.deco import (
 )
 from udom.ui.line_edit import LineEditor, visible_window
 from udom.ui.screen import Screen
-from udom.ui.views.console import console_height, console_rows, render_console
+from udom.ui.views.console import (
+    LogLine,
+    log_style,
+    put_log_line,
+    roll_places,
+    styled_rows,
+)
 from udom.ui.views.frame import wait_animated_key
 from udom.ui.views.inventory import pack_sections
 from udom.ui.views.log import render_message_bar
@@ -108,9 +115,10 @@ from udom.ui.views.status import (
     render_status,
     render_vitals,
 )
+from udom.ui.views.surroundings import MIN_PANEL_ROWS, render_surroundings
 
 if TYPE_CHECKING:
-    from udom.engine.game import GameState
+    from udom.engine.game import GameMessage, GameState
 
 _SPINNER = "|/-\\"
 # Below this pane height an inline picture is too small to recognize.
@@ -187,6 +195,7 @@ class ChatLine(NamedTuple):
     dim: bool = False
     art: ArtRow = ()
     art_x: int = 0
+    log: LogLine | None = None  # Styles the text.
 
 
 _WHEEL_ROWS = {"SCROLL_UP": 3, "SCROLL_DOWN": -3}
@@ -198,7 +207,7 @@ class ChatScroll:
 
     offset: int = 0
     limit: int = 0
-    newest: dict[str, Any] | None = None
+    newest: tuple[Any, Any] = (None, None)
 
     def move(self, rows: int) -> None:
         self.offset = max(0, min(self.limit, self.offset + rows))
@@ -212,8 +221,11 @@ class ChatScroll:
 
     def follow(self, state: GameState) -> None:
         """Go back to the end if there is a new message."""
-        newest = state.gm_chat_history[-1] if state.gm_chat_history else None
-        if newest is not self.newest:
+        newest = (
+            state.gm_chat_history[-1] if state.gm_chat_history else None,
+            state.messages[-1] if state.messages else None,
+        )
+        if any(new is not old for new, old in zip(newest, self.newest, strict=True)):
             self.newest = newest
             self.offset = 0
 
@@ -543,7 +555,10 @@ def _message_style(msg: dict[str, Any]) -> tuple[str, str, bool]:
     }.get(str(msg.get("kind", "chat")), ("GM: ", "white", False))
 
 
-def _wrap_text(prefix: str, raw: str, first: int, rest: int, first_rows: int) -> list[str]:
+@lru_cache(maxsize=8192)
+def _wrap_text(
+    prefix: str, raw: str, first: int, rest: int, first_rows: int
+) -> tuple[str, ...]:
     """Wrap ``raw`` to ``first`` columns for ``first_rows`` rows and to ``rest`` columns after."""
     first = max(8, first - len(prefix))
     rest = max(8, rest - len(prefix))
@@ -560,7 +575,42 @@ def _wrap_text(prefix: str, raw: str, first: int, rest: int, first_rows: int) ->
                 left = left[left.index(line) + len(line) :]
             left = left.lstrip()
         lines += textwrap.wrap(left, width=rest) or [""]
-    return [f"{' ' * len(prefix) if i else prefix}{line}" for i, line in enumerate(lines)]
+    return tuple(f"{' ' * len(prefix) if i else prefix}{line}" for i, line in enumerate(lines))
+
+
+@lru_cache(maxsize=8192)
+def _wrap_log_text(
+    text: str, lead: str, math: bool, first: int, rest: int, first_rows: int
+) -> tuple[tuple[str, tuple[tuple[int, int], ...]], ...]:
+    """Return the rows of a message of the log, and where the dice rolls are in each.
+
+    The parts of fight math stay whole if the column is wide enough for them.
+    """
+    raw = text
+    if math:
+        room = (min(first, rest) if first_rows > 0 else rest) - len(lead)
+        raw = "\xa0| ".join(
+            part.replace(" ", "\xa0") if len(part) + 2 <= room else part
+            for part in text.split(" | ")
+        )
+    rows = [
+        row.replace("\xa0", " ") for row in _wrap_text(lead, raw, first, rest, first_rows)
+    ]
+    return tuple(zip(rows, roll_places(text, rows), strict=True))
+
+
+def _wrap_log(
+    msg: GameMessage, style: LogLine, first: int, rest: int = 0, first_rows: int = 0
+) -> list[ChatLine]:
+    text = " ".join(msg.text.split())
+    # A message shorter than the picture wraps the same way anywhere beside it.
+    beside = min(first_rows, len(text))
+    rows = _wrap_log_text(text, style.text, style.is_math, first, rest or first, beside)
+    lines = styled_rows(style, [row for row, _ in rows])
+    return [
+        ChatLine(line.text, log=replace(line, rolls=rolls))
+        for line, (_, rolls) in zip(lines, rows, strict=True)
+    ]
 
 
 def _wrap_message(
@@ -574,14 +624,9 @@ def _wrap_message(
     ]
 
 
-def _illustrates(msg: dict[str, Any], following: dict[str, Any] | None) -> bool:
-    """Return whether ``following`` is a picture that belongs beside the message ``msg``."""
-    return (
-        following is not None
-        and "art" in following
-        and "art" not in msg
-        and str(msg.get("kind", "chat")) not in ("system", "art")
-    )
+def _goes_beside(msg: dict[str, Any]) -> bool:
+    """Return whether ``msg`` belongs beside a picture that comes right after it."""
+    return "art" not in msg and str(msg.get("kind", "chat")) not in ("system", "art", "log")
 
 
 def _beside_art_rows(body_h: int) -> int:
@@ -668,15 +713,43 @@ class _ChatFlow:
         self._caption_y = len(self.lines) - len(caption)
 
 
-def _npc_groups(history: Sequence[dict[str, Any]]) -> dict[int, tuple[int, list[int]]]:
-    """Return, by creature, the position of its picture and of the messages about it."""
-    groups: dict[int, tuple[int, list[int]]] = {
-        m["npc"]: (i, []) for i, m in enumerate(history) if "art" in m and m.get("npc") is not None
-    }
+def _picture_groups(history: Sequence[dict[str, Any]]) -> dict[int, tuple[int, list[int]]]:
+    """Return the position of each picture and of the messages beside it.
+
+    These are the ones about the same creature or item, and the one that the picture came with.
+    The keys are the places in the chat: where the newest of it was said.
+    """
+    pictures = {subject_of(m): i for i, m in enumerate(history) if "art" in m}
+    groups: dict[int, list[int]] = {i: [] for i, m in enumerate(history) if "art" in m}
     for i, msg in enumerate(history):
-        if "art" not in msg and msg.get("npc") in groups:
-            groups[msg["npc"]][1].append(i)
-    return groups
+        subject = subject_of(msg)
+        at = pictures.get(subject) if subject is not None else None
+        if at is not None and "art" not in msg:
+            groups[at].append(i)
+    for at, about in groups.items():
+        before = history[at - 1] if at else None
+        if (
+            before is not None
+            and history[at].get("npc") is None
+            and _goes_beside(before)
+            and pictures.get(subject_of(before)) is None
+        ):
+            insort(about, at - 1)
+    return {max([at, *about[-1:]]): (at, about) for at, about in groups.items()}
+
+
+def _fresh_from(state: GameState) -> int:
+    """Return the ``seq`` of the first message that is new. Seen ones grow old with the turns."""
+    count = len(state.unread_messages)
+    if count:
+        state.unread_messages = []
+        for msg in reversed(state.messages):
+            if msg.importance != "math":
+                state.fresh_seq = msg.seq
+                count -= 1
+                if not count:
+                    break
+    return state.fresh_seq
 
 
 def _wrap_history(
@@ -689,18 +762,28 @@ def _wrap_history(
     art_style: str = "blocks",
     frame: int = 0,
     wait: bool = True,
+    log: bool = False,
 ) -> list[ChatLine]:
     """Return the wrapped chat. In wide panes the messages flow around the pictures.
+
+    With ``log``, the messages of the game stand in it too.
 
     Pictures get up to ``art_rows`` rows, or ``beside_rows`` where text stands beside them and
     the player did not ask for them.
     Without ``wait``, those that are not ready are left blank.
     """
+    # The GM thread may add a message meanwhile.
+    history = timeline(state) if log else list(state.gm_chat_history)
+    intro: list[ChatLine] = []
     if not state.gm_chat_history:
-        return [
+        intro = [
             ChatLine("GM Session ready. Ask UI/lore or /god on.", "yellow", True),
             ChatLine("Try: /model, /think, /comment, /context, /lore", "cyan"),
         ]
+    fresh_from = _fresh_from(state) if log else 0
+    told_before: dict[int, GameMessage] = {}
+    if log:
+        told_before = {m.seq: prev for prev, m in pairwise(state.messages)}
 
     def _art(msg: dict[str, Any], cols: int, rows: int = art_rows) -> tuple[ArtRow, ...]:
         return render_art(msg["art"], cols, rows, style=art_style, frame=frame, wait=wait)
@@ -719,6 +802,11 @@ def _wrap_history(
 
     def _wraps(msg: dict[str, Any], raw: str) -> list[WrapFn]:
         """Return the parts of a message: the model's reasoning, if it is shown, and the text."""
+        told: GameMessage | None = msg.get("message")
+        if told is not None:
+            fresh = told.seq >= fresh_from > 0 and told.turn >= state.turn - 1
+            style = log_style(told, told_before.get(told.seq), fresh, state.turn)
+            return [partial(_wrap_log, told, style)]
         parts: list[WrapFn] = [partial(_wrap_message, msg, raw)]
         if show_reasoning and str(msg.get("role", "gm")) == "gm":
             reasoning = str(msg.get("reasoning", "")).strip()
@@ -736,6 +824,8 @@ def _wrap_history(
         return parts
 
     flow = _ChatFlow(width)
+    flow.lines += intro
+    flow.clear()
     show_art = art_rows >= _MIN_INLINE_ART_ROWS
     beside_cols = width - _ART_GAP - _MIN_TEXT_BESIDE_ART
     beside = show_art and beside_cols >= _MIN_ART_BESIDE_TEXT
@@ -754,19 +844,10 @@ def _wrap_history(
         flow.clear()
         flow.add(partial(_wrap_message, picture, str(picture.get("text", ""))))
 
-    history = list(state.gm_chat_history)  # The GM thread may add a message meanwhile.
-    # What is said about a creature stands with its picture, where the newest of it was said.
-    blocks: dict[int, tuple[int, list[int]]] = {}
-    grouped: set[int] = set()
-    if show_art:
-        for at, about in _npc_groups(history).values():
-            blocks[max([at, *about[-1:]])] = at, about
-            grouped.update((at, *about))
-    placed = False
+    # What is said about a creature or an item stands with its picture.
+    blocks = _picture_groups(history) if show_art else {}
+    grouped = {i for at, about in blocks.values() for i in (at, *about)}
     for i, msg in enumerate(history):
-        if placed:
-            placed = False
-            continue
         if i in blocks:
             at, about = blocks[i]
             wraps: list[WrapFn] = []
@@ -777,14 +858,6 @@ def _wrap_history(
         if i in grouped:
             continue
         raw = str(msg.get("text", ""))
-        following = history[i + 1] if i + 1 < len(history) and i + 1 not in grouped else None
-        if "art" in msg and show_art:
-            _add_picture(msg)
-            continue
-        if beside and following is not None and _illustrates(msg, following):
-            _add_picture(following, _wraps(msg, raw))
-            placed = True
-            continue
         if str(msg.get("kind", "chat")) == "system":
             flow.clear()  # Tables need the width.
         if "art" in msg:
@@ -802,10 +875,9 @@ def _put_art_row(screen: Screen, x: int, y: int, row: ArtRow) -> None:
 
 def _latest_art(state: GameState) -> dict[str, Any] | None:
     """Return the lowest picture in the chat."""
-    history = list(state.gm_chat_history)
-    lowest = {i: i for i, m in enumerate(history) if "art" in m}
-    lowest |= {at: max([at, *about[-1:]]) for at, about in _npc_groups(history).values()}
-    return history[max(lowest, key=lambda i: lowest[i])] if lowest else None
+    history = timeline(state)
+    blocks = _picture_groups(history)
+    return history[blocks[max(blocks)][0]] if blocks else None
 
 
 def has_moving_art(screen: Screen, state: GameState) -> bool:
@@ -1019,64 +1091,41 @@ def render_gm_chat(
     screen.clear()
     mode, (mx, my, mw, mh), (cx, cy, cw, ch) = compute_chat_layout(screen.width, screen.height)
 
-    # Left/Top pane: live game map (+ Log console in side mode; bottom GM strip is removed).
+    # Left/Top pane: live game map (+ what is around in side mode; the log is in the chat).
     deco = get_active_deco()
     is_tech_deco = deco is not None and deco.theme == "tech"
     if mode == "side":
-        # One row more than the level, for the header of look mode.
-        reserved = state.current_level().height + 1 + hud_rows(mh)
-        rows = console_rows(mh, include_gm=False, reserved=reserved)
-        if rows is not None:
-            box_h = console_height(mh, include_gm=False, reserved=reserved)
-            map_view_h = max(1, mh - hud_rows(mh) - box_h)
-            map_top = my
-            if map_header is not None:
-                screen.put(mx, my, map_header[:mw], "yellow", bold=True)
-                map_top = my + 1
-                map_view_h = max(1, map_view_h - 1)
-            render_map(
+        # The whole level and the header of look mode come first. The panel gets what is left.
+        panel_h = mh - hud_rows(mh) - state.current_level().height - 1
+        if panel_h < MIN_PANEL_ROWS:
+            panel_h = 0
+        if map_header is not None:
+            screen.put(mx, my, map_header[:mw], "yellow", bold=True)
+        map_top = my + (map_header is not None)
+        render_map(
+            screen,
+            state,
+            rdef,
+            top=map_top,
+            left=mx,
+            view_height=max(1, mh - hud_rows(mh) - panel_h - map_top),
+            view_width=mw,
+            glyph_mode=glyph_mode,
+            theme=theme,
+            reveal_all=state.god_mode,
+            cursor=map_cursor,
+        )
+        if panel_h:
+            render_surroundings(
                 screen,
                 state,
                 rdef,
-                top=map_top,
-                left=mx,
-                view_height=map_view_h,
-                view_width=mw,
-                glyph_mode=glyph_mode,
-                theme=theme,
-                reveal_all=state.god_mode,
-                cursor=map_cursor,
-            )
-            render_console(
-                screen,
-                state,
-                top=mh - hud_rows(mh) - box_h,
+                top=mh - hud_rows(mh) - panel_h,
                 left=mx,
                 width=mw,
-                log_rows=rows[0],
-                gm_rows=0,
-                glyph_mode=glyph_mode,
+                rows=panel_h,
                 deco=deco,
                 tick=hud_tick,
-            )
-        else:
-            if map_header is not None:
-                screen.put(mx, my, map_header[:mw], "yellow", bold=True)
-            else:
-                render_message_bar(screen, state, max_width=mw)
-                state.unread_messages = []
-            render_map(
-                screen,
-                state,
-                rdef,
-                top=my + 1,
-                left=mx,
-                view_height=max(1, mh - 1 - hud_rows(mh)),
-                view_width=mw,
-                glyph_mode=glyph_mode,
-                theme=theme,
-                reveal_all=state.god_mode,
-                cursor=map_cursor,
             )
         render_status(screen, state, rdef, max_width=mw, tick=hud_tick)
         if map_footer is not None:
@@ -1191,6 +1240,7 @@ def render_gm_chat(
         art_style=art_style,
         frame=current_frame(screen),
         wait=art_wait(screen),
+        log=mode == "side",
     )
     max_scroll = max(0, len(lines) - body_h)
     scroll = max(0, min(scroll_offset, max_scroll))
@@ -1214,7 +1264,18 @@ def render_gm_chat(
     end = len(lines) - scroll
     start = max(0, end - body_h)
     for i, line in enumerate(lines[start:end]):
-        if line.text:
+        if line.log is not None:
+            put_log_line(
+                screen,
+                cx,
+                body_top + i,
+                line.log,
+                cw,
+                deco=deco,
+                world_concept=state.world_concept,
+                tick=hud_tick,
+            )
+        elif line.text:
             screen.put(
                 cx, body_top + i, line.text[:cw], line.color, bold=line.bold, dim=line.dim
             )
@@ -1680,6 +1741,8 @@ def run_gm_chat(
             buckets, models = (
                 status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
             )
+            if auto_art and page is None:
+                illustrator.illustrate_log(state, rules.define())
             view.follow(state)
             view.limit = render_gm_chat(
                 screen,

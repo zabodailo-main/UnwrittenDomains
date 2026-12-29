@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import re
 import textwrap
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from udom.config import MIN_TERM_HEIGHT
@@ -163,13 +163,16 @@ _STATIC_ALERT_STYLES: dict[str, AlertStyle] = {
 
 
 @dataclass(frozen=True)
-class _LogLine:
+class LogLine:
+    """A row of the log. ``rolls`` are the dice rolls in it, if it knows them."""
+
     text: str
     fresh: bool
     is_math: bool
     tag: str
     is_current: bool
     show_marker: bool
+    rolls: tuple[tuple[int, int], ...] | None = None
 
 
 def classify_affliction_tag(
@@ -276,14 +279,17 @@ def put_log_text(
     bold: bool = False,
     dim: bool = False,
     skip: int = 0,
+    rolls: Sequence[tuple[int, int]] | None = None,
 ) -> None:
     """Draw log text with values set off, dice rolls dimmed and a red ``HP`` where it changes.
 
-    The first ``skip`` columns stay plain.
+    The first ``skip`` columns stay plain. ``rolls`` are the places of dice rolls if ``text`` is
+    only a part of a message.
     """
     screen.put(x, y, text, color, bold=bold, dim=dim)
     num_color = number_color(color, dim=dim)
-    rolls = [m.span() for m in _ROLL_RE.finditer(text, skip)]
+    if rolls is None:
+        rolls = [m.span() for m in _ROLL_RE.finditer(text, skip)]
     for match in _NUMBER_RE.finditer(text, skip):
         at = match.start()
         if any(start <= at < end for start, end in rolls):
@@ -304,6 +310,40 @@ def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
     return (left + h * width)[:width]
 
 
+def ruler(width: int, left_label: str, right_label: str = "", deco: WorldDeco | None = None) -> str:
+    """Return a ruler with labels in the style of the world."""
+    tech = deco is not None and deco.theme == "tech"
+    return _rule(width, left_label, right_label, "═" if tech else ".")
+
+
+def put_rule(
+    screen: Screen,
+    x: int,
+    y: int,
+    text: str,
+    *,
+    deco: WorldDeco | None = None,
+    god: bool = False,
+    tick: int | None = None,
+) -> None:
+    """Draw a ruler. In tech worlds, light runs along its ends if there is a ``tick``."""
+    if not 0 <= y < screen.height:
+        return
+    tech = deco is not None and deco.theme == "tech"
+    color = "magenta" if god else (deco.inner_color if deco is not None and tech else RULE_COLOR)
+    screen.put(x, y, text, color, bold=tech and god, dim=not tech)
+    if deco is None or not tech or tick is None:
+        return
+    width, count = len(text), len(_TECH_RAIL_ACCENT)
+    for dx in range(min(width, 8)):
+        for at, ch in (
+            (dx, _TECH_RAIL_ACCENT[(dx - tick) % count]),
+            (width - 1 - dx, _TECH_RAIL_ACCENT[(width - 1 - dx + tick) % count]),
+        ):
+            if ch != " ":
+                screen.put(x + at, y, ch, deco.outer_color, dim=(ch == "░"))
+
+
 def wrap_message(
     msg: GameMessage, width: int, initial_indent: str, subsequent_indent: str
 ) -> list[str]:
@@ -317,9 +357,112 @@ def wrap_message(
     return [ln.replace("\xa0", " ") for ln in lines]
 
 
+def log_style(msg: GameMessage, prev: GameMessage | None, fresh: bool, turn: int) -> LogLine:
+    """Return the style of a message. The text is only its first two columns.
+
+    ``prev`` is the message before it: fight math has no marker of its own after a blow.
+    """
+    is_math = msg.importance == "math"
+    is_alert = msg.tag in ALERT_TAGS
+    explains_blow = (
+        is_math
+        and msg.tag in HARM_TAGS
+        and prev is not None
+        and prev.importance != "math"
+        and prev.tag in HARM_TAGS
+        and prev.turn == msg.turn
+    )
+    marked = is_alert and not explains_blow
+    lead = f"{alert_style(msg.tag).static_glyph} " if marked else ("  " if is_math else "> ")
+    return LogLine(
+        text=lead,
+        fresh=fresh,
+        is_math=is_math,
+        tag=msg.tag if is_alert else "",
+        is_current=is_alert and (msg.turn == turn or fresh),
+        show_marker=marked,
+    )
+
+
+def styled_rows(style: LogLine, rows: Sequence[str]) -> list[LogLine]:
+    """Return the wrapped ``rows`` of a message in its style. Only the first has the marker."""
+    return [
+        replace(style, text=row, show_marker=style.show_marker and not i)
+        for i, row in enumerate(rows)
+    ]
+
+
+def roll_places(
+    text: str, rows: Sequence[str], indent: int = 2
+) -> list[tuple[tuple[int, int], ...]]:
+    """Return where the dice rolls of a message stand in each of its wrapped ``rows``."""
+    spans = [m.span() for m in _ROLL_RE.finditer(text)]
+    out: list[tuple[tuple[int, int], ...]] = []
+    at = 0
+    for row in rows:
+        body = row[indent:]
+        found = text.find(body, at)
+        start = found if found >= 0 else at
+        at = start + len(body)
+        out.append(
+            tuple(
+                (max(a, start) - start + indent, min(b, at) - start + indent)
+                for a, b in spans
+                if a < at and b > start
+            )
+        )
+    return out
+
+
+def put_log_line(
+    screen: Screen,
+    x: int,
+    y: int,
+    entry: LogLine,
+    width: int,
+    *,
+    deco: WorldDeco | None = None,
+    world_concept: Mapping[str, Any] | None = None,
+    tick: int = 0,
+) -> None:
+    """Draw one row of the log. The marker of new damage pulses with ``tick``."""
+    text = entry.text[:width]
+    if not text or not 0 <= y < screen.height:
+        return
+    if not entry.tag:
+        color = MATH_COLOR if entry.is_math else LOG_COLOR
+        bold = entry.fresh and not entry.is_math
+        put_log_text(
+            screen, x, y, text, color, bold=bold, dim=not entry.fresh, rolls=entry.rolls
+        )
+        return
+    style = alert_style(entry.tag, deco, world_concept)
+    if not entry.show_marker:
+        use_fresh = entry.is_current and not entry.is_math
+        color = style.text_fresh if use_fresh else style.text_dim
+        put_log_text(screen, x, y, text, color, rolls=entry.rolls)
+        return
+    pulses = entry.is_current and style.pulse
+    glyph = style.glyphs[tick % len(style.glyphs)] if pulses else style.static_glyph
+    bright = entry.is_current and (not pulses or tick % 2 == 0)
+    body_col = style.text_fresh if entry.is_current else style.text_dim
+    put_log_text(
+        screen,
+        x,
+        y,
+        f"  {text[2:]}",
+        body_col,
+        bold=pulses and not entry.is_math,
+        rolls=entry.rolls,
+    )
+    screen.put(
+        x, y, glyph, style.marker_bright if bright else style.marker_soft, bold=entry.is_current
+    )
+
+
 def _collect_styled_log_lines(
     state: GameState, inner_w: int, rows: int, fresh_count: int
-) -> list[_LogLine]:
+) -> list[LogLine]:
     """Return the last ``rows`` wrapped log lines with damage & freshness styling."""
     if rows <= 0:
         return []
@@ -333,44 +476,11 @@ def _collect_styled_log_lines(
         if msg.importance != "math":
             rem -= 1
 
-    out: list[_LogLine] = []
-    wrap_w = max(8, inner_w)
+    out: list[LogLine] = []
     for idx, msg in enumerate(tail):
-        fresh = fresh_flags[idx]
-        is_math = msg.importance == "math"
-        msg_tag = str(getattr(msg, "tag", "") or "")
-        is_alert = msg_tag in ALERT_TAGS
-        is_current = is_alert and (msg.turn == state.turn or fresh)
-        paired_harm_math = False
-        if is_math and msg_tag in HARM_TAGS and idx > 0:
-            prev = tail[idx - 1]
-            if (
-                prev.importance != "math"
-                and getattr(prev, "tag", "") in HARM_TAGS
-                and prev.turn == msg.turn
-            ):
-                paired_harm_math = True
-
-        if is_alert and not paired_harm_math:
-            initial = f"{alert_style(msg_tag).static_glyph} "
-            subsequent, first_marker = "  ", True
-        elif is_math:
-            initial, subsequent, first_marker = "  ", "  ", False
-        else:
-            initial, subsequent, first_marker = "> ", "  ", False
-
-        wrapped = wrap_message(msg, wrap_w, initial, subsequent) or [initial.rstrip()]
-        for line_i, ln in enumerate(wrapped):
-            out.append(
-                _LogLine(
-                    text=ln,
-                    fresh=fresh,
-                    is_math=is_math,
-                    tag=msg_tag if is_alert else "",
-                    is_current=is_current,
-                    show_marker=(first_marker and line_i == 0),
-                )
-            )
+        style = log_style(msg, tail[idx - 1] if idx else None, fresh_flags[idx], state.turn)
+        wrapped = wrap_message(msg, max(8, inner_w), style.text, "  ") or [style.text.rstrip()]
+        out += styled_rows(style, wrapped)
     return out[-rows:]
 
 
@@ -403,8 +513,6 @@ def render_console(
     god = bool(getattr(state, "god_mode", False))
     eff_deco = deco if deco is not None else get_active_deco()
     is_tech = eff_deco is not None and eff_deco.theme == "tech"
-    rule_col = "magenta" if god else (eff_deco.inner_color if is_tech and eff_deco else RULE_COLOR)
-    outer_col = eff_deco.outer_color if is_tech and eff_deco else "cyan"
     h = "═" if is_tech else "."
     _ = glyph_mode
 
@@ -412,24 +520,10 @@ def render_console(
         if text and 0 <= y < screen.height:
             screen.put(left + 1, y, text[:inner_w], color, bold=bold, dim=dim)
 
-    def _put_log_row(y: int, text: str, color: str, *, bold: bool, dim: bool) -> None:
-        if text and 0 <= y < screen.height:
-            put_log_text(screen, left + 1, y, text[:inner_w], color, bold=bold, dim=dim)
-
     def _put_rule(y: int, text: str, *, parallax: bool = False) -> None:
-        if not (0 <= y < screen.height):
-            return
-        screen.put(left, y, text[:max_w], rule_col, bold=is_tech and god, dim=not is_tech)
-        if is_tech and parallax:
-            pat_n = len(_TECH_RAIL_ACCENT)
-            for dx in range(0, min(max_w, 8)):
-                ch = _TECH_RAIL_ACCENT[(dx - tick) % pat_n]
-                if ch != " ":
-                    screen.put(left + dx, y, ch, outer_col, dim=(ch == "░"))
-            for dx in range(max(0, max_w - 8), max_w):
-                ch = _TECH_RAIL_ACCENT[(dx + tick) % pat_n]
-                if ch != " ":
-                    screen.put(left + dx, y, ch, outer_col, dim=(ch == "░"))
+        put_rule(
+            screen, left, y, text[:max_w], deco=eff_deco, god=god, tick=tick if parallax else None
+        )
 
     # --- Log section ---
     _put_rule(top, _rule(max_w, "Log", "[M] history", h))
@@ -439,59 +533,16 @@ def render_console(
     wc = getattr(state, "world_concept", None)
     pad = log_rows - len(log_lines)
     for i, entry in enumerate(log_lines):
-        row_y = top + 1 + pad + i
-        if not entry.tag:
-            color = MATH_COLOR if entry.is_math else LOG_COLOR
-            _put_log_row(
-                row_y,
-                entry.text,
-                color,
-                bold=entry.fresh and not entry.is_math,
-                dim=not entry.fresh,
-            )
-            continue
-        if not (0 <= row_y < screen.height):
-            continue
-        style = alert_style(entry.tag, eff_deco, wc)
-        if entry.show_marker:
-            if entry.is_current and style.pulse:
-                m_ch = style.glyphs[tick % len(style.glyphs)]
-                m_col = style.marker_bright if tick % 2 == 0 else style.marker_soft
-                m_bold = True
-                body_col = style.text_fresh
-                body_bold = not entry.is_math
-            elif entry.is_current:
-                m_ch = style.static_glyph
-                m_col = style.marker_bright
-                m_bold = True
-                body_col = style.text_fresh
-                body_bold = False
-            else:
-                m_ch = style.static_glyph
-                m_col = style.marker_soft
-                m_bold = False
-                body_col = style.text_dim
-                body_bold = False
-            screen.put(left + 1, row_y, m_ch, m_col, bold=m_bold)
-            body = entry.text[2:] if len(entry.text) >= 2 else ""
-            if body:
-                put_log_text(
-                    screen,
-                    left + 3,
-                    row_y,
-                    body[: max(0, inner_w - 2)],
-                    body_col,
-                    bold=body_bold,
-                )
-        else:
-            use_fresh = entry.is_current and not entry.is_math
-            _put_log_row(
-                row_y,
-                entry.text,
-                style.text_fresh if use_fresh else style.text_dim,
-                bold=False,
-                dim=False,
-            )
+        put_log_line(
+            screen,
+            left + 1,
+            top + 1 + pad + i,
+            entry,
+            inner_w,
+            deco=eff_deco,
+            world_concept=wc,
+            tick=tick,
+        )
 
     # --- Game Master section ---
     dy = top + 1 + log_rows

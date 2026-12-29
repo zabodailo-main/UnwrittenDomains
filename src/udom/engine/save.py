@@ -18,6 +18,7 @@ from udom.engine.entities import EntityStore
 from udom.engine.game import GameMessage, GameState
 from udom.engine.level import Level, Overworld
 from udom.engine.rng import RngManager
+from udom.gm.chat_subjects import place_old_messages
 from udom.legacy.legends import export_legend
 from udom.rules.api import API_VERSION
 from udom.story.chronicle import to_jsonl as chronicle_to_jsonl
@@ -79,7 +80,7 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
     levels = {lid: Level.from_dict(ld) for lid, ld in data.get("levels", {}).items()}
     ow_raw = data.get("overworld")
     overworld = Overworld.from_dict(ow_raw) if ow_raw is not None else None
-    return GameState(
+    state = GameState(
         run_id=str(data["run_id"]),
         seed=int(data["seed"]),
         turn=int(data.get("turn", 0)),
@@ -124,6 +125,8 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
         gm_last_usage={str(k): int(v) for k, v in data.get("gm_last_usage", {}).items()},
         gm_commentary=str(data.get("gm_commentary", "")),
     )
+    place_old_messages(state)
+    return state
 
 
 def state_hash(state: GameState) -> str:

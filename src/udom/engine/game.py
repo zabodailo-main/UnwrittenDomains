@@ -65,6 +65,7 @@ from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import Autopilot, Order
 from udom.gm.chat import compact_gm_session
+from udom.gm.chat_subjects import message_subject
 from udom.gm.dialogue import (
     DialogueResponse,
     Line,
@@ -72,7 +73,7 @@ from udom.gm.dialogue import (
     run_dialogue_turn,
     tell_chat,
 )
-from udom.gm.illustrator import Illustrator, find_mentioned_subjects, hero_subject
+from udom.gm.illustrator import Illustrator, hero_subject
 from udom.gm.narrator import GMNarrator, render_commentary_strip
 from udom.gm.quests import choose, current_quest, open_quests
 from udom.gm.weapon_hands import WeaponHands, stored_hands
@@ -155,6 +156,10 @@ class GameMessage:
     text: str
     importance: str = "normal"
     tag: str = ""
+    # What it is about: a creature, or an item if ``npc`` is ``None``.
+    npc: int | None = None
+    about: str = ""
+    seq: int = 0  # The order among messages and chat entries.
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -164,6 +169,12 @@ class GameMessage:
         }
         if self.tag:
             out["tag"] = self.tag
+        if self.about:
+            out["about"] = self.about
+        if self.npc is not None:
+            out["npc"] = self.npc
+        if self.seq:
+            out["seq"] = self.seq
         return out
 
     @classmethod
@@ -173,6 +184,9 @@ class GameMessage:
             text=str(data["text"]),
             importance=str(data.get("importance", "normal")),
             tag=str(data.get("tag", "")),
+            npc=data.get("npc"),
+            about=str(data.get("about", "")),
+            seq=int(data.get("seq", 0)),
         )
 
 
@@ -221,19 +235,28 @@ class GameState:
     gm_commentary: str = ""
     # Not saved: the turn when the hero last picked up an item of that name.
     picked_up: dict[str, int] = field(default_factory=dict)
+    # Not saved: the first message that was new when the log was last drawn.
+    fresh_seq: int = 0
 
     def add_message(self, text: str, importance: str = "normal", *, tag: str = "") -> None:
         """Append a message to the log and, unless it is fight math, the unread queue."""
         cleaned = text.strip()
         if not cleaned:
             return
+        npc, about = message_subject(self, cleaned, math=importance == "math")
         self.messages.append(
-            GameMessage(turn=self.turn, text=cleaned, importance=importance, tag=tag)
+            GameMessage(self.turn, cleaned, importance, tag, npc, about, self.next_seq())
         )
         if importance != "math":
             self.unread_messages.append(cleaned)
         if len(self.messages) > 500:
             self.messages = self.messages[-500:]
+
+    def next_seq(self) -> int:
+        """Return the place of the next message or chat entry among all of them."""
+        told = self.messages[-1].seq if self.messages else 0
+        said = int(self.gm_chat_history[-1].get("seq", 0)) if self.gm_chat_history else 0
+        return max(told, said) + 1
 
     def story_messages(self) -> list[GameMessage]:
         """Return the log without the fight math."""
@@ -632,7 +655,6 @@ class GameEngine:
         rdef = self.rules.define()
         update_fov(self.state, rdef)
         self._sync_gm_location_context()
-        fresh_msgs = list(self.state.unread_messages)
         new_comment = self.narrator.observe(
             self.state,
             self.rules,
@@ -644,22 +666,9 @@ class GameEngine:
         )
         auto_art = bool(self.settings.get("auto_illustrate_mentions", True))
         self.illustrator.show_graves(self.state, rdef, show=auto_art, always=pinned)
-        taken = "\n".join(m for m in fresh_msgs if m.startswith("You pick up "))
-        exclude_keys = self.illustrator.dead_keys | {
-            key for key, _ in find_mentioned_subjects(taken, self.state, rdef)
-        }
-        self.illustrator.dead_keys = set()
         if pinned and auto_art:
-            mention_text = "\n".join(p for p in (*fresh_msgs, new_comment or "") if p)
-            if mention_text:
-                self.illustrator.illustrate_mentions(
-                    self.state,
-                    rdef,
-                    mention_text,
-                    max_shown=1,
-                    allow_draw=True,
-                    exclude_keys=exclude_keys,
-                )
+            self.illustrator.illustrate_log(self.state, rdef, new_comment or "")
+        self.illustrator.dead_keys = set()
         theme = str(self.settings.get("theme", "default"))
         glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
         set_active_deco(
@@ -752,12 +761,8 @@ class GameEngine:
         self.screen.refresh()
 
     def _collect_pictures(self, pinned: bool) -> None:
-        if self.illustrator.collect(self.state):
-            self.state.add_message(
-                "Your illustration is ready in the GM chat."
-                if pinned
-                else "Your illustration is ready. Open the GM chat to see it."
-            )
+        if self.illustrator.collect(self.state) and not pinned:
+            self.state.add_message("Your illustration is ready. Open the GM chat to see it.")
 
     def _item_picture(
         self, item: Entity, *, draw: bool = True

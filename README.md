@@ -106,11 +106,15 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 
 ### Chat pane
 
-The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the map pane first grows from 70 to 80 columns, which fits a whole dungeon level and spreads out the status rows. The chat gets all the width after that. On tall terminals, the log takes the rows that the map leaves free.
+The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the map pane first grows from 70 to 80 columns, which fits a whole dungeon level and spreads out the status rows. The chat gets all the width after that. 
+
+The log stands in the pinned chat too, in the order in which things happen. `M` still shows the log alone. If you unpin the chat with `\`, or the terminal is narrower than 106 columns, the map screen looks as before.
+
+The map takes the rows it needs first. If at least four are left below it, they show what is in sight, with distance and direction, and the current quest with its next step. With more rows, your supplies and gear follow. This costs no tokens.
 
 If the chat is at least 70 columns wide, text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. The picture's name stands beside its foot. A picture you asked for keeps its full size; one too wide for text beside it stands below the text. In a narrower chat the picture comes below the text, with its name under it.
 
-What is said about a creature or person stands together beside its picture, or beside its grave once it is dead: the encounter, your orders, the answers, a sale. The group moves down with each new message. When you pick an item up, its picture goes and the text stays. The chat keeps the five newest pictures. When one expires, its messages return to their places.
+What is said about a creature or person stands together beside its picture, or beside its grave once it is dead: the encounter, your orders, the answers, a sale. Log messages join it, with the blows and the loot. Messages about an item stand beside the item's picture in the same way. The group moves down with each new message. When you pick an item up, its picture goes and the text stays. The chat keeps the five newest pictures. When one expires, its messages return to their places. When the log names that creature or item again, the picture comes back and all its messages move beside it.
 
 ### Fight math
 

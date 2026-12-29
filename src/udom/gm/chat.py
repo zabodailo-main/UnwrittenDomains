@@ -22,7 +22,7 @@ from udom.engine.ops import apply_ops
 from udom.engine.skills import pending_points, trainable_stats
 from udom.gm.adjudicator import _call_provider
 from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants, order_context
-from udom.gm.chat_subjects import find_npc
+from udom.gm.chat_subjects import find_item, find_npc, subject_of
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
 from udom.gm.quests import describe, drop, goal, known_places, next_step, open_quests
@@ -740,6 +740,7 @@ def _append_chat(
         "kind": kind,
         "text": cleaned[:MAX_CHAT_CHARS],
         "level_id": state.current_level_id,
+        "seq": state.next_seq(),
     }
     if reasoning:
         entry["reasoning"] = reasoning.strip()[:600]
@@ -751,10 +752,15 @@ def _append_chat(
         npc = find_npc(state, entry)
     if npc is not None:
         entry["npc"] = npc
-        if art is not None:
-            for old in state.gm_chat_history:
-                if old.get("npc") == npc:
-                    old.pop("art", None)  # Its messages need one place to go.
+    else:
+        item = find_item(state, entry)
+        if item:
+            entry["item"] = item
+    subject = subject_of(entry)
+    if art is not None and subject is not None:
+        for old in state.gm_chat_history:
+            if subject_of(old) == subject:
+                old.pop("art", None)  # Its messages need one place to go.
     state.gm_chat_history.append(entry)
     if art is not None:
         # Pixel data is saved with the run, so keep only the newest pictures.

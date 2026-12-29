@@ -65,7 +65,7 @@ UnwrittenDomains/
     │   ├── screen.py         # Screen protocol + BufferScreen (tests)
     │   ├── curses_screen.py
     │   ├── keymap.py         # data-driven keymap (JSON), ADOM-like defaults
-    │   └── views/            # map, status, log, inventory, look, dialogue, quest_log, codex, chronicle, genesis, mists, death, legends
+    │   └── views/            # map, status, log, surroundings, inventory, look, dialogue, quest_log, codex, chronicle, genesis, mists, death, legends
     ├── rules/
     │   ├── api.py            # ops constructors, Rng and helpers used by core.py and laws
     │   ├── laws.py           # JSON World Law validator and interpreter

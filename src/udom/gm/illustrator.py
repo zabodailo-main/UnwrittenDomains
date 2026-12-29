@@ -938,8 +938,9 @@ class Illustrator:
         if not matches:
             return []
         excluded = set(exclude_keys or ())
+        # An expired one comes back, and the old messages join it.
         recent_art_keys = {
-            subject_key(caption_name(m)) for m in state.gm_chat_history[-8:] if is_picture(m)
+            subject_key(caption_name(m)) for m in state.gm_chat_history if "art" in m
         }
         gallery = self._load_gallery(state)
         shown: list[str] = []
@@ -972,6 +973,28 @@ class Illustrator:
                 self._start_for(state, rules_def, subject, silent=True)
                 started_draw = True
         return shown
+
+    def illustrate_log(
+        self, state: GameState, rules_def: dict[str, Any], comment: str = ""
+    ) -> None:
+        """Show a picture for the unread messages of the log and the GM's ``comment`` on them.
+
+        What was just killed or picked up gets none.
+        """
+        fresh = list(state.unread_messages)
+        text = "\n".join(p for p in (*fresh, comment) if p)
+        if not text:
+            return
+        gone = {
+            subject_key(m.about)
+            for m in state.messages[-len(fresh) * 2 :]
+            if m.npc is not None and state.entities.get(m.npc) is None
+        }
+        taken = "\n".join(m for m in fresh if m.startswith("You pick up "))
+        gone |= {key for key, _ in find_mentioned_subjects(taken, state, rules_def)}
+        self.illustrate_mentions(
+            state, rules_def, text, max_shown=1, exclude_keys=self.dead_keys | gone
+        )
 
     def start_library(
         self,

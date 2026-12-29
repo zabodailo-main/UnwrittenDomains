@@ -226,7 +226,8 @@ def test_a_download_is_added_while_the_player_idles_on_the_map(
             return "x"
 
     art = Illustrator(gallery_dir=tmp_path / "gallery")
-    engine = GameEngine(state, RULES, _Screen(100, 40), illustrator=art)
+    unpinned = {"gm_chat_pinned": False}
+    engine = GameEngine(state, RULES, _Screen(100, 40), settings=unpinned, illustrator=art)
     art.make_web_prompt(state, RDEF, "Moon Drake")
     _save(downloads / "sheet.png", _sheet())
     assert engine._wait_for_key() == "x"

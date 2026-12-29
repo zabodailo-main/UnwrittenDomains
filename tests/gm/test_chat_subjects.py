@@ -11,6 +11,7 @@ from tests.gm.test_illustrations import RDEF, RULES, _sheet, _state
 
 from udom.engine.actions import pickup
 from udom.engine.loot import drop_gold, take_from_floor
+from udom.engine.save import deserialize_state, serialize_state
 from udom.gm.chat import MAX_STORED_ILLUSTRATIONS, _append_chat
 from udom.gm.illustrator import Illustrator
 from udom.ui.art import slice_sheet
@@ -241,3 +242,86 @@ def test_a_requested_picture_is_full_size(tmp_path) -> None:
     state.gm_chat_history.clear()
     art.request(state, RDEF, "Wide Map")
     assert _size() == (110, 20)
+
+
+# --- The log in the chat (D-105) ---
+
+
+def test_log_stands_beside_the_pictures_of_creatures_and_items() -> None:
+    state = _state()
+    rat = _add(state, "Cave Rat")
+    _add(state, "Healing Potion", "item", dx=3)
+    state.add_message("Cave Rat bites Hero for 2.", "danger")
+    state.add_message("d20 17+3=20 vs 12", "math")
+    state.add_message("You see here: Healing Potion.")
+    _picture(state, "Cave Rat")
+    _picture(state, "Healing Potion")
+    state.add_message("Thunder rolls.")
+    # A dead creature is gone before its loot is told.
+    state.entities.remove(rat.id)
+    state.add_message("Cave Rat drops 3 coins.")
+
+    lines = _wrap_history(state, 120, art_rows=20, log=True)
+    fight = [_row(lines, t) for t in ("bites Hero", "d20 17+3", "drops 3 coins")]
+    assert fight == list(range(fight[0], fight[0] + 3))
+    potion = _row(lines, "You see here")
+    assert all(lines[r].art for r in (*fight, potion))
+    assert potion < _row(lines, "Thunder rolls") < fight[0]
+    assert not any("bites Hero" in line.text for line in _wrap_history(state, 120, art_rows=20))
+
+
+def test_log_brings_an_expired_picture_back_with_its_past_messages(tmp_path) -> None:
+    state = _state()
+    rat = _add(state, "Cave Rat")
+    state.add_message("Cave Rat comes into view.")
+    old = _picture(state, "Cave Rat")
+    for n in range(MAX_STORED_ILLUSTRATIONS):
+        _picture(state, f"Thing {n}")
+    assert "art" not in old
+    art = _art(tmp_path, "cave rat")
+
+    state.unread_messages = []
+    state.add_message("Cave Rat bites Hero.")
+    art.illustrate_log(state, RDEF)
+    assert [m.get("npc") for m in state.gm_chat_history if "art" in m][-1] == rat.id
+    lines = _wrap_history(state, 120, art_rows=20, log=True)
+    first = _row(lines, "comes into view")
+    assert _row(lines, "bites Hero") == first + 1 and lines[first].art
+
+    # Its death must not bring the living creature back.
+    del state.gm_chat_history[-1]["art"]
+    state.entities.remove(rat.id)
+    state.unread_messages = []
+    state.add_message("Cave Rat falls!")
+    art.illustrate_log(state, RDEF)
+    assert not any("art" in m and m.get("npc") == rat.id for m in state.gm_chat_history)
+
+
+def test_a_note_in_chat_and_log_is_shown_once() -> None:
+    state = _state()
+    state.add_message("You talk to Nadia.")
+    _say(state, "You talk to Nadia.", kind="system")
+    lines = _wrap_history(state, 120, log=True)
+    assert sum("You talk to Nadia" in line.text for line in lines) == 1
+
+
+def test_an_older_save_gets_order_and_subjects() -> None:
+    state = _state()
+    rat = _add(state, "Cave Rat")
+    state.messages.clear()
+    state.gm_chat_history.clear()
+    state.turn = 1
+    state.add_message("Cave Rat bites Hero.")
+    state.turn = 2
+    _say(state, "Take care.", kind="narrator")
+    state.turn = 3
+    state.add_message("Rain falls.")
+    data = serialize_state(state)
+    for entry in (*data["messages"], *data["gm_chat_history"]):
+        for key in ("seq", "npc", "about", "item"):
+            entry.pop(key, None)
+
+    loaded = deserialize_state(data)
+    assert [m.npc for m in loaded.messages] == [rat.id, None]
+    lines = _wrap_history(loaded, 120, log=True)
+    assert _row(lines, "bites Hero") < _row(lines, "Take care") < _row(lines, "Rain falls")
