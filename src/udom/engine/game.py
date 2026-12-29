@@ -80,7 +80,7 @@ from udom.rules.api import chebyshev
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.rules.content import stat_name
 from udom.story.chronicle import append_event
-from udom.ui.art import ART_FRAME_MS
+from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
 from udom.ui.deco import get_active_deco, resolve_world_deco, set_active_deco
 from udom.ui.keymap import MOVE_DELTAS, Keymap
@@ -1843,6 +1843,8 @@ class GameEngine:
 
     def run(self) -> GameState:
         """Execute the main interactive loop until quit, save, or permadeath."""
+        if not art_wait(self.screen):
+            self.illustrator.preload(self.state)
         try:
             return self._run_loop()
         finally:
@@ -1865,13 +1867,14 @@ class GameEngine:
             moving = pinned and has_moving_art(self.screen, self.state)
             damage_pulse = live and has_active_damage_alert(self.state)
             waiting = self.illustrator.pending or self.illustrator.watching
-            if not moving and not damage_pulse and not (live and waiting):
+            painting = pinned and art_pending()
+            if not moving and not damage_pulse and not painting and not (live and waiting):
                 break
             timeout_ms = ART_FRAME_MS if moving else (350 if damage_pulse else 250)
-            key = poll(timeout_ms)
+            key, art_ready = poll_key_or_art(poll, timeout_ms)
             if key is not None:
                 return str(key)
-            if not moving and not damage_pulse:
+            if not moving and not damage_pulse and not art_ready:
                 before = self.state.gm_chat_history[-1:]
                 self._collect_pictures(pinned)
                 if self.state.gm_chat_history[-1:] == before:

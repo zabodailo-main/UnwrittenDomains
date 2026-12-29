@@ -47,6 +47,7 @@ class PictureSync:
         self._again = False
         self._lock = threading.Lock()
         self._changed = threading.Event()
+        self.library: PictureLibrary | None = None  # With the pictures of the latest change.
 
     @classmethod
     def for_this_install(cls, *, share: bool) -> PictureSync | None:
@@ -113,7 +114,9 @@ class PictureSync:
         for attempt in range(_PUSH_TRIES):
             online = self._download()
             if self._files() != before:
-                PictureLibrary(self._gallery).pictures()  # Builds the index off the UI thread.
+                library = PictureLibrary(self._gallery)
+                library.pictures()  # Lists them off the UI thread.
+                self.library = library
                 self._changed.set()
             if not self.share:
                 break

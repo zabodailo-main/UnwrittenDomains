@@ -563,6 +563,7 @@ class Illustrator:
         self._texts: dict[str, str] = {}
         self._borrowed: dict[str, list[Any]] = {}
         self._file_in_use = False
+        self._gallery_lock = threading.RLock()
         self._library = PictureLibrary(gallery_dir or data_dir() / "gallery")
         self.sync: PictureSync | None = None
         self._notice = ""
@@ -1228,8 +1229,9 @@ class Illustrator:
 
     def collect(self, state: GameState) -> bool:
         """Store a finished sheet. Returns ``True`` if it put a requested picture in the chat."""
-        if self.sync is not None and self.sync.take_changed():
-            self._library = PictureLibrary(self._gallery_dir or data_dir() / "gallery")
+        if self.sync is not None and self.sync.take_changed() and self.sync.library is not None:
+            self.sync.library.keep_newer(self._library)
+            self._library = self.sync.library
         if self._notice:
             _append_chat(state, "gm", self._notice, kind="system")
             self._notice = ""
@@ -1606,27 +1608,34 @@ class Illustrator:
                 key = f"{key}~{len(_looks(gallery, key))}"
             _add(key, thumb)
 
+    def preload(self, state: GameState) -> None:
+        """Read this world's pictures in the background, before the first one is needed."""
+        threading.Thread(
+            target=self._load_gallery, args=(state,), name="udom-gallery", daemon=True
+        ).start()
+
     def _load_gallery(self, state: GameState) -> dict[str, Any]:
-        if self._gallery is None:
-            self._library.pictures()  # Also turns galleries of older versions into files.
-            path = self._gallery_path(state)
-            raw = read_json(path)
-            pictures = raw.get("pictures") if raw.get("seed") == state.seed else None
-            self._file_in_use = path.exists() and not isinstance(pictures, dict)
-            self._gallery = {}
-            for key, stored in (pictures if isinstance(pictures, dict) else {}).items():
-                # A picture that could not be saved as a file is in here itself.
-                thumb = self._library.thumb(stored) if isinstance(stored, str) else stored
-                if isinstance(stored, str):
-                    self._ids[key] = stored
-                if thumb is not None:
-                    self._gallery[key] = thumb
-            borrowed = raw.get("borrowed")
-            if not self._file_in_use and isinstance(borrowed, dict):
-                self._borrowed = {
-                    k: v for k, v in borrowed.items() if isinstance(v, list) and len(v) == 3
-                }
-        return self._gallery
+        with self._gallery_lock:
+            if self._gallery is None:
+                self._library.pictures()  # Also turns galleries of older versions into files.
+                path = self._gallery_path(state)
+                raw = read_json(path)
+                pictures = raw.get("pictures") if raw.get("seed") == state.seed else None
+                self._file_in_use = path.exists() and not isinstance(pictures, dict)
+                self._gallery = {}
+                for key, stored in (pictures if isinstance(pictures, dict) else {}).items():
+                    # A picture that could not be saved as a file is in here itself.
+                    thumb = self._library.thumb(stored) if isinstance(stored, str) else stored
+                    if isinstance(stored, str):
+                        self._ids[key] = stored
+                    if thumb is not None:
+                        self._gallery[key] = thumb
+                borrowed = raw.get("borrowed")
+                if not self._file_in_use and isinstance(borrowed, dict):
+                    self._borrowed = {
+                        k: v for k, v in borrowed.items() if isinstance(v, list) and len(v) == 3
+                    }
+            return self._gallery
 
     def _save_gallery(self, state: GameState, gallery: dict[str, Any]) -> None:
         path = self._gallery_path(state)

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from udom.ui.art import poll_key_or_art
 from udom.ui.deco import get_active_deco, normalize_deco_name
 from udom.ui.screen import Screen
 
@@ -529,9 +530,9 @@ def wait_animated_key(
     poll_fn = getattr(screen, "poll_key", None)
     if getattr(screen, "supports_animation", False) and callable(poll_fn):
         while True:
-            key = poll_fn(tick_ms)
+            key, art_ready = poll_key_or_art(poll_fn, tick_ms)
             if key is not None:
                 return key, tick
-            tick += 1
+            tick += not art_ready
             render_fn(tick)
     return screen.get_key(), tick

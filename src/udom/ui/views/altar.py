@@ -15,7 +15,7 @@ from udom.gods.religion import (
     piety_tier,
     resolve_domain_profile,
 )
-from udom.ui.art import render_art
+from udom.ui.art import art_wait, render_art
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import ItemPane, pack_ids, pick_item
@@ -150,7 +150,9 @@ def render_altar_screen(
     max_art_h = max(4, min(12, box.height - 8))
     if thumb is not None:
         art_w = max(12, min(box.width - 8, 48))
-        art_rows = render_art(thumb, art_w, max_art_h, style=art_style, frame=tick)
+        art_rows = render_art(
+            thumb, art_w, max_art_h, style=art_style, frame=tick, wait=art_wait(screen)
+        )
         if art_rows:
             cols = max((sum(len(txt) for txt, _ in row) for row in art_rows), default=0)
             ax = box.left + max(0, (box.width - cols) // 2)
@@ -341,7 +343,9 @@ def _draw_altar_picture(
         return cur_y
     if thumb is not None:
         art_w = max(12, min(box.width - 8, 44))
-        art_rows = render_art(thumb, art_w, max_art_h, style=art_style, frame=tick)
+        art_rows = render_art(
+            thumb, art_w, max_art_h, style=art_style, frame=tick, wait=art_wait(screen)
+        )
         if art_rows:
             cols = max((sum(len(txt) for txt, _ in row) for row in art_rows), default=0)
             ax = box.left + max(0, (box.width - cols) // 2)

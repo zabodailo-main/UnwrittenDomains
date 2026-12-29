@@ -22,7 +22,7 @@ from udom.engine.items import (
     total_matching_ammo,
 )
 from udom.rules.client import RulesInterface, snapshot_entity
-from udom.ui.art import current_frame, render_art
+from udom.ui.art import art_wait, current_frame, render_art
 from udom.ui.cursor_glitter import glitter_frame_index
 from udom.ui.screen import Screen
 from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
@@ -482,7 +482,14 @@ def draw_art_block(
     """Draw a centered portrait or ASCII fallback inside ``(x, y, width, max_h)``."""
     art_w = max(12, min(width - 2, 56))
     art_rows = (
-        render_art(thumb, art_w, max_h, style=art_style, frame=current_frame(screen))
+        render_art(
+            thumb,
+            art_w,
+            max_h,
+            style=art_style,
+            frame=current_frame(screen),
+            wait=art_wait(screen),
+        )
         if thumb is not None
         else ()
     )
@@ -634,7 +641,14 @@ def render_item_detail(
             lines = []
         if place is not None and place[0] == box.left:
             return place
-    rows = render_art(picture, art_w, art_h, style=art_style, frame=current_frame(screen))
+    rows = render_art(
+        picture,
+        art_w,
+        art_h,
+        style=art_style,
+        frame=current_frame(screen),
+        wait=art_wait(screen),
+    )
     if not rows:
         rows = tuple(((line, item.color),) for line in _ICONS[_kind(item, rdef)])
     width = max(sum(len(text) for text, _ in row) for row in rows)

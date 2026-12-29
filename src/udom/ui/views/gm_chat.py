@@ -67,7 +67,15 @@ from udom.gm.chat import (
 from udom.gm.illustrator import Illustrator, scene_subject
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
-from udom.ui.art import ART_FRAME_MS, ArtRow, current_frame, is_moving, render_art
+from udom.ui.art import (
+    ART_FRAME_MS,
+    ArtRow,
+    art_wait,
+    current_frame,
+    is_moving,
+    poll_key_or_art,
+    render_art,
+)
 from udom.ui.cursor_glitter import (
     GLITTER_FRAME_MS,
     CursorGlitterGenerator,
@@ -657,10 +665,12 @@ def _wrap_history(
     beside_rows: int | None = None,
     art_style: str = "blocks",
     frame: int = 0,
+    wait: bool = True,
 ) -> list[ChatLine]:
     """Return the wrapped chat. In wide panes the messages flow around the pictures.
 
     Pictures get up to ``art_rows`` rows, or ``beside_rows`` where text stands beside them.
+    Without ``wait``, those that are not ready are left blank.
     """
     if not state.gm_chat_history:
         return [
@@ -669,7 +679,7 @@ def _wrap_history(
         ]
 
     def _art(msg: dict[str, Any], cols: int, rows: int = art_rows) -> tuple[ArtRow, ...]:
-        return render_art(msg["art"], cols, rows, style=art_style, frame=frame)
+        return render_art(msg["art"], cols, rows, style=art_style, frame=frame, wait=wait)
 
     def _beside(msg: dict[str, Any]) -> tuple[tuple[ArtRow, ...], int]:
         """Return the rows of a picture at the right edge, and the column where they start."""
@@ -760,7 +770,12 @@ def view_illustration(
     def _draw() -> None:
         screen.clear()
         rows = render_art(
-            art, screen.width - 2, screen.height - 2, style=art_style, frame=current_frame(screen)
+            art,
+            screen.width - 2,
+            screen.height - 2,
+            style=art_style,
+            frame=current_frame(screen),
+            wait=art_wait(screen),
         )
         cols = max((sum(len(text) for text, _ in row) for row in rows), default=0)
         left = max(0, (screen.width - cols) // 2)
@@ -773,7 +788,7 @@ def view_illustration(
         screen.refresh()
 
     while True:
-        if is_moving(art):
+        if is_moving(art) or not art_wait(screen):
             key, _ = wait_animated_key(screen, lambda _tick: _draw(), tick_ms=ART_FRAME_MS)
         else:
             _draw()
@@ -1115,6 +1130,7 @@ def render_gm_chat(
         beside_rows=_beside_art_rows(body_h),
         art_style=art_style,
         frame=current_frame(screen),
+        wait=art_wait(screen),
     )
     max_scroll = max(0, len(lines) - body_h)
     scroll = max(0, min(scroll_offset, max_scroll))
@@ -1473,7 +1489,7 @@ def _send_with_spinner(
             page=page,
         )
         idx += 1
-        key = poll_fn(120) if callable(poll_fn) else None
+        key = poll_key_or_art(poll_fn, 120)[0] if callable(poll_fn) else None
         if not callable(poll_fn):
             time.sleep(0.12)
         if key is not None:
@@ -1686,7 +1702,7 @@ def run_gm_chat(
             wait_ms = GLITTER_FRAME_MS if anim_screen else 250
             if moving:
                 wait_ms = min(wait_ms, ART_FRAME_MS)
-            polled = poll_fn(wait_ms)
+            polled, _ = poll_key_or_art(poll_fn, wait_ms)
             if polled is None:
                 continue
             key = polled

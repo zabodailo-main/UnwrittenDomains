@@ -61,6 +61,14 @@ def test_pictures_travel_between_machines_without_repeats(tmp_path: Path, remote
     assert found is not None and found.type == "beast"
     assert render_art(PictureLibrary(tmp_path / "b").thumb(found.id), 8, 4)
 
+    # A picture stored while the sync listed the files is not lost.
+    playing = PictureLibrary(tmp_path / "a")
+    late = playing.add(_thumb("blue", 40), {"name": "Late Bat"})
+    assert a.library is not None and a.library.thumb(late) is None
+    a.library.keep_newer(playing)
+    assert a.library.thumb(late) is not None
+    (tmp_path / "a" / "library" / playing.named("late bat")[0].path).unlink()
+
     # Nothing new, so nothing is uploaded. New pictures are new files.
     commits = _git(remote, "rev-list", BRANCH)
     a.run()

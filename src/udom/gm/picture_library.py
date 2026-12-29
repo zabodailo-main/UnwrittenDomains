@@ -174,16 +174,18 @@ class PictureLibrary:
         self._gallery = gallery
         self.root = gallery / LIBRARY
         self._pictures: dict[str, Picture] | None = None
+        self._lock = threading.RLock()  # Importing old files adds pictures while listing them.
 
     def pictures(self) -> list[Picture]:
         return list(self._by_id().values())
 
     def _by_id(self) -> dict[str, Picture]:
-        if self._pictures is None:
-            self._pictures = self._load()
-            if self._import_old_files():
+        with self._lock:
+            if self._pictures is None:
                 self._pictures = self._load()
-        return self._pictures
+                if self._import_old_files():
+                    self._pictures = self._load()
+            return self._pictures
 
     def load(self, picture_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """Return a picture and its description, or ``None`` if its file is gone or damaged."""
@@ -206,6 +208,13 @@ class PictureLibrary:
         path, full = written
         pictures[known] = Picture.from_about(path.relative_to(self.root).as_posix(), full)
         return known
+
+    def keep_newer(self, other: PictureLibrary) -> None:
+        """Take over pictures that were added to ``other`` while this library was read."""
+        pictures = self._by_id()
+        for known, picture in other._by_id().items():
+            if known not in pictures and (self.root / picture.path).exists():
+                pictures[known] = picture
 
     def count(self, subject: str) -> int:
         """Return how many pictures have exactly this name."""

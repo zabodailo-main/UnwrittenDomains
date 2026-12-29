@@ -7,12 +7,14 @@ import binascii
 import colorsys
 import hashlib
 import io
+import itertools
 import json
 import math
+import threading
 import time
-from collections import Counter
-from collections.abc import Sequence
-from functools import lru_cache
+from collections import Counter, OrderedDict
+from collections.abc import Callable, Iterator, Sequence
+from functools import cache, lru_cache
 from typing import Any
 
 ASCII_RAMP = " .:-=+*#%@"
@@ -33,6 +35,10 @@ _BLOCK_VALUE_SCALE = 0.60
 _BLOCK_SAT_BOOST = 1.35
 _MAX_CUT_FRACTION = 0.1
 ART_FRAME_MS = 400
+_ART_POLL_MS = 20
+# The chat keeps 60 messages, and all of its pictures are needed for each redraw.
+_MAX_PAINTED = 96
+_MAX_WAITING = 64
 # Animation frames are drawn separately, so they are shifted by up to this many pixels to line up.
 _ALIGN_PX = 4
 # 0 is the same picture and 1 shares nothing. Less is no motion, more is another design.
@@ -51,6 +57,8 @@ _BASIC_COLORS: dict[str, tuple[int, int, int]] = {
 
 ArtRun = tuple[str, str]
 ArtRow = tuple[ArtRun, ...]
+Art = tuple[ArtRow, ...]
+_Job = tuple[Any, ...]
 
 
 def pillow_available() -> bool:
@@ -327,7 +335,9 @@ def _pack(thumb: dict[str, Any], steps: tuple[str, ...], note: str) -> bytes:
         exif[_EXIF_DESCRIPTION] = note
     packed = io.BytesIO()
     strip = Image.frombytes("RGB", (width, height * len(steps)), raw)
-    strip.save(packed, "WEBP", lossless=True, method=4, exif=exif.tobytes() if note else b"")
+    # More effort takes five times as long and saves 2% of the size.
+    options: dict[str, Any] = {"lossless": True, "method": 2, "quality": 50}
+    strip.save(packed, "WEBP", exif=exif.tobytes() if note else b"", **options)
     return packed.getvalue()
 
 
@@ -402,6 +412,7 @@ def art_id(thumb: Any) -> str:
     return hashlib.sha256("|".join(_pixels(thumb)).encode()).hexdigest()[:16]
 
 
+@lru_cache(maxsize=256)
 def _xterm_rgb(index: int) -> tuple[int, int, int]:
     if index >= 232:
         level = 8 + 10 * (index - 232)
@@ -415,7 +426,8 @@ def _xterm_rgb(index: int) -> tuple[int, int, int]:
 
 
 def _distance(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
-    return sum((x - y) ** 2 for x, y in zip(a, b, strict=True))
+    red, green, blue = a[0] - b[0], a[1] - b[1], a[2] - b[2]
+    return red * red + green * green + blue * blue
 
 
 def _color_name(rgb: tuple[int, int, int]) -> str:
@@ -452,10 +464,25 @@ def dominant_colors(thumb: Any) -> list[str]:
     return [name for name, n in counts.most_common(3) if n >= total * 0.2]
 
 
-@lru_cache(maxsize=4096)
+# For every channel value, the two closest levels of the color cube, the closest one first.
+_NEAR_LEVELS = tuple(
+    tuple(sorted(range(6), key=lambda i: (abs(_CUBE_LEVELS[i] - value), i))[:2])
+    for value in range(256)
+)
+
+
+def _near_greys(rgb: tuple[int, int, int]) -> range:
+    """Return the few greys of the xterm-256 palette among which the closest one is."""
+    level = min(23, max(0, (sum(rgb) // 3 - 8) // 10))
+    return range(232 + level, min(255, 233 + level) + 1)
+
+
+@lru_cache(maxsize=32768)
 def nearest_xterm(rgb: tuple[int, int, int]) -> int:
     """Return the closest xterm-256 palette index (16-255) for ``rgb``."""
-    return min(range(16, 256), key=lambda i: _distance(_xterm_rgb(i), rgb))
+    red, green, blue = (_NEAR_LEVELS[c][0] for c in rgb)
+    cube = 16 + 36 * red + 6 * green + blue
+    return min((cube, *_near_greys(rgb)), key=lambda i: _distance(_xterm_rgb(i), rgb))
 
 
 @lru_cache(maxsize=256)
@@ -469,26 +496,43 @@ def basic_color_for_xterm(index: int) -> str:
     return min(_BASIC_COLORS, key=lambda name: _distance(_BASIC_COLORS[name], scaled))
 
 
-@lru_cache(maxsize=64)
-def _render(rgb_b64: str, width: int, height: int, cols: int, rows: int) -> tuple[ArtRow, ...]:
+def _raw(rgb_b64: str, width: int, height: int) -> bytes:
+    """Return the pixels of one frame, or nothing if the data is damaged."""
     try:
         rgb = base64.b64decode(rgb_b64, validate=True)
     except (binascii.Error, ValueError):
-        return ()
-    if len(rgb) != width * height * 3:
-        return ()
-    out: list[ArtRow] = []
+        return b""
+    return rgb if len(rgb) == width * height * 3 else b""
+
+
+def _cells(
+    rgb: bytes, width: int, height: int, cols: int, rows: int
+) -> Iterator[tuple[int, int, int]]:
+    """Yield the average color of every cell, row by row."""
+    spans = [(c * width // cols, (c + 1) * width // cols) for c in range(cols)]
+    columns = [(x0 * 3, max(x0 + 1, x1) * 3) for x0, x1 in spans]
     for row in range(rows):
         y0 = row * height // rows
         y1 = max(y0 + 1, (row + 1) * height // rows)
+        lines = [rgb[y * width * 3 : (y + 1) * width * 3] for y in range(y0, y1)]
+        for x0, x1 in columns:
+            cell = b"".join([line[x0:x1] for line in lines])
+            count = len(cell) // 3
+            if count == 1:
+                yield cell[0], cell[1], cell[2]
+            else:
+                yield sum(cell[::3]) // count, sum(cell[1::3]) // count, sum(cell[2::3]) // count
+
+
+def _render(rgb_b64: str, width: int, height: int, cols: int, rows: int) -> tuple[ArtRow, ...]:
+    rgb = _raw(rgb_b64, width, height)
+    if not rgb:
+        return ()
+    cells = _cells(rgb, width, height, cols, rows)
+    out: list[ArtRow] = []
+    for _ in range(rows):
         runs: list[ArtRun] = []
-        for col in range(cols):
-            x0 = col * width // cols
-            x1 = max(x0 + 1, (col + 1) * width // cols)
-            offsets = [(y * width + x) * 3 for y in range(y0, y1) for x in range(x0, x1)]
-            red, green, blue = (
-                sum(rgb[o + channel] for o in offsets) // len(offsets) for channel in range(3)
-            )
+        for red, green, blue in itertools.islice(cells, cols):
             luma = (red * 299 + green * 587 + blue * 114) // 1000
             char = ASCII_RAMP[min(len(ASCII_RAMP) - 1, luma * len(ASCII_RAMP) // 256)]
             if char == " " and max(red, green, blue) >= _BLACK_LEVEL:
@@ -520,10 +564,15 @@ def _block_color_distance(src: tuple[int, int, int], cand: tuple[int, int, int])
     return d
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=32768)
 def _nearest_block_xterm(rgb: tuple[int, int, int]) -> int:
     """Return the closest dark-friendly xterm-256 index (16-255) for ``rgb``."""
-    return min(range(16, 256), key=lambda i: _block_color_distance(rgb, _xterm_rgb(i)))
+    reds, greens, blues = (_NEAR_LEVELS[c] for c in rgb)
+    # The second closest levels matter where the closest color is a grey with a penalty.
+    cube = sorted(16 + 36 * r + 6 * g + b for r in reds for g in greens for b in blues)
+    return min(
+        (*cube, *_near_greys(rgb)), key=lambda i: _block_color_distance(rgb, _xterm_rgb(i))
+    )
 
 
 def _quantize_palette(
@@ -556,41 +605,23 @@ def _quantize_palette(
     return chosen
 
 
-@lru_cache(maxsize=64)
 def _block_pixels(
     rgb_b64: str, width: int, height: int, cols: int, rows: int
-) -> tuple[tuple[int, int, int], ...]:
-    """Return the toned half-block pixels row by row, or ``()`` if the data is damaged."""
-    try:
-        rgb = base64.b64decode(rgb_b64, validate=True)
-    except (binascii.Error, ValueError):
-        return ()
-    if len(rgb) != width * height * 3:
-        return ()
-    pix_h = rows * 2
+) -> list[tuple[int, int, int]]:
+    """Return the toned half-block pixels row by row, or nothing if the data is damaged."""
+    rgb = _raw(rgb_b64, width, height)
     grid: list[tuple[int, int, int]] = []
-    for py in range(pix_h):
-        y0 = py * height // pix_h
-        y1 = max(y0 + 1, (py + 1) * height // pix_h)
-        for col in range(cols):
-            x0 = col * width // cols
-            x1 = max(x0 + 1, (col + 1) * width // cols)
-            offsets = [(y * width + x) * 3 for y in range(y0, y1) for x in range(x0, x1)]
-            n = len(offsets)
-            avg = (
-                sum(rgb[o] for o in offsets) // n,
-                sum(rgb[o + 1] for o in offsets) // n,
-                sum(rgb[o + 2] for o in offsets) // n,
-            )
-            if max(avg) < _BLOCK_BLACK_LEVEL:
-                grid.append((0, 0, 0))
-            else:
-                toned = _tone_block_rgb(avg)
-                grid.append(toned if max(toned) >= _BLOCK_BLACK_LEVEL else (0, 0, 0))
-    return tuple(grid)
+    for avg in _cells(rgb, width, height, cols, rows * 2) if rgb else ():
+        toned = _tone_block_rgb(avg) if max(avg) >= _BLOCK_BLACK_LEVEL else (0, 0, 0)
+        grid.append(toned if max(toned) >= _BLOCK_BLACK_LEVEL else (0, 0, 0))
+    return grid
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=8)
+def _block_palette(rgb_b64: str, width: int, height: int, cols: int, rows: int) -> list[int]:
+    return _quantize_palette(_block_pixels(rgb_b64, width, height, cols, rows))
+
+
 def _render_blocks(
     rgb_b64: str, width: int, height: int, cols: int, rows: int, still_b64: str
 ) -> tuple[ArtRow, ...]:
@@ -601,20 +632,17 @@ def _render_blocks(
     grid = _block_pixels(rgb_b64, width, height, cols, rows)
     if not grid:
         return ()
-    palette = _quantize_palette(list(_block_pixels(still_b64, width, height, cols, rows)))
+    palette = _block_palette(still_b64, width, height, cols, rows)
     if not palette:
         return tuple(((" " * cols, "white"),) for _ in range(rows))
 
-    cache: dict[tuple[int, int, int], int | None] = {}
+    shades = [(idx, _xterm_rgb(idx)) for idx in palette]
 
+    @cache
     def _map_pix(rgb_px: tuple[int, int, int]) -> int | None:
         if max(rgb_px) < _BLOCK_BLACK_LEVEL:
             return None
-        if rgb_px not in cache:
-            cache[rgb_px] = min(
-                palette, key=lambda idx: _block_color_distance(rgb_px, _xterm_rgb(idx))
-            )
-        return cache[rgb_px]
+        return min(shades, key=lambda shade: _block_color_distance(rgb_px, shade[1]))[0]
 
     mapped = [_map_pix(p) for p in grid]
     out: list[ArtRow] = []
@@ -661,6 +689,135 @@ def current_frame(screen: Any) -> int:
     return int(time.monotonic() * 1000 / ART_FRAME_MS)
 
 
+def _paint(thumb: dict[str, Any], cols: int, rows: int, style: str) -> Iterator[Art]:
+    """Yield every animation frame of a picture. An unusable picture has none."""
+    width, height, steps = thumb["w"], thumb["h"], _pixels(thumb)
+    still: Art = ()
+    for data in steps:
+        if style == "blocks":
+            art = _render_blocks(data, width, height, cols, rows, steps[0])
+        else:
+            art = _render(data, width, height, cols, rows)
+        still = still or art
+        if not still:
+            return
+        yield art or still  # A damaged frame falls back to the still.
+
+
+class _Painter:
+    """Renders pictures, on request in a background thread, and keeps the latest ones.
+
+    Every view asks for its pictures again on each redraw. So the newest requests come first,
+    and the oldest ones can be dropped.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._done: OrderedDict[_Job, tuple[Art, ...]] = OrderedDict()
+        self._waiting: OrderedDict[_Job, dict[str, Any]] = OrderedDict()
+        self._thread: threading.Thread | None = None
+        self._news = False
+
+    def paint(self, job: _Job, thumb: dict[str, Any]) -> tuple[Art, ...]:
+        """Return all frames, rendering them now if necessary."""
+        with self._lock:
+            frames = self._find(job)
+        if frames is None:
+            frames = tuple(_paint(thumb, *job[-3:]))
+            with self._lock:
+                self._keep(job, frames)
+        return frames
+
+    def request(self, job: _Job, thumb: dict[str, Any]) -> tuple[Art, ...] | None:
+        """Return the frames that are ready, or ``None`` until the first one is."""
+        with self._lock:
+            frames = self._find(job)
+            if frames is None:
+                self._waiting[job] = thumb
+                self._waiting.move_to_end(job)
+                while len(self._waiting) > _MAX_WAITING:
+                    self._waiting.popitem(last=False)
+                if self._thread is None:
+                    self._thread = threading.Thread(target=self._work, name="udom-art", daemon=True)
+                    self._thread.start()
+            return frames
+
+    def busy(self) -> bool:
+        """Return whether a requested picture is still to come, or came since ``take_news``."""
+        with self._lock:
+            return self._news or bool(self._waiting)
+
+    def take_news(self) -> bool:
+        """Return once ``True`` after a requested picture became ready."""
+        with self._lock:
+            news, self._news = self._news, False
+            return news
+
+    def _find(self, job: _Job) -> tuple[Art, ...] | None:
+        if job in self._done:
+            self._done.move_to_end(job)
+        return self._done.get(job)
+
+    def _keep(self, job: _Job, frames: tuple[Art, ...]) -> None:
+        self._done[job] = frames
+        self._done.move_to_end(job)
+        while len(self._done) > _MAX_PAINTED:
+            self._done.popitem(last=False)
+
+    def _work(self) -> None:
+        while True:
+            with self._lock:
+                if not self._waiting:
+                    self._thread = None
+                    return
+                job, thumb = next(reversed(self._waiting.items()))
+            frames: tuple[Art, ...] = ()
+            try:
+                for art in _paint(thumb, *job[-3:]):
+                    frames += (art,)
+                    self._publish(job, frames)
+            except Exception:
+                frames = frames[:1]  # A damaged picture must not stop the ones after it.
+            self._publish(job, frames)
+
+    def _publish(self, job: _Job, frames: tuple[Art, ...]) -> None:
+        with self._lock:
+            self._keep(job, frames)
+            if self._waiting.pop(job, None) is not None:
+                self._news = True
+
+
+_painter = _Painter()
+
+
+def art_wait(screen: Any) -> bool:
+    """Return whether a view waits for its pictures. On the terminal they appear later."""
+    return not getattr(screen, "background_art", False)
+
+
+def art_pending() -> bool:
+    """Return whether a redraw will show a picture that an earlier one left blank."""
+    return _painter.busy()
+
+
+def poll_key_or_art(
+    poll: Callable[[int], str | None], timeout_ms: int
+) -> tuple[str | None, bool]:
+    """Wait for a key, but only until a missing picture is ready.
+
+    Returns the key, if any, and whether the view has to be redrawn for a picture.
+    """
+    left = timeout_ms
+    while left > 0 and _painter.busy():
+        if _painter.take_news():
+            return None, True
+        key = poll(min(_ART_POLL_MS, left))
+        if key is not None:
+            return key, False
+        left -= _ART_POLL_MS
+    return (poll(left) if left > 0 else None), False
+
+
 def render_art(
     thumb: Any,
     max_cols: int,
@@ -668,29 +825,37 @@ def render_art(
     *,
     style: str = "ascii",
     frame: int = 0,
-) -> tuple[ArtRow, ...]:
+    wait: bool = True,
+) -> Art:
     """Render a thumbnail as rows of ``(text, color)`` runs, or ``()`` if it is malformed.
 
     ``frame`` counts up without limit. Pictures without animation ignore it.
+    Without ``wait``, a picture that is not ready is rendered in the background, and blank
+    rows of its size are returned until then.
     """
     if not isinstance(thumb, dict):
         return ()
-    width, height, steps = thumb.get("w"), thumb.get("h"), _pixels(thumb)
-    if not (isinstance(width, int) and isinstance(height, int) and steps):
+    width, height = thumb.get("w"), thumb.get("h")
+    if not (isinstance(width, int) and isinstance(height, int)):
         return ()
-    rgb = steps[0]
     if width < 1 or height < 1 or max_cols < 1 or max_rows < 1:
+        return ()
+    img, rgb, more = thumb.get("img"), thumb.get("rgb"), thumb.get("frames")
+    pixels: tuple[Any, ...]
+    if isinstance(img, str):
+        pixels = (img, repr(thumb.get("steps", 1)))
+    elif isinstance(rgb, str):
+        more = more if isinstance(more, list) else []
+        pixels = (rgb, *(f for f in more if isinstance(f, str)))
+    else:
         return ()
     pixel_aspect = int(thumb.get("pixel_aspect", 2))
     cell_h = height / 2.0 if pixel_aspect == 1 else float(height)
     scale = min(1.0, max_cols / width, max_rows / cell_h)
     cols = max(1, int(width * scale))
     rows = max(1, int(cell_h * scale))
-    for data in (steps[frame % len(steps)], rgb):  # A damaged frame falls back to the still.
-        if style == "blocks":
-            art = _render_blocks(data, width, height, cols, rows, rgb)
-        else:
-            art = _render(data, width, height, cols, rows)
-        if art:
-            return art
-    return ()
+    job = (pixels, width, height, cols, rows, style)
+    frames = _painter.paint(job, thumb) if wait else _painter.request(job, thumb)
+    if frames is None:
+        return (((" " * cols, "white"),),) * rows
+    return frames[frame % len(frames)] if frames else ()

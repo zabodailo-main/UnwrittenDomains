@@ -119,6 +119,7 @@ class CursesScreen:
     """Wraps a ``curses`` window to satisfy the ``Screen`` protocol."""
 
     supports_animation: bool = True
+    background_art: bool = True
 
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
