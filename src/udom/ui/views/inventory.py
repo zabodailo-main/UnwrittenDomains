@@ -80,7 +80,7 @@ _ICONS: dict[str, tuple[str, ...]] = {
 
 _ABOUT: dict[str, str] = {
     "weapon": "A weapon for close combat. Its damage is rolled for every hit.",
-    "bow": "It fires ammo from your pack with 'f'. In a melee it is only a clumsy club.",
+    "bow": "It fires ammo from your pack with 't'. In a melee it is only a clumsy club.",
     "missile": "Ammo stays in your pack and is used by the matching weapon in your hands.",
     "shield": "Worn on the off hand. It takes part of the damage of every hit.",
     "armor": "Worn on the body. It takes part of the damage of every hit.",
@@ -455,7 +455,7 @@ def _detail_lines(
     kind = _kind(item, rdef)
     fallback = _ABOUT[kind]
     if kind == "missile" and not is_weapon_ammo(item, rdef):
-        fallback = "Made for throwing. Ready it with 'e' and throw with 'f', or throw with 't'."
+        fallback = "Made for throwing. Ready it with 'e' to throw it with 't' on the map."
     _add(str(about or fallback), "grey")
     if slot:
         stays = equipment_with(player, item, state.entities, rdef).values()

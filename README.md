@@ -63,8 +63,9 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `hjkl` / arrows / numpad | Move / bump-attack / open door (`yubn` / `7913` diagonal) |
 | `.` / `5` | Wait one turn |
 | `,` / `g` / `d` | Pick up / drop item |
-| `i` / `e` / `q` / `t` | Inventory (pick an item for its page) / equip / use / throw |
-| `f` / `w` | Fire the ranged weapon in hand / swap between melee and ranged weapon |
+| `i` / `e` / `q` | Inventory (pick an item for its page) / equip / use |
+| `t` | Shoot: aims at the closest enemy, `ENTER` fires, `Tab` picks the next enemy |
+| `w` | Swap between melee and ranged weapon |
 | `D` / `Z` | Drink / sleep |
 | `z` / `a` | Class ability |
 | `>` / `<` | Descend / ascend stairs or enter/leave location |
@@ -203,6 +204,8 @@ Press `/` on an item's page to talk to the GM about it. The GM knows which item 
 ### Weapons and ammo
 
 You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
+
+`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `e` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
 
 A ranged weapon takes its ammo from your pack, and the right end of the status line shows the shots left. Ammo can't be equipped or thrown by hand, unlike throwing knives, darts and spears. Shooting at an adjacent enemy costs 4 to hit. Hitting it with the ranged weapon costs 2 to hit and does little more damage than your fists.
 

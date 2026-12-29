@@ -575,14 +575,19 @@ def _wear(state: GameState, actor: Entity, worn: dict[str, int]) -> list[Entity]
 
 
 def swap_weapon(
-    state: GameState, actor_id: int, rules_def: dict[str, Any], *, rules: RulesInterface
+    state: GameState,
+    actor_id: int,
+    rules_def: dict[str, Any],
+    *,
+    rules: RulesInterface,
+    to_slot: str | None = None,
 ) -> ActionResult:
     """Change between the last melee and the last ranged weapon, with the shield used then."""
     actor = state.entities.get(actor_id)
     if actor is None:
         return ActionResult(False, 0, "actor missing")
     migrate_ranged_slots(actor, state.entities, rules_def)
-    weapon = weapon_to_swap_to(actor, state.entities, rules_def)
+    weapon = weapon_to_swap_to(actor, state.entities, rules_def, to_slot)
     if weapon is None:
         if actor.id == state.player_id:
             held = held_weapon(actor, state.entities)
@@ -733,6 +738,41 @@ def _consume_one_ammo(
         state.entities.remove(ammo.id)
 
 
+def shot_problem(
+    state: GameState, target_pos: tuple[int, int], reach: int, rules_def: dict[str, Any]
+) -> str:
+    """Return why the player can't shoot at ``target_pos``, or an empty string."""
+    player = state.player()
+    if player.pos is None or target_pos == (player.pos[1], player.pos[2]):
+        return "no target"
+    here = (player.pos[1], player.pos[2])
+    if chebyshev(here, target_pos) > reach:
+        return "out of range"
+    if not has_line_of_sight(state.current_level(), here, target_pos, terrain_map(rules_def)):
+        return "no clear shot"
+    return ""
+
+
+def enemies_to_shoot(
+    state: GameState, reach: int, rules_def: dict[str, Any]
+) -> list[tuple[int, int]]:
+    """Return where the visible enemies stand: those that can be hit first, then the closest."""
+    level, player = state.current_level(), state.player()
+    if player.pos is None:
+        return []
+    px, py = player.pos[1], player.pos[2]
+    found = []
+    for foe in state.entities.actors_on(level.id):
+        if foe.pos is None or not _is_hostile(player, foe):
+            continue
+        pos = (foe.pos[1], foe.pos[2])
+        if pos in level.visible:
+            blocked = bool(shot_problem(state, pos, reach, rules_def))
+            straight = (pos[0] - px) ** 2 + (pos[1] - py) ** 2
+            found.append((blocked, chebyshev((px, py), pos), straight, pos))
+    return [entry[-1] for entry in sorted(found)]
+
+
 def throw_or_shoot(
     state: GameState,
     actor_id: int,
@@ -818,29 +858,6 @@ def throw_or_shoot(
         actor.inventory.remove(item_id)
         _merge_floor_item(state, item, (level.id, tx, ty), rdef)
     return ActionResult(True, 100)
-
-
-def fire_equipped_ranged(
-    state: GameState,
-    actor_id: int,
-    target_pos: tuple[int, int],
-    rules: RulesInterface,
-) -> ActionResult:
-    """Fire the actor's equipped ``ranged`` launcher, or ready self-thrown ``missile`` stack."""
-    actor = state.entities.get(actor_id)
-    if actor is None:
-        return ActionResult(False, 0, "actor missing")
-    rdef = rules.define()
-    migrate_ranged_slots(actor, state.entities, rdef)
-    eq_r = actor.equipment.get("ranged")
-    if eq_r is not None and eq_r in actor.inventory:
-        return throw_or_shoot(state, actor_id, eq_r, target_pos, rules)
-    eq_m = actor.equipment.get("missile")
-    if eq_m is not None and eq_m in actor.inventory:
-        return throw_or_shoot(state, actor_id, eq_m, target_pos, rules)
-    if actor.id == state.player_id:
-        state.add_message("You have no ranged weapon in your hands.")
-    return ActionResult(False, 0, "no ranged weapon equipped")
 
 
 def use_ability(

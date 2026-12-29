@@ -407,28 +407,19 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
             shots.append(self.render_text())
             return super().get_key()
 
-    # Pressing 't' shows the weapon in hand but no ammo, and ENTER selects the bow (not the sword).
-    scr = _CaptureScreen(100, 25, keys=["ENTER", "ESC"])
-    engine = GameEngine(state, rules, scr)
+    # Without an enemy in sight, 't' doesn't open the aim, and no time passes.
+    for actor in list(state.entities.actors_on(state.current_level_id)):
+        if actor.id != player.id:
+            state.entities.remove(actor.id)
+    engine = GameEngine(state, rules, _CaptureScreen(100, 25, keys=[]))
     turn_before = state.turn
     assert engine.handle_player_key("t") == 0
-    picker_txt = shots[0]
-    assert "Throw / Shoot" in picker_txt
-    assert "Short Bow" in picker_txt
-    assert "Iron Arrow (" not in picker_txt and "- Iron Arrow" not in picker_txt
-    assert "Short Sword" not in picker_txt
-    assert "Wooden Shield" not in picker_txt
-    assert "Healing Potion" not in picker_txt
-    assert "Target tile" in shots[1]
-    assert state.turn == turn_before
+    assert "No enemy in sight" in state.messages[-1].text
 
-    # When the player has no ranged items, Throw / Shoot shows an explicit empty message.
+    # Without anything to shoot, it says so.
     player.equipment.pop("ranged", None)
     player.inventory.remove(bow.id)
     player.inventory.remove(arrow.id)
-    shots.clear()
-    scr_empty = _CaptureScreen(80, 25, keys=["ESC"])
-    engine_empty = GameEngine(state, rules, scr_empty)
-    assert engine_empty.handle_player_key("t") == 0
-    assert "(Nothing to throw, and no ranged weapon in your hands.)" in shots[0]
-    assert state.turn == turn_before
+    assert engine.handle_player_key("t") == 0
+    assert "nothing to shoot with" in state.messages[-1].text
+    assert not shots and state.turn == turn_before

@@ -334,10 +334,10 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     art_entries = [m for m in state.gm_chat_history if m.get("kind") == "art"]
     assert len(art_entries) == 1
 
-    # 2. Unpinned 80x25: Tab jumps to Goblin, 't' opens ranged-only picker and shoots target.
+    # 2. Unpinned 80x25: Tab jumps to Goblin, 't' shoots it with the bow in hand.
     foe.stats["hp"] = 25.0
     shots.clear()
-    scr_t = _CaptureScreen(80, 25, keys=["\t", "t", "ENTER"])
+    scr_t = _CaptureScreen(80, 25, keys=["\t", "t"])
     eng_t = GameEngine(state, rules, scr_t, settings={"gm_chat_pinned": False})
     eng_t.illustrator._gallery_dir = tmp_path / "gal"
     eng_t.illustrator._gallery = {"goblin scout": thumb}
@@ -345,7 +345,6 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     cost_t = eng_t.handle_player_key("X")
     assert cost_t > 0
     assert "[t] shoot" in shots[0] and "[z] zap" in shots[0] and "[ESC] done" in shots[0]
-    assert "Shoot at Target" in shots[2]
-    assert "Short Bow" in shots[2]
+    assert len(shots) == 2
     # Still only 1 art entry because Goblin was already the most recent art entry.
     assert len([m for m in state.gm_chat_history if m.get("kind") == "art"]) == 1

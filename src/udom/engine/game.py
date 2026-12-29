@@ -18,10 +18,11 @@ from udom.engine.actions import (
     ascend_or_leave,
     descend_or_enter,
     drop,
+    enemies_to_shoot,
     equip,
-    fire_equipped_ranged,
     move_or_bump,
     pickup,
+    shot_problem,
     swap_weapon,
     terrain_map,
     throw_or_shoot,
@@ -41,7 +42,6 @@ from udom.engine.items import (
     is_ammo_item,
     is_launcher,
     item_ammo_type,
-    item_qty,
     migrate_ranged_slots,
     total_matching_ammo,
     weapon_to_swap_to,
@@ -439,12 +439,11 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "q                      : use: eat, drink (waterskin, water beside you), read, ...",
         "D                      : drink at once; next to water it also refills the waterskin",
         "Z                      : sleep until rested",
-        "f                      : fire the ranged weapon in hand (uses matching ammo)",
-        "t                      : throw a knife, spear, ... from your pack",
+        "t                      : shoot the closest enemy (takes the ranged weapon in hand)",
         "z / a                  : use class ability",
         ">                      : descend stairs / enter town or dungeon",
         "<                      : ascend stairs / leave location",
-        "X / x                  : look mode (f/t shoot, z zap, Tab next, d draw, / ask)",
+        "X / x                  : look mode (t shoot, z zap, Tab next, d draw, / ask)",
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
         "\\                      : pin / keep big GM chat open while playing",
@@ -528,7 +527,7 @@ _ITEM_ACTIONS: dict[str, tuple[str, str]] = {
     "drop": ("Drop Item", "drop"),
     "equip": ("Equip / Unequip", "put on or take off"),
     "use": ("Use Item", "use"),
-    "throw": ("Throw / Shoot", "choose"),
+    "throw": ("Throw", "throw"),
 }
 _DETAIL_KEYS = {"e": "equip", "q": "use", "t": "throw", "d": "drop"}
 _SLEEP_MS = 25
@@ -859,59 +858,74 @@ class GameEngine:
         if action == "use":
             res = use_item(state, player.id, iid, self.rules)
             return res.cost if res.ok else 0
-        tpos = self._pick_target("Target tile [move, ENTER throw, ESC cancel]")
-        if tpos is None:
-            return 0
-        res = throw_or_shoot(state, player.id, iid, tpos, self.rules)
+        item = state.entities.get(iid)
+        return self._shoot(item) if item is not None else 0
+
+    def _shoot(self, item: Entity, at: tuple[int, int] | None = None) -> int:
+        """Fire or throw ``item`` at ``at``, or let the player aim first."""
+        state, rdef = self.state, self.rules.define()
+        if at is None:
+            fires = is_launcher(item, rdef)
+            reach = int(item.stats.get("range", 6))
+            player = state.player()
+            left = total_matching_ammo(player, item, state.entities, rdef) if fires else 0
+            count = f" ({left} left)" if left else ""
+            verb = "fire" if fires else "throw"
+            at = self._pick_target(f"{verb.title()} {item.name}{count}", verb=verb, reach=reach)
+            if at is None:
+                return 0
+        res = throw_or_shoot(state, state.player_id, item.id, at, self.rules)
         return res.cost if res.ok else 0
 
-    def _run_fire_equipped(self) -> int:
-        state = self.state
+    def _run_shoot(self, at: tuple[int, int] | None = None) -> int:
+        """Shoot with what is ready, after changing to the ranged weapon if needed.
+
+        The change takes a turn of its own, so the enemies move before the player aims.
+        ``at`` is a tile chosen in look mode.
+        """
+        state, rdef = self.state, self.rules.define()
         player = state.player()
-        rdef = self.rules.define()
         migrate_ranged_slots(player, state.entities, rdef)
-        eq_r = player.equipment.get("ranged")
-        eq_m = player.equipment.get("missile")
-        wpn = state.entities.get(eq_r) if eq_r is not None else None
-        ammo_ent = state.entities.get(eq_m) if eq_m is not None else None
-        if wpn is not None and is_launcher(wpn, rdef):
-            total = total_matching_ammo(player, wpn, state.entities, rdef)
-            albl = ammo_type_label(item_ammo_type(wpn, rdef), rdef) or "ammo"
-            if total <= 0:
-                state.add_message(f"Out of {albl} for your {wpn.name}.")
+        gear = [state.entities.get(player.equipment.get(s, -1)) for s in ("ranged", "missile")]
+        weapon, readied = gear
+        if weapon is None and readied is None:
+            weapon = weapon_to_swap_to(player, state.entities, rdef, "ranged")
+        if weapon is not None and is_launcher(weapon, rdef):
+            if total_matching_ammo(player, weapon, state.entities, rdef) <= 0:
+                label = ammo_type_label(item_ammo_type(weapon, rdef), rdef) or "ammo"
+                state.add_message(f"Out of {label} for your {weapon.name}.")
+                weapon = None
+        ready = weapon or readied
+        if ready is None:
+            throwable = [
+                i
+                for i in player.inventory
+                if (e := state.entities.get(i)) is not None
+                and can_shoot_now(e, player, rdef)
+                and not is_launcher(e, rdef)
+            ]
+            if not throwable:
+                state.add_message("You have nothing to shoot with or to throw.")
                 return 0
-            rng_v = int(wpn.stats.get("range", 7))
-            prompt = (
-                f"Fire {wpn.name} ({total} {albl} left, Rng {rng_v}) "
-                "[move, ENTER fire, ESC cancel]"
+            iid = self._pick_inventory_item(
+                *_ITEM_ACTIONS["throw"], item_filter=lambda it: it.id in throwable
             )
-            tpos = self._pick_target(prompt)
-            if tpos is None:
+            chosen = state.entities.get(iid) if iid is not None else None
+            return self._shoot(chosen, at) if chosen is not None else 0
+        if ready.id not in player.equipment.values():
+            res = swap_weapon(state, player.id, rdef, rules=self.rules, to_slot="ranged")
+            if not res.ok:
                 return 0
-            res = fire_equipped_ranged(state, player.id, tpos, self.rules)
-            return res.cost if res.ok else 0
-        if ammo_ent is not None and ammo_ent.id in player.inventory:
-            rng_v = int(ammo_ent.stats.get("range", 6))
-            prompt = (
-                f"Throw {ammo_ent.name} ({item_qty(ammo_ent)} left, Rng {rng_v}) "
-                "[move, ENTER throw, ESC cancel]"
-            )
-            tpos = self._pick_target(prompt)
-            if tpos is None:
+            self._spend_turn(res.cost)
+            self._run_world_until_player()
+            if not state.alive or ready.id not in player.equipment.values():
                 return 0
-            res = fire_equipped_ranged(state, player.id, tpos, self.rules)
-            return res.cost if res.ok else 0
-        spare = weapon_to_swap_to(player, state.entities, rdef)
-        if spare is not None and is_launcher(spare, rdef):
-            state.add_message(f"Your {spare.name} is in your pack. Press [w] to take it in hand.")
+            update_fov(state, rdef)
+            at = None
+        if at is None and not enemies_to_shoot(state, 0, rdef):
+            state.add_message("No enemy in sight. Look mode [X] can aim at any tile.")
             return 0
-        iid = self._pick_inventory_item(
-            "Fire / Throw",
-            "shoot",
-            item_filter=lambda it: can_shoot_now(it, player, rdef),
-            empty_text="(Nothing to throw, and no ranged weapon in your hands.)",
-        )
-        return self._act_on_item("throw", iid) if iid is not None else 0
+        return self._shoot(ready, at)
 
     def _run_sleep(self) -> None:
         poll = getattr(self.screen, "poll_key", None)
@@ -959,30 +973,98 @@ class GameEngine:
             pane=self._item_pane(),
         )[0]
 
-    def _pick_target(self, prompt: str) -> tuple[int, int] | None:
+    def _pick_target(
+        self, title: str, *, verb: str, reach: int | None = None
+    ) -> tuple[int, int] | None:
+        """Let the player choose a tile.
+
+        With ``reach`` it is a shot: the cursor starts on the closest enemy, and only a tile
+        that can be hit is accepted.
+        """
         rdef = self.rules.define()
         player = self.state.player()
         if player.pos is None:
             return None
-        cx, cy = player.pos[1], player.pos[2]
+        home = (player.pos[1], player.pos[2])
         level = self.state.current_level()
+        far = max(level.width, level.height) if reach is None else reach
+        foes = enemies_to_shoot(self.state, far, rdef)
+        cursor = foes[0] if foes and reach is not None else home
+        hints = [f"[ENTER] {verb}", "[move] aim", "[ESC] cancel"]
+        if len(foes) > 1 or (foes and reach is None):
+            hints.insert(1, "[Tab] next enemy")
         while True:
-            self.screen.clear()
-            self.screen.put(0, 0, prompt[: self.screen.width], "yellow", bold=True)
-            render_map(self.screen, self.state, rdef, cursor=(cx, cy))
-            render_status(self.screen, self.state, rdef, tick=self._hud_tick)
-            self.screen.refresh()
+            problem = "" if reach is None else shot_problem(self.state, cursor, reach, rdef)
+            foe = self.state.entities.actor_at(level.id, *cursor)
+            header = title
+            if foe is not None and foe.id != player.id and cursor in level.visible:
+                header += f" at {foe.name} ({chebyshev(home, cursor)} away)"
+            if problem:
+                header += f": {problem}"
+            if self._gm_chat_pinned():
+                self._render_docked_cursor(cursor, header, hints)
+            else:
+                width = self.screen.width
+                self.screen.clear()
+                self.screen.put(0, 0, header[:width], "yellow", bold=True)
+                render_map(self.screen, self.state, rdef, cursor=cursor)
+                render_status(self.screen, self.state, rdef, tick=self._hud_tick)
+                bar = format_hint_bar(hints, width)
+                self.screen.put(0, self.screen.height - 1, bar.ljust(width), "cyan")
+                self.screen.refresh()
             key = self.screen.get_key()
+            if self.chat_view.wheel(key):
+                continue
             if key == "ESC":
                 return None
-            if key in ("ENTER", " ", "f"):
-                return cx, cy
+            if key in ("ENTER", " ", "t"):
+                if not problem:
+                    return cursor
+                continue
+            if key == "\t" and foes:
+                at = foes.index(cursor) + 1 if cursor in foes else 0
+                cursor = foes[at % len(foes)]
+                continue
             act = self.keymap.resolve(key)
             if act in MOVE_DELTAS:
                 dx, dy = MOVE_DELTAS[act]
-                nx, ny = cx + dx, cy + dy
-                if level.in_bounds(nx, ny):
-                    cx, cy = nx, ny
+                if level.in_bounds(cursor[0] + dx, cursor[1] + dy):
+                    cursor = (cursor[0] + dx, cursor[1] + dy)
+
+    def _render_docked_cursor(
+        self, cursor: tuple[int, int], header: str, hint_items: Sequence[str]
+    ) -> None:
+        """Draw the map with a cursor beside the pinned chat."""
+        _, (_, _, mw, _), _ = compute_chat_layout(self.screen.width, self.screen.height)
+        hints = format_hint_bar(hint_items, mw)
+        if self.ai_provider is not None and not self.state.offline_mode:
+            self.agy_status.refresh_async()
+        usage_buckets, catalog = self.agy_status.snapshot()
+        in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
+        self.chat_view.follow(self.state)
+        self.chat_view.limit = render_gm_chat(
+            self.screen,
+            self.state,
+            self.rules,
+            input_buf="".join(self._gm_chat_draft),
+            scroll_offset=self.chat_view.offset,
+            budget=self.budget,
+            model=self._gm_model(),
+            context_tokens=(in_tok if in_tok > 0 else None),
+            glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
+            theme=str(self.settings.get("theme", "default")),
+            usage_buckets=usage_buckets,
+            models_catalog=catalog,
+            show_reasoning=bool(self.settings.get("show_reasoning", False)),
+            drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
+            focused=False,
+            pinned=True,
+            hud_tick=self._hud_tick,
+            art_style=self._art_style(),
+            map_cursor=cursor,
+            map_header=header,
+            map_footer=hints,
+        )
 
     @staticmethod
     def _is_remote_ability(ab: dict[str, Any]) -> bool:
@@ -1032,37 +1114,8 @@ class GameEngine:
             theme = str(self.settings.get("theme", "default"))
             glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
             if pinned:
-                _, (_, _, mw, _), _ = compute_chat_layout(self.screen.width, self.screen.height)
-                hints = format_hint_bar(hint_items, mw)
                 header = format_look_header(self.state, cx, cy, rdef, note=note)
-                if self.ai_provider is not None and not self.state.offline_mode:
-                    self.agy_status.refresh_async()
-                usage_buckets, catalog = self.agy_status.snapshot()
-                in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
-                self.chat_view.follow(self.state)
-                self.chat_view.limit = render_gm_chat(
-                    self.screen,
-                    self.state,
-                    self.rules,
-                    input_buf="".join(self._gm_chat_draft),
-                    scroll_offset=self.chat_view.offset,
-                    budget=self.budget,
-                    model=self._gm_model(),
-                    context_tokens=(in_tok if in_tok > 0 else None),
-                    glyph_mode=glyph_mode,
-                    theme=theme,
-                    usage_buckets=usage_buckets,
-                    models_catalog=catalog,
-                    show_reasoning=bool(self.settings.get("show_reasoning", False)),
-                    drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
-                    focused=False,
-                    pinned=True,
-                    hud_tick=self._hud_tick,
-                    art_style=self._art_style(),
-                    map_cursor=(cx, cy),
-                    map_header=header,
-                    map_footer=hints,
-                )
+                self._render_docked_cursor((cx, cy), header, hint_items)
             else:
                 hints = format_hint_bar(hint_items, self.screen.width)
                 render_look(
@@ -1096,28 +1149,15 @@ class GameEngine:
                 cx, cy = px, py
                 note = ""
                 continue
-            if key in ("t", "f"):
+            if key == "t":
                 if (cx, cy) == (px, py):
                     note = "Move cursor onto a target first."
                     continue
-                if key == "f":
-                    res = fire_equipped_ranged(self.state, player.id, (cx, cy), self.rules)
-                    if res.ok:
-                        return res.cost
-                    note = self.state.messages[-1].text if self.state.messages else res.reason
-                    continue
-                iid = self._pick_inventory_item(
-                    "Shoot at Target",
-                    "shoot",
-                    item_filter=lambda it: can_shoot_now(it, player, rdef),
-                    empty_text="(Nothing to throw, and no ranged weapon in your hands.)",
-                )
-                if iid is None:
-                    continue
-                res = throw_or_shoot(self.state, player.id, iid, (cx, cy), self.rules)
-                if res.ok:
-                    return res.cost
-                note = self.state.messages[-1].text if self.state.messages else res.reason
+                turn, seen = self.state.turn, len(self.state.messages)
+                cost = self._run_shoot((cx, cy))
+                if cost > 0 or self.state.turn != turn or not self.state.alive:
+                    return cost
+                note = self.state.messages[-1].text if len(self.state.messages) > seen else ""
                 continue
             if key == "z":
                 if (cx, cy) == (px, py):
@@ -1404,7 +1444,7 @@ class GameEngine:
                 targeting = ab.get("targeting", "self")
                 chosen_pos = target_pos
                 if chosen_pos is None and targeting != "self":
-                    chosen_pos = self._pick_target("Aim ability [move, ENTER use, ESC cancel]")
+                    chosen_pos = self._pick_target("Aim ability", verb="use")
                     if chosen_pos is None:
                         return 0
                 res = use_ability(self.state, player.id, aid, chosen_pos, self.rules)
@@ -1847,20 +1887,12 @@ class GameEngine:
             return res.cost if res.ok else 0
         if action == "inventory":
             return self._run_inventory()
-        if action == "fire":
-            return self._run_fire_equipped()
+        if action == "throw":
+            return self._run_shoot()
         if action == "swap_weapon":
             return swap_weapon(self.state, player.id, self.rules.define(), rules=self.rules).cost
         if action in _ITEM_ACTIONS:
-            rdef = self.rules.define()
-            if action == "throw":
-                iid = self._pick_inventory_item(
-                    *_ITEM_ACTIONS[action],
-                    item_filter=lambda it: can_shoot_now(it, player, rdef),
-                    empty_text="(Nothing to throw, and no ranged weapon in your hands.)",
-                )
-            else:
-                iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
+            iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
             if iid == WATER_ROW:
                 return ACTION_COST if drink(self.state, self.rules) else 0
             return self._act_on_item(action, iid) if iid is not None else 0

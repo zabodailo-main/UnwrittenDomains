@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from udom.engine.actions import (
+    ActionResult,
     equip,
-    fire_equipped_ranged,
     pickup,
     swap_weapon,
     throw_or_shoot,
 )
 from udom.engine.entities import Entity
-from udom.engine.game import GameState, new_game, update_fov
+from udom.engine.game import GameEngine, GameState, new_game, update_fov
 from udom.engine.items import (
     ammo_type_label,
     find_matching_ammo,
@@ -31,6 +31,7 @@ from udom.rules.api import Ctx
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import InProcessRules, snapshot_entity
 from udom.rules.content import _item_role, infer_tech_era
+from udom.ui.screen import BufferScreen
 
 
 def _tpl(rdef: dict, tid: str) -> dict:
@@ -107,7 +108,7 @@ def test_pickup_merge_two_slot_fire_combined_math_and_dry_fire() -> None:
     foe.ai = None
     update_fov(state, rdef)
 
-    res = fire_equipped_ranged(state, player.id, (px + 2, py), rules)
+    res = _fire_ready(state, (px + 2, py), rules)
     assert res.ok
     assert total_matching_ammo(player, "bolt_ammo", state.entities, rdef) == 1
     assert any("wpn+ammo" in m.text for m in state.messages if m.importance == "math")
@@ -117,7 +118,7 @@ def test_pickup_merge_two_slot_fire_combined_math_and_dry_fire() -> None:
     assert res2.ok
     assert total_matching_ammo(player, "bolt_ammo", state.entities, rdef) == 0
 
-    res3 = fire_equipped_ranged(state, player.id, (px + 2, py), rules)
+    res3 = _fire_ready(state, (px + 2, py), rules)
     assert not res3.ok and res3.reason == "no ammo"
     assert any("Out of" in m.text and "Heavy Crossbow" in m.text for m in state.messages)
 
@@ -148,7 +149,7 @@ def test_expended_ammo_has_zero_recovery_in_modern_scifi_and_guns() -> None:
     player.inventory.extend([cannon.id, shot.id])
     equip(state, player.id, cannon.id, rdef, rules=rules)
 
-    assert fire_equipped_ranged(state, player.id, (px + 1, py), rules).ok
+    assert _fire_ready(state, (px + 1, py), rules).ok
     assert shot.qty == 2
     assert not [
         e for e in state.entities.at(lid, px + 1, py, kind="item") if e.template_id == "heavy_shot"
@@ -229,6 +230,11 @@ def test_tech_era_inference_and_era_appropriate_item_roles() -> None:
     assert "shotgun" in _item_role(cannon, "modern").lower()
     assert "rail" in _item_role(_tpl(rdef, "heavy_crossbow"), "scifi").lower()
     assert "flintlock" in _item_role(bow, "blackpowder").lower()
+
+
+def _fire_ready(state: GameState, pos: tuple[int, int], rules: InProcessRules) -> ActionResult:
+    worn = state.player().equipment
+    return throw_or_shoot(state, state.player_id, worn.get("ranged") or worn["missile"], pos, rules)
 
 
 def _give(state: GameState, rdef: dict, tid: str, qty: int = 1) -> Entity:
@@ -360,3 +366,110 @@ def test_clubbing_is_weak_and_shooting_up_close_is_hard() -> None:
     assert "-2 clubbing" in _math("melee", near)
     assert "-4 too close" in _math("ranged", near)
     assert "too close" not in _math("ranged", far)
+
+
+class _Shots(BufferScreen):
+    def __init__(self, keys: list[str], width: int = 100, height: int = 30) -> None:
+        super().__init__(width, height, keys=keys)
+        self.seen: list[str] = []
+
+    def get_key(self) -> str:
+        self.seen.append(self.render_text())
+        return super().get_key()
+
+
+def _arena() -> tuple[InProcessRules, dict, GameState]:
+    """A fighter with a sword in hand, in an empty hall."""
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=33, class_id="fighter")
+    level = state.current_level()
+    for actor in list(state.entities.actors_on(level.id)):
+        if actor.id != state.player_id:
+            state.entities.remove(actor.id)
+    floor = level.tile_at(*state.player().pos[1:])
+    for y in range(1, level.height - 1):
+        for x in range(1, level.width - 1):
+            level.set_tile(x, y, floor)
+    state.player().pos = (level.id, level.width // 2, level.height // 2)
+    return rules, rdef, state
+
+
+def test_t_swaps_to_the_bow_for_a_turn_and_enter_hits_the_closest_enemy() -> None:
+    rules, rdef, state = _arena()
+    _give(state, rdef, "short_bow")
+    arrows = _give(state, rdef, "iron_arrow", 9)
+    far, near = _foe(state, rdef, -6), _foe(state, rdef, 5)
+    update_fov(state, rdef)
+    for pinned, width in ((False, 100), (True, 160)):
+        scr = _Shots(["ESC"], width)
+        engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": pinned})
+        turn, was = state.turn, near.pos
+        # The swap is paid at once: the enemies have moved when the aim opens.
+        assert engine.handle_player_key("t") == 0
+        assert _worn(state) == {"ranged": "short_bow"}
+        assert (state.turn, near.pos != was) == ((turn + 1, True) if not pinned else (turn, False))
+        assert f"Fire Short Bow (9 left) at {near.name}" in scr.seen[0]
+        assert "[ENTER] fire" in scr.seen[0] and "[Tab] next enemy" in scr.seen[0]
+        assert ("Game Master" in scr.seen[0]) == pinned
+
+    turn = state.turn
+    engine = GameEngine(state, rules, _Shots(["ENTER"]), settings={"gm_chat_pinned": False})
+    assert engine.handle_player_key("t") == 100
+    assert (arrows.qty, state.turn) == (8, turn)
+    log = " ".join(m.text for m in state.messages[-4:])
+    assert near.name in log
+    # Tab goes on to the next enemy.
+    far.name = "Far Foe"
+    scr = _Shots(["\t", "ENTER"])
+    GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).handle_player_key("t")
+    assert "at Far Foe" in scr.seen[1] and arrows.qty == 7
+
+
+def test_t_refuses_a_bad_shot_and_wastes_nothing() -> None:
+    rules, rdef, state = _arena()
+    bow = _give(state, rdef, "short_bow")
+
+    def _press(*keys: str) -> tuple[int, list[str]]:
+        update_fov(state, rdef)
+        scr = _Shots(list(keys))
+        engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})
+        return engine.handle_player_key("t"), scr.seen
+
+    # An empty bow stays in the pack.
+    turn = state.turn
+    foe = _foe(state, rdef, 4)
+    assert _press() == (0, []) and "main_hand" in _worn(state)
+    assert "Out of" in state.messages[-2].text and "nothing to shoot" in state.messages[-1].text
+    assert state.turn == turn
+
+    arrows = _give(state, rdef, "iron_arrow", 5)
+    equip(state, state.player_id, bow.id, rdef, rules=rules)
+    bow.stats["range"] = 3
+    cost, seen = _press("ENTER", "ESC")
+    assert cost == 0 and "out of range" in seen[1] and arrows.qty == 5
+
+    # Peaceful people are no targets.
+    foe.faction = "peaceful"
+    assert _press() == (0, []) and "No enemy in sight" in state.messages[-1].text
+
+
+def test_t_throws_readied_knives_without_a_swap() -> None:
+    rules, rdef, state = _arena()
+    tid = next(
+        t["id"]
+        for t in rdef["item_templates"]
+        if "throwable" in t.get("tags", ()) and not t.get("stats", {}).get("ammo_type")
+        and "ammo" in t.get("tags", ())
+    )
+    knives = _give(state, rdef, tid, 6)
+    _give(state, rdef, "short_bow")
+    _give(state, rdef, "iron_arrow", 9)
+    assert equip(state, state.player_id, knives.id, rdef, rules=rules).ok
+    _foe(state, rdef, 3)
+    update_fov(state, rdef)
+    scr = _Shots(["ENTER"])
+    engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})
+    assert engine.handle_player_key("t") == 100
+    assert f"Throw {knives.name}" in scr.seen[0] and knives.qty == 5
+    assert "main_hand" in _worn(state)

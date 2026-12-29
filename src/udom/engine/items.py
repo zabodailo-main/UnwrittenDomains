@@ -458,12 +458,20 @@ def held_weapon(entity: Entity, store: EntityStore) -> Entity | None:
 
 
 def weapon_to_swap_to(
-    entity: Entity, store: EntityStore, rules_def: Mapping[str, Any] | None = None
+    entity: Entity,
+    store: EntityStore,
+    rules_def: Mapping[str, Any] | None = None,
+    slot: str | None = None,
 ) -> Entity | None:
-    """Return the weapon of the other kind: the one used last, else the best in the pack."""
+    """Return the weapon of the other kind: the one used last, else the best in the pack.
+
+    ``slot`` asks for one kind, which matters with empty hands.
+    """
     kinds = ("main_hand",) if "ranged" in entity.equipment else ("ranged",)
     if held_weapon(entity, store) is None:
         kinds = WEAPON_SLOTS
+    if slot is not None:
+        kinds = (slot,)
     pack = [e for i in entity.inventory if (e := store.get(i)) is not None]
 
     def _worth(item: Entity) -> tuple[bool, float]:
@@ -472,9 +480,9 @@ def weapon_to_swap_to(
         )
         return bool(loaded), sum(float(item.stats.get(k, 0)) for k in ("dmg_min", "dmg_max"))
 
-    for slot in kinds:
-        fitting = [i for i in pack if item_slot(i, rules_def) == slot]
-        used = entity.state.get("weapon_sets", {}).get(slot, {}).get(slot)
+    for kind in kinds:
+        fitting = [i for i in pack if item_slot(i, rules_def) == kind]
+        used = entity.state.get("weapon_sets", {}).get(kind, {}).get(kind)
         last = next((i for i in fitting if i.id == used), None)
         if last is not None or fitting:
             return last or max(fitting, key=_worth)
