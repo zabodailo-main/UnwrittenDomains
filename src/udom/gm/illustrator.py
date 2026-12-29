@@ -153,6 +153,18 @@ def scene_subject(state: GameState) -> str:
     return f"{where}, facing {', '.join(seen[:3])}" if seen else where
 
 
+def hero_subject(state: GameState) -> str:
+    """Describe the hero's portrait. It has no name, so heroes of the same kind can share it."""
+    kind = " ".join(f"{state.player_race} {state.player_class}".split()) or "Wandering"
+    return f"{kind} hero: head and shoulders portrait of the adventurer, looking at the viewer"
+
+
+def _named_subject(state: GameState, subject: str) -> str:
+    """Return the hero's portrait for "me" or the hero's name, and else ``subject``."""
+    own = {"me", "myself", "my hero", "my character", state.player().name.lower()}
+    return hero_subject(state) if subject.lower() in own else subject
+
+
 def grave_env_info(
     state: GameState,
     rules_def: dict[str, Any],
@@ -544,6 +556,8 @@ def _is_square(data: bytes) -> bool:
 
 def _is_person(state: GameState, key: str) -> bool:
     """Return whether ``key`` names somebody like "caleb the town warden"."""
+    if key == subject_key(hero_subject(state)):
+        return True
     return bool(re.fullmatch(r"[\w'’-]+ the [\w'’ -]+", key)) or any(
         "npc" in e.tags and subject_key(e.name) == key for e in state.entities.all()
     )
@@ -755,7 +769,7 @@ class Illustrator:
         need a drawing while the image server is busy, is then skipped silently.
         """
         self._rules_def = rules_def
-        asked = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+        asked = _named_subject(state, " ".join(subject.split())[:MAX_SUBJECT_CHARS])
         money = money_subject(asked, rules_def)
         subject = money or asked
         key = subject_key(subject)
@@ -1043,7 +1057,7 @@ class Illustrator:
         ``failed`` means that a drawing failed, and not that the player typed ``/web``.
         """
         self._rules_def = rules_def
-        subject = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+        subject = _named_subject(state, " ".join(subject.split())[:MAX_SUBJECT_CHARS])
         subject = money_subject(subject, rules_def) or subject
         name = subject.split(":", 1)[0]
         web = self._web_sheets(state)
@@ -1493,6 +1507,35 @@ class Illustrator:
             if found is not None:
                 return found
         return None
+
+    def portrait(
+        self,
+        state: GameState,
+        rules_def: dict[str, Any],
+        subject: str,
+        *stand_ins: str,
+        own: bool = False,
+        draw: bool = True,
+    ) -> dict[str, Any] | None:
+        """Return the picture of somebody in a conversation, without using the chat.
+
+        If nothing fits and ``draw`` is set, it is drawn in the background, once per game. Until
+        then the closest picture of a person or of one of the ``stand_ins`` is returned. With
+        ``own``, a picture of somebody similar is no reason not to draw.
+        """
+        key = subject_key(subject)
+        if not own or key in self._load_gallery(state) or self._library.count(key):
+            found = self.peek_picture(state, rules_def, [subject])
+            if found is not None:
+                return found[0]
+        if draw and self._can_draw(state, subject):
+            self._auto_attempted.add(key)
+            self._library_keys = frozenset(self._start_for(state, rules_def, subject, silent=True))
+            self._quiet = True
+        found = self.peek_picture(state, rules_def, stand_ins)
+        if found is None:
+            found = self._find_borrowed(state, subject, loose=True)
+        return found[0] if found is not None else None
 
     def _show_borrowed(
         self,

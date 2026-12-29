@@ -532,6 +532,8 @@ def _message_style(msg: dict[str, Any]) -> tuple[str, str, bool]:
     """Return ``(prefix, color, bold)`` for a chat message."""
     if str(msg.get("role", "gm")) == "user":
         return "You: ", "cyan", True
+    if msg.get("kind") == "dialogue":  # The text starts with the name of the speaker.
+        return "", "cyan" if msg.get("role") == "hero" else "green", False
     return {
         "god": ("[God] ", "magenta", True),
         "lore": ("[Lore] ", "green", False),

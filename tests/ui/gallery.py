@@ -8,13 +8,16 @@ from typing import Any
 from udom.ai.budget import BudgetManager
 from udom.config import ROLE_DEFAULTS
 from udom.engine.game import new_game, render_help, run_character_creation
+from udom.gm.dialogue import Line
 from udom.gods.codex import Codex
 from udom.legacy.legends import LegendEntry
 from udom.rules.client import InProcessRules
+from udom.ui.line_edit import LineEditor
 from udom.ui.screen import BufferScreen, Screen
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
+from udom.ui.views.dialogue import Talk, render_dialogue
 from udom.ui.views.genesis import render_genesis_theme_screen, render_universe_picker
 from udom.ui.views.inventory import ItemPane, render_inventory
 from udom.ui.views.legends import render_legends
@@ -36,6 +39,18 @@ THEMES = [
     ("The Phosphor Coast", "Radio townships trade scrip beneath glowing storms."),
     ("Frostbell Ossuary", "Bone cathedrals ring in the endless polar night."),
     ("Clockwork Delta", "Brass herons guard the locks of a drowned empire."),
+]
+
+
+TALK = [
+    Line("npc", "A new face. What brings you to me?"),
+    Line("hero", "Do you have any work for me?"),
+    Line(
+        "npc",
+        "I do. Orin the Rad-Medic in Signal Bluff waits for a riot shield, and nobody dares to "
+        "carry one down the Coastal Highway since the blockade. Bring it to him.",
+    ),
+    Line("note", "Quest from Caleb the Town Warden: bring a Riot Shield to Orin the Rad-Medic."),
 ]
 
 
@@ -113,6 +128,12 @@ def gallery() -> dict[str, Callable[[Screen], Any]]:
         "race choice": lambda s: run_character_creation(s, rdef),
         "chronicle": lambda s: render_chronicle(s, state),
         "codex": lambda s: render_codex(s, codex),
+        "dialog": lambda s: render_dialogue(
+            s, state, Talk("Caleb the Town Warden", "Wanderer", list(TALK)), LineEditor()
+        ),
+        "dialog start": lambda s: render_dialogue(
+            s, state, Talk("Caleb the Town Warden", "Wanderer", TALK[:1]), LineEditor()
+        ),
         "death": lambda s: render_death(s, state),
         "hall of legends": lambda s: render_legends(s, legends),
         "message log": lambda s: render_message_history(s, state),

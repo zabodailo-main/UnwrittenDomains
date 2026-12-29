@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -65,8 +65,14 @@ from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import Autopilot, Order
 from udom.gm.chat import compact_gm_session
-from udom.gm.dialogue import run_dialogue_turn
-from udom.gm.illustrator import Illustrator, find_mentioned_subjects
+from udom.gm.dialogue import (
+    DialogueResponse,
+    Line,
+    greeting,
+    run_dialogue_turn,
+    tell_chat,
+)
+from udom.gm.illustrator import Illustrator, find_mentioned_subjects, hero_subject
 from udom.gm.narrator import GMNarrator, render_commentary_strip
 from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
@@ -100,6 +106,7 @@ from udom.ui.views.console import (
     render_console,
 )
 from udom.ui.views.death import render_death
+from udom.ui.views.dialogue import Portraits, run_dialogue
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import (
     ChatScroll,
@@ -1152,8 +1159,10 @@ class GameEngine:
                             return cost
                         continue
                     if actor.faction == "peaceful" or "npc" in actor.tags:
-                        self._run_talk()
-                        return 0
+                        cost = self._run_talk(actor)
+                        if cost > 0:
+                            return cost
+                        continue
                 note = "Move next to an NPC or merchant to talk."
                 continue
             act = self.keymap.resolve(key)
@@ -1571,38 +1580,101 @@ class GameEngine:
         )
         return ACTION_COST if traded else 0
 
-    def _run_talk(self) -> int:
+    def _people_nearby(self) -> list[Entity]:
+        """Return who stands beside the hero, those who would rather talk than fight first."""
         player = self.state.player()
         if player.pos is None:
-            return 0
+            return []
         lid, px, py = player.pos
-        nearby = [
+        near = [
             e
             for e in self.state.entities.actors_on(lid)
             if e.id != player.id
             and e.pos is not None
-            and max(abs(e.pos[1] - px), abs(e.pos[2] - py)) <= 1
+            and chebyshev((px, py), (e.pos[1], e.pos[2])) <= 1
         ]
-        if not nearby:
+        return sorted(near, key=lambda e: e.faction == "hostile")
+
+    def _portraits(self, npc: Entity) -> Callable[[], Portraits]:
+        """Return a source for the pictures of ``npc`` and the hero in a conversation."""
+        rdef = self.rules.define()
+        draw = bool(self.settings.get("auto_illustrate_mentions", True))
+        pos = npc.pos
+        seen = look_subject(self.state, pos[1], pos[2], rdef) if pos is not None else None
+        subject = seen[1] if seen is not None and seen[0] == npc.name else npc.name
+        jobs = ("Merchant", "Trader") if "merchant" in npc.tags else ()
+        found: Portraits | None = None
+        drawing = False
+
+        def _get() -> Portraits:
+            nonlocal found, drawing
+            self._collect_pictures(self._gm_chat_pinned())
+            pending = self.illustrator.pending
+            if found is None or drawing != pending:
+                state = self.state
+                kinds = (state.player_race, state.player_class)
+                hero = self.illustrator.portrait(
+                    state, rdef, hero_subject(state), *kinds, own=True, draw=draw
+                )
+                found = (
+                    self.illustrator.portrait(state, rdef, subject, *jobs, draw=draw),
+                    hero,
+                )
+                drawing = self.illustrator.pending
+            return found
+
+        return _get
+
+    def _run_talk(self, npc: Entity | None = None) -> int:
+        """Talk to ``npc``, or to somebody beside the hero."""
+        people = [npc] if npc is not None else self._people_nearby()
+        if not people:
             self.state.add_message("There is no one nearby to talk to.")
             return 0
-        npc = nearby[0]
-        topic = self._prompt_line(f"Speak to {npc.name}:")
-        if not topic:
-            topic = "rumors"
-        run_dialogue_turn(
-            self.state,
-            f"e:{npc.id}",
-            npc.name,
-            topic,
-            self.rules,
-            provider=self.ai_provider,
-            budget=self.budget,
-            model=self._gm_model(),
-        )
+        at = 0
+        while True:
+            end = self._talk_to(people[at], others=len(people) > 1)
+            if end != "next":
+                break
+            at = (at + 1) % len(people)
+        if end == "left":
+            return 0
+        self.state.add_message(f"You talked with {people[at].name}.")
         if self.budget is not None:
             self.state.budget = self.budget.to_dict()
         return ACTION_COST
+
+    def _talk_to(self, npc: Entity, *, others: bool) -> str:
+        def _say(text: str, said: Sequence[Line]) -> DialogueResponse:
+            # An earlier ESC leaves the backend cancelled, which would reject every later call.
+            reset_cancel = getattr(self.ai_provider, "reset_cancel", None)
+            if callable(reset_cancel):
+                reset_cancel()
+            return run_dialogue_turn(
+                self.state,
+                f"e:{npc.id}",
+                npc.name,
+                text,
+                self.rules,
+                provider=self.ai_provider,
+                budget=self.budget,
+                model=self._gm_model(),
+                said=said,
+            )
+
+        return run_dialogue(
+            self.screen,
+            self.state,
+            npc,
+            greeting(self.state, npc, self.rules),
+            _say,
+            tell=lambda lines: tell_chat(self.state, npc, lines),
+            portraits=self._portraits(npc),
+            on_cancel=self.on_ai_cancel,
+            slow=self.ai_provider is not None and not self.state.offline_mode,
+            others=others,
+            art_style=self._art_style(),
+        )
 
     def _run_pray(self) -> int:
         from pathlib import Path

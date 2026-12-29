@@ -1,0 +1,213 @@
+"""The dialog screen: layout, keys, costs, and what reaches the chat and the AI."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tests.gm.test_illustrations import _Provider as _Painter
+from tests.gm.test_quests import _beside, _give, _in_town
+from tests.ui.gallery import TALK, sample_world
+
+from udom.ai.provider import AIRequest, AIResponse
+from udom.engine.entities import Entity
+from udom.engine.game import GameEngine, GameState
+from udom.engine.save import deserialize_state, serialize_state
+from udom.gm import quests
+from udom.gm.dialogue import FAREWELL, Line
+from udom.gm.illustrator import Illustrator, hero_subject
+from udom.rules.client import InProcessRules
+from udom.ui.line_edit import LineEditor
+from udom.ui.screen import BufferScreen
+from udom.ui.views.dialogue import _HERO_ICON, _NPC_ICON, Talk, render_dialogue
+
+RULES = InProcessRules()
+
+
+class _Talker:
+    """Answers every line and keeps the prompts."""
+
+    def __init__(self, **data: Any) -> None:
+        self.data = {"reply": "The relay hums.", "topics": ["Why does it hum?"], **data}
+        self.prompts: list[str] = []
+
+    async def generate(self, req: AIRequest) -> AIResponse:
+        self.prompts.append(req.prompt)
+        return AIResponse(data=self.data, raw="", model="m", latency_s=0.0)
+
+
+class _Screen(BufferScreen):
+    """Keeps every finished picture."""
+
+    def __init__(self, *keys: str, width: int = 120, height: int = 30) -> None:
+        super().__init__(width, height, keys=keys)
+        self.seen: list[str] = []
+
+    def refresh(self) -> None:
+        super().refresh()
+        self.seen.append(self.render_text())
+
+
+def _engine(
+    tmp_path: Path, *keys: str, provider: Any = None, **size: int
+) -> tuple[GameEngine, GameState, Entity, _Screen]:
+    state, npc = _in_town()
+    _beside(state, npc)
+    state.offline_mode = provider is None
+    screen = _Screen(*keys, **size)
+    art = Illustrator(None, gallery_dir=tmp_path)
+    engine = GameEngine(state, RULES, screen, ai_provider=provider, illustrator=art)
+    return engine, state, npc, screen
+
+
+def _dialogue(state: GameState) -> list[tuple[str, str]]:
+    return [(m["role"], m["text"]) for m in state.gm_chat_history if m["kind"] == "dialogue"]
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (120, 30), (154, 41), (220, 60)])
+def test_the_npc_speaks_on_the_left_and_the_hero_on_the_right(w: int, h: int) -> None:
+    _, state, _ = sample_world()
+    screen = BufferScreen(w, h)
+    render_dialogue(screen, state, Talk("Caleb", "Wanderer", TALK[:1]), LineEditor())
+    rows = screen.render_text().split("\n")
+
+    said = next(row for row in rows if "What brings you to me?" in row)
+    name = next(row for row in rows if "Caleb" in row and "Talking" not in row)
+    assert said.index("A new face") == name.index("Caleb")
+    assert min(row.index(_NPC_ICON[0].strip()) for row in rows if ".---." in row) < w // 2
+
+    choices = [row for row in rows if "] " in row + " " and any(f"[{n}]" in row for n in "12345")]
+    ends = {row.index(f"[{n}]") for n, row in enumerate(choices[:5], 1)}
+    assert len(choices) >= 5 and len(ends) == 1
+    hero = next(row for row in rows if _HERO_ICON[5] in row)
+    assert hero.index(_HERO_ICON[5]) > ends.pop()
+
+
+def test_an_old_line_is_never_cut_at_the_top_until_the_player_scrolls() -> None:
+    _, state, _ = sample_world()
+    talk = Talk("Caleb", "Wanderer", [*TALK, *TALK])
+    screen = BufferScreen(80, 25)
+    assert render_dialogue(screen, state, talk, LineEditor()) > 0
+    first = next(r for r in screen.render_text().split("\n")[1:] if r[2:-4].strip())
+    assert first[2:-4].strip() in {_NPC_ICON[0].strip(), _HERO_ICON[0].strip()}
+    talk.scroll = 999
+    render_dialogue(screen, state, talk, LineEditor())
+    assert "What brings you to me?" in screen.render_text() and talk.scroll < 999
+
+
+def test_a_talk_goes_to_the_chat_and_every_answer_knows_what_was_said(tmp_path: Path) -> None:
+    provider = _Talker(memory_note="Asked about the relay.")
+    keys = (*"Relay?", "ENTER", "1", "ESC")
+    engine, state, npc, screen = _engine(tmp_path, *keys, provider=provider)
+    assert engine.handle_player_key("T") > 0
+
+    hero = state.player().name
+    spoken = _dialogue(state)
+    assert spoken[0][0] == "npc"
+    assert spoken[1:] == [
+        ("hero", f"{hero}: Relay?"),
+        ("npc", f"{npc.name}: The relay hums."),
+        ("hero", f"{hero}: Why does it hum?"),
+        ("npc", f"{npc.name}: The relay hums."),
+    ]
+    assert {m["npc"] for m in state.gm_chat_history if m["kind"] == "dialogue"} == {npc.id}
+    assert "(it starts now)" not in provider.prompts[1]
+    assert "Player: Relay?\n" in provider.prompts[1]
+    assert "Why does it hum? [1]" in screen.seen[-1] and "Farewell. [2]" in screen.seen[-1]
+
+    # The person remembers the hero after a reload.
+    again = deserialize_state(serialize_state(state)).entities.require(npc.id)
+    assert again.state["dialogue"]["memory"] == ["Asked about the relay."]
+
+
+def test_leaving_without_a_word_costs_nothing(tmp_path: Path) -> None:
+    engine, state, _, _ = _engine(tmp_path, *"never mind", "ESC")
+    before = len(state.messages)
+    assert engine.handle_player_key("T") == 0
+    assert not _dialogue(state) and len(state.messages) == before
+
+
+def test_farewell_ends_the_talk_without_ai(tmp_path: Path) -> None:
+    provider = _Talker()
+    engine, state, _, screen = _engine(tmp_path, "UP", "ENTER", "x", provider=provider)
+    assert engine.handle_player_key("T") > 0
+    assert not provider.prompts
+    assert _dialogue(state)[1][1].endswith(FAREWELL)
+    assert "[any key] leave" in screen.seen[-1]
+
+
+def test_quests_are_given_and_settled_in_the_dialog(tmp_path: Path) -> None:
+    engine, state, npc, screen = _engine(tmp_path, "2", "ESC")
+    assert engine.handle_player_key("T") > 0
+    quest = quests.open_quests(state)[0]
+    assert quest["from_id"] == npc.id and "* Quest from" in screen.seen[-1]
+    assert sum("Quest from" in m["text"] for m in state.gm_chat_history) == 1
+
+    # The recipient takes the item before the hero says anything.
+    _give(state, quest)
+    _beside(state, state.entities.require(quest["to_id"]))
+    engine.screen = later = _Screen("ESC")
+    assert engine.handle_player_key("T") > 0
+    assert quest["status"] == "done"
+    assert "kept their word" in later.seen[0] and "* Quest done:" in later.seen[0]
+
+
+def test_tab_turns_to_the_next_person_until_something_is_said(tmp_path: Path) -> None:
+    engine, state, npc, screen = _engine(tmp_path, "TAB", "ESC")
+    lid, x, y = state.player().pos or ("", 0, 0)
+    level = state.levels[lid]
+    spot = next(
+        (x + dx, y + dy)
+        for dx in (-1, 0, 1)
+        for dy in (-1, 0, 1)
+        if level.in_bounds(x + dx, y + dy)
+        and state.entities.actor_at(lid, x + dx, y + dy) is None
+    )
+    state.entities.create("actor", "Zed the Cook", "@", "white", pos=(lid, *spot))
+    names = {e.name for e in engine._people_nearby()}
+    assert engine.handle_player_key("T") == 0
+    told = [next(n for n in names if f"Talking to {n}" in text) for text in screen.seen[:2]]
+    assert len(set(told)) == 2 and npc.name in names
+
+
+def test_a_note_is_shown_once() -> None:
+    from udom.gm.dialogue import DialogueResponse
+    from udom.ui.views.dialogue import run_dialogue
+
+    _, state, _ = sample_world()
+    npc = state.entities.create("actor", "Ann", "@", "white", pos=state.player().pos)
+    told: list[Line] = []
+    answer = DialogueResponse("e:1", "Ann", "Hm.", notes=["Quest: go north."])
+    screen = _Screen("1", "1", "ESC")
+    end = run_dialogue(
+        screen, state, npc, [Line("npc", "Yes?")], lambda _t, _s: answer, tell=told.extend
+    )
+    assert end == "talked"
+    assert [line.who for line in told] == ["npc", "hero", "npc", "note", "hero", "npc"]
+
+
+def test_the_hero_gets_an_own_portrait_that_is_drawn_once(tmp_path: Path) -> None:
+    _, state, _ = sample_world()
+    rdef = RULES.define()
+    painter = _Painter()
+    art = Illustrator(painter, gallery_dir=tmp_path)
+    subject = hero_subject(state)
+    chat = len(state.gm_chat_history)
+    assert art.portrait(state, rdef, subject, own=True, draw=False) is None
+    assert not art.pending
+    assert art.portrait(state, rdef, subject, own=True) is None and art.pending
+    deadline = time.monotonic() + 10
+    while art.pending and time.monotonic() < deadline:
+        art.collect(state)
+        time.sleep(0.01)
+    assert art.portrait(state, rdef, subject, own=True) is not None
+    assert not art.pending and len(painter.prompts) == 1
+    assert "head and shoulders portrait" in painter.prompts[0]
+    assert len(state.gm_chat_history) == chat
+
+    art.request(state, rdef, "me")
+    assert state.gm_chat_history[-1]["text"].startswith(
+        f"Illustration: {subject.split(':')[0]}"
+    )

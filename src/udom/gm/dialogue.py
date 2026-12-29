@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -12,16 +13,37 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
 from udom.gm.context import pack_gm_context
-from udom.gm.quests import announce_new, offer, quest_talk
+from udom.gm.quests import announce_new, deliver, offer, open_quests, quest_talk
 from udom.rules.client import RulesInterface
 from udom.story.chronicle import append_event
 from udom.story.state import StoryState
 
 if TYPE_CHECKING:
+    from udom.engine.entities import Entity
     from udom.engine.game import GameState
 
-DEFAULT_TOPICS: tuple[str, ...] = ("rumors", "world laws", "nearby dangers", "farewell")
+FAREWELL = "Farewell."
+DEFAULT_TOPICS: tuple[str, ...] = (
+    "Heard any rumors?",
+    "Do you have any work for me?",
+    "What should I know about the laws here?",
+    "Are there dangers nearby?",
+    FAREWELL,
+)
 MAX_REPLY = 600
+_MAX_TOPIC = 60
+_MAX_SAID = 12  # Earlier lines of a conversation that the AI gets.
+_GREETINGS = (
+    "Well met, stranger. What do you want to know?",
+    "Yes? Speak up, I am listening.",
+    "A new face. What brings you to me?",
+    "I have a moment. What is it?",
+)
+_GREETINGS_AGAIN = (
+    "You again. What is it this time?",
+    "Back already? Go on, then.",
+    "I remember you. What do you need?",
+)
 
 
 @dataclass
@@ -36,6 +58,59 @@ class DialogueResponse:
     disposition_delta: int = 0
     end_dialogue: bool = False
     used_ai: bool = False
+    # What the log told meanwhile, such as a new quest or a reward.
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Line:
+    """One line of a conversation. ``who`` is ``npc``, ``hero``, or ``note`` for game messages."""
+
+    who: str
+    text: str
+
+
+def _is_farewell(text: str) -> bool:
+    return text.strip().lower().rstrip(".!") in ("farewell", "bye", "goodbye", "leave", "quit")
+
+
+def _spoken(npc_name: str, reply: str) -> str:
+    """Return only the words of ``Name says, 'words'``, because the screen shows who speaks."""
+    match = re.fullmatch(rf"(?:{re.escape(npc_name)} says, )?(['\"])(.*)\1", reply, re.DOTALL)
+    return match[2] if match is not None else reply
+
+
+def _news(state: GameState, before: Sequence[Any]) -> list[str]:
+    """Return the log lines added since ``before``, without fight math."""
+    known = {id(m) for m in before}
+    return [m.text for m in state.messages if id(m) not in known and m.importance != "math"]
+
+
+def greeting(state: GameState, npc: Entity, rules: RulesInterface) -> list[Line]:
+    """Return what the person says first, without AI. Hands over a quest item they wait for."""
+    before = list(state.messages)
+    done = deliver(state, npc.id, rules)
+    if done is not None:
+        thanks = f"The {done['item']}! {done['from']} kept their word. Thank you."
+        return [Line("npc", thanks), *(Line("note", n) for n in _news(state, before))]
+    waiting = next((q for q in open_quests(state) if q["to_id"] == npc.id), None)
+    if waiting is not None:
+        return [Line("npc", f"Do you have my {waiting['item']}? I am still waiting for it.")]
+    lines = _GREETINGS_AGAIN if npc.state.get("dialogue") else _GREETINGS
+    return [Line("npc", lines[npc.id % len(lines)])]
+
+
+def tell_chat(state: GameState, npc: Entity, lines: Sequence[Line]) -> None:
+    """Add lines of a conversation to the history of the GM chat, beside the person's picture."""
+    from udom.gm.chat import _append_chat
+
+    names = {"npc": npc.name, "hero": state.player().name}
+    for line in lines:
+        if line.who in names:
+            text = f"{names[line.who]}: {line.text}"
+            _append_chat(state, line.who, text, kind="dialogue", npc=npc.id)
+        else:
+            _append_chat(state, "gm", line.text, kind="system", npc=npc.id)
 
 
 def _whole_sentences(text: str) -> str:
@@ -45,10 +120,15 @@ def _whole_sentences(text: str) -> str:
     return cut[: ends[-1]] if ends else cut[: MAX_REPLY - 3].rsplit(" ", 1)[0] + "..."
 
 
-def get_npc_record(story: StoryState | None, npc_id: str, npc_name: str) -> dict[str, Any]:
-    """Fetch or initialize an NPC record in ``story.npcs``."""
+def get_npc_record(
+    story: StoryState | None, npc_id: str, npc_name: str, npc: Entity | None = None
+) -> dict[str, Any]:
+    """Fetch or initialize an NPC record in ``story.npcs``, or else on the ``npc`` itself."""
     if story is None:
-        return {"id": npc_id, "name": npc_name, "persona": "A watchful local.", "memory": []}
+        rec = npc.state.setdefault("dialogue", {}) if npc is not None else {}
+        rec.setdefault("persona", f"{npc_name}, a watchful local.")
+        rec.setdefault("memory", [])
+        return rec
     rec = story.npcs.setdefault(
         npc_id,
         {
@@ -75,7 +155,7 @@ def fallback_dialogue_turn(
 ) -> dict[str, Any]:
     """Deterministic offline dialogue response referencing NPC memory and world laws."""
     low = player_input.strip().lower()
-    if low in ("farewell", "bye", "leave", "quit"):
+    if _is_farewell(low):
         return {
             "reply": f"{npc_name} nods quietly. 'Walk carefully beneath {world_name}.'",
             "topics": [],
@@ -116,6 +196,12 @@ def fallback_dialogue_turn(
     }
 
 
+def _transcript(npc_name: str, said: Sequence[Line]) -> str:
+    names = {"npc": npc_name, "hero": "Player"}
+    lines = [f"{names[s.who]}: {s.text}" for s in said if s.who in names]
+    return "\n".join(lines[-_MAX_SAID:]) or "(it starts now)"
+
+
 def run_dialogue_turn(
     state: GameState,
     npc_id: str,
@@ -127,21 +213,28 @@ def run_dialogue_turn(
     provider: AIProvider | None = None,
     budget: BudgetManager | None = None,
     model: str = "gemini-helium-low",
+    said: Sequence[Line] = (),
 ) -> DialogueResponse:
-    """Execute one turn of dialogue with an NPC, recording memory and chronicle event."""
-    rec = get_npc_record(story, npc_id, npc_name)
+    """Execute one turn of dialogue with an NPC, recording memory and chronicle event.
+
+    ``said`` is the conversation so far, without ``player_input``.
+    """
+    before = list(state.messages)
+    ref = npc_id.removeprefix("e:")
+    npc = state.entities.get(int(ref)) if ref.isdigit() else None
+    rec = get_npc_record(story, npc_id, npc_name, npc)
     memories: list[str] = [str(m) for m in rec.get("memory", ())]
     cleaned = player_input.strip() or "rumors"
     payload: dict[str, Any] | None = None
     used_ai = False
-    ref = npc_id.removeprefix("e:")
-    npc = state.entities.get(int(ref)) if ref.isdigit() else None
     facts, line, may_offer = ("You have no work for the hero.", "", False)
-    if npc is not None and npc.faction == "peaceful":
+    leaving = _is_farewell(cleaned)
+    if npc is not None and npc.faction == "peaceful" and not leaving:
         facts, line, may_offer = quest_talk(state, npc, cleaned, rules)
 
     can_call_ai = (
         provider is not None
+        and not leaving
         and not state.offline_mode
         and (budget is None or budget.can_spend("gm"))
     )
@@ -151,6 +244,7 @@ def run_dialogue_turn(
             "dialogue_turn",
             npc_persona=str(rec.get("persona", npc_name)),
             memories="\n".join(f"- {m}" for m in memories[-6:]) or "(none yet)",
+            conversation=_transcript(npc_name, said),
             player_input=cleaned,
             quest=facts,
             context=json.dumps(ctx, sort_keys=True),
@@ -182,10 +276,10 @@ def run_dialogue_turn(
         if line:
             payload["reply"] = f"{npc_name} says, {line}"
 
-    reply = str(payload.get("reply", "")).strip()
+    reply = _spoken(npc_name, str(payload.get("reply", "")).strip())
     if len(reply) > MAX_REPLY:
         reply = _whole_sentences(reply)
-    topics = [str(t)[:40] for t in payload.get("topics", DEFAULT_TOPICS)][:6]
+    topics = [str(t)[:_MAX_TOPIC] for t in payload.get("topics", DEFAULT_TOPICS)][:6]
     mem_note = str(payload.get("memory_note", "")).strip()[:120]
     disp_delta = max(-10, min(10, int(payload.get("disposition_delta", 0) or 0)))
     end_dialogue = bool(payload.get("end_dialogue", False))
@@ -201,7 +295,6 @@ def run_dialogue_turn(
     if isinstance(ops, list) and ops:
         apply_gm_ops(state, ops[:5], rules, story=story)
 
-    state.add_message(reply)
     if npc is not None and may_offer and payload.get("wants_work") is True:
         quest = offer(state, npc, rules.define())
         if quest is not None:
@@ -225,4 +318,5 @@ def run_dialogue_turn(
         disposition_delta=disp_delta,
         end_dialogue=end_dialogue,
         used_ai=used_ai,
+        notes=_news(state, before),
     )

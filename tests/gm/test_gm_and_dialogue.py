@@ -215,4 +215,4 @@ def test_long_npc_replies_end_with_a_whole_sentence() -> None:
     state = new_game(rules, seed=3, offline_mode=False)
     said = run_dialogue_turn(state, "npc_x", "Caleb", "any work?", rules, provider=_Talker())
     assert said.used_ai and 500 < len(said.reply) <= 600
-    assert said.reply.endswith("yellow sky.") and state.messages[-1].text == said.reply
+    assert said.reply.endswith("yellow sky.")

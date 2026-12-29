@@ -73,7 +73,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | walk into a merchant | Trade |
-| `T` | Talk to adjacent NPC (memory-persistent dialogue), ask for a [quest](#quests) |
+| `T` | [Talk](#talking-to-people) to the person next to you, ask for a [quest](#quests) |
 | `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `m` / `Tab` | Categorized Quick Action Menu |
@@ -160,6 +160,16 @@ A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to tr
 
 Prices depend on charisma, including worn items, and on trade skills such as persuasion or haggling. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
 
+### Talking to people
+
+Press `T` next to someone, or pick them in look mode. The dialog screen shows their portrait and words on the left, and your portrait and replies on the right.
+
+- Type what you want to say, or choose a suggested line with `UP`/`DOWN` or `1`-`6`, and press `ENTER`. A number says its line at once.
+- `PGUP`/`PGDN` scroll. `TAB` turns to the next person beside you, as long as nothing was said.
+- `ESC` leaves, which costs no time if you said nothing. While an answer is on its way, it cancels the wait and you get a simple offline answer.
+- People follow the conversation and remember you the next time. Everything said is also kept in the GM chat.
+- Your portrait is drawn in the background the first time you talk to someone, unless automatic pictures are off. Until then you see a similar picture from the library or a simple sketch. `/draw me` and `/web me` also make one.
+
 ### Quests
 
 Stand next to a townsperson or traveller, press `T` and ask for work ("Do you have a quest?"). They
@@ -191,7 +201,7 @@ A ranged weapon takes its ammo from your pack, and the right end of the status l
 In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/draw <subject>`. `agy` draws it with its image tool and the game turns the picture into colored ASCII art. This takes about 30-60 seconds and you can keep playing meanwhile.
 
 - One drawing call returns a sheet of up to 100 pictures. A new world draws its first sheet in the background while you create your character: its monsters, items, gods, peoples and common places. They are saved per run, so asking for one of them shows it at once and uses no quota.
-- `/draw` alone draws the current scene. `/draw new <subject>` always draws a new version.
+- `/draw` alone draws the current scene, and `/draw me` your hero. `/draw new <subject>` always draws a new version.
 - One picture costs as much as a full sheet, so no cell is left empty. Your subject gets four designs, and the other cells go to creatures and items of your world. Ask for the same subject again to see its next design.
 - Designs can have animation frames, which move in the chat, in `/view` and on item pages. Pictures drawn by older versions stay still.
 - Pictures from all your games form a library that is used before anything new is drawn. A creature or item reuses a picture with the same name, or of the same type and color, and the caption says so: `Cave Rat (library: Pendulum Ram)`. An item whose name says what it is only takes a picture of the same thing, so a sling never shows a bow. Its page stays without a picture until one is drawn. People only borrow pictures of people, so Caleb the Town Warden is never shown as a town. If the library covers most of a new world, its first sheet isn't drawn either.
