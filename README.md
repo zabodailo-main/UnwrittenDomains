@@ -193,7 +193,9 @@ Heroes from older saves get their old skill ranks back as points. Floors you hav
 
 ### Merchants
 
-A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to trade: `TAB` switches between buying and selling, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
+A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to trade. The screen opens on selling, or on buying if you have nothing to sell; `TAB` switches, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
+
+Each merchant also has one unique item, made like those that bosses drop and suited to your best attribute. It costs 500 to 5000, depending on its effects and your bargaining. Once you buy it, that merchant never gets another. If you sell it again, you get no more than for a boss's item.
 
 Prices depend on charisma, including worn items, and on the Bargaining (Barter) skill. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
 

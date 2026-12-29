@@ -8,7 +8,15 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
 from udom.engine.items import format_item_stats, pile_qty
-from udom.engine.trade import bargaining, buy, buy_price, rates, sell, sell_price
+from udom.engine.trade import (
+    bargaining,
+    buy,
+    buy_price,
+    rates,
+    sell,
+    sell_price,
+    unique_offer,
+)
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.ui.screen import Screen
@@ -50,6 +58,12 @@ def _goods(
     """Return piles of identical goods, in the order of the inventory."""
     sections = pack_sections(state, state.player() if selling else merchant, rdef)
     return [pile for _, _, piles in sections for pile in piles]
+
+
+def _first_choice(state: GameState, goods: list[list[Entity]]) -> int | None:
+    """Return the first goods below what the hero wears, which can't be sold."""
+    worn = set(state.player().equipment.values())
+    return next((i for i, pile in enumerate(goods) if pile[0].id not in worn), None)
 
 
 def render_trade(
@@ -193,10 +207,18 @@ def run_trade(
     merchant_picture_for: Callable[[Entity], tuple[dict[str, Any] | None, str]] | None = None,
     art_style: str = "blocks",
 ) -> bool:
-    """Trade until the player leaves. Returns whether anything changed hands."""
+    """Trade until the player leaves. Returns whether anything changed hands.
+
+    It starts with selling, unless the hero has nothing to sell.
+    """
     rdef = rules.define()
-    selling, cursor, tick, traded = False, 0, 0, False
-    said = f"{merchant.name} shows you what is for sale."
+    start = _first_choice(state, _goods(state, merchant, True, rdef))
+    selling, cursor, tick, traded = start is not None, start or 0, 0, False
+    said = f"{merchant.name} looks at your goods." if selling else "Take a look at my goods."
+    if (rare := unique_offer(state, merchant)) is not None:
+        money = stat_name(rdef, "gold").lower()
+        where = ", under Buy" if selling else ""
+        said = f"One of a kind{where}: {rare.name}, {buy_price(state, rare, rules)} {money}."
     asked: int | None = None
     while True:
         goods = _goods(state, merchant, selling, rdef)
@@ -236,10 +258,7 @@ def run_trade(
             return traded
         if key in ("\t", "LEFT", "RIGHT"):
             selling, said, asked = not selling, "", None
-            worn_ids = set(state.player().equipment.values())
-            offers = _goods(state, merchant, selling, rdef)
-            # Start below what is worn, which can't be sold.
-            cursor = next((i for i, p in enumerate(offers) if p[0].id not in worn_ids), 0)
+            cursor = _first_choice(state, _goods(state, merchant, selling, rdef)) or 0
         elif key in ("DOWN", "SCROLL_DOWN"):
             cursor += 1
         elif key in ("UP", "SCROLL_UP"):

@@ -85,12 +85,10 @@ def _hero_attrs(state: GameState, rng: Rng) -> tuple[str, str]:
     return best, rng.choice([a for a in _ATTRS if a != best])
 
 
-def drop_unique(state: GameState, boss: Entity, rules_def: dict[str, Any]) -> Entity | None:
-    """Leave the boss's one-of-a-kind item where it fell. It beats anything found or bought."""
-    if boss.pos is None:
-        return None
-    level_id, x, y = boss.pos
-    rng = Rng(derive_seed(state.seed, f"{level_id}:unique"))
+def forge_unique(
+    state: GameState, rng: Rng, power: int, owner: str, desc: str, rules_def: dict[str, Any]
+) -> Entity | None:
+    """Create a one-of-a-kind item, better than any ordinary gear of its kind, lying nowhere."""
     by_slot: dict[str, list[dict[str, Any]]] = {}
     for tpl in rules_def.get("item_templates", ()):
         if tpl.get("slot") in _SLOTS:
@@ -99,7 +97,6 @@ def drop_unique(state: GameState, boss: Entity, rules_def: dict[str, Any]) -> En
     if not slots:
         return None
     slot = rng.choice(slots)
-    power = max(1, int(boss.stats.get("danger", 1)))
     best_attr, other_attr = _hero_attrs(state, rng)
     main = 4 if slot in _JEWELRY else 2
     stats = {f"{best_attr}_bonus": main + power // 4, f"{other_attr}_bonus": main}
@@ -117,25 +114,37 @@ def drop_unique(state: GameState, boss: Entity, rules_def: dict[str, Any]) -> En
         tpl = _best(choices, "armor")
         top_armor = float(tpl["stats"].get("armor", 1))
         stats["armor"] = round(top_armor * 1.3) + 2 + power // 5
-    owner = boss.name.split(" the ", 1)[0]
-    place = state.levels[level_id].name.split(" (D")[0]
     dearest = max(float(t.get("stats", {}).get("value", 0)) for t in choices)
     stats["value"] = round(dearest * 3)
-    item = state.entities.create(
+    return state.entities.create(
         "item",
         f"{owner}'s {tpl['name']}",
         str(tpl.get("glyph", "?")),
         _COLOR,
-        pos=(level_id, x, y),
         template_id=str(tpl["id"]),
         tags={*tpl.get("tags", ()), "unique"},
         stats={k: float(v) for k, v in stats.items()},
-        state={
-            "slot": slot,
-            "unique": True,
-            "desc": f"Won from {boss.name}, who ruled {place}. There is no other like it.",
-        },
+        state={"slot": slot, "unique": True, "desc": f"{desc} There is no other like it."},
     )
+
+
+def drop_unique(state: GameState, boss: Entity, rules_def: dict[str, Any]) -> Entity | None:
+    """Leave the boss's one-of-a-kind item where it fell."""
+    if boss.pos is None:
+        return None
+    level_id = boss.pos[0]
+    place = state.levels[level_id].name.split(" (D")[0]
+    item = forge_unique(
+        state,
+        Rng(derive_seed(state.seed, f"{level_id}:unique")),
+        max(1, int(boss.stats.get("danger", 1))),
+        boss.name.split(" the ", 1)[0],
+        f"Won from {boss.name}, who ruled {place}.",
+        rules_def,
+    )
+    if item is None:
+        return None
+    item.pos = boss.pos
     label = format_item_label(item, rules_def=rules_def)
     state.add_message(f"{boss.name} falls! It leaves behind {label}.", "important")
     append_event(

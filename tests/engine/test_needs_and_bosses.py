@@ -219,7 +219,8 @@ def test_last_floor_has_a_boss_and_no_way_down(seed: int, tmp_path: Path) -> Non
 
 
 def _prize(state: GameState) -> Entity:
-    (item,) = [e for e in state.entities.all() if e.state.get("unique")]
+    uniques = [e for e in state.entities.all() if e.state.get("unique")]
+    (item,) = [e for e in uniques if not e.state.get("asking")]  # Merchants have some, too.
     return item
 
 

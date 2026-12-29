@@ -14,7 +14,16 @@ from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.level import provide_location_level
 from udom.engine.loot import is_container
 from udom.engine.save import load_game, save_game
-from udom.engine.trade import buy, buy_price, ensure_merchants, is_merchant, sell, sell_price
+from udom.engine.trade import (
+    buy,
+    buy_price,
+    ensure_merchants,
+    greet,
+    is_merchant,
+    sell,
+    sell_price,
+    unique_offer,
+)
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.autopilot import Autopilot, Order
 from udom.rules.client import InProcessRules
@@ -232,14 +241,14 @@ def test_walking_into_a_merchant_opens_the_trade_screen(size: tuple[int, int]) -
             shots.append(self.render_text())
             return super().get_key()
 
-    screen = _Screen(*size, keys=["DOWN", "ENTER", "\t", "ESC"])
+    screen = _Screen(*size, keys=["\t", "DOWN", "ENTER", "\t", "ESC"])
     engine = GameEngine(state, RULES, screen)
     key = _STEP_KEYS[dx, dy]
     assert engine.handle_player_key(key) > 0
     assert wares.id in hero.inventory and _gold(state) < 500
     assert "Your purse: 500" in shots[0] and "Charisma" in shots[0]
-    assert "You buy" in shots[2]
-    assert wares.name[:12] in shots[3]
+    assert "You buy" in shots[3]
+    assert wares.name[:12] in shots[4]
 
 
 def test_what_is_worn_is_listed_first_but_not_chosen_for_sale() -> None:
@@ -256,10 +265,10 @@ def test_what_is_worn_is_listed_first_but_not_chosen_for_sale() -> None:
             shots.append(self.render_text())
             return super().get_key()
 
-    screen = _Screen(80, 25, keys=["\t", "ENTER", "ESC"])
+    screen = _Screen(80, 25, keys=["ENTER", "ESC"])
     GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy])
     order = ["Equipped (not for sale)", "[equipped]", "Apparel", ">[", "Food and drink"]
-    at = [shots[1].index(text) for text in order]
+    at = [shots[0].index(text) for text in order]
     assert at == sorted(at)
     assert set(hero.inventory) == {worn.id, ration.id}
 
@@ -271,12 +280,47 @@ def test_a_unique_item_is_only_sold_on_the_second_enter() -> None:
     crown.state["unique"] = True
     state.player().inventory[:] = [crown.id]
     key = _STEP_KEYS[dx, dy]
-    screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ESC"])
+    screen = BufferScreen(80, 25, keys=["ENTER", "ESC"])
     GameEngine(state, RULES, screen).handle_player_key(key)
     assert crown.id in state.player().inventory
-    screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ENTER", "ESC"])
+    screen = BufferScreen(80, 25, keys=["ENTER", "ENTER", "ESC"])
     GameEngine(state, RULES, screen).handle_player_key(key)
     assert crown.id not in state.player().inventory
+
+
+def test_trade_opens_on_buying_with_nothing_to_sell() -> None:
+    state = new_game(RULES, seed=5)
+    dx, dy = _beside(state, _merchant(state))
+    hero = state.player()
+    hero.inventory[:] = list(hero.equipment.values())
+    screen = BufferScreen(80, 25, keys=["ESC"])
+    GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy])
+    assert "[ENTER] buy" in screen.render_text()
+
+
+def test_each_merchant_sells_one_unique_item_for_its_effects(tmp_path: Path) -> None:
+    prices: set[int] = set()
+    for seed in range(1, 13):
+        state = new_game(RULES, seed=seed)
+        merchant = _merchant(state)
+        greet(state, merchant, RDEF)
+        rare = unique_offer(state, merchant)
+        assert rare is not None and rare.pos is None
+        for charisma in (1.0, 10.0, 60.0):
+            state.player().stats["cha"] = charisma
+            assert 500 <= buy_price(state, rare, RULES) <= 5000
+            assert sell_price(state, rare, RULES) < 500
+        prices.add(rare.state["asking"])
+    assert len(prices) > 3
+
+    state.player().stats["gold"] = 9000.0
+    buy(state, merchant, rare.id, RULES)
+    assert rare.id in state.player().inventory
+    state = load_game(save_game(state, saves_dir=tmp_path), graveyard_root=tmp_path / "gy")
+    merchant = state.entities.require(merchant.id)
+    state.turn += 5000
+    greet(state, merchant, RDEF)
+    assert merchant.inventory and unique_offer(state, merchant) is None
 
 
 def test_selling_from_a_pile_sells_one() -> None:
@@ -284,6 +328,6 @@ def test_selling_from_a_pile_sells_one() -> None:
     dx, dy = _beside(state, _merchant(state))
     helms = [_item(state, "iron_helm").id for _ in range(2)]
     state.player().inventory[:] = helms
-    screen = BufferScreen(80, 25, keys=["\t", "ENTER", "ESC"])
+    screen = BufferScreen(80, 25, keys=["ENTER", "ESC"])
     assert GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy]) > 0
     assert state.player().inventory == helms[1:]

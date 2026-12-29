@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.actions import _item_dict, _merge_or_append
+from udom.engine.bosses import forge_unique
 from udom.engine.entities import Entity
 from udom.engine.items import (
     _effective_attr,
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
     from udom.engine.level import Level
 
 _RESTOCK_TURNS = 1500
-_ASSORTMENT = 4  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
+_ASSORTMENT = 5  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
 _VARIETY_TRIES = 8  # Rolls for something that isn't in the stock yet.
 # How many items of these categories a merchant has.
 _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
@@ -42,6 +43,9 @@ _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
 )
 # Goods are better than what the dungeon behind the merchant drops.
 _DANGER_ABOVE = 2
+# A merchant's unique item is like that of a boss on the first floor of such a dungeon.
+_UNIQUE_POWER = 4
+UNIQUE_MIN, UNIQUE_MAX = 500, 5000
 # The share of its value paid for an item, before charisma and haggling.
 _SELL_SHARE, _SELL_MIN, _SELL_MAX = 0.35, 0.2, 0.5
 
@@ -147,8 +151,44 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
             base_b = max(16, int(tpl.get("stats", {}).get("bundle", 12) or 12))
             ent.qty = rng.randint(base_b, base_b + 14)
             merchant.inventory.append(ent.id)
+    _offer_unique(state, merchant, danger, rules_def)
     merchant.state["stocked"] = state.turn
     merchant.state["assortment"] = _ASSORTMENT
+
+
+def _offer_unique(
+    state: GameState, merchant: Entity, danger: int, rules_def: dict[str, Any]
+) -> None:
+    """Give a merchant the one unique item they ever have. It suits the hero, so it needs one."""
+    if merchant.state.get("had_unique") or state.entities.get(state.player_id) is None:
+        return
+    from udom.gen.fallback.names import npc_name
+
+    rng = Rng(derive_seed(state.seed, f"{merchant.id}:unique"))
+    names = rules_def.get("places", {}).get("first_names")
+    owner = npc_name(rng, "Owner", names).split(" the ", 1)[0]
+    item = forge_unique(
+        state, rng, danger + _UNIQUE_POWER, owner, f"It once belonged to {owner}.", rules_def
+    )
+    merchant.state["had_unique"] = True
+    if item is not None:
+        item.state["asking"] = _asking(item)
+        merchant.inventory.insert(0, item.id)
+
+
+def _asking(item: Entity) -> int:
+    """Return the price of a unique item before haggling. Strong effects cost far more."""
+    stats = item.stats
+    score = sum(v for k, v in stats.items() if k.endswith("_bonus"))
+    score += 0.6 * stats.get("armor", 0.0) + 0.4 * stats.get("to_hit", 0.0)
+    score += 0.3 * (stats.get("dmg_min", 0.0) + stats.get("dmg_max", 0.0))
+    return max(UNIQUE_MIN, min(UNIQUE_MAX, round(score * score) * 10))
+
+
+def unique_offer(state: GameState, merchant: Entity) -> Entity | None:
+    """Return the unique item a merchant brought to sell, if it is still there."""
+    goods = (state.entities.get(iid) for iid in merchant.inventory)
+    return next((i for i in goods if i is not None and i.state.get("asking")), None)
 
 
 def _new_item(state: GameState, tpl: dict[str, Any]) -> Entity:
@@ -165,6 +205,8 @@ def greet(state: GameState, merchant: Entity, rules_def: dict[str, Any]) -> None
     if waited >= _RESTOCK_TURNS or merchant.state.get("assortment") != _ASSORTMENT:
         _restock(state, merchant, state.current_level().danger, rules_def)
         state.add_message(f"{merchant.name} has new goods.")
+    # The first merchants are posted before there is a hero.
+    _offer_unique(state, merchant, state.current_level().danger, rules_def)
 
 
 # --- Prices -------------------------------------------------------------------------------
@@ -178,6 +220,10 @@ def bargaining(state: GameState) -> tuple[int, int]:
 
 def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
     """Return what a merchant asks for an item or ammo stack."""
+    asking = item.state.get("asking")
+    ware = _item_dict(item)
+    if asking:
+        ware["stats"] = {**ware["stats"], "value": float(asking)}
     unit = max(
         1,
         int(
@@ -186,11 +232,13 @@ def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:
                     rng=Rng(derive_seed(state.seed, f"price:{item.id}")),
                     turn=state.turn,
                     actor=snapshot_entity(state.player(), state.entities),
-                    item=_item_dict(item),
+                    item=ware,
                 )
             )
         ),
     )
+    if asking:
+        unit = max(UNIQUE_MIN, min(UNIQUE_MAX, unit))
     return unit * item_qty(item)
 
 
