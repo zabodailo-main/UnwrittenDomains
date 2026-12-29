@@ -97,6 +97,7 @@ from udom.ui.views.console import (
 from udom.ui.views.death import render_death
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import (
+    ChatScroll,
     compute_chat_layout,
     has_moving_art,
     render_gm_chat,
@@ -537,6 +538,7 @@ class GameEngine:
         self.cursor_glitter = CursorGlitterGenerator(ai_provider, budget)
         self.autopilot = Autopilot()
         self._gm_chat_draft: list[str] = []
+        self.chat_view = ChatScroll()
         self._gm_chat_input_history: list[str] = []
         self._hud_tick = 0
         self._last_gm_level_id: str = state.current_level_id
@@ -644,11 +646,13 @@ class GameEngine:
                 self.agy_status.refresh_async()
             usage_buckets, catalog = self.agy_status.snapshot()
             in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
-            render_gm_chat(
+            self.chat_view.follow(self.state)
+            self.chat_view.limit = render_gm_chat(
                 self.screen,
                 self.state,
                 self.rules,
                 input_buf="".join(self._gm_chat_draft),
+                scroll_offset=self.chat_view.offset,
                 budget=self.budget,
                 model=self._gm_model(),
                 context_tokens=(in_tok if in_tok > 0 else None),
@@ -957,11 +961,13 @@ class GameEngine:
                     self.agy_status.refresh_async()
                 usage_buckets, catalog = self.agy_status.snapshot()
                 in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
-                render_gm_chat(
+                self.chat_view.follow(self.state)
+                self.chat_view.limit = render_gm_chat(
                     self.screen,
                     self.state,
                     self.rules,
                     input_buf="".join(self._gm_chat_draft),
+                    scroll_offset=self.chat_view.offset,
                     budget=self.budget,
                     model=self._gm_model(),
                     context_tokens=(in_tok if in_tok > 0 else None),
@@ -993,6 +999,8 @@ class GameEngine:
                 )
 
             key = self.screen.get_key()
+            if self.chat_view.wheel(key):
+                continue
             if key in ("ESC", "ENTER", "q", "X", "x"):
                 return 0
             if key == "\t":
@@ -1393,6 +1401,7 @@ class GameEngine:
             autopilot=self.autopilot,
             walk=self._run_autopilot,
             universe_sync=self.universe_sync,
+            view=self.chat_view,
         )
         if handoff is not None:
             return self.handle_player_key(handoff)
@@ -1409,7 +1418,8 @@ class GameEngine:
         animate = getattr(self.screen, "supports_animation", False) and callable(poll_fn)
         steps = 0
         while True:
-            draw(f"Autopilot: {pilot.order.label} [any key] stop")
+            status = f"Autopilot: {pilot.order.label} [any key] stop"
+            draw(status)
             if animate and poll_fn is not None:
                 if not pilot.is_walk_step:
                     delay = 60 if pilot.order.kind in ("sleep", "wait") else 120
@@ -1417,7 +1427,11 @@ class GameEngine:
                     delay = max(_WALK_MIN_MS, min(_WALK_MAX_MS, _WALK_TOTAL_MS // max(1, planned)))
                 else:
                     delay = _EXPLORE_MS if steps < _EXPLORE_SLOW_STEPS else _EXPLORE_FAST_MS
-                if poll_fn(delay) is not None:
+                key = poll_fn(delay)
+                while key is not None and self.chat_view.wheel(key):
+                    draw(status)
+                    key = poll_fn(delay)
+                if key is not None:
                     return pilot.pause_for_key(state, self.rules)
             sleeping = pilot.is_sleeping
             outcome = pilot.act(state, self.rules)
@@ -1777,6 +1791,14 @@ class GameEngine:
             self.illustrator.cancel()
 
     def _wait_for_key(self) -> str:
+        """Wait for a key that is meant for the map. The mouse wheel scrolls the pinned chat."""
+        while True:
+            key = self._next_key()
+            if not self._gm_chat_pinned() or not self.chat_view.wheel(key):
+                return key
+            self.render()
+
+    def _next_key(self) -> str:
         """Wait for a key. Pictures in pinned chat keep moving, and damage pulses."""
         poll = getattr(self.screen, "poll_key", None)
         live = callable(poll) and getattr(self.screen, "supports_animation", False)

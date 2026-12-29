@@ -9,6 +9,7 @@ from pathlib import Path
 from udom.ai.budget import BudgetManager
 from udom.ai.cli_backend import _parse_agy_output, build_agy_cmd
 from udom.ai.provider import AIRequest, AIResponse
+from udom.config import MIN_MAP_PANE_WIDTH
 from udom.engine.game import GameEngine, new_game
 from udom.engine.save import load_game, save_game
 from udom.gm.chat import (
@@ -329,8 +330,8 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
     run_gm_chat(scr_focus, state, rules, model="offline", settings=settings)
     assert settings["gm_chat_pinned"] is True
     assert "> _" in scr_focus.render_text()
-    assert scr_focus._cells[5][int(130 * 0.58)].color == "cyan"
-    assert scr_focus._cells[5][int(130 * 0.58)].bold is True
+    assert scr_focus._cells[5][MIN_MAP_PANE_WIDTH].color == "cyan"
+    assert scr_focus._cells[5][MIN_MAP_PANE_WIDTH].bold is True
 
     # '/pin off' unpins and persists; ESC returns to map and restores bottom GM section.
     scr_unpin = BufferScreen(130, 35, keys=[*"/pin off", "ENTER", "ESC"])
@@ -899,4 +900,27 @@ def test_gm_chat_deco_command_switches_themes(tmp_path: Path, monkeypatch) -> No
         set_active_deco(None)
 
 
+def test_the_wheel_scrolls_the_chat_while_the_map_has_focus() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=40, offline_mode=True)
+    for i in range(60):
+        state.gm_chat_history.append({"turn": 0, "role": "gm", "kind": "chat", "text": f"Line {i}"})
+    screen = BufferScreen(130, 35)
+    engine = GameEngine(state, rules, screen, settings={"gm_chat_pinned": True})
+    engine.render()
+    turn = state.turn
 
+    screen.push_keys("SCROLL_UP", "SCROLL_UP", "SCROLL_DOWN", "5")
+    assert engine._wait_for_key() == "5"
+    assert "[+3]" in screen.render_text() and state.turn == turn
+    # Look mode and the chat itself go on from there.
+    screen.push_keys("SCROLL_UP", "ESC")
+    engine._run_look()
+    assert "[+6]" in screen.render_text()
+    screen.push_keys("SCROLL_UP", "ESC")
+    engine._run_gm_chat()
+    assert "[+9]" in screen.render_text()
+
+    state.gm_chat_history.append({"turn": 0, "role": "gm", "kind": "chat", "text": "News"})
+    engine.render()
+    assert "[+" not in screen.render_text() and "News" in screen.render_text()

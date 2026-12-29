@@ -18,9 +18,11 @@ from udom.gods.religion import (
 from udom.ui.art import render_art
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.inventory import pack_ids, pick_item
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
+    from udom.engine.entities import Entity
     from udom.engine.game import GameState
     from udom.gm.illustrator import Illustrator
 
@@ -472,31 +474,7 @@ def render_altar_menu(
         cur_y += 1
     cur_y += 1
 
-    if mode == "sacrifice":
-        screen.put(
-            box.left + 1,
-            cur_y,
-            "Select an item to sacrifice:"[: box.width - 2],
-            "yellow",
-            bold=True,
-        )
-        cur_y += 1
-        player = state.player()
-        items = [state.entities.get(iid) for iid in player.inventory]
-        valid = [it for it in items if it is not None]
-        if not valid:
-            screen.put(box.left + 1, cur_y, "(Your pack is empty.)"[: box.width - 2], "grey")
-        for idx, it in enumerate(valid[: max(1, max_y - cur_y)]):
-            letter = chr(ord("a") + idx) if idx < 26 else "?"
-            gain, note = offering_affinity(it, god)
-            line = f"  {letter}) {it.name}  (+{gain} favor, {note})"
-            screen.put(
-                box.left + 1,
-                cur_y + idx,
-                line[: box.width - 2],
-                "green" if "favored" in note else "white",
-            )
-    elif mode == "convert":
+    if mode == "convert":
         title = "Re-consecrate altar to:" if shattered else "Consecrate altar to another god:"
         screen.put(box.left + 1, cur_y, title[: box.width - 2], "yellow", bold=True)
         cur_y += 1
@@ -569,6 +547,30 @@ def render_altar_menu(
     screen.refresh()
 
 
+def _pick_offering(
+    screen: Screen, state: GameState, rules_def: dict[str, Any], god: dict[str, Any] | None
+) -> int | None:
+    """Let the player choose an offering from the inventory list."""
+
+    def _favor(item: Entity) -> str:
+        gain, note = offering_affinity(item, god)
+        return f"+{gain} favor{', favored' if 'favored' in note else ''}"
+
+    # The cursor starts below what is worn, so that ENTER doesn't offer the hero's weapon.
+    worn = set(state.player().equipment.values())
+    ids = pack_ids(state, rules_def)
+    start = next((i for i, item_id in enumerate(ids) if item_id not in worn), 0)
+    return pick_item(
+        screen,
+        state,
+        rules_def,
+        title="Sacrifice",
+        verb="sacrifice",
+        cursor=start,
+        note=_favor,
+    )[0]
+
+
 def run_altar_menu(
     screen: Screen,
     state: GameState,
@@ -633,26 +635,15 @@ def run_altar_menu(
             if key in ("p", "P"):
                 return "pray", None
             if key == "s":
-                mode = "sacrifice"
+                item_id = _pick_offering(screen, state, rules_def, god)
+                if item_id is not None:
+                    return "sacrifice", item_id
                 continue
             if key == "o":
                 return "patron", None
             if key == "X":
                 mode = "desecrate"
                 continue
-        elif mode == "sacrifice":
-            if key == "ESC":
-                mode = "menu"
-                continue
-            if len(key) == 1 and "a" <= key <= "z":
-                idx = ord(key) - ord("a")
-                valid = [
-                    it
-                    for it in (state.entities.get(iid) for iid in state.player().inventory)
-                    if it is not None
-                ]
-                if 0 <= idx < len(valid):
-                    return "sacrifice", valid[idx].id
         elif mode == "convert":
             if key == "ESC":
                 mode = "menu"

@@ -1161,3 +1161,20 @@ def test_a_local_model_is_first_asked_for_actions_only() -> None:
     engine._gm_model = lambda: "gemini-test"  # type: ignore[method-assign]
     assert _say(engine, "that chopping tool should be mine") == "It is sharp."
     assert [r.schema_id for r in provider.requests] == ["gm_chat", "gm_chat"]
+
+
+def test_the_wheel_scrolls_during_a_walk_without_stopping_it() -> None:
+    class _Wheel(_LiveScreen):
+        def poll_key(self, timeout_ms: int = 0) -> str | None:
+            super().poll_key(timeout_ms)
+            return "SCROLL_UP" if len(self.delays) == 2 else None
+
+    engine = _engine(ROOM, screen=_Wheel())
+    for i in range(60):
+        engine.state.gm_chat_history.append({"role": "gm", "kind": "chat", "text": f"Line {i}"})
+    engine.chat_view.limit = 9
+    order = order_from_ai(engine.state, RDEF, {"action": "go", "direction": "e", "steps": 3})
+    assert order is not None
+    assert "press" not in engine._run_autopilot(order, lambda _status: None)
+    assert _tile(engine) == (9, 5)
+    assert engine.chat_view.offset == 3

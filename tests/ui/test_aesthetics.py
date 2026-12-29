@@ -532,6 +532,7 @@ def test_altar_screen_animation_picture_and_aesthetics(tmp_path) -> None:
 
 
 def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
+    from udom.gen.fallback._common import spawn_entity_from_template
     from udom.gods.piety import PietyTracker
     from udom.gods.religion import sync_player_divine_state
     from udom.ui.views.altar import render_altar_menu, run_altar_menu
@@ -548,7 +549,7 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
     tracker = PietyTracker(rdef)
 
     for w, h in ((80, 25), (106, 30), (140, 40)):
-        for mode in ("menu", "sacrifice", "convert", "desecrate"):
+        for mode in ("menu", "convert", "desecrate"):
             scr = BufferScreen(w, h)
             render_altar_menu(
                 scr,
@@ -576,6 +577,26 @@ def test_altar_menu_and_character_sheet_faith_aesthetics() -> None:
     inp = BufferScreen(80, 25, keys=["c", "a", "ENTER"])
     action, payload = run_altar_menu(inp, state, rdef, state.pantheon[0], tracker=tracker)
     assert (action, payload) == ("convert", "solen")
+
+    # The last find in a full pack can be offered, and ENTER doesn't offer what is worn.
+    player = state.player()
+    swords = [t for t in rdef["item_templates"] if t["id"] == "short_sword"]
+    items = [
+        spawn_entity_from_template(state.entities, "item", swords[0], None, None, None)
+        for _ in range(40)
+    ]
+    for n, item in enumerate(items):
+        item.name = f"Relic {n}"
+    player.inventory[:] = [item.id for item in items]
+    player.equipment.clear()
+    player.equipment["main_hand"] = items[0].id
+    inp = BufferScreen(140, 40, keys=["s", *["DOWN"] * 38, "ENTER"])
+    chosen = run_altar_menu(inp, state, rdef, state.pantheon[0], tracker=tracker)
+    assert chosen == ("sacrifice", items[39].id)
+    assert "Relic 39" in inp.render_text() and "favor, favored" in inp.render_text()
+    inp = BufferScreen(140, 40, keys=["s", "ENTER"])
+    chosen = run_altar_menu(inp, state, rdef, state.pantheon[0], tracker=tracker)
+    assert chosen == ("sacrifice", items[1].id)
 
 
 def test_ranged_ammo_hud_and_inventory_aesthetics() -> None:
@@ -924,7 +945,8 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
     for w, h in ((120, 30), (149, 39), (180, 45)):
         mode, (_, _, mw, mh), (_, _, cw, ch) = compute_chat_layout(w, h)
         assert mode == "side"
-        assert mw >= MIN_MAP_PANE_WIDTH and cw >= MIN_CHAT_PANE_WIDTH
+        # The chat gets every column beyond the minimum.
+        assert mw == MIN_MAP_PANE_WIDTH and cw >= MIN_CHAT_PANE_WIDTH
         assert mw + PANE_DIVIDER_WIDTH + cw == w
         crows = console_rows(mh, include_gm=False)
         assert crows is not None and crows[0] >= 6

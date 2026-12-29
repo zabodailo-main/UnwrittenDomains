@@ -6,6 +6,7 @@ import textwrap
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -31,7 +32,6 @@ from udom.ai.ollama_backend import (
 )
 from udom.ai.provider import ROLES, AIProvider
 from udom.config import (
-    MIN_CHAT_PANE_WIDTH,
     MIN_MAP_PANE_WIDTH,
     MIN_TERM_WIDTH,
     PANE_DIVIDER_WIDTH,
@@ -155,16 +155,44 @@ def _format_focused_chat_footer(cw: int, *, drawing_s: int | None = None) -> str
 
 ChatLine = tuple[str | ArtRow, str, bool, bool]
 
+_WHEEL_ROWS = {"SCROLL_UP": 3, "SCROLL_DOWN": -3}
+
+
+@dataclass
+class ChatScroll:
+    """How far the chat is scrolled up. The map and the chat share it."""
+
+    offset: int = 0
+    limit: int = 0
+    newest: dict[str, Any] | None = None
+
+    def move(self, rows: int) -> None:
+        self.offset = max(0, min(self.limit, self.offset + rows))
+
+    def wheel(self, key: str) -> bool:
+        """Scroll if ``key`` is the mouse wheel, and return whether it was."""
+        rows = _WHEEL_ROWS.get(key)
+        if rows is not None:
+            self.move(rows)
+        return rows is not None
+
+    def follow(self, state: GameState) -> None:
+        """Go back to the end if there is a new message."""
+        newest = state.gm_chat_history[-1] if state.gm_chat_history else None
+        if newest is not self.newest:
+            self.newest = newest
+            self.offset = 0
+
+
 
 def compute_chat_layout(
     screen_w: int,
     screen_h: int,
 ) -> tuple[str, tuple[int, int, int, int], tuple[int, int, int, int]]:
-    """Compute ``(mode, map_rect, chat_rect)`` scaled up from the ``120x30`` minimum."""
+    """Compute ``(mode, map_rect, chat_rect)``. All width beyond the minimum goes to the chat."""
     if screen_w >= MIN_TERM_WIDTH:
-        extra_w = screen_w - MIN_TERM_WIDTH
-        map_w = MIN_MAP_PANE_WIDTH + int(extra_w * 0.58)
-        chat_w = max(MIN_CHAT_PANE_WIDTH, screen_w - map_w - PANE_DIVIDER_WIDTH)
+        map_w = MIN_MAP_PANE_WIDTH
+        chat_w = screen_w - map_w - PANE_DIVIDER_WIDTH
         return (
             "side",
             (0, 0, map_w, screen_h),
@@ -1081,7 +1109,7 @@ def _send_with_spinner(
     provider: AIProvider | None,
     budget: BudgetManager | None,
     model: str,
-    scroll_offset: int,
+    view: ChatScroll,
     on_cancel: Callable[[], None] | None,
     context_tokens: int,
     glyph_mode: str,
@@ -1145,11 +1173,12 @@ def _send_with_spinner(
     poll_fn = getattr(screen, "poll_key", None)
     idx = 0
     while thread.is_alive():
-        render_gm_chat(
+        view.follow(state)
+        view.limit = render_gm_chat(
             screen,
             state,
             rules,
-            scroll_offset=scroll_offset,
+            scroll_offset=view.offset,
             budget=budget,
             model=model,
             thinking=True,
@@ -1168,6 +1197,8 @@ def _send_with_spinner(
         key = poll_fn(120) if callable(poll_fn) else None
         if not callable(poll_fn):
             time.sleep(0.12)
+        if key is not None:
+            view.wheel(key)
         if key == "ESC" and on_cancel is not None:
             on_cancel()
             done_box["cancelled"] = True
@@ -1231,6 +1262,7 @@ def run_gm_chat(
     autopilot: Autopilot | None = None,
     walk: WalkFn | None = None,
     universe_sync: Any = None,
+    view: ChatScroll | None = None,
 ) -> str | None:
     """Run the docked GM chat session loop while keeping the live map visible.
 
@@ -1243,7 +1275,7 @@ def run_gm_chat(
     editor.seed_history(
         str(m.get("text", "")) for m in state.gm_chat_history if m.get("role") == "user"
     )
-    scroll = 0
+    view = view or ChatScroll()
     unconfirmed: Order | None = None  # A sale that waits for the player's yes.
     active_model = model
     show_reasoning = bool((settings or {}).get("show_reasoning", False))
@@ -1263,10 +1295,12 @@ def run_gm_chat(
             buckets, models = (
                 status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
             )
-            render_gm_chat(
+            view.follow(state)
+            view.limit = render_gm_chat(
                 screen,
                 state,
                 rules,
+                scroll_offset=view.offset,
                 budget=budget,
                 model=active_model,
                 context_tokens=est_ctx,
@@ -1297,18 +1331,19 @@ def run_gm_chat(
         if not state.alive:
             return
         if illustrator.collect(state):
-            scroll = 0
+            view.offset = 0
+        view.follow(state)
         glitter_gen.collect(state)
         usage_buckets, catalog = (
             status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
         )
-        max_scroll = render_gm_chat(
+        view.limit = render_gm_chat(
             screen,
             state,
             rules,
             input_buf=editor.text,
             input_cursor=editor.cursor,
-            scroll_offset=scroll,
+            scroll_offset=view.offset,
             budget=budget,
             model=active_model,
             context_tokens=est_ctx,
@@ -1355,12 +1390,12 @@ def run_gm_chat(
                 if typed in ("", "y", "yes"):
                     editor.clear()
                     _walk(order)
-                    scroll = 0
+                    view.offset = 0
                     continue
             elif key in ("ESC", "\t") or (not editor.buf and key in _NUMPAD_MOVE_KEYS):
                 unconfirmed = None
                 _append_chat(state, "gm", "Nothing sold.", kind="system")
-                scroll = 0
+                view.offset = 0
                 if key == "ESC":
                     editor.clear()
                     continue
@@ -1400,7 +1435,7 @@ def run_gm_chat(
                     else "GM chat unpinned. Press Tab or ESC to return to the map."
                 )
                 _append_chat(state, "gm", note, kind="system")
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd == "/close":
@@ -1415,7 +1450,7 @@ def run_gm_chat(
                 args = parts[1:]
                 if args and args[0].lower() in ("roles", "status", "list"):
                     _append_chat(state, "gm", format_role_models(settings), kind="system")
-                    scroll = 0
+                    view.offset = 0
                     continue
                 valid_aspects = set(ROLES) | {"all"}
                 if args and args[0].lower() in valid_aspects:
@@ -1467,7 +1502,7 @@ def run_gm_chat(
                         status_cache,
                         merged_catalog,
                     )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd in ("/reasoning", "/think"):
@@ -1488,7 +1523,7 @@ def run_gm_chat(
                     f"Model reasoning view is now {state_lbl}.",
                     kind="system",
                 )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd == "/autoart":
@@ -1509,7 +1544,7 @@ def run_gm_chat(
                     f"Auto-illustrate mentioned creatures/items is now {state_lbl}.",
                     kind="system",
                 )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd == "/deco":
@@ -1538,7 +1573,7 @@ def run_gm_chat(
                     f"{active_deco.inner_color}/{active_deco.outer_color}).",
                     kind="system",
                 )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd in ("/pixelart", "/artstyle"):
@@ -1560,7 +1595,7 @@ def run_gm_chat(
                     f"Half-block pixel art is now {state_lbl}.",
                     kind="system",
                 )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd == "/draw":
@@ -1570,7 +1605,7 @@ def run_gm_chat(
                 illustrator.request(
                     state, rules.define(), subject or scene_subject(state), fresh=fresh
                 )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd in ("/web", "/import"):
@@ -1580,7 +1615,7 @@ def run_gm_chat(
                     illustrator.make_web_prompt(state, rules.define(), rest)
                 else:
                     illustrator.import_web_sheet(state, rules.define(), rest)
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd == "/view":
@@ -1591,7 +1626,7 @@ def run_gm_chat(
                     _append_chat(
                         state, "gm", "No illustrations yet. Try /draw <subject>.", kind="system"
                     )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd in ("/save-universe", "/universe"):
@@ -1606,7 +1641,7 @@ def run_gm_chat(
                     else:
                         reply = "Universe git sync is unavailable (offline or not a git install)."
                     _append_chat(state, "gm", reply, kind="system")
-                    scroll = 0
+                    view.offset = 0
                     continue
                 saved = save_universe(
                     state,
@@ -1628,7 +1663,7 @@ def run_gm_chat(
                     f"Reuse with `udom --universe {saved['universe_id']}` or [u] in Genesis.",
                     kind="system",
                 )
-                scroll = 0
+                view.offset = 0
                 continue
 
             if low_cmd == "/library":
@@ -1645,7 +1680,7 @@ def run_gm_chat(
                     sync.start()
                 text = illustrator.sync_summary() if args else illustrator.library_summary()
                 _append_chat(state, "gm", text, kind="system")
-                scroll = 0
+                view.offset = 0
                 continue
 
             order = (
@@ -1656,13 +1691,13 @@ def run_gm_chat(
             if order is not None:
                 _append_chat(state, "user", msg, kind="chat")
                 _walk(order)
-                scroll = 0
+                view.offset = 0
                 est_ctx = estimate_model_context_tokens(state, rules, active_model)
                 continue
             if walk is not None and state.offline_mode and looks_like_order(msg):
                 _append_chat(state, "user", msg, kind="chat")
                 _append_chat(state, "gm", "I can't see that from here. What next?", kind="chat")
-                scroll = 0
+                view.offset = 0
                 continue
 
             ask = partial(
@@ -1673,7 +1708,7 @@ def run_gm_chat(
                 rules,
                 provider=provider,
                 budget=budget,
-                scroll_offset=0,
+                view=view,
                 on_cancel=on_cancel,
                 context_tokens=est_ctx,
                 glyph_mode=glyph_mode,
@@ -1763,25 +1798,18 @@ def run_gm_chat(
                     _append_chat(state, "gm", question, kind="system")
                 elif order is not None:
                     _walk(order)
-            scroll = 0
+            view.offset = 0
             est_ctx = estimate_model_context_tokens(state, rules, active_model)
         elif key == "\x0c":  # Ctrl+L: snap scroll to latest line
-            scroll = 0
+            view.offset = 0
         elif editor.handle_key(key):
             continue
-        elif key == "CTRL_UP":
-            scroll = min(max_scroll, scroll + 1)
-        elif key == "CTRL_DOWN":
-            scroll = max(0, scroll - 1)
-        elif key == "SCROLL_UP":
-            scroll = min(max_scroll, scroll + 3)
-        elif key == "SCROLL_DOWN":
-            scroll = max(0, scroll - 3)
-        elif key == "PGUP":
+        elif view.wheel(key):
+            continue
+        elif key in ("CTRL_UP", "CTRL_DOWN"):
+            view.move(1 if key == "CTRL_UP" else -1)
+        elif key in ("PGUP", "PGDN"):
             half_page = max(1, _body_rows() // 2)
-            scroll = min(max_scroll, scroll + half_page)
-        elif key == "PGDN":
-            half_page = max(1, _body_rows() // 2)
-            scroll = max(0, scroll - half_page)
+            view.move(half_page if key == "PGUP" else -half_page)
         elif len(key) == 1 and key.isprintable():
             editor.insert(key)

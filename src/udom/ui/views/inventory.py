@@ -180,12 +180,14 @@ def render_inventory(
     water: str = "",
     item_filter: Callable[[Entity], bool] | None = None,
     empty_text: str = "(Your pack is empty.)",
+    note: Callable[[Entity], str] | None = None,
 ) -> list[int]:
     """Render what is worn, then the pack by section, with identical items on one row.
 
     Returns one item id per row.
 
     ``water`` adds a first row for drinking. The cursor is on it at -1.
+    ``note`` returns a text to show before an item's stats.
     """
     player = state.entities.require(state.player_id)
     box = render_fairy_frame(
@@ -222,9 +224,10 @@ def render_inventory(
         item, lead = piles[entry][0], leads[entry]
 
         def _stats(slot: bool, value: bool, item: Entity = item) -> str:
-            return format_item_stats(
+            stats = format_item_stats(
                 item, rules_def=rules_def, include_slot=slot, include_value=value
             )
+            return ", ".join(filter(None, (note(item) if note else "", stats)))
 
         full, short, bare = _stats(True, True), _stats(True, False), _stats(False, False)
         if pile_qty(piles[entry]) > 1 and full != short:
@@ -253,6 +256,7 @@ def pick_item(
     water: str = "",
     item_filter: Callable[[Entity], bool] | None = None,
     empty_text: str = "(Your pack is empty.)",
+    note: Callable[[Entity], str] | None = None,
 ) -> tuple[int | None, int]:
     """Let the player choose an item. Returns ``(item_id, tick)``, or ``None`` to close.
 
@@ -280,6 +284,7 @@ def pick_item(
                 water=water,
                 item_filter=item_filter,
                 empty_text=empty_text,
+                note=note,
             ),
             start_tick=tick,
         )

@@ -94,6 +94,10 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - After a walk of several turns, the closing line adds what it took: `[12 turns, HP -8]`. The GM is told the result too, so it knows what really happened.
 - Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If its action can't work as written, such as one with a wrong name, the model gets the reason and one more try. If a local model still can't turn an order into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
 
+### Chat pane
+
+The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the chat gets all the extra width.
+
 ### Fight math
 
 Under each blow, the log shows the math in cyan:
