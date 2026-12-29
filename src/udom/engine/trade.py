@@ -215,7 +215,10 @@ def greet(state: GameState, merchant: Entity, rules_def: dict[str, Any]) -> None
 def bargaining(state: GameState) -> tuple[int, int]:
     """Return the hero's charisma with worn items, and the haggling rank."""
     snap = snapshot_entity(state.player(), state.entities)
-    return round(_effective_attr(snap, "cha")), skill_ranks(snap.state)["persuasion"]
+    return (
+        round(_effective_attr(snap, "cha")),
+        skill_ranks(snap.state, equipment=snap.equipment)["persuasion"],
+    )
 
 
 def buy_price(state: GameState, item: Entity, rules: RulesInterface) -> int:

@@ -54,6 +54,7 @@ from udom.ui.curses_screen import CursesScreen
 from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.terminal_check import check_terminal_size, format_terminal_too_small_error
+from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.genesis import pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
@@ -236,12 +237,19 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         settings["local_ai"]["model"] = args.local_gm
     set_theme = getattr(screen, "set_theme", None)
     if callable(set_theme):
-        set_theme(str(settings.get("theme", "default")))
+        set_theme(str(settings.get("theme", DEFAULT_THEME)))
 
     def _match_world(world: Any, world_seed: int = 0) -> None:
         """Give the screens before the first turn the decoration of the world."""
         setting = str(settings.get("deco_theme", "auto"))
-        set_active_deco(resolve_world_deco(world, setting=setting, seed=world_seed))
+        set_active_deco(
+            resolve_world_deco(
+                world,
+                setting=setting,
+                color_theme=str(settings.get("theme", DEFAULT_THEME)),
+                seed=world_seed,
+            )
+        )
 
     if (
         not args.offline
@@ -368,6 +376,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     illustrator = Illustrator(backend, budget)
                     _match_world(u_meta.get("world_concept"), int(u_meta.get("seed", seed)))
                     race_id, class_id, name = run_character_creation(screen, rules.define())
+                    u_wc = dict(u_meta.get("world_concept") or {})
+                    if u_meta.get("universe_id"):
+                        u_wc["source_universe_id"] = str(u_meta["universe_id"])
                     state = new_game(
                         rules,
                         seed=int(u_meta.get("seed", seed)),
@@ -375,7 +386,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         class_id=class_id,
                         player_name=name,
                         run_id=run_id,
-                        world_concept=u_meta.get("world_concept"),
+                        world_concept=u_wc,
                         pantheon=u_meta.get("pantheon"),
                         offline_mode=False,
                         budget=budget.to_dict(),
@@ -561,6 +572,9 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     )
                     _match_world(u_meta.get("world_concept"), int(u_meta.get("seed", seed)))
                     race_id, class_id, name = run_character_creation(screen, rules.define())
+                    u_wc = dict(u_meta.get("world_concept") or {})
+                    if u_meta.get("universe_id"):
+                        u_wc["source_universe_id"] = str(u_meta["universe_id"])
                     state = new_game(
                         rules,
                         seed=int(u_meta.get("seed", seed)),
@@ -568,7 +582,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         class_id=class_id,
                         player_name=name,
                         run_id=run_id,
-                        world_concept=u_meta.get("world_concept"),
+                        world_concept=u_wc,
                         pantheon=u_meta.get("pantheon"),
                         offline_mode=True,
                         rules_dir=state_rules_dir,
@@ -621,6 +635,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             if sessions is not None:
                 sessions.root = dest / SESSIONS_DIR
 
+        if live_backend is not None:
+            live_backend.reset_cancel()
         engine = GameEngine(
             state,
             rules,
@@ -646,12 +662,13 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     finally:
         if illustrator is not None:
             illustrator.cancel()
-        if live_backend is not None and sessions is not None:
+        if live_backend is not None:
             live_backend.cancel()
-            try:
-                sessions.close([saved_gm_session(run_id)])
-            except (OSError, ValueError):
-                pass  # Unreadable save: leave the sessions alone.
+            if sessions is not None:
+                try:
+                    sessions.close([saved_gm_session(run_id)])
+                except (OSError, ValueError):
+                    pass  # Unreadable save: leave the sessions alone.
         if rules is not None:
             close_fn = getattr(rules, "close", None)
             if callable(close_fn):

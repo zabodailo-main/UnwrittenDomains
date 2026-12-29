@@ -7,8 +7,26 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-DECO_THEMES: tuple[str, ...] = ("auto", "glitter", "tech")
-RESOLVED_DECO_THEMES: tuple[str, ...] = ("glitter", "tech")
+DECO_THEMES: tuple[str, ...] = ("auto", "glitter", "tech", "pipboy", "mojave", "vault")
+RESOLVED_DECO_THEMES: tuple[str, ...] = ("glitter", "tech", "pipboy", "mojave", "vault")
+FALLOUT_DECO_THEMES: frozenset[str] = frozenset({"pipboy", "mojave", "vault"})
+COLOR_TO_DECO_THEME: dict[str, str] = {
+    "pipboy_green": "pipboy",
+    "vegas_amber": "mojave",
+    "vault_tec": "vault",
+}
+DECO_TICK_MS: dict[str, int] = {
+    "pipboy": 110,
+    "mojave": 175,
+    "tech": 220,
+    "glitter": 260,
+    "vault": 340,
+}
+_FALLOUT_DECO_COLORS: dict[str, tuple[str, str]] = {
+    "pipboy": ("green", "yellow"),
+    "mojave": ("yellow", "red"),
+    "vault": ("cyan", "yellow"),
+}
 
 _VALID_DECO_COLORS: frozenset[str] = frozenset(
     {"red", "green", "yellow", "blue", "magenta", "cyan", "white", "grey"}
@@ -69,6 +87,13 @@ _GLITTER_FALLBACK_PAIRS: tuple[tuple[str, str], ...] = (
     ("green", "yellow"),
 )
 _SOLID_TECH_GLYPHS: frozenset[str] = frozenset("═║╔╗╚╝")
+_SOLID_INNER_GLYPHS: dict[str, frozenset[str]] = {
+    "tech": _SOLID_TECH_GLYPHS,
+    "pipboy": frozenset("─│┌┐└┘┬┴├┤"),
+    "mojave": frozenset("━┃▛▜▙▟┣┫"),
+    "vault": frozenset("═║╔╗╚╝╦╩╠╣╟╢"),
+}
+_STRUCTURED_DECO_THEMES: frozenset[str] = frozenset(_SOLID_INNER_GLYPHS)
 _DELIMITER_PAIRS: tuple[tuple[str, str], ...] = (("[", "]"), ("(", ")"), ("<", ">"))
 
 
@@ -112,6 +137,13 @@ def set_active_deco(deco: WorldDeco | None) -> None:
     """Update the active run's resolved ``WorldDeco`` context."""
     global _ACTIVE_DECO
     _ACTIVE_DECO = deco
+
+
+def deco_tick_ms(deco_theme: str | None = None) -> int:
+    """Return the native animation frame interval (ms) for ``deco_theme``."""
+    active = get_active_deco() if deco_theme is None else None
+    theme = normalize_deco_name(deco_theme or (active.theme if active is not None else ""))
+    return DECO_TICK_MS.get(theme, 240)
 
 
 def infer_deco_theme(
@@ -183,6 +215,7 @@ def resolve_world_deco(
     state_or_wc: Any = None,
     *,
     setting: str = "auto",
+    color_theme: str = "",
     theme_text: str = "",
     tech_era: str = "",
     seed: int = 0,
@@ -206,6 +239,8 @@ def resolve_world_deco(
     req_setting = normalize_deco_name(setting or "auto")
     if req_setting in RESOLVED_DECO_THEMES:
         theme = req_setting
+    elif color_theme in COLOR_TO_DECO_THEME:
+        theme = COLOR_TO_DECO_THEME[color_theme]
     else:
         theme = infer_deco_theme(wc, theme_text=s_name, tech_era=era)
 
@@ -215,6 +250,12 @@ def resolve_world_deco(
         c1 = str(raw_colors[1]).strip().lower()
         if c0 in _VALID_DECO_COLORS and c1 in _VALID_DECO_COLORS and c0 != c1:
             return WorldDeco(theme=theme, inner_color=c0, outer_color=c1)
+
+    if theme in _FALLOUT_DECO_COLORS and not (
+        isinstance(wc.get("aesthetic"), Mapping) and wc["aesthetic"].get("palette")
+    ):
+        inner, outer = _FALLOUT_DECO_COLORS[theme]
+        return WorldDeco(theme=theme, inner_color=inner, outer_color=outer)
 
     aes = wc.get("aesthetic") if isinstance(wc.get("aesthetic"), Mapping) else {}
     raw_pal = aes.get("palette") if isinstance(aes.get("palette"), (list, tuple)) else ()
@@ -279,7 +320,8 @@ def validate_deco_aesthetics(
 
     for w, h in sizes:
         tag = f"{w}x{h}"
-        bottom_y = max(3, h - 2) if theme_norm == "tech" else max(1, h - 2)
+        structured = theme_norm in _STRUCTURED_DECO_THEMES
+        bottom_y = max(3, h - 2) if structured else max(1, h - 2)
         screens: list[BufferScreen] = []
         boxes = []
         for tick in (0, 1, 2):
@@ -308,7 +350,7 @@ def validate_deco_aesthetics(
             issues.append(f"{tag}: ugly '----' bar detected")
         if not _balanced(screens[0].row_text(0)):
             issues.append(f"{tag}: unbalanced delimiters on row 0")
-        if theme_norm == "tech" and not _balanced(screens[0].row_text(1)):
+        if structured and not _balanced(screens[0].row_text(1)):
             issues.append(f"{tag}: unbalanced delimiters on inner title row 1")
         if not _balanced(screens[0].row_text(h - 1)):
             issues.append(f"{tag}: unbalanced delimiters on footer row")
@@ -323,12 +365,13 @@ def validate_deco_aesthetics(
                 continue
             break
 
-        if theme_norm == "tech":
+        if structured:
+            solid_glyphs = _SOLID_INNER_GLYPHS[theme_norm]
             # Inner border must stay 100% solid and stationary across ticks 0, 1, 2.
             inner_ref: list[tuple[int, int, str, str]] = []
             for x in range(1, w - 1):
                 c_top = screens[0]._cells[1][x]
-                if c_top.ch in _SOLID_TECH_GLYPHS:
+                if c_top.ch in solid_glyphs:
                     inner_ref.append((x, 1, c_top.ch, c_top.color))
                 c_bot = screens[0]._cells[bottom_y - 1][x]
                 inner_ref.append((x, bottom_y - 1, c_bot.ch, c_bot.color))
@@ -341,16 +384,20 @@ def validate_deco_aesthetics(
             bad_inner = [
                 (x, y, ch, col)
                 for x, y, ch, col in inner_ref
-                if ch not in _SOLID_TECH_GLYPHS or col != deco.inner_color
+                if ch not in solid_glyphs or col != deco.inner_color
             ]
             if bad_inner:
-                issues.append(f"{tag}: tech inner border broken/wrong color: {bad_inner[0]}")
+                issues.append(
+                    f"{tag}: {theme_norm} inner border broken/wrong color: {bad_inner[0]}"
+                )
 
             for tick in (1, 2):
                 for x, y, ch, col in inner_ref:
                     cell = screens[tick]._cells[y][x]
                     if cell.ch != ch or cell.color != col:
-                        issues.append(f"{tag}: tech inner border moved at tick {tick} ({x},{y})")
+                        issues.append(
+                            f"{tag}: {theme_norm} inner border moved at tick {tick} ({x},{y})"
+                        )
                         break
                 else:
                     continue
@@ -361,14 +408,16 @@ def validate_deco_aesthetics(
             p1 = _outer_perimeter(screens[1], bottom_y)
             p2 = _outer_perimeter(screens[2], bottom_y)
             if p0 == p1 or p1 == p2:
-                issues.append(f"{tag}: tech outer parallax border did not animate across ticks")
+                issues.append(
+                    f"{tag}: {theme_norm} outer parallax border did not animate across ticks"
+                )
             wrong_outer = [
                 (x, y, col)
                 for x, y, ch, col in p0
                 if ch != " " and col != deco.outer_color
             ]
             if wrong_outer:
-                issues.append(f"{tag}: tech outer border wrong color: {wrong_outer[0]}")
+                issues.append(f"{tag}: {theme_norm} outer border wrong color: {wrong_outer[0]}")
         else:
             p0 = _outer_perimeter(screens[0], bottom_y)
             p1 = _outer_perimeter(screens[1], bottom_y)

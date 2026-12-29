@@ -27,9 +27,8 @@ if TYPE_CHECKING:
 
 Portraits = tuple[dict[str, Any] | None, dict[str, Any] | None]
 
-_MAX_WIDTH = 104
+_MAX_PORTRAIT_COLS = 80
 _MAX_TEXT = 68  # Longer lines are hard to read.
-_ART_ROWS = (6, 12)
 _GAP = 2
 _BUBBLE = 4  # Columns that the sides of a speech bubble take.
 _INPUT_WIDTH = 40
@@ -83,24 +82,30 @@ class Talk:
 
 
 def _portrait(
-    screen: Screen, thumb: dict[str, Any] | None, icon: Sequence[str], color: str, rows: int, *,
+    screen: Screen,
+    thumb: dict[str, Any] | None,
+    icon: Sequence[str],
+    color: str,
+    max_cols: int,
+    max_rows: int,
+    *,
     art_style: str,
-) -> list[Row]:
-    """Return the rows of a portrait that starts at column 0."""
+) -> tuple[list[Row], bool]:
+    """Return ``(rows, has_image)`` for a portrait starting at column 0."""
     art = (
         render_art(
             thumb,
-            rows * 2 + 2,
-            rows,
+            max_cols,
+            max_rows,
             style=art_style,
             frame=current_frame(screen),
             wait=art_wait(screen),
         )
-        if thumb is not None
+        if thumb is not None and max_cols >= 4 and max_rows >= 4
         else ()
     )
     if not art:
-        return [[Span(0, line, color)] for line in icon]
+        return [[Span(0, line[:max_cols], color)] for line in icon], False
     out: list[Row] = []
     for runs in art:
         row, x = [], 0
@@ -108,7 +113,7 @@ def _portrait(
             row.append(Span(x, text, tint))
             x += len(text)
         out.append(row)
-    return out
+    return out, True
 
 
 def _width(rows: Sequence[Row]) -> int:
@@ -119,17 +124,49 @@ def _shift(row: Row, by: int) -> Row:
     return [s._replace(x=s.x + by) for s in row]
 
 
-def _beside(art: list[Row], text: list[Row], width: int, *, right: bool) -> list[Row]:
-    """Put a portrait at one edge and ``text``, which knows its columns, beside its middle."""
-    height = max(len(art), len(text))
-    art_x = width - _width(art) if right else 0
-    art_y, text_y = (height - len(art)) // 2, (height - len(text)) // 2
-    out: list[Row] = [[] for _ in range(height)]
-    for y, row in enumerate(art, art_y):
-        out[y] += _shift(row, art_x)
-    for y, row in enumerate(text, text_y):
-        out[y] += row
-    return out
+def _draw_stage_portrait(
+    screen: Screen,
+    art: Sequence[Row],
+    *,
+    has_image: bool,
+    name: str,
+    color: str,
+    slot_left: int,
+    slot_w: int,
+    box_top: int,
+    box_h: int,
+    align_right: bool,
+    active: bool,
+) -> None:
+    """Draw a portrait anchored in its flanking stage slot, with a caption for real images."""
+    if not art or slot_w <= 0 or box_h <= 0:
+        return
+    show_caption = has_image and len(art) + 1 <= box_h
+    block_h = len(art) + int(show_caption)
+    top_y = box_top + max(0, (box_h - block_h) // 2)
+    art_w = _width(art)
+    art_x = slot_left + max(0, slot_w - art_w) if align_right else slot_left
+    slot_right = slot_left + slot_w
+    for dy, row in enumerate(art):
+        y = top_y + dy
+        if y >= box_top + box_h:
+            break
+        for span in row:
+            sx = art_x + span.x
+            if sx >= slot_right:
+                continue
+            text = span.text
+            if sx < slot_left:
+                cut = slot_left - sx
+                text = text[cut:]
+                sx = slot_left
+            clipped = text[: slot_right - sx]
+            if clipped:
+                screen.put(sx, y, clipped, span.color, bold=span.bold, dim=span.dim)
+    if show_caption:
+        label = name[:slot_w]
+        lx = slot_left + max(0, (slot_w - len(label)) // 2)
+        screen.put(lx, top_y + len(art), label, color, bold=active, dim=not active)
 
 
 def _bubble(
@@ -182,66 +219,51 @@ def _conversation(
     state: GameState,
     talk: Talk,
     editor: LineEditor,
-    portraits: Portraits,
-    width: int,
-    art_rows: int,
+    chat_w: int,
     *,
-    art_style: str,
+    show_tips: bool,
     tick: int,
 ) -> list[list[Row]]:
-    """Return the conversation, ``width`` columns wide, as the rows of each line said."""
-    npc_art: list[Row] = []
-    hero_art: list[Row] = []
-    if art_rows:
-        npc_art = _portrait(
-            screen, portraits[0], _NPC_ICON, _NPC_COLOR, art_rows, art_style=art_style
-        )
-        hero_art = _portrait(
-            screen, portraits[1], _HERO_ICON, _HERO_COLOR, art_rows, art_style=art_style
-        )
-    npc_x = _width(npc_art) + _GAP if npc_art else 0
-    hero_end = width - (_width(hero_art) + _GAP if hero_art else 0)
-    npc_w = min(_MAX_TEXT, width - npc_x - _BUBBLE)
-    hero_w = min(_MAX_TEXT, hero_end - _BUBBLE)
+    """Return the center speech-bubble conversation, ``chat_w`` columns wide."""
+    inner_max = max(12, min(_MAX_TEXT, chat_w - _BUBBLE))
 
     def _npc(text: Sequence[str], *, dim: bool = False) -> list[Row]:
         body = [[Span(0, line, "white", dim=dim)] for line in text]
-        inner = min(npc_w, max(_width(body), len(talk.npc_name) + 2))
-        tip = "<" if npc_art else ""
-        rows = _bubble(talk.npc_name, _NPC_COLOR, body, inner, tip=tip)
-        return _beside(npc_art, [_shift(row, npc_x) for row in rows], width, right=False)
+        inner = min(inner_max, max(_width(body), len(talk.npc_name) + 2))
+        tip = "<" if show_tips else ""
+        return _bubble(talk.npc_name, _NPC_COLOR, body, inner, tip=tip)
 
     def _hero(body: list[Row], least: int = 0, *, bright: bool = False) -> list[Row]:
-        inner = min(hero_w, max(_width(body), len(talk.hero_name) + 2, least))
-        tip = ">" if hero_art else ""
+        inner = min(inner_max, max(_width(body), len(talk.hero_name) + 2, least))
+        tip = ">" if show_tips else ""
         rows = _bubble(talk.hero_name, _HERO_COLOR, body, inner, tip=tip, bright=bright)
-        by = hero_end - inner - _BUBBLE
-        return _beside(hero_art, [_shift(row, by) for row in rows], width, right=True)
+        by = max(0, chat_w - inner - _BUBBLE)
+        return [_shift(row, by) for row in rows]
 
     blocks: list[list[Row]] = []
     for line in talk.lines:
         if line.who == "note":
             rows = [
-                [Span((width - len(t)) // 2, t, "yellow")]
-                for t in _even_lines(f"* {line.text} *", min(_MAX_TEXT, width))
+                [Span((chat_w - len(t)) // 2, t, "yellow")]
+                for t in _even_lines(f"* {line.text} *", min(_MAX_TEXT, chat_w))
             ]
             blocks.append(rows)
         elif line.who == "npc":
-            blocks.append(_npc(_wrap(line.text, npc_w)))
+            blocks.append(_npc(_wrap(line.text, inner_max)))
         else:
-            blocks.append(_hero([[Span(0, t, "white")] for t in _wrap(line.text, hero_w)]))
+            blocks.append(_hero([[Span(0, t, "white")] for t in _wrap(line.text, inner_max)]))
     if talk.thinking:
         blocks.append(_npc(["." * (1 + tick % 3)], dim=True))
     elif not talk.over:
-        body = [_input_row(screen, state, editor, hero_w), []]
+        body = [_input_row(screen, state, editor, inner_max), []]
         for i, topic in enumerate(talk.topics):
             here = i == talk.choice and not editor.text
-            text = textwrap.shorten(topic, hero_w - 4, placeholder="...")
+            text = textwrap.shorten(topic, inner_max - 4, placeholder="...")
             number = Span(0, f"[{i + 1}]", "yellow" if here else "cyan", bold=here)
             body.append([number, Span(4, text, "yellow" if here else "grey", bold=here)])
         # Growing with each letter would move the bubble, so it grows once.
         fits = len(editor.text) + 4 <= max(_INPUT_WIDTH, _width(body[1:]))
-        blocks.append(_hero(body, _INPUT_WIDTH if fits else hero_w, bright=True))
+        blocks.append(_hero(body, _INPUT_WIDTH if fits else inner_max, bright=True))
     return blocks
 
 
@@ -284,15 +306,82 @@ def render_dialogue(
         tick=tick,
         footer=format_hint_bar(hints, screen.width),
     )
-    # The scrollbar stands at the frame, and the other side gets the same room for balance.
-    area = box.centered(min(_MAX_WIDTH, box.width - 4))
-    # Three speakers fit on a high screen, and two on a low one.
-    room = box.height // (3 if box.height >= 24 else 2) - 1
-    low, high = _ART_ROWS
-    art_rows = min(high, room) if room >= low and area.width >= 60 else 0
+    # Reserve room for the scrollbar beside the frame while keeping both flanks balanced.
+    avail_w = max(20, box.width - 2)
+    npc_art: list[Row] = []
+    hero_art: list[Row] = []
+    npc_has_img = False
+    hero_has_img = False
+    if avail_w >= 60 and box.height >= 6:
+        base_chat_w = min(_MAX_TEXT + _BUBBLE, max(42, min(68, 42 + (avail_w - 72) * 26 // 140)))
+        max_side_w = min(_MAX_PORTRAIT_COLS, max(0, (avail_w - base_chat_w - 2 * _GAP) // 2))
+        max_art_rows = max(6, box.height - 2) if box.height >= 8 else box.height
+        npc_art, npc_has_img = _portrait(
+            screen,
+            portraits[0],
+            _NPC_ICON,
+            _NPC_COLOR,
+            max_side_w,
+            max_art_rows,
+            art_style=art_style,
+        )
+        hero_art, hero_has_img = _portrait(
+            screen,
+            portraits[1],
+            _HERO_ICON,
+            _HERO_COLOR,
+            max_side_w,
+            max_art_rows,
+            art_style=art_style,
+        )
+        side_w = max(_width(npc_art), _width(hero_art))
+        # Reclaim unused flank columns for the center conversation up to _MAX_TEXT + _BUBBLE.
+        chat_w = min(_MAX_TEXT + _BUBBLE, max(base_chat_w, avail_w - 2 * (side_w + _GAP)))
+    else:
+        side_w = 0
+        chat_w = min(_MAX_TEXT + _BUBBLE, avail_w)
+
+    stage_w = chat_w + (2 * (side_w + _GAP) if side_w else 0)
+    stage_left = box.left + max(0, (box.width - stage_w) // 2)
+    chat_x = stage_left + (side_w + _GAP if side_w else 0)
+    right_x = chat_x + chat_w + _GAP
+
+    if side_w:
+        _draw_stage_portrait(
+            screen,
+            npc_art,
+            has_image=npc_has_img,
+            name=talk.npc_name,
+            color=_NPC_COLOR,
+            slot_left=stage_left,
+            slot_w=side_w,
+            box_top=box.top,
+            box_h=box.height,
+            align_right=True,
+            active=talk.thinking,
+        )
+        _draw_stage_portrait(
+            screen,
+            hero_art,
+            has_image=hero_has_img,
+            name=talk.hero_name,
+            color=_HERO_COLOR,
+            slot_left=right_x,
+            slot_w=side_w,
+            box_top=box.top,
+            box_h=box.height,
+            align_right=False,
+            active=(not talk.over and not talk.thinking),
+        )
+
     blocks = _conversation(
-        screen, state, talk, editor, portraits, area.width, art_rows,
-        art_style=art_style, tick=tick,
+        screen,
+        state,
+        talk,
+        editor,
+        chat_w,
+        show_tips=bool(side_w),
+        tick=tick,
     )
     rows: list[Row] = []
     starts = []
@@ -304,12 +393,12 @@ def render_dialogue(
     talk.scroll = max(0, min(talk.scroll, limit))
     first = limit - talk.scroll
     shown = rows[first : first + box.height]
-    if not talk.scroll:  # Half a portrait at the top is ugly, so start with a whole line.
+    if not talk.scroll:  # Half a bubble at the top is ugly, so start with a whole block.
         shown = rows[next((at for at in starts if at >= first), first) :]
     top = box.top + max(0, (box.height - len(shown)) // 2)
     for y, row in enumerate(shown, top):
         for span in row:
-            screen.put(area.left + span.x, y, span.text, span.color, bold=span.bold, dim=span.dim)
+            screen.put(chat_x + span.x, y, span.text, span.color, bold=span.bold, dim=span.dim)
     draw_scrollbar(screen, box.left + box.width, box.top, box.height, first, len(rows))
     screen.refresh()
     return limit

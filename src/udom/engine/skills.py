@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +15,9 @@ if TYPE_CHECKING:
 MAX_SKILL_RANK = 10
 STAT_POINTS_PER_LEVEL = 1
 SKILL_POINTS_PER_LEVEL = 2
+SKILL_BONUS_PREFIX = "skill_"
+SKILL_BONUS_SUFFIX = "_bonus"
+_CORE_ATTRS: tuple[str, ...] = ("str", "dex", "con", "int", "wil", "cha")
 
 _NON_TRAINABLE_STATS: frozenset[str] = frozenset({"level", "xp", "gold"})
 _GUN_ERAS: frozenset[str] = frozenset({"blackpowder", "modern", "scifi"})
@@ -43,14 +46,21 @@ def first_aid_chance(rank: int, intelligence: float) -> int:
     return max(10, min(95, int(40 + 6 * rank + (intelligence - 10.0))))
 
 
-def ability_cost(ability: Mapping[str, Any], actor_state: Mapping[str, Any]) -> int:
+def ability_cost(
+    ability: Mapping[str, Any],
+    actor_state: Mapping[str, Any],
+    *,
+    equipment: Mapping[str, Any] | None = None,
+    store: Any = None,
+) -> int:
     """Return what an ability costs this actor: skill and god save up to half of it."""
     cost = ability.get("cost", {})
     full = int(cost.get("amount", 0))
     if cost.get("stat", "pp") != "pp":
         return full
     divine = actor_state.get("divine") or {}
-    saved = skill_ranks(actor_state)["lore"] // 4 + int(divine.get("pp_discount", 0) or 0)
+    ranks = skill_ranks(actor_state, equipment=equipment, store=store)
+    saved = ranks["lore"] // 4 + int(divine.get("pp_discount", 0) or 0)
     return max((full + 1) // 2, full - saved)
 
 
@@ -61,7 +71,7 @@ def ranged_skill(tags: Collection[str]) -> str:
 
 def crit_threshold(stealth: int) -> int:
     """Return the lowest d20 roll that is a critical hit."""
-    return 20 - stealth // 3
+    return max(12, 20 - stealth // 3)
 
 
 SKILLS: tuple[Skill, ...] = (
@@ -102,7 +112,7 @@ SKILLS: tuple[Skill, ...] = (
         "first_aid", "First Aid", "First Aid", "int", "Hel",
         "Rank 1 teaches the First Aid ability. Medicine and food heal more, too.",
         lambda r: (
-            f"First Aid works {40 + 6 * r}% of the time (before INT) and heals +{3 * r}, "
+            f"First Aid works {min(95, 40 + 6 * r)}% of the time (before INT) and heals +{3 * r}, "
             f"items heal +{r * 10}%"
             if r
             else "no First Aid ability yet"
@@ -112,8 +122,8 @@ SKILLS: tuple[Skill, ...] = (
         "survival", "Survival", "Survival", "wil", "Reg",
         "You recover faster on your own and get by with less food and water.",
         lambda r: (
-            f"1 HP every {max(5, 10 - r // 2)} turns, 1 PP every {max(4, 8 - r // 2)}, "
-            f"hunger and thirst -{r * 4}%"
+            f"1 HP every {max(2, 10 - r // 2)} turns, 1 PP every {max(2, 8 - r // 2)}, "
+            f"hunger and thirst -{min(80, r * 4)}%"
         ),
     ),
     Skill(
@@ -121,7 +131,7 @@ SKILLS: tuple[Skill, ...] = (
         "Foes notice you later, miss you more often, and suffer more critical hits.",
         lambda r: (
             f"Defense +{r * 0.8:.1f}, critical hits on {crit_threshold(r)}+, "
-            f"foes notice you from {10 - r // 2} tiles"
+            f"foes notice you from {max(2, 10 - r // 2)} tiles"
         ),
     ),
     Skill(
@@ -158,16 +168,77 @@ def stock_skills() -> list[dict[str, Any]]:
     ]
 
 
-def skill_ranks(actor_state: Mapping[str, Any] | None) -> dict[str, int]:
-    """Return an actor's rank in every skill that has an effect, 0 if untrained."""
+def skill_bonus_key(skill_id: str) -> str:
+    """Return the item stat key used to boost ``skill_id`` (e.g. ``skill_melee_bonus``)."""
+    return f"{SKILL_BONUS_PREFIX}{skill_id}{SKILL_BONUS_SUFFIX}"
+
+
+def _iter_equipped_stats(
+    equipment: Mapping[str, Any] | None, store: Any = None
+) -> Iterator[Mapping[str, Any]]:
+    if not isinstance(equipment, Mapping):
+        return
+    for entry in equipment.values():
+        if isinstance(entry, Mapping):
+            st = entry.get("stats")
+            if isinstance(st, Mapping):
+                yield st
+        elif store is not None:
+            item = store.get(entry)
+            st = getattr(item, "stats", None) if item is not None else None
+            if isinstance(st, Mapping):
+                yield st
+
+
+def gear_skill_bonuses(
+    equipment: Mapping[str, Any] | None, store: Any = None
+) -> dict[str, int]:
+    """Sum ``skill_<id>_bonus`` across all equipped items (uncapped)."""
+    out = {sid: 0 for sid in _BY_ID}
+    for st in _iter_equipped_stats(equipment, store):
+        for sid in _BY_ID:
+            raw = st.get(skill_bonus_key(sid), 0)
+            if raw:
+                try:
+                    out[sid] += int(round(float(raw)))
+                except (TypeError, ValueError):
+                    continue
+    return out
+
+
+def gear_attr_bonuses(
+    equipment: Mapping[str, Any] | None, store: Any = None
+) -> dict[str, int]:
+    """Sum ``<attr>_bonus`` across all equipped items."""
+    out = {attr: 0 for attr in _CORE_ATTRS}
+    for st in _iter_equipped_stats(equipment, store):
+        for attr in _CORE_ATTRS:
+            raw = st.get(f"{attr}_bonus", 0)
+            if raw:
+                try:
+                    out[attr] += int(round(float(raw)))
+                except (TypeError, ValueError):
+                    continue
+    return out
+
+
+def skill_ranks(
+    actor_state: Mapping[str, Any] | None,
+    *,
+    equipment: Mapping[str, Any] | None = None,
+    store: Any = None,
+) -> dict[str, int]:
+    """Return effective skill ranks: trained base (0..10) plus uncapped gear boosts."""
     raw = actor_state.get("skills") if isinstance(actor_state, Mapping) else None
     trained = raw if isinstance(raw, Mapping) else {}
+    bonuses = gear_skill_bonuses(equipment, store) if equipment is not None else {}
     out: dict[str, int] = {}
     for sid in _BY_ID:
         try:
-            out[sid] = max(0, min(MAX_SKILL_RANK, int(trained.get(sid) or 0)))
+            base = max(0, min(MAX_SKILL_RANK, int(trained.get(sid) or 0)))
         except (TypeError, ValueError):
-            out[sid] = 0
+            base = 0
+        out[sid] = max(0, base + bonuses.get(sid, 0))
     return out
 
 
@@ -261,14 +332,24 @@ def player_skill_rows(
     player: Entity,
     rules_def: Mapping[str, Any],
     world_concept: Mapping[str, Any] | None = None,
+    *,
+    store: Any = None,
 ) -> list[dict[str, Any]]:
-    """Return available skills enriched with the hero's current ``rank``, best first."""
+    """Return available skills enriched with base rank, gear bonus, and uncapped effective rank."""
     raw = player.state.get("skills", {})
     ranks = raw if isinstance(raw, Mapping) else {}
-    rows = [
-        {**sdef, "rank": int(ranks.get(sdef["id"], 0) or 0)}
-        for sdef in collect_available_skills(rules_def, world_concept)
-    ]
+    bonuses = gear_skill_bonuses(player.equipment, store) if store is not None else {}
+    rows: list[dict[str, Any]] = []
+    for sdef in collect_available_skills(rules_def, world_concept):
+        sid = str(sdef["id"])
+        try:
+            base = max(0, min(MAX_SKILL_RANK, int(ranks.get(sid, 0) or 0)))
+        except (TypeError, ValueError):
+            base = 0
+        gear_b = int(bonuses.get(sid, 0))
+        rows.append(
+            {**sdef, "base_rank": base, "gear_bonus": gear_b, "rank": max(0, base + gear_b)}
+        )
     rows.sort(key=lambda r: (-r["rank"], r["name"].lower()))
     return rows
 
@@ -364,14 +445,21 @@ def describe_stat_benefit(
 
 
 def describe_skill_benefit(
-    skill_row: Mapping[str, Any], player: Entity
+    skill_row: Mapping[str, Any],
+    player: Entity,
+    *,
+    store: Any = None,
 ) -> tuple[str, list[str]]:
     """Return ``(meaning, bullet_lines)`` explaining a skill and its rank-up benefit."""
     gov = str(skill_row.get("governing_stat", "wil")).lower()
-    gov_val = float(player.stats.get(gov, 10.0))
+    gear_attrs = gear_attr_bonuses(player.equipment, store) if store is not None else {}
+    attr_b = int(gear_attrs.get(gov, 0))
+    gov_val = float(player.stats.get(gov, 10.0)) + attr_b
     gov_mod = _stat_mod(gov_val)
-    rank = int(skill_row.get("rank", 0) or 0)
-    mastered = rank >= MAX_SKILL_RANK
+    base_rank = int(skill_row.get("base_rank", skill_row.get("rank", 0)) or 0)
+    gear_b = int(skill_row.get("gear_bonus", 0) or 0)
+    rank = int(skill_row.get("rank", max(0, base_rank + gear_b)) or 0)
+    mastered = base_rank >= MAX_SKILL_RANK
     known = _BY_ID.get(str(skill_row.get("id", "")))
 
     meaning = str(skill_row.get("desc") or "").strip() or (
@@ -382,12 +470,18 @@ def describe_skill_benefit(
         bullets.append(f"Now (rank {rank}): {known.impact(rank)}.")
         if not mastered:
             bullets.append(f"Next (rank {rank + 1}): {known.impact(rank + 1)}.")
+    if gear_b:
+        bullets.append(
+            f"Gear boost: {gear_b:+d} (trained {base_rank}/{MAX_SKILL_RANK} -> effective {rank})."
+        )
+    attr_note = f" incl. {attr_b:+d} gear" if attr_b else ""
     bullets.append(
-        f"Governing attribute: {gov.upper()} ({int(round(gov_val))} -> mod {gov_mod:+d})"
+        f"Governing attribute: {gov.upper()} ({int(round(gov_val))}{attr_note} -> mod {gov_mod:+d})"
     )
     if mastered:
         bullets.append(
-            f"Mastered at Rank {rank}/{MAX_SKILL_RANK} (total check bonus {gov_mod + rank:+d})."
+            f"Mastered at Rank {base_rank}/{MAX_SKILL_RANK} "
+            f"(effective {rank}, total check bonus {gov_mod + rank:+d})."
         )
     else:
         bullets.append(

@@ -74,7 +74,11 @@ def _key(tile: Tile) -> str:
 def _hero_numbers(state: GameState) -> tuple[dict[str, int], float, float]:
     """Return skill ranks, strength and dexterity, with what is worn."""
     snap = snapshot_entity(state.player(), state.entities)
-    return skill_ranks(snap.state), _effective_attr(snap, "str"), _effective_attr(snap, "dex")
+    return (
+        skill_ranks(snap.state, equipment=snap.equipment),
+        _effective_attr(snap, "str"),
+        _effective_attr(snap, "dex"),
+    )
 
 
 def pick_chance(state: GameState, strength: int) -> int:

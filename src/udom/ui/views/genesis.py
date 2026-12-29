@@ -1258,10 +1258,16 @@ def render_genesis_theme_screen(
     if ai_generated and len(prompt) + 5 <= box.width:
         screen.put(box.left + len(prompt) + 1, box.top, "[AI]", "green", bold=True)
 
+    option_rows = 3 + int(has_ai) + int(show_u)
+    content_rows = 1 + len(lines) + option_rows
+    slack = box.height - content_rows
+    gap_after_prompt = 1 if slack >= 2 else 0
+    gap_before_extra = 1 if slack >= 1 else 0
+    theme_y = box.top + 1 + gap_after_prompt
     for idx, line in enumerate(lines):
-        screen.put(box.left + 1, box.top + 2 + idx, line[: box.width - 1], "white")
+        screen.put(box.left + 1, theme_y + idx, line[: box.width - 1], "white")
 
-    extra_y = box.top + 3 + min(len(themes), 8)
+    extra_y = theme_y + len(lines) + gap_before_extra
     screen.put(box.left + 1, extra_y, "t) Type your own theme"[: box.width - 1], "cyan")
     screen.put(
         box.left + 1,

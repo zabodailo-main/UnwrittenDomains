@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import copy
 import json
+import math
+import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -542,6 +544,148 @@ def clean_hands(raw: Any, base: Mapping[str, Any]) -> dict[str, int]:
     return out
 
 
+_EXTRA_ITEM_CATS: frozenset[str] = frozenset({"weapon", "armor", "shield", "ring", "amulet"})
+_EXTRA_ITEM_SLOTS: frozenset[str] = frozenset(
+    {"main_hand", "off_hand", "ranged", "body", "head", "feet", "ring_l", "ring_r", "neck"}
+)
+_EXTRA_MONSTER_AIS: frozenset[str] = frozenset(
+    {"chase", "pack", "ranged_kite", "wander", "flee_low_hp"}
+)
+_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,47}$")
+
+
+def _clean_extra_stats(raw: Any) -> dict[str, int | float]:
+    if not isinstance(raw, Mapping):
+        return {}
+    out: dict[str, int | float] = {}
+    for k, v in raw.items():
+        if not isinstance(k, str) or not k:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        fv = float(v)
+        if not math.isfinite(fv):
+            continue
+        out[k] = int(fv) if isinstance(v, int) or fv.is_integer() else round(fv, 2)
+    return out
+
+
+def clean_extra_item(
+    raw: Any,
+    existing_ids: set[str],
+    existing_names: set[str],
+) -> dict[str, Any] | None:
+    """Validate and sanitize a dynamically added equippable item template."""
+    if not isinstance(raw, Mapping):
+        return None
+    eid = str(raw.get("id") or "").strip().lower()
+    if not _ID_RE.match(eid) or eid in existing_ids:
+        return None
+    name = _name(raw.get("name"), MAX_NAME)
+    if not name or name.lower() in existing_names:
+        return None
+    category = str(raw.get("category") or "").strip().lower()
+    slot = str(raw.get("slot") or "").strip().lower()
+    if category not in _EXTRA_ITEM_CATS or slot not in _EXTRA_ITEM_SLOTS:
+        return None
+    glyph = str(raw.get("glyph") or "")
+    if len(glyph) != 1 or not glyph.isascii() or not glyph.isprintable() or glyph in (" ", "@"):
+        return None
+    color = str(raw.get("color") or "").strip().lower()
+    if color not in COLORS:
+        return None
+    stats = _clean_extra_stats(raw.get("stats"))
+    if not stats:
+        return None
+    tags_raw = raw.get("tags")
+    tags = list(
+        dict.fromkeys(
+            str(t).strip().lower()
+            for t in (tags_raw if isinstance(tags_raw, (list, tuple)) else ())
+            if isinstance(t, str) and t.strip()
+        )
+    )
+    out: dict[str, Any] = {
+        "id": eid,
+        "name": name,
+        "glyph": glyph,
+        "color": color,
+        "category": category,
+        "slot": slot,
+        "tags": tags,
+        "stats": stats,
+    }
+    if desc := _text(raw.get("desc"), MAX_DESC):
+        out["desc"] = desc
+    if category == "weapon":
+        hands = raw.get("hands", 1)
+        out["hands"] = 2 if (type(hands) is int and hands == 2) else 1
+    return out
+
+
+def clean_extra_monster(
+    raw: Any,
+    existing_ids: set[str],
+    existing_names: set[str],
+) -> dict[str, Any] | None:
+    """Validate and sanitize a dynamically added hostile creature template."""
+    if not isinstance(raw, Mapping):
+        return None
+    eid = str(raw.get("id") or "").strip().lower()
+    if not _ID_RE.match(eid) or eid in existing_ids:
+        return None
+    name = _name(raw.get("name"), MAX_NAME)
+    if not name or name.lower() in existing_names:
+        return None
+    glyph = str(raw.get("glyph") or "")
+    if len(glyph) != 1 or not glyph.isascii() or not glyph.isalpha():
+        return None
+    color = str(raw.get("color") or "").strip().lower()
+    if color not in COLORS:
+        return None
+    try:
+        danger = int(raw.get("danger", 0))
+    except (TypeError, ValueError):
+        return None
+    if not (1 <= danger <= 20):
+        return None
+    ai = str(raw.get("ai") or "chase").strip().lower()
+    if ai not in _EXTRA_MONSTER_AIS:
+        ai = "chase"
+    stats = _clean_extra_stats(raw.get("stats"))
+    if (
+        float(stats.get("hp", 0)) <= 0
+        or float(stats.get("hp_max", 0)) <= 0
+        or float(stats.get("atk", 0)) <= 0
+        or float(stats.get("xp_value", 0)) <= 0
+    ):
+        return None
+    stats.setdefault("danger", danger)
+    stats.setdefault("level", danger)
+    tags_raw = raw.get("tags")
+    tags = list(
+        dict.fromkeys(
+            str(t).strip().lower()
+            for t in (tags_raw if isinstance(tags_raw, (list, tuple)) else ())
+            if isinstance(t, str) and t.strip()
+        )
+    )
+    out: dict[str, Any] = {
+        "id": eid,
+        "name": name,
+        "glyph": glyph,
+        "color": color,
+        "danger": danger,
+        "ai": ai,
+        "faction": "hostile",
+        "tags": tags,
+        "stats": stats,
+    }
+    if desc := _text(raw.get("desc"), MAX_DESC):
+        out["desc"] = desc
+    return out
+
+
 def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
     """Return only the valid entries of a pack keyed by stock id. Never raises."""
     if not isinstance(raw, dict):
@@ -570,6 +714,38 @@ def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
         out["places"] = places
     if isinstance(raw.get("tech_era"), str) and raw["tech_era"].strip().lower() in TECH_ERAS:
         out["tech_era"] = raw["tech_era"].strip().lower()
+
+    # Validate additive templates against stock IDs and themed/stock names.
+    if isinstance(raw.get("extra_items"), list):
+        item_ids = {str(t["id"]) for t in base.get("item_templates", ())}
+        item_names = {
+            str(look.get("name", "")).lower() for look in out.get("items", {}).values()
+        } | {str(t.get("name", "")).lower() for t in base.get("item_templates", ())}
+        extras_i: list[dict[str, Any]] = []
+        for entry in raw["extra_items"]:
+            cleaned = clean_extra_item(entry, item_ids, item_names)
+            if cleaned is not None:
+                item_ids.add(cleaned["id"])
+                item_names.add(cleaned["name"].lower())
+                extras_i.append(cleaned)
+        if extras_i:
+            out["extra_items"] = extras_i
+
+    if isinstance(raw.get("extra_monsters"), list):
+        mon_ids = {str(t["id"]) for t in base.get("monster_templates", ())}
+        mon_names = {
+            str(look.get("name", "")).lower() for look in out.get("monsters", {}).values()
+        } | {str(t.get("name", "")).lower() for t in base.get("monster_templates", ())}
+        extras_m: list[dict[str, Any]] = []
+        for entry in raw["extra_monsters"]:
+            cleaned = clean_extra_monster(entry, mon_ids, mon_names)
+            if cleaned is not None:
+                mon_ids.add(cleaned["id"])
+                mon_names.add(cleaned["name"].lower())
+                extras_m.append(cleaned)
+        if extras_m:
+            out["extra_monsters"] = extras_m
+
     return out
 
 
@@ -631,35 +807,63 @@ def content_gaps(
 
 
 def apply_content(base: dict[str, Any], content: dict[str, Any]) -> dict[str, Any]:
-    """Return a copy of ``base`` with the pack's names, looks and hands of weapons."""
+    """Return a copy of ``base`` with themed looks and additive extra templates."""
     if not content:
         return base
     out = copy.deepcopy(base)
-    out["themed"] = True
-    if content.get("tech_era") in TECH_ERAS:
-        out["tech_era"] = str(content["tech_era"])
-    out["places"] = copy.deepcopy(content.get("places", {}))
-    for section, key in _SECTIONS.items():
-        looks = content.get(section, {})
-        for entry in out.get(key, ()):
-            look = looks.get(str(entry["id"]))
-            if look is None:
-                continue
-            entry.update({k: v for k, v in look.items() if k != "kind"})
-            tags = entry.get("tags", ())
-            if section == "monsters":
-                kept = [t for t in tags if t in _MECHANIC_MONSTER_TAGS]
-                if "undead" in tags or "demon" in tags:
-                    kept.append("smite_weak")
-                entry["tags"] = list(dict.fromkeys([*kept, look["kind"]]))
-            elif section == "items":
-                kept = ["buff" if t == "holy" else t for t in tags if t not in _FANTASY_ITEM_TAGS]
-                entry["tags"] = list(dict.fromkeys(kept))
-    # "Au" and "PP" are too short to explain a themed name, so the money label follows it.
-    for stat in out.get("stats", ()):
-        if stat["id"] == "gold" and "gold" in content.get("resources", {}):
-            letters = [c for c in stat["name"] if c.isalpha()]
-            stat["abbr"] = "".join(letters[:2]).title() or stat["abbr"]
+    has_reskin = any(k not in ("extra_items", "extra_monsters") for k in content)
+    if has_reskin:
+        out["themed"] = True
+        if content.get("tech_era") in TECH_ERAS:
+            out["tech_era"] = str(content["tech_era"])
+        out["places"] = copy.deepcopy(content.get("places", {}))
+        for section, key in _SECTIONS.items():
+            looks = content.get(section, {})
+            for entry in out.get(key, ()):
+                look = looks.get(str(entry["id"]))
+                if look is None:
+                    continue
+                entry.update({k: v for k, v in look.items() if k != "kind"})
+                tags = entry.get("tags", ())
+                if section == "monsters":
+                    kept = [t for t in tags if t in _MECHANIC_MONSTER_TAGS]
+                    if "undead" in tags or "demon" in tags:
+                        kept.append("smite_weak")
+                    entry["tags"] = list(dict.fromkeys([*kept, look["kind"]]))
+                elif section == "items":
+                    kept = [
+                        "buff" if t == "holy" else t
+                        for t in tags
+                        if t not in _FANTASY_ITEM_TAGS
+                    ]
+                    entry["tags"] = list(dict.fromkeys(kept))
+        # "Au" and "PP" are too short to explain a themed name, so the money label follows it.
+        for stat in out.get("stats", ()):
+            if stat["id"] == "gold" and "gold" in content.get("resources", {}):
+                letters = [c for c in stat["name"] if c.isalpha()]
+                stat["abbr"] = "".join(letters[:2]).title() or stat["abbr"]
+
+    # Append additive mid-play items and creatures without colliding with existing IDs.
+    extra_items = content.get("extra_items")
+    if isinstance(extra_items, list) and extra_items:
+        item_list = list(out.get("item_templates", ()))
+        item_ids = {str(t["id"]) for t in item_list}
+        for tpl in extra_items:
+            if isinstance(tpl, dict) and str(tpl.get("id", "")) not in item_ids:
+                item_ids.add(str(tpl["id"]))
+                item_list.append(copy.deepcopy(tpl))
+        out["item_templates"] = item_list
+
+    extra_monsters = content.get("extra_monsters")
+    if isinstance(extra_monsters, list) and extra_monsters:
+        mon_list = list(out.get("monster_templates", ()))
+        mon_ids = {str(t["id"]) for t in mon_list}
+        for tpl in extra_monsters:
+            if isinstance(tpl, dict) and str(tpl.get("id", "")) not in mon_ids:
+                mon_ids.add(str(tpl["id"]))
+                mon_list.append(copy.deepcopy(tpl))
+        out["monster_templates"] = mon_list
+
     return out
 
 

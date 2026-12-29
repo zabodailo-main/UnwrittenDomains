@@ -8,7 +8,12 @@ from udom.engine.level import Level
 from udom.gm.quests import pointer
 from udom.ui.quest_marker import QuestMarker, marker_tile
 from udom.ui.screen import Cell, Screen
-from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
+from udom.ui.themes import (
+    is_visual_theme,
+    map_color_for_theme,
+    resolve_terrain_glyph,
+    world_colors,
+)
 from udom.ui.views.status import hud_rows
 
 if TYPE_CHECKING:
@@ -71,70 +76,72 @@ def render_map(
             marker.under = Cell(ch, color, bold, dim)
 
     tdefs = {t["id"]: t for t in rules_def.get("terrain", ())}
-    for sy in range(height):
-        wy = cam_y + sy
-        if wy >= level.height:
-            break
-        for sx in range(width):
-            wx = cam_x + sx
-            if wx >= level.width:
+    map_theme = "classic" if is_visual_theme(theme) else theme
+    with world_colors(screen):
+        for sy in range(height):
+            wy = cam_y + sy
+            if wy >= level.height:
                 break
-            vis = reveal_all or (wx, wy) in level.visible
-            mem = reveal_all or level.is_remembered(wx, wy)
-            if not vis and not mem:
+            for sx in range(width):
+                wx = cam_x + sx
+                if wx >= level.width:
+                    break
+                vis = reveal_all or (wx, wy) in level.visible
+                mem = reveal_all or level.is_remembered(wx, wy)
+                if not vis and not mem:
+                    continue
+                tid = level.tile_at(wx, wy)
+                td = tdefs.get(tid, {"glyph": "?", "color": "white"})
+                glyph = resolve_terrain_glyph(tid, str(td.get("glyph", "?")), glyph_mode)
+                col, fbold = map_color_for_theme(str(td.get("color", "white")), map_theme)
+                tile_bold = vis and (fbold or tid in _LIT_BOLD_TERRAIN)
+                _put(
+                    left + sx,
+                    top + sy,
+                    glyph,
+                    col,
+                    bold=tile_bold,
+                    dim=not vis,
+                )
+
+        # Draw ground items (visible only, or all in God Mode).
+        for item in state.entities.items_on(level.id):
+            if item.pos is None:
                 continue
-            tid = level.tile_at(wx, wy)
-            td = tdefs.get(tid, {"glyph": "?", "color": "white"})
-            glyph = resolve_terrain_glyph(tid, str(td.get("glyph", "?")), glyph_mode)
-            col, fbold = map_color_for_theme(str(td.get("color", "white")), theme)
-            tile_bold = vis and (fbold or tid in _LIT_BOLD_TERRAIN)
-            _put(
-                left + sx,
-                top + sy,
-                glyph,
-                col,
-                bold=tile_bold,
-                dim=not vis,
-            )
+            _, wx, wy = item.pos
+            if (
+                (reveal_all or (wx, wy) in level.visible)
+                and cam_x <= wx < cam_x + width
+                and cam_y <= wy < cam_y + height
+            ):
+                _put(left + wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
 
-    # Draw ground items (visible only, or all in God Mode).
-    for item in state.entities.items_on(level.id):
-        if item.pos is None:
-            continue
-        _, wx, wy = item.pos
-        if (
-            (reveal_all or (wx, wy) in level.visible)
-            and cam_x <= wx < cam_x + width
-            and cam_y <= wy < cam_y + height
-        ):
-            _put(left + wx - cam_x, top + (wy - cam_y), item.glyph, item.color)
+        # Draw actors (visible only; player always visible; all in God Mode).
+        for actor in state.entities.actors_on(level.id):
+            if actor.pos is None:
+                continue
+            _, wx, wy = actor.pos
+            is_player = actor.id == state.player_id
+            if (
+                (is_player or reveal_all or (wx, wy) in level.visible)
+                and cam_x <= wx < cam_x + width
+                and cam_y <= wy < cam_y + height
+            ):
+                _put(
+                    left + wx - cam_x,
+                    top + (wy - cam_y),
+                    actor.glyph,
+                    actor.color,
+                    bold=is_player,
+                )
 
-    # Draw actors (visible only; player always visible; all in God Mode).
-    for actor in state.entities.actors_on(level.id):
-        if actor.pos is None:
-            continue
-        _, wx, wy = actor.pos
-        is_player = actor.id == state.player_id
-        if (
-            (is_player or reveal_all or (wx, wy) in level.visible)
-            and cam_x <= wx < cam_x + width
-            and cam_y <= wy < cam_y + height
-        ):
-            _put(
-                left + wx - cam_x,
-                top + (wy - cam_y),
-                actor.glyph,
-                actor.color,
-                bold=is_player,
-            )
+        if marker is not None:
+            marker.draw(screen, state, steady=cursor is not None)
+            screen.quest_marker = marker
 
-    if marker is not None:
-        marker.draw(screen, state, steady=cursor is not None)
-        screen.quest_marker = marker
-
-    if cursor is not None:
-        cx, cy = cursor
-        if cam_x <= cx < cam_x + width and cam_y <= cy < cam_y + height:
-            screen.put(left + cx - cam_x, top + (cy - cam_y), "X", "yellow", bold=True)
+        if cursor is not None:
+            cx, cy = cursor
+            if cam_x <= cx < cam_x + width and cam_y <= cy < cam_y + height:
+                screen.put(left + cx - cam_x, top + (cy - cam_y), "X", "yellow", bold=True)
 
     return cam_x, cam_y

@@ -252,7 +252,9 @@ def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
     for w, h in SIZES:
         state.player().state.pop("gm_told", None)  # Tell the long description each time.
         scr = BufferScreen(w, h)
-        GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
+        GameEngine(
+            state, rules, scr, settings={"gm_chat_pinned": False, "theme": "classic"}
+        ).render()
         full = scr.render_text()
         assert "```" not in full
         assert "gm_commentary" not in full
@@ -892,6 +894,79 @@ def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
                 assert "[ GM CHAT ]" in gm_scr.row_text(mh)
     finally:
         set_active_deco(None)
+
+
+def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
+    from udom.ui.deco import (
+        WorldDeco,
+        deco_tick_ms,
+        resolve_world_deco,
+        set_active_deco,
+        validate_deco_aesthetics,
+    )
+    from udom.ui.views.console import ruler
+    from udom.ui.views.frame import render_fairy_frame
+    from udom.ui.views.status import render_status
+
+    sizes = ((80, 25), (130, 35))
+    fallout_decos = (
+        WorldDeco(theme="pipboy", inner_color="green", outer_color="cyan"),
+        WorldDeco(theme="mojave", inner_color="yellow", outer_color="red"),
+        WorldDeco(theme="vault", inner_color="cyan", outer_color="yellow"),
+    )
+    for d in fallout_decos:
+        report = validate_deco_aesthetics(d, title="Vault Status", sizes=sizes)
+        assert report.ok, f"{d.theme} failed deco aesthetics: {report.issues}"
+
+    # Distinct tick speeds per theme.
+    assert (
+        deco_tick_ms("pipboy")
+        < deco_tick_ms("mojave")
+        < deco_tick_ms("tech")
+        < deco_tick_ms("glitter")
+        < deco_tick_ms("vault")
+    )
+
+    # Auto-pairing with Fallout color themes, overridable by explicit deco setting.
+    assert resolve_world_deco(setting="auto", color_theme="pipboy_green").theme == "pipboy"
+    assert resolve_world_deco(setting="auto", color_theme="vegas_amber").theme == "mojave"
+    assert resolve_world_deco(setting="auto", color_theme="vault_tec").theme == "vault"
+    assert resolve_world_deco(setting="tech", color_theme="pipboy_green").theme == "tech"
+    assert resolve_world_deco(setting="glitter", color_theme="vault_tec").theme == "glitter"
+
+    # Distinct inner shapes, outer motion frames, ruler glyphs, and HUD animations across all 5.
+    rules, state, _ = sample_world()
+    inner_rows: set[str] = set()
+    outer_rows: set[str] = set()
+    hud_rows_seen: set[str] = set()
+    ruler_texts: set[str] = set()
+    all_decos = (
+        WorldDeco(theme="glitter", inner_color="yellow", outer_color="cyan"),
+        WorldDeco(theme="tech", inner_color="cyan", outer_color="yellow"),
+        *fallout_decos,
+    )
+    try:
+        for d in all_decos:
+            set_active_deco(d)
+            s0, s1 = BufferScreen(80, 25), BufferScreen(80, 25)
+            render_fairy_frame(s0, "Status", tick=0, show_crest=True)
+            render_fairy_frame(s1, "Status", tick=1, show_crest=True)
+            outer_rows.add(s0.row_text(0))
+            inner_rows.add(s0.row_text(1 if d.theme != "glitter" else 0))
+            assert s0.row_text(0) != s1.row_text(0)
+            ruler_texts.add(ruler(40, "Log", "", d))
+            h0, h1 = BufferScreen(149, 30), BufferScreen(149, 30)
+            render_status(h0, state, rules.define(), tick=0)
+            render_status(h1, state, rules.define(), tick=1)
+            assert h0.row_text(28) != h1.row_text(28)
+            hud_rows_seen.add(h0.row_text(28))
+    finally:
+        set_active_deco(None)
+
+    assert len(outer_rows) == 5
+    assert len(inner_rows) == 5
+    assert len(hud_rows_seen) == 4  # glitter & tech share _HUD_GLITTER
+    assert len(ruler_texts) == 4  # tech & vault share '═'
 
 
 def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -> None:

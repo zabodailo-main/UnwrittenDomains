@@ -157,7 +157,11 @@ def test_text_prompt_accepts_unicode_and_ignores_function_keys(launch: Launch) -
     term.expect("Describe your action")
     term.send("\x1bOP\x1b[Zé")
     term.expect("é")
-    assert term.seen.decode().split("é")[0].isascii()
+    before = term.seen.decode().split("é")[0]
+    # Function keys (KEY_F1=265 -> 'ĉ', KEY_BTAB=353 -> 'š') and raw CSI/SS3
+    # sequences must not leak, while Unicode frame glyphs from Fallout themes may.
+    assert not any(ch.isalpha() and not ch.isascii() for ch in before)
+    assert "OP" not in before and "[Z" not in before
 
 
 def test_ctrl_c_exits_without_traceback(launch: Launch) -> None:

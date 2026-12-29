@@ -234,3 +234,64 @@ def test_the_hero_gets_an_own_portrait_that_is_drawn_once(tmp_path: Path) -> Non
     assert state.gm_chat_history[-1]["text"].startswith(
         f"Illustration: {subject.split(':')[0]}"
     )
+
+
+@pytest.mark.parametrize(("w", "h"), [(180, 45), (200, 50)])
+def test_full_size_character_portraits_flank_the_conversation(w: int, h: int) -> None:
+    import base64
+
+    _, state, _ = sample_world()
+    npc_rgb = base64.b64encode(bytes([60, 200, 90] * (64 * 64))).decode("ascii")
+    hero_rgb = base64.b64encode(bytes([80, 170, 240] * (64 * 64))).decode("ascii")
+    portraits = (
+        {"w": 64, "h": 64, "pixel_aspect": 1, "rgb": npc_rgb},
+        {"w": 64, "h": 64, "pixel_aspect": 1, "rgb": hero_rgb},
+    )
+    talk = Talk("Deacon", "Wanderer", TALK * 3)
+    s0 = BufferScreen(w, h)
+    limit = render_dialogue(s0, state, talk, LineEditor(), portraits=portraits)
+    assert limit > 0
+    rows = s0.render_text().split("\n")
+
+    # Bubble bounds in the center column.
+    bubble_left = min(r.index("╭─ ") for r in rows if "╭─ " in r)
+    bubble_right = max(r.rindex("╮") for r in rows if "╮" in r)
+
+    # Full-size NPC portrait strictly left of bubbles, Hero portrait strictly right & left of bar.
+    left_art_rows = [
+        y for y in range(2, h - 2) if rows[y][3:bubble_left].count("█") >= 40
+    ]
+    right_art_rows = [
+        y for y in range(2, h - 2) if rows[y][bubble_right + 1 : w - 3].count("█") >= 40
+    ]
+    assert len(left_art_rows) >= 20
+    assert len(right_art_rows) >= 20
+
+    # Each character's nameplate appears once right below its anchored portrait.
+    left_names = [
+        y for y in range(2, h - 2) if "Deacon" in rows[y][3:bubble_left]
+    ]
+    right_names = [
+        y for y in range(2, h - 2) if "Wanderer" in rows[y][bubble_right + 1 : w - 3]
+    ]
+    assert left_names == [left_art_rows[-1] + 1]
+    assert right_names == [right_art_rows[-1] + 1]
+
+    # Scrollbar stays at w - 3 with a clean gap from the Hero portrait.
+    assert any(r[w - 3] == "█" for r in rows[2 : h - 2])
+    assert all(r[w - 4] == " " for r in rows[2 : h - 2])
+
+    # Scrolling changes the center chat while keeping both flanking portraits anchored.
+    talk.scroll = 10
+    s1 = BufferScreen(w, h)
+    render_dialogue(s1, state, talk, LineEditor(), portraits=portraits)
+    rows1 = s1.render_text().split("\n")
+    assert [r[bubble_left : bubble_right + 1] for r in rows[3 : h - 3]] != [
+        r[bubble_left : bubble_right + 1] for r in rows1[3 : h - 3]
+    ]
+    assert [r[3:bubble_left] for r in rows[3 : h - 3]] == [
+        r[3:bubble_left] for r in rows1[3 : h - 3]
+    ]
+    assert [r[bubble_right + 1 : w - 3] for r in rows[3 : h - 3]] == [
+        r[bubble_right + 1 : w - 3] for r in rows1[3 : h - 3]
+    ]

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Protocol
@@ -11,9 +13,20 @@ from typing import Any, Protocol
 from udom.engine.entities import Entity, EntityStore
 from udom.rules import api as udom_api
 from udom.rules.api import Ctx, Rng, Snapshot
-from udom.rules.content import apply_content, load_content
+from udom.rules.content import (
+    apply_content,
+    clean_extra_item,
+    clean_extra_monster,
+    load_content,
+    write_content,
+)
 from udom.rules.laws import law_metadata, load_json_laws, run_law_hooks
-from udom.rules.manifest import MANIFEST_NAME, verify_manifest
+from udom.rules.manifest import (
+    MANIFEST_NAME,
+    build_manifest,
+    verify_manifest,
+    write_manifest,
+)
 
 STOCK_DIR = Path(__file__).resolve().parent / "stock"
 
@@ -169,6 +182,70 @@ class InProcessRules:
         if hands != self._hands:
             self._hands = dict(hands)
             self._define_cache = None
+
+    def add_extra_templates(
+        self,
+        items: Sequence[dict[str, Any]] = (),
+        monsters: Sequence[dict[str, Any]] = (),
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Validate, append, and persist additive item/creature templates into this ruleset."""
+        cur = self.define()
+        item_ids = {str(t["id"]) for t in cur.get("item_templates", ())}
+        item_names = {str(t.get("name", "")).lower() for t in cur.get("item_templates", ())}
+        mon_ids = {str(t["id"]) for t in cur.get("monster_templates", ())}
+        mon_names = {str(t.get("name", "")).lower() for t in cur.get("monster_templates", ())}
+
+        added_items: list[dict[str, Any]] = []
+        for raw in items:
+            cleaned = clean_extra_item(raw, item_ids, item_names)
+            if cleaned is not None:
+                item_ids.add(cleaned["id"])
+                item_names.add(cleaned["name"].lower())
+                added_items.append(cleaned)
+
+        added_monsters: list[dict[str, Any]] = []
+        for raw in monsters:
+            cleaned = clean_extra_monster(raw, mon_ids, mon_names)
+            if cleaned is not None:
+                mon_ids.add(cleaned["id"])
+                mon_names.add(cleaned["name"].lower())
+                added_monsters.append(cleaned)
+
+        if not added_items and not added_monsters:
+            return [], []
+
+        if added_items:
+            cur_extra_i = list(self.content.get("extra_items", ()))
+            cur_extra_i.extend(added_items)
+            self.content["extra_items"] = cur_extra_i
+        if added_monsters:
+            cur_extra_m = list(self.content.get("extra_monsters", ()))
+            cur_extra_m.extend(added_monsters)
+            self.content["extra_monsters"] = cur_extra_m
+        self._define_cache = None
+
+        manifest_path = self.rules_dir / MANIFEST_NAME
+        if self.rules_dir != STOCK_DIR.resolve() and manifest_path.is_file():
+            prev_ver, prev_parent, prev_by = 1, None, "stock"
+            try:
+                old_m = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if isinstance(old_m, dict):
+                    prev_ver = int(old_m.get("version", 1) or 1)
+                    prev_parent = old_m.get("parent")
+                    prev_by = str(old_m.get("created_by") or "stock")
+            except (OSError, ValueError):
+                pass
+            write_content(self.rules_dir, self.content)
+            write_manifest(
+                self.rules_dir,
+                build_manifest(
+                    self.rules_dir,
+                    version=prev_ver,
+                    parent=prev_parent,
+                    created_by=prev_by,
+                ),
+            )
+        return added_items, added_monsters
 
     def laws_metadata(self) -> list[dict[str, Any]]:
         """Return metadata dicts for all loaded declarative JSON laws ordered by ID."""

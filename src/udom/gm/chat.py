@@ -21,7 +21,13 @@ from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.engine.skills import ability_cost, pending_points, trainable_stats
 from udom.gm.adjudicator import _call_provider
-from udom.gm.autopilot import AUTOPILOT_INSTRUCTION, in_sight, nearby_merchants, order_context
+from udom.gm.autopilot import (
+    AUTOPILOT_INSTRUCTION,
+    format_autopilot_help,
+    in_sight,
+    nearby_merchants,
+    order_context,
+)
 from udom.gm.chat_subjects import find_item, find_npc, subject_of
 from udom.gm.context import pack_gm_context
 from udom.gm.narrator import sanitize_ai_prose
@@ -528,7 +534,12 @@ def pack_chat_context(
             "name": str(a.get("name", a["id"])),
             "targeting": str(a.get("targeting", "self")),
             "range": int(a.get("range", 0) or 0),
-            "cost": {**a.get("cost", {}), "amount": ability_cost(a, player.state)},
+            "cost": {
+                **a.get("cost", {}),
+                "amount": ability_cost(
+                    a, player.state, equipment=player.equipment, store=state.entities
+                ),
+            },
         }
         for a in rdef.get("abilities", ())
         if a.get("id") in known_ab_ids
@@ -916,6 +927,9 @@ def handle_chat_command(
         # Signal caller to run commentary prompt instead of instant reply.
         return None
 
+    if cmd == "/autopilot" or (cmd == "/help" and args and args[0].lower() == "autopilot"):
+        return {"reply": format_autopilot_help(), "kind": "system", "applied": 0, "notes": []}
+
     if cmd == "/help":
         reply = (
             "GM Session Commands:\n"
@@ -927,8 +941,8 @@ def handle_chat_command(
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
             "  /quests [drop N] lists your quests and the way\n"
             "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"
-            "  Autopilot: \"explore\", \"pick that axe\", \"equip all this\", \"use potion\", "
-            "\"buy ...\", \"continue\" (any key stops)\n"
+            '  Autopilot: /autopilot for full list (zero-LLM & AI); '
+            '"explore", "loot", "continue" (any key stops)\n'
             "God Mode only:\n"
             "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
             "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"

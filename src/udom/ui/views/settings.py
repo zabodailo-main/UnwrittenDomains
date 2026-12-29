@@ -34,9 +34,9 @@ from udom.config import (
     compute_smart_role_models,
     save_settings,
 )
-from udom.ui.deco import DECO_THEMES
+from udom.ui.deco import DECO_THEMES, resolve_world_deco, set_active_deco
 from udom.ui.screen import Screen
-from udom.ui.themes import GLYPH_MODES, THEMES
+from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, THEMES, theme_label
 from udom.ui.views.gm_chat import run_model_picker
 from udom.ui.views.status import format_hint_bar
 
@@ -133,11 +133,14 @@ def render_settings(
     models_catalog: Sequence[tuple[str, str]] = (),
 ) -> None:
     """Render display/accessibility settings, per-task model routing, and AI budget usage."""
+    theme = str(settings.get("theme", DEFAULT_THEME))
+    deco_theme = str(settings.get("deco_theme", "auto"))
+    set_theme = getattr(screen, "set_theme", None)
+    if callable(set_theme):
+        set_theme(theme)
     screen.clear()
     screen.put(2, 0, "=== Settings & AI Budget ===", "yellow", bold=True)
 
-    theme = str(settings.get("theme", "default"))
-    deco_theme = str(settings.get("deco_theme", "auto"))
     glyph_mode = str(settings.get("glyph_mode", "ascii"))
     timeout_s = float(settings.get("mists_timeout_s", 20.0))
     pinned = bool(settings.get("gm_chat_pinned", True))
@@ -162,7 +165,7 @@ def render_settings(
     if screen.width >= 96:
         col2 = max(38, min(44, screen.width // 2))
         max_col2 = max(18, screen.width - col2 - 2)
-        screen.put(2, 2, f"[t] Color Theme   : {theme}", "white")
+        screen.put(2, 2, f"[t] Color Theme   : {theme_label(theme)}", "white")
         screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
         screen.put(2, 4, f"[+/-] Mists Limit : {timeout_s:.1f} s", "white")
         screen.put(2, 5, f"[p] Keep GM Chat  : {'ON' if pinned else 'OFF'}", "white")
@@ -193,7 +196,7 @@ def render_settings(
             screen.put(2, 8, preset_summary(preset)[: screen.width - 4], "grey")
             dash_y = 10
     else:
-        screen.put(2, 2, f"[t] Color Theme   : {theme}", "white")
+        screen.put(2, 2, f"[t] Color Theme   : {theme_label(theme)}", "white")
         screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
         screen.put(2, 4, f"[+/-] Mists Limit : {timeout_s:.1f} s", "white")
         screen.put(2, 5, f"[p] Keep GM Chat  : {'ON' if pinned else 'OFF'}", "white")
@@ -435,13 +438,25 @@ def run_settings_view(
             else:
                 note = "No active AI budget counters to clear."
         elif key == "t":
-            cur = str(settings.get("theme", "default"))
+            cur = str(settings.get("theme", DEFAULT_THEME))
             idx = (THEMES.index(cur) + 1) % len(THEMES) if cur in THEMES else 0
             settings["theme"] = THEMES[idx]
+            set_active_deco(
+                resolve_world_deco(
+                    setting=str(settings.get("deco_theme", "auto")),
+                    color_theme=str(settings.get("theme", DEFAULT_THEME)),
+                )
+            )
         elif key == "v":
             cur = str(settings.get("deco_theme", "auto"))
             idx = (DECO_THEMES.index(cur) + 1) % len(DECO_THEMES) if cur in DECO_THEMES else 0
             settings["deco_theme"] = DECO_THEMES[idx]
+            set_active_deco(
+                resolve_world_deco(
+                    setting=str(settings.get("deco_theme", "auto")),
+                    color_theme=str(settings.get("theme", DEFAULT_THEME)),
+                )
+            )
         elif key == "g":
             cur = str(settings.get("glyph_mode", "ascii"))
             idx = (GLYPH_MODES.index(cur) + 1) % len(GLYPH_MODES) if cur in GLYPH_MODES else 0

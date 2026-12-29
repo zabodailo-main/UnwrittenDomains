@@ -325,10 +325,19 @@ def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
     return (left + h * width)[:width]
 
 
+def _ruler_glyph(deco: WorldDeco | None) -> str:
+    theme = deco.theme if deco is not None else "glitter"
+    return {
+        "tech": "═",
+        "vault": "═",
+        "pipboy": "─",
+        "mojave": "━",
+    }.get(theme, ".")
+
+
 def ruler(width: int, left_label: str, right_label: str = "", deco: WorldDeco | None = None) -> str:
     """Return a ruler with labels in the style of the world."""
-    tech = deco is not None and deco.theme == "tech"
-    return _rule(width, left_label, right_label, "═" if tech else ".")
+    return _rule(width, left_label, right_label, _ruler_glyph(deco))
 
 
 def put_rule(
@@ -341,15 +350,54 @@ def put_rule(
     god: bool = False,
     tick: int | None = None,
 ) -> None:
-    """Draw a ruler. In tech worlds, light runs along its ends if there is a ``tick``."""
+    """Draw a ruler with theme-specific border accents and animation when ``tick`` is given."""
     if not 0 <= y < screen.height:
         return
-    tech = deco is not None and deco.theme == "tech"
-    color = "magenta" if god else (deco.inner_color if deco is not None and tech else RULE_COLOR)
-    screen.put(x, y, text, color, bold=tech and god, dim=not tech)
-    if deco is None or not tech or tick is None:
+    theme = deco.theme if deco is not None else "glitter"
+    structured = theme in ("tech", "pipboy", "mojave", "vault")
+    color = (
+        "magenta"
+        if god
+        else (deco.inner_color if deco is not None and structured else RULE_COLOR)
+    )
+    screen.put(x, y, text, color, bold=structured and god, dim=not structured)
+    if deco is None or not structured or tick is None:
         return
-    width, count = len(text), len(_TECH_RAIL_ACCENT)
+    width = len(text)
+    if width <= 0:
+        return
+    if theme == "pipboy":
+        cycle = max(1, 2 * max(0, width - 1))
+        pos = (tick * 2) % cycle
+        head = pos if pos < width else cycle - pos
+        for dx, ch, bold in (
+            (head, "█", True),
+            (head - 1, "▓", True),
+            (head + 1, "▓", True),
+        ):
+            if 0 <= dx < width:
+                screen.put(x + dx, y, ch, deco.outer_color, bold=bold)
+        return
+    if theme == "mojave":
+        mid = width // 2
+        half = max(1, mid)
+        wave = (tick * 2) % half
+        for dx, ch in (
+            (mid - wave, "«"),
+            (mid + wave, "»"),
+            (mid - wave - 1, "‹"),
+            (mid + wave + 1, "›"),
+        ):
+            if 0 <= dx < width:
+                screen.put(x + dx, y, ch, deco.outer_color, bold=True)
+        return
+    if theme == "vault":
+        teeth = ("▀", "▄", "▄", "▀")[tick % 4 :] + ("▀", "▄", "▄", "▀")[: tick % 4]
+        for dx in range(min(width, 6)):
+            screen.put(x + dx, y, teeth[dx % 4], deco.outer_color, bold=True)
+            screen.put(x + width - 1 - dx, y, teeth[(dx + 2) % 4], deco.outer_color, bold=True)
+        return
+    count = len(_TECH_RAIL_ACCENT)
     for dx in range(min(width, 8)):
         for at, ch in (
             (dx, _TECH_RAIL_ACCENT[(dx - tick) % count]),
@@ -527,8 +575,7 @@ def render_console(
     inner_w = max(8, max_w - 2)
     god = bool(getattr(state, "god_mode", False))
     eff_deco = deco if deco is not None else get_active_deco()
-    is_tech = eff_deco is not None and eff_deco.theme == "tech"
-    h = "═" if is_tech else "."
+    h = _ruler_glyph(eff_deco)
     _ = glyph_mode
 
     def _put_row(y: int, text: str, color: str, *, bold: bool = False, dim: bool = False) -> None:

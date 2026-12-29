@@ -232,3 +232,61 @@ def test_a_download_is_added_while_the_player_idles_on_the_map(
     _save(downloads / "sheet.png", _sheet())
     assert engine._wait_for_key() == "x"
     assert any("Illustration: Moon Drake" in m["text"] for m in state.gm_chat_history)
+
+
+def test_copy_text_supports_linux_xsel_and_kde_klipper_fallbacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+
+    from udom.gm import picture_web as pw
+
+    prompt = "-line one\nline two"
+    calls: list[tuple[list[str], bytes | None]] = []
+    available: set[str] = set()
+    rc_by_bin: dict[str, int] = {}
+
+    monkeypatch.setattr(
+        pw.shutil,
+        "which",
+        lambda name: f"/usr/bin/{name}" if name in available else None,
+    )
+
+    def _fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        calls.append((cmd, kwargs.get("input")))
+        return subprocess.CompletedProcess(cmd, rc_by_bin.get(cmd[0], 0))
+
+    monkeypatch.setattr(pw.subprocess, "run", _fake_run)
+
+    # No clipboard utilities installed -> False cleanly.
+    assert pw.copy_text(prompt) is False
+    assert calls == []
+
+    # SteamOS/KDE Wayland case: only dbus-send/qdbus6/qdbus present -> uses dbus-send.
+    available.update({"dbus-send", "qdbus6", "qdbus"})
+    assert pw.copy_text(prompt) is True
+    assert len(calls) == 1
+    assert calls[0][0][0] == "dbus-send"
+    assert calls[0][0][-1] == f"string:{prompt}"
+    assert calls[0][1] is None
+
+    # dbus-send fails -> falls back to qdbus6.
+    calls.clear()
+    rc_by_bin["dbus-send"] = 1
+    assert pw.copy_text(prompt) is True
+    assert [c[0][0] for c in calls] == ["dbus-send", "qdbus6"]
+    assert calls[1][0][-1] == prompt
+
+    # All Klipper tools fail -> False cleanly.
+    calls.clear()
+    rc_by_bin.update({"dbus-send": 1, "qdbus6": 1, "qdbus": 1})
+    assert pw.copy_text(prompt) is False
+    assert [c[0][0] for c in calls] == ["dbus-send", "qdbus6", "qdbus"]
+
+    # xsel receives encoded text on stdin when present.
+    calls.clear()
+    available.clear()
+    available.add("xsel")
+    rc_by_bin.clear()
+    assert pw.copy_text(prompt) is True
+    assert calls == [(["xsel", "--clipboard", "--input"], prompt.encode())]

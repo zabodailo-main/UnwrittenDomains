@@ -765,7 +765,9 @@ def _consume_one_ammo(
     elif not hit_actor:
         survives = True
     else:
-        pct = _ammo_survival_pct(ammo, rdef) + 4 * skill_ranks(actor.state)["scavenging"]
+        pct = _ammo_survival_pct(ammo, rdef) + 4 * skill_ranks(
+            actor.state, equipment=actor.equipment, store=state.entities
+        )["scavenging"]
         survives = _call_rng(state, "combat").roll(1, 100) <= pct
 
     if item_qty(ammo) > 1:
@@ -930,7 +932,7 @@ def use_ability(
 
     cost = adef.get("cost", {})
     cost_stat = str(cost.get("stat", "pp"))
-    cost_amt = ability_cost(adef, actor.state)
+    cost_amt = ability_cost(adef, actor.state, equipment=actor.equipment, store=state.entities)
     if float(actor.stats.get(cost_stat, 0.0)) < cost_amt:
         if actor.id == state.player_id:
             state.add_message(f"Not enough {cost_stat.upper()} for {adef['name']}.")

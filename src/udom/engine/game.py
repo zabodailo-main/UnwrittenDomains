@@ -71,6 +71,7 @@ from udom.engine.trade import ensure_merchants, greet, merchant_at
 from udom.engine.universe import save_universe
 from udom.engine.wilds import roam, settle_chunk
 from udom.gen.fallback._common import spawn_entity_from_template
+from udom.gen.level_growth import UniverseGrowth
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import Autopilot, Order
 from udom.gm.chat import compact_gm_session
@@ -104,9 +105,16 @@ from udom.rules.content import stat_name
 from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
-from udom.ui.deco import get_active_deco, resolve_world_deco, set_active_deco
+from udom.ui.deco import (
+    FALLOUT_DECO_THEMES,
+    deco_tick_ms,
+    get_active_deco,
+    resolve_world_deco,
+    set_active_deco,
+)
 from udom.ui.keymap import MOVE_DELTAS, Keymap
 from udom.ui.screen import Screen
+from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
@@ -114,6 +122,7 @@ from udom.ui.views.console import (
     console_height,
     console_rows,
     has_active_damage_alert,
+    health_color,
     render_console,
 )
 from udom.ui.views.death import render_death
@@ -430,8 +439,8 @@ def update_fov(
     if player is None or player.pos is None:
         return
     if radius is None:
-        eff = skill_ranks(player.state)
-        radius = min(14, DEFAULT_FOV_RADIUS + eff["perception"] // 3)
+        eff = skill_ranks(player.state, equipment=player.equipment, store=state.entities)
+        radius = min(16, DEFAULT_FOV_RADIUS + eff["perception"] // 3)
     level = state.levels[player.pos[0]]
     vis = compute_fov(level, (player.pos[1], player.pos[2]), radius, terrain_map(rules_def))
     level.mark_visible(vis)
@@ -605,14 +614,27 @@ class GameEngine:
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
         self.cursor_glitter = CursorGlitterGenerator(ai_provider, budget)
         self.weapon_hands = WeaponHands(ai_provider, budget)
+        self.universe_growth = UniverseGrowth(ai_provider, budget)
+        add_extra = getattr(self.rules, "add_extra_templates", None)
+        wc = state.world_concept if isinstance(state.world_concept, dict) else {}
+        if callable(add_extra) and (wc.get("extra_items") or wc.get("extra_monsters")):
+            add_extra(
+                list(wc.get("extra_items") or ()),
+                list(wc.get("extra_monsters") or ()),
+            )
         self.autopilot = Autopilot()
         self._gm_chat_draft: list[str] = []
         self.chat_view = ChatScroll()
         self._gm_chat_input_history: list[str] = []
         self._hud_tick = 0
         self._last_gm_level_id: str = state.current_level_id
+        self._last_seen_hp: float = self._player_hp()[0]
         set_active_deco(
-            resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
+            resolve_world_deco(
+                self.state,
+                setting=str(self.settings.get("deco_theme", "auto")),
+                color_theme=str(self.settings.get("theme", DEFAULT_THEME)),
+            )
         )
 
     def _settle_hands(self) -> None:
@@ -635,6 +657,14 @@ class GameEngine:
         if isinstance(roles, dict) and isinstance(roles.get("flavor"), dict):
             return str(roles["flavor"].get("model", "gemini-4-hydrogen-low"))
         return "gemini-4-hydrogen-low"
+
+    def _content_model(self) -> str:
+        if self.ai_provider is None or self.state.offline_mode:
+            return "offline"
+        roles = self.settings.get("roles", {})
+        if isinstance(roles, dict) and isinstance(roles.get("content"), dict):
+            return str(roles["content"].get("model", "gemini-helium-low"))
+        return "gemini-helium-low"
 
     def _gm_chat_pinned(self) -> bool:
         return bool(self.settings.get("gm_chat_pinned", True))
@@ -688,10 +718,14 @@ class GameEngine:
         if pinned and auto_art:
             self.illustrator.illustrate_log(self.state, rdef, new_comment or "")
         self.illustrator.dead_keys = set()
-        theme = str(self.settings.get("theme", "default"))
+        theme = str(self.settings.get("theme", DEFAULT_THEME))
         glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
         set_active_deco(
-            resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
+            resolve_world_deco(
+                self.state,
+                setting=str(self.settings.get("deco_theme", "auto")),
+                color_theme=str(self.settings.get("theme", DEFAULT_THEME)),
+            )
         )
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
@@ -1072,7 +1106,7 @@ class GameEngine:
             model=self._gm_model(),
             context_tokens=(in_tok if in_tok > 0 else None),
             glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
-            theme=str(self.settings.get("theme", "default")),
+            theme=str(self.settings.get("theme", DEFAULT_THEME)),
             usage_buckets=usage_buckets,
             models_catalog=catalog,
             show_reasoning=bool(self.settings.get("show_reasoning", False)),
@@ -1131,7 +1165,7 @@ class GameEngine:
             if (cx, cy) != (px, py):
                 hint_items.append("[c] center")
 
-            theme = str(self.settings.get("theme", "default"))
+            theme = str(self.settings.get("theme", DEFAULT_THEME))
             glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
             if pinned:
                 header = format_look_header(self.state, cx, cy, rdef, note=note)
@@ -1385,7 +1419,11 @@ class GameEngine:
             self.state.gm_conversation_id = None
             self.state.gm_last_usage = {}
         set_active_deco(
-            resolve_world_deco(self.state, setting=str(self.settings.get("deco_theme", "auto")))
+            resolve_world_deco(
+                self.state,
+                setting=str(self.settings.get("deco_theme", "auto")),
+                color_theme=str(self.settings.get("theme", DEFAULT_THEME)),
+            )
         )
 
     def _run_radial_menu(self) -> int:
@@ -1444,7 +1482,10 @@ class GameEngine:
             for idx, aid in enumerate(ab_ids):
                 ab = ab_map.get(aid, {"name": aid})
                 cost = ab.get("cost", {})
-                c_txt = f"{ability_cost(ab, player.state)} {str(cost.get('stat', 'pp')).upper()}"
+                ab_cost = ability_cost(
+                    ab, player.state, equipment=player.equipment, store=self.state.entities
+                )
+                c_txt = f"{ab_cost} {str(cost.get('stat', 'pp')).upper()}"
                 rng = int(ab.get("range", 0) or 0)
                 if rng > 0:
                     c_txt += f", Rng {rng}"
@@ -1571,7 +1612,7 @@ class GameEngine:
             model=self._gm_model(),
             on_cancel=self.on_ai_cancel,
             glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
-            theme=str(self.settings.get("theme", "default")),
+            theme=str(self.settings.get("theme", DEFAULT_THEME)),
             settings=self.settings,
             status_cache=self.agy_status,
             illustrator=self.illustrator,
@@ -1765,19 +1806,24 @@ class GameEngine:
                 said=said,
             )
 
-        return run_dialogue(
-            self.screen,
-            self.state,
-            npc,
-            greeting(self.state, npc, self.rules),
-            _say,
-            tell=lambda lines: tell_chat(self.state, npc, lines),
-            portraits=self._portraits(npc),
-            on_cancel=self.on_ai_cancel,
-            slow=self.ai_provider is not None and not self.state.offline_mode,
-            others=others,
-            art_style=self._art_style(),
-        )
+        try:
+            return run_dialogue(
+                self.screen,
+                self.state,
+                npc,
+                greeting(self.state, npc, self.rules),
+                _say,
+                tell=lambda lines: tell_chat(self.state, npc, lines),
+                portraits=self._portraits(npc),
+                on_cancel=self.on_ai_cancel,
+                slow=self.ai_provider is not None and not self.state.offline_mode,
+                others=others,
+                art_style=self._art_style(),
+            )
+        finally:
+            reset_cancel = getattr(self.ai_provider, "reset_cancel", None)
+            if callable(reset_cancel):
+                reset_cancel()
 
     def _run_pray(self) -> int:
         from pathlib import Path
@@ -2054,19 +2100,41 @@ class GameEngine:
             pinned = self._gm_chat_pinned()
             moving = pinned and has_moving_art(self.screen, self.state)
             damage_pulse = live and has_active_damage_alert(self.state)
+            active_deco = get_active_deco()
+            deco_anim = (
+                live and active_deco is not None and active_deco.theme in FALLOUT_DECO_THEMES
+            )
             waiting = self.illustrator.pending or self.illustrator.watching
             painting = pinned and art_pending()
             marker = self.screen.quest_marker if live else None
-            if not (moving or damage_pulse or painting or marker or (live and waiting)):
+            if not (
+                moving or damage_pulse or deco_anim or painting or marker or (live and waiting)
+            ):
                 break
-            timeout_ms = ART_FRAME_MS if moving else (350 if damage_pulse else 250)
+            timeout_ms = (
+                ART_FRAME_MS
+                if moving
+                else (
+                    min(350, deco_tick_ms(active_deco.theme))
+                    if damage_pulse and deco_anim and active_deco is not None
+                    else (
+                        350
+                        if damage_pulse
+                        else (
+                            deco_tick_ms(active_deco.theme)
+                            if deco_anim and active_deco is not None
+                            else 250
+                        )
+                    )
+                )
+            )
             key, art_ready = poll_key_or_art(poll, timeout_ms)
             if key is not None:
                 return str(key)
-            if marker is not None and not moving and not damage_pulse:
+            if marker is not None and not moving and not damage_pulse and not deco_anim:
                 marker.draw(self.screen, self.state)
                 self.screen.refresh()
-            if not moving and not damage_pulse and not art_ready:
+            if not moving and not damage_pulse and not deco_anim and not art_ready:
                 before = self.state.gm_chat_history[-1:]
                 self._collect_pictures(pinned)
                 if self.state.gm_chat_history[-1:] == before:
@@ -2074,16 +2142,38 @@ class GameEngine:
             self.render()
         return self.screen.get_key()
 
+    def _player_hp(self) -> tuple[float, float]:
+        player = self.state.entities.get(self.state.player_id)
+        if player is None:
+            return 0.0, 1.0
+        life_stat = str(self.rules.define().get("life_stat", "hp"))
+        hp = float(player.stats.get(life_stat, 0.0))
+        hp_max = max(1.0, float(player.stats.get(f"{life_stat}_max", max(hp, 1.0))))
+        return hp, hp_max
+
+    def _maybe_flash_red_hp(self) -> None:
+        hp, hp_max = self._player_hp()
+        prev = self._last_seen_hp
+        self._last_seen_hp = hp
+        if self.state.alive and hp < prev and health_color(hp / hp_max) == "red":
+            flash = getattr(self.screen, "flash_screen", None)
+            if callable(flash):
+                flash("red")
+
     def _run_loop(self) -> GameState:
         self.weapon_hands.ensure_started(self.state, self.rules, model=self._flavor_model())
         while self.running and self.state.alive:
             if self.weapon_hands.collect(self.state):
                 self._settle_hands()
+            self.universe_growth.collect(
+                self.state, self.rules, universe_sync=self.universe_sync
+            )
             self._run_world_until_player()
             if not self.state.alive:
                 break
             self.piety_tracker.observe_new_events(self.state)
             self.render()
+            self._maybe_flash_red_hp()
             self.illustrator.checks.ensure_started(self.state, self._flavor_model())
             try:
                 key = self._wait_for_key()
@@ -2095,9 +2185,21 @@ class GameEngine:
             if self.state.alive:
                 player = self.state.player()
                 lvl_after = int(player.stats.get("level", 1))
+                if lvl_after > lvl_before:
+                    for new_lvl in range(lvl_before + 1, lvl_after + 1):
+                        self.universe_growth.request_for_level(
+                            self.state,
+                            self.rules,
+                            new_lvl,
+                            model=self._content_model(),
+                        )
                 sp, kp = pending_points(player)
                 if lvl_after > lvl_before and (sp > 0 or kp > 0):
                     run_levelup_picker(self.screen, self.state, self.rules.define())
+                if lvl_after > lvl_before:
+                    self.universe_growth.collect(
+                        self.state, self.rules, universe_sync=self.universe_sync
+                    )
             self._spend_turn(cost)
 
         if not self.state.alive:

@@ -236,6 +236,231 @@ def test_curses_screen_supports_fg_bg_pairs_and_lru_eviction(monkeypatch) -> Non
     assert recorded[yellow_pair][0] == curses.COLOR_YELLOW
 
 
+def test_curses_screen_ui_text_never_clobbered_by_art_and_red_hp(monkeypatch) -> None:
+    from udom.ui import curses_screen as cs
+
+    recorded: dict[int, tuple[int, int]] = {}
+    mutations: list[tuple[int, int, int]] = []
+    tracking = {"on": False}
+
+    def _record_pair(p: int, fg: int, bg: int) -> None:
+        recorded[p] = (fg, bg)
+        if tracking["on"]:
+            mutations.append((p, fg, bg))
+
+    monkeypatch.setattr(cs.curses, "COLORS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "COLOR_PAIRS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "has_colors", lambda: True)
+    monkeypatch.setattr(cs.curses, "start_color", lambda: None)
+    monkeypatch.setattr(cs.curses, "use_default_colors", lambda: None)
+    monkeypatch.setattr(cs.curses, "init_pair", _record_pair)
+    monkeypatch.setattr(cs.curses, "color_pair", lambda p: p << 8)
+    monkeypatch.setattr(cs.curses, "set_escdelay", lambda _ms: None)
+    monkeypatch.setattr(cs.curses, "curs_set", lambda _v: 0)
+
+    class _DummyStdscr:
+        def keypad(self, _flag: bool) -> None:
+            pass
+
+        def erase(self) -> None:
+            pass
+
+    scr = cs.CursesScreen(_DummyStdscr())
+    tracking["on"] = True
+
+    # Draw early UI text (grey, dim white, dim grey, ivory x230).
+    ui_pair_ids = {
+        scr._attr("grey", False, False) >> 8,
+        scr._attr("white", False, True) >> 8,
+        scr._attr("grey", False, True) >> 8,
+        scr._attr("x230", False, False) >> 8,
+    }
+    assert 0 not in ui_pair_ids
+
+    # Saturate art pairs past the remaining palette budget inside one frame.
+    art_pids_this_frame: set[int] = set()
+    for idx in range(260):
+        pid = scr._pair_for(f"x{16 + (idx % 200)}:x{16 + (idx // 2) % 200}")
+        assert 1 <= pid < 256
+        art_pids_this_frame.add(pid)
+
+    # Now draw red HP/damage colors at the end of the same frame.
+    red_hp_ids = {
+        scr._pair_for("x203"),
+        scr._pair_for("x167"),
+        scr._pair_for("x210"),
+        scr._pair_for("x131"),
+        scr._attr("red", False, True) >> 8,
+    }
+    assert 0 not in red_hp_ids
+
+    overwritten_pids = {p for p, _, _ in mutations}
+    assert not (ui_pair_ids & overwritten_pids)
+    # None of the pairs already assigned in this frame should be overwritten mid-frame.
+    seen_before_mutation: set[int] = set()
+    for p, _, _ in mutations:
+        assert p not in seen_before_mutation
+        seen_before_mutation.add(p)
+    assert art_pids_this_frame.isdisjoint(ui_pair_ids)
+
+    # On the next frame, unused art pairs from the prior frame may be recycled
+    # safely without touching any pinned UI pair.
+    scr.clear()
+    reused = scr._pair_for("x21:x196")
+    assert 1 <= reused < 256
+    assert reused not in ui_pair_ids
+    assert reused not in red_hp_ids
+    assert recorded[reused] == (21, 196)
+
+
+def test_curses_screen_flash_screen_snapshots_tints_restores_and_keeps_key(monkeypatch) -> None:
+    from udom.ui import curses_screen as cs
+
+    events: list[tuple[object, ...]] = []
+
+    class _SavedWin:
+        def overwrite(self, target: object) -> None:
+            events.append(("restore", target))
+
+    saved_win = _SavedWin()
+
+    class _DummyStdscr:
+        def __init__(self) -> None:
+            self.timeouts: list[int] = []
+
+        def keypad(self, _flag: bool) -> None:
+            pass
+
+        def getmaxyx(self) -> tuple[int, int]:
+            return (30, 120)
+
+        def overwrite(self, target: object) -> None:
+            events.append(("snapshot", target))
+
+        def chgat(self, y: int, x: int, n: int, attr: int) -> None:
+            events.append(("chgat", y, x, n, attr))
+
+        def refresh(self) -> None:
+            events.append(("refresh",))
+
+        def timeout(self, ms: int) -> None:
+            self.timeouts.append(ms)
+
+        def get_wch(self) -> str:
+            events.append(("get_wch",))
+            return "j"
+
+    stdscr = _DummyStdscr()
+    monkeypatch.setattr(cs.curses, "COLORS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "COLOR_PAIRS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "has_colors", lambda: True)
+    monkeypatch.setattr(cs.curses, "start_color", lambda: None)
+    monkeypatch.setattr(cs.curses, "use_default_colors", lambda: None)
+    monkeypatch.setattr(cs.curses, "init_pair", lambda _p, _fg, _bg: None)
+    monkeypatch.setattr(cs.curses, "color_pair", lambda p: p << 8)
+    monkeypatch.setattr(cs.curses, "set_escdelay", lambda _ms: None)
+    monkeypatch.setattr(cs.curses, "curs_set", lambda _v: 0)
+    monkeypatch.setattr(cs.curses, "newwin", lambda h, w, y, x: saved_win)
+
+    scr = cs.CursesScreen(stdscr)
+    red_attr = scr._attr("red", False, False)
+    scr.flash_screen("red", duration_ms=140)
+
+    assert events[0] == ("snapshot", saved_win)
+    chgats = [e for e in events if e[0] == "chgat"]
+    assert len(chgats) == 30
+    assert all(e[2] == 0 and e[3] == -1 and e[4] == red_attr for e in chgats)
+    assert events[-2:] == [("restore", stdscr), ("refresh",)]
+    assert 140 in stdscr.timeouts
+    assert scr.get_key() == "j"
+
+
+def test_game_engine_flashes_red_on_hits_landing_in_red_hp_zone() -> None:
+    from udom.engine.game import GameEngine
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=42)
+    player = state.player()
+    player.stats["hp_max"] = 48.0
+    player.stats["hp"] = 48.0
+    scr = BufferScreen(120, 35)
+    engine = GameEngine(state, rules, scr)
+
+    # Hit landing in yellow (> 30%) does not flash.
+    player.stats["hp"] = 26.0
+    engine.render()
+    engine._maybe_flash_red_hp()
+    assert scr.flashes == []
+
+    # Crossing into red (<= 30%) flashes once with the rendered buffer.
+    player.stats["hp"] = 12.0
+    engine.render()
+    engine._maybe_flash_red_hp()
+    assert len(scr.flashes) == 1
+    assert scr.flashes[0][0] == "red"
+    assert scr.flashes[0][1].strip() != ""
+
+    # Unchanged HP or healing while still in red does not flash.
+    engine._maybe_flash_red_hp()
+    assert len(scr.flashes) == 1
+    player.stats["hp"] = 14.0
+    engine._maybe_flash_red_hp()
+    assert len(scr.flashes) == 1
+
+    # Subsequent hit landing inside red flashes again.
+    player.stats["hp"] = 9.0
+    engine.render()
+    engine._maybe_flash_red_hp()
+    assert len(scr.flashes) == 2
+    assert scr.flashes[1][0] == "red"
+
+    # Fresh engine loaded while already in red does not flash on initial render.
+    scr2 = BufferScreen(120, 35)
+    engine2 = GameEngine(state, rules, scr2)
+    engine2.render()
+    engine2._maybe_flash_red_hp()
+    assert scr2.flashes == []
+
+
+def test_curses_screen_fallout_themes_dim_shades_and_pinned_pairs(monkeypatch) -> None:
+    import curses
+
+    from udom.ui import curses_screen as cs
+    from udom.ui.themes import theme_pinned_256
+
+    recorded: dict[int, tuple[int, int]] = {}
+    monkeypatch.setattr(cs.curses, "COLORS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "COLOR_PAIRS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "has_colors", lambda: True)
+    monkeypatch.setattr(cs.curses, "start_color", lambda: None)
+    monkeypatch.setattr(cs.curses, "use_default_colors", lambda: None)
+    monkeypatch.setattr(cs.curses, "init_pair", lambda p, fg, bg: recorded.__setitem__(p, (fg, bg)))
+    monkeypatch.setattr(cs.curses, "color_pair", lambda p: p << 8)
+    monkeypatch.setattr(cs.curses, "set_escdelay", lambda _ms: None)
+    monkeypatch.setattr(cs.curses, "curs_set", lambda _v: 0)
+
+    class _DummyStdscr:
+        def keypad(self, _flag: bool) -> None:
+            pass
+
+    for theme_id in ("pipboy_green", "vegas_amber"):
+        scr = cs.CursesScreen(_DummyStdscr(), theme=theme_id)
+        for spec in theme_pinned_256(theme_id):
+            assert spec in scr._pairs
+        vis_w = scr._attr("white", False, False)
+        dim_w = scr._attr("white", False, True)
+        vis_g = scr._attr("grey", False, False)
+        dim_g = scr._attr("grey", False, True)
+        assert vis_w != dim_w
+        assert vis_g != dim_g
+        assert (dim_w & curses.A_DIM) == 0
+        assert (dim_g & curses.A_DIM) == 0
+        # Half-block art pairs remain unmapped.
+        assert scr._pair_for("x196:x21") > 0
+        assert recorded[scr._pair_for("x196:x21")] == (196, 21)
+        assert (196, 21) in scr._art_pairs
+
+
 def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     import base64
 
@@ -348,3 +573,122 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     assert len(shots) == 2
     # Still only 1 art entry because Goblin was already the most recent art entry.
     assert len([m for m in state.gm_chat_history if m.get("kind") == "art"]) == 1
+
+
+def test_curses_screen_map_and_quest_marker_bypass_fallout_theme(monkeypatch) -> None:
+    from udom.ui import curses_screen as cs
+    from udom.ui.quest_marker import QuestMarker
+    from udom.ui.views.map import render_map
+
+    recorded: dict[int, tuple[int, int]] = {}
+    tables: dict[str, dict[int, tuple[int, int]]] = {}
+    cur_table: dict[str, dict[int, tuple[int, int]]] = {"ref": recorded}
+    calls: list[tuple[int, int, str, int]] = []
+
+    monkeypatch.setattr(cs.curses, "COLORS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "COLOR_PAIRS", 256, raising=False)
+    monkeypatch.setattr(cs.curses, "has_colors", lambda: True)
+    monkeypatch.setattr(cs.curses, "start_color", lambda: None)
+    monkeypatch.setattr(cs.curses, "use_default_colors", lambda: None)
+    monkeypatch.setattr(
+        cs.curses,
+        "init_pair",
+        lambda p, fg, bg: cur_table["ref"].__setitem__(p, (fg, bg)),
+    )
+    monkeypatch.setattr(cs.curses, "color_pair", lambda p: p << 8)
+    monkeypatch.setattr(cs.curses, "set_escdelay", lambda _ms: None)
+    monkeypatch.setattr(cs.curses, "curs_set", lambda _v: 0)
+
+    class _DummyStdscr:
+        def keypad(self, _flag: bool) -> None:
+            pass
+
+        def erase(self) -> None:
+            pass
+
+        def getmaxyx(self) -> tuple[int, int]:
+            return (30, 120)
+
+        def addstr(self, y: int, x: int, text: str, attr: int) -> None:
+            calls.append((x, y, text, attr))
+
+    def _fg_of(attr: int, table: dict[int, tuple[int, int]]) -> int:
+        pid = (attr >> 8) & 0xFF
+        return table[pid][0] if pid in table else -1
+
+    def _make_screen(theme_name: str) -> tuple[cs.CursesScreen, dict[int, tuple[int, int]]]:
+        tbl: dict[int, tuple[int, int]] = {}
+        tables[theme_name] = tbl
+        cur_table["ref"] = tbl
+        return cs.CursesScreen(_DummyStdscr(), theme=theme_name), tbl
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=12)
+    rdef = rules.define()
+    scr, tbl_pipboy = _make_screen("pipboy_green")
+
+    # Outside render_map: Fallout theme applies (yellow -> brass x179, brown -> old rust x173).
+    cur_table["ref"] = tbl_pipboy
+    assert _fg_of(scr._attr("yellow", False, False), tbl_pipboy) == 179
+    assert _fg_of(scr._attr("brown", False, False), tbl_pipboy) == 173
+
+    # Inside render_map: raw world colors are used for visible and dim remembered tiles.
+    lvl = state.current_level()
+    px, py = state.player().pos[1], state.player().pos[2]
+    lvl.set_tile(px + 1, py, "wall")
+    lvl.visible.discard((px + 1, py))
+    lvl.memory.add(lvl.index(px + 1, py))
+    lvl.set_tile(px + 2, py, "floor")
+    lvl.visible.add((px + 2, py))
+
+    wall_color = next(str(t.get("color", "white")) for t in rdef["terrain"] if t["id"] == "wall")
+    scr_classic, tbl_classic = _make_screen("classic")
+    expected_dim_wall_fg = _fg_of(scr_classic._attr(wall_color, False, True), tbl_classic)
+    expected_yellow_fg = _fg_of(scr_classic._attr("yellow", False, False), tbl_classic)
+
+    cur_table["ref"] = tbl_pipboy
+    calls.clear()
+    render_map(scr, state, rdef, theme="pipboy_green")
+    assert not scr._bypass_visual_theme
+    assert calls
+
+    # QuestMarker.draw() also keeps raw world colors.
+    marker = QuestMarker(5, 5)
+    cur_table["ref"] = tbl_pipboy
+    calls.clear()
+    marker.draw(scr, state, steady=True)
+    pipboy_marker = [(x, y, txt, _fg_of(a, tbl_pipboy)) for x, y, txt, a in calls]
+    cur_table["ref"] = tbl_classic
+    calls.clear()
+    marker.draw(scr_classic, state, steady=True)
+    classic_marker = [(x, y, txt, _fg_of(a, tbl_classic)) for x, y, txt, a in calls]
+    assert pipboy_marker and pipboy_marker == classic_marker
+    assert not scr._bypass_visual_theme
+
+    # Compare every rendered map cell under pipboy_green vs classic (including dim remembered).
+    cur_table["ref"] = tbl_pipboy
+    calls.clear()
+    render_map(scr, state, rdef, theme="pipboy_green")
+    pipboy_map = [(x, y, txt, _fg_of(a, tbl_pipboy)) for x, y, txt, a in calls]
+    cur_table["ref"] = tbl_classic
+    calls.clear()
+    render_map(scr_classic, state, rdef, theme="classic")
+    classic_map = [(x, y, txt, _fg_of(a, tbl_classic)) for x, y, txt, a in calls]
+    assert pipboy_map == classic_map
+    assert any(fg == expected_dim_wall_fg for _, _, _, fg in pipboy_map)
+
+    # Fallout theme resumes immediately after render_map.
+    cur_table["ref"] = tbl_pipboy
+    assert _fg_of(scr._attr("yellow", False, False), tbl_pipboy) == 179
+    assert _fg_of(scr._attr("brown", False, False), tbl_pipboy) == 173
+
+    # Accessibility theme (monochrome) still remaps map cells.
+    scr_mono, tbl_mono = _make_screen("monochrome")
+    calls.clear()
+    render_map(scr_mono, state, rdef, theme="monochrome")
+    mono_allowed = {
+        _fg_of(scr_mono._attr("white", False, False), tbl_mono),
+        _fg_of(scr_mono._attr("white", False, True), tbl_mono),
+    }
+    assert calls and all(_fg_of(a, tbl_mono) in mono_allowed for _, _, _, a in calls)
+    assert expected_yellow_fg != 179

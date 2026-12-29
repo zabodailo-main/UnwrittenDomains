@@ -681,6 +681,32 @@ def looks_like_order(text: str) -> bool:
     return _read(text)[0] in _ALL_ORDER_VERBS
 
 
+def format_autopilot_help() -> str:
+    """Return a GM-chat reference of zero-LLM and LLM-assisted autopilot commands."""
+    return (
+        "Zero-LLM Autopilot (instant, no AI call):\n"
+        '  Resume: "continue", "keep exploring", "carry on"\n'
+        '  Explore: "explore", "explore north", "scout the remaining rooms"\n'
+        '  Loot: "loot", "pick up everything here", "loot the whole floor",\n'
+        '    "grab <item>", "take <item> to the east"\n'
+        '  Move: "walk north 5 steps", "go to <npc/item>", "approach the altar",\n'
+        '    "walk to the stairs"\n'
+        '  Exits: "go down", "enter the dungeon", "ascend the stairs", "leave this level"\n'
+        '  Rest/Drink: "sleep until rested", "wait 10 turns",\n'
+        '    "drink from waterskin", "drink <pack drink>"\n'
+        '  Pack: "equip <item>", "unequip <slot/item>", "use <consumable>", "drop <item>"\n'
+        '  Item page open: "put it on", "take it off", "put it down", "drink it"\n'
+        "LLM-assisted Autopilot (uses GM model):\n"
+        '  Combat: "shoot the nearest goblin", "attack <foe>", "cast <ability> at <foe>"\n'
+        '  Trade: "buy <item>", "sell all spare weapons and armor",\n'
+        '    "sell everything except potions"\n'
+        '  Altars/Travel/Train: "climb back to the surface", "swear oath to <god>",\n'
+        '    "sacrifice <item>", "train <stat>", "learn <skill>"\n'
+        '  Multi-step: "equip <weapon>, then loot the room and go down"\n'
+        "Any key stops a walk; autopilot pauses automatically when danger or loot appears."
+    )
+
+
 def _nearest(state: GameState, tiles: Iterable[tuple[Tile, Any]], direction: str) -> Any:
     px, py = _player_tile(state)
     found = [

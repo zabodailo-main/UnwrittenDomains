@@ -12,6 +12,7 @@ from udom.engine.skills import (
     MAX_SKILL_RANK,
     describe_skill_benefit,
     describe_stat_benefit,
+    gear_attr_bonuses,
     pending_points,
     player_skill_rows,
     spend_skill_point,
@@ -159,7 +160,8 @@ def render_levelup_skill_step(
     """Render dynamic skillset picker with live meaning & bonus inspector."""
     player = state.player()
     stat_pts, skill_pts = pending_points(player)
-    rows = player_skill_rows(player, rules_def, state.world_concept)
+    rows = player_skill_rows(player, rules_def, state.world_concept, store=state.entities)
+    gear_attrs = gear_attr_bonuses(player.equipment, state.entities)
 
     screen.clear()
     lvl = int(player.stats.get("level", 1))
@@ -180,15 +182,22 @@ def render_levelup_skill_step(
 
     for idx, sk in enumerate(visible):
         ch = chr(ord("a") + idx)
+        base_r = int(sk.get("base_rank", sk["rank"]))
+        gear_b = int(sk.get("gear_bonus", 0))
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
-        gov_val = float(player.stats.get(gov, 10.0))
+        gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)
         gov_mod = int((gov_val - 10.0) * 0.5)
         cur_b = gov_mod + rank
-        nxt_b = gov_mod + min(MAX_SKILL_RANK, rank + 1)
+        nxt_b = gov_mod + (rank if base_r >= MAX_SKILL_RANK else rank + 1)
+        rtag = (
+            f"[{base_r}{gear_b:+d}/{MAX_SKILL_RANK}]"
+            if gear_b
+            else f"[{base_r}/{MAX_SKILL_RANK}]"
+        )
         marker = ">" if idx == sel else " "
         line = (
-            f"{marker} {ch}) {sk['name']:<17} [{rank}/{MAX_SKILL_RANK}] "
+            f"{marker} {ch}) {sk['name']:<17} {rtag} "
             f"[{sk['tag']}] ({gov.upper()} {cur_b:+d}->{nxt_b:+d})"
         )
         if idx == sel:
@@ -205,7 +214,7 @@ def render_levelup_skill_step(
 
     if visible:
         chosen = visible[sel]
-        meaning, bullets = describe_skill_benefit(chosen, player)
+        meaning, bullets = describe_skill_benefit(chosen, player, store=state.entities)
         _draw_detail_panel(
             screen,
             f"{chosen['name']} — Meaning & Benefits",
@@ -325,7 +334,8 @@ def render_character_sheet(
     snap = snapshot_entity(player, state.entities)
     derived = rules.derive(snap)
     stat_pts, skill_pts = pending_points(player)
-    rows = player_skill_rows(player, rdef, state.world_concept)
+    rows = player_skill_rows(player, rdef, state.world_concept, store=state.entities)
+    gear_attrs = gear_attr_bonuses(player.equipment, state.entities)
 
     lvl = int(player.stats.get("level", 1))
     xp = int(player.stats.get("xp", 0))
@@ -355,12 +365,20 @@ def render_character_sheet(
     )
     skills: list[str] = []
     for sk in rows:
+        base_r = int(sk.get("base_rank", sk["rank"]))
+        gear_b = int(sk.get("gear_bonus", 0))
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
-        bonus = int((float(player.stats.get(gov, 10.0)) - 10.0) * 0.5) + rank
+        gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)
+        bonus = int((gov_val - 10.0) * 0.5) + rank
+        rtag = (
+            f"[{base_r}{gear_b:+d}/{MAX_SKILL_RANK}]"
+            if gear_b
+            else f"[{base_r}/{MAX_SKILL_RANK}]"
+        )
         desc = f" — {sk['desc']}" if sk.get("desc") else ""
         skills.append(
-            f"  {sk['name']:<18} [{rank}/{MAX_SKILL_RANK}] [{sk['tag']}] "
+            f"  {sk['name']:<18} {rtag} [{sk['tag']}] "
             f"({gov.upper()} {bonus:+d}){desc}"
         )
     # The needs take about 76 columns, and on a small screen one column more than the frame.
@@ -391,14 +409,17 @@ def render_character_sheet(
         )
 
     # Core trainable stats on row 2.
-    stat_chunks = [
-        f"{sd.get('abbr', sd['id'][:3].upper())}:{int(round(player.stats.get(sd['id'], 0)))}"
-        for sd in trainable_stats(rdef)
-    ]
+    stat_chunks: list[str] = []
+    for sd in trainable_stats(rdef):
+        sid = str(sd["id"])
+        val = int(round(player.stats.get(sid, 0)))
+        gb = int(gear_attrs.get(sid, 0))
+        btxt = f"({gb:+d})" if gb else ""
+        stat_chunks.append(f"{sd.get('abbr', sid[:3].upper())}:{val}{btxt}")
     screen.put(left, 2, " ".join(stat_chunks)[: width], "white", bold=True)
 
     # Derived combat numbers on row 3.
-    vis_r = min(14, DEFAULT_FOV_RADIUS + int(derived.get("fov_bonus", 0)))
+    vis_r = min(16, DEFAULT_FOV_RADIUS + int(derived.get("fov_bonus", 0)))
     crit_thr = int(derived.get("crit_threshold", 20))
     crit_txt = f"  Crit:{crit_thr}-20" if crit_thr < 20 else ""
     drv_line = (

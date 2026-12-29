@@ -292,13 +292,13 @@ def test_genesis_picker_ingame_hotkey_and_cli_universes(
         render_genesis_theme_screen(s_gen, themes, has_ai=True, saved_universes=len(universes))
         assert "u) Load a saved universe (1 saved)" in s_gen.render_text()
         for y in range(1, h - 2):
-            assert s_gen._cells[y][w - 1].ch in ".:*+"
+            assert s_gen._cells[y][w - 1].ch in ".:*+┃│· "
         s_pick = BufferScreen(w, h)
         render_universe_picker(s_pick, universes, allow_stock=True)
         assert "Glass Spires" in s_pick.render_text()
         assert "Mirrors remember." in s_pick.render_text()
         for y in range(1, h - 2):
-            assert s_pick._cells[y][w - 1].ch in ".:*+"
+            assert s_pick._cells[y][w - 1].ch in ".:*+┃│· "
 
     # Pressing 'u' in Genesis wizard picks the saved universe immediately.
     wiz_scr = BufferScreen(80, 25, keys=["u", "a"])

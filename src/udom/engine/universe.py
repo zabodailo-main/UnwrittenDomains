@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,6 +16,8 @@ from udom.engine.entities import Entity
 from udom.engine.level import Level, Overworld
 from udom.gm.picture_library import PictureLibrary, read_json, subject_key, write_json
 from udom.rules.client import RulesInterface, load_rules
+from udom.rules.content import CONTENT_NAME, write_content
+from udom.rules.manifest import MANIFEST_NAME, build_manifest, write_manifest
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -434,6 +437,107 @@ def apply_universe_maps(
                     other.pos = (start_lid, nx, ny)
                     break
     update_fov(state, rules_def)
+
+
+def grow_saved_universe(
+    state: GameState,
+    new_items: Sequence[dict[str, Any]],
+    new_monsters: Sequence[dict[str, Any]],
+    rules_def: dict[str, Any],
+    *,
+    universes_dir: Path | None = None,
+) -> Path | None:
+    """Append newly generated items/creatures into the matching saved universe, if present."""
+    from udom.engine.save import _atomic_write
+
+    if not new_items and not new_monsters:
+        return None
+    wc = state.world_concept if isinstance(state.world_concept, dict) else {}
+    target_uid = str(wc.get("source_universe_id") or "").strip()
+    base = _universe_base(universes_dir)
+    match: dict[str, Any] | None = None
+    if target_uid:
+        cand = find_universe(target_uid, universes_dir=base)
+        if cand is not None:
+            match = cand
+    if match is None:
+        wname = str(state.world_name or "").strip().lower()
+        for entry in list_universes(base):
+            if (
+                int(entry.get("seed", -1)) == int(state.seed)
+                and str(entry.get("world_name", "")).strip().lower() == wname
+            ):
+                match = entry
+                break
+    if match is None:
+        return None
+
+    u_dir = Path(match["path"])
+    rules_dir = u_dir / "rules"
+    manifest_path = rules_dir / MANIFEST_NAME
+    if not manifest_path.is_file():
+        return None
+
+    content_path = rules_dir / CONTENT_NAME
+    content: dict[str, Any] = {}
+    if content_path.is_file():
+        try:
+            raw = json.loads(content_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                content = raw
+        except (OSError, ValueError):
+            content = {}
+
+    changed = False
+    for key, incoming in (("extra_items", new_items), ("extra_monsters", new_monsters)):
+        if not incoming:
+            continue
+        existing = list(content.get(key, ())) if isinstance(content.get(key), list) else []
+        seen_ids = {str(e.get("id", "")) for e in existing if isinstance(e, dict)}
+        for tpl in incoming:
+            tid = str(tpl.get("id", ""))
+            if tid and tid not in seen_ids:
+                existing.append(dict(tpl))
+                seen_ids.add(tid)
+                changed = True
+        if existing:
+            content[key] = existing
+
+    if not changed:
+        return None
+
+    prev_ver, prev_parent, prev_by = 1, None, "stock"
+    try:
+        old_m = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(old_m, dict):
+            prev_ver = int(old_m.get("version", 1) or 1)
+            prev_parent = old_m.get("parent")
+            prev_by = str(old_m.get("created_by") or "stock")
+    except (OSError, ValueError):
+        pass
+    write_content(rules_dir, content)
+    write_manifest(
+        rules_dir,
+        build_manifest(rules_dir, version=prev_ver, parent=prev_parent, created_by=prev_by),
+    )
+
+    meta_path = u_dir / "universe.json"
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        if isinstance(meta, dict):
+            counts = meta.setdefault("counts", {})
+            if isinstance(counts, dict):
+                counts["creatures"] = len(rules_def.get("monster_templates", ()))
+                counts["items"] = len(rules_def.get("item_templates", ()))
+            meta["saved_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+            _atomic_write(
+                meta_path,
+                json.dumps(meta, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+            )
+    return u_dir
 
 
 def format_universes_text(universes: list[dict[str, Any]]) -> str:

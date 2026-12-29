@@ -174,6 +174,7 @@ def test_the_glitter_moves_while_the_game_waits_without_redrawing_the_rest(
     screen = _Live()
     engine = GameEngine(state, RULES, screen)
     engine.settings["gm_chat_pinned"] = False
+    engine.settings["theme"] = "classic"
     engine.render()
     ticks = engine._hud_tick
     assert engine._next_key() == "x"

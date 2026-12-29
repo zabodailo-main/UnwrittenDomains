@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
+import http.client
+import io
 import json
 import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -23,8 +25,10 @@ from pathlib import Path
 from typing import Any
 
 from udom.ai.cli_backend import ImageResult
-from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse
+from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse, run_in_daemon_thread
 from udom.ai.schemas import load_schema
+
+_DEFAULT_URLOPEN = urllib.request.urlopen
 
 LOCAL_PREFIX = "ollama:"
 DEFAULT_LOCAL_HOST = "http://localhost:11434"
@@ -482,6 +486,7 @@ class OllamaBackend:
         self._lock = threading.Lock()
         self._cancel_event = threading.Event()
         self._active_resp: Any = None
+        self._active_conns: set[http.client.HTTPConnection] = set()
 
     def cancel(self) -> None:
         """Signal any in-flight Ollama request to abort."""
@@ -489,6 +494,19 @@ class OllamaBackend:
         with self._lock:
             resp = self._active_resp
             self._active_resp = None
+            conns = list(self._active_conns)
+            self._active_conns.clear()
+        for conn in conns:
+            sock = conn.sock
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            try:
+                conn.close()
+            except OSError:
+                pass
         if resp is not None:
             try:
                 resp.close()
@@ -526,30 +544,82 @@ class OllamaBackend:
     ) -> dict[str, Any]:
         url = f"{self.host}/api/chat"
         data = json.dumps(payload).encode("utf-8")
-        http_req = urllib.request.Request(
-            url,
-            data=data,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(http_req, timeout=timeout_s) as resp:
-            with self._lock:
-                self._active_resp = resp
-            try:
-                raw = resp.read().decode("utf-8", errors="replace")
-            finally:
+        if urllib.request.urlopen is not _DEFAULT_URLOPEN:
+            http_req = urllib.request.Request(
+                url,
+                data=data,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(http_req, timeout=timeout_s) as resp:
                 with self._lock:
-                    if self._active_resp is resp:
-                        self._active_resp = None
+                    self._active_resp = resp
+                try:
+                    raw = resp.read().decode("utf-8", errors="replace")
+                finally:
+                    with self._lock:
+                        if self._active_resp is resp:
+                            self._active_resp = None
+            parsed = json.loads(raw) if raw else {}
+            return parsed if isinstance(parsed, dict) else {}
+
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname or "localhost"
+        port = parts.port
+        path = parts.path or "/"
+        if parts.query:
+            path = f"{path}?{parts.query}"
+        conn_cls = (
+            http.client.HTTPSConnection
+            if parts.scheme.lower() == "https"
+            else http.client.HTTPConnection
+        )
+        conn = conn_cls(host, port=port, timeout=timeout_s)
+        with self._lock:
+            if self._cancel_event.is_set():
+                raise OSError("Cancelled")
+            self._active_conns.add(conn)
+        try:
+            conn.connect()
+            if self._cancel_event.is_set():
+                raise OSError("Cancelled")
+            conn.request(
+                "POST",
+                path,
+                body=data,
+                headers={"Content-Type": "application/json"},
+            )
+            resp = conn.getresponse()
+            raw_bytes = resp.read()
+            if resp.status >= 400:
+                raise urllib.error.HTTPError(
+                    url, resp.status, resp.reason, None, io.BytesIO(raw_bytes)
+                )
+        finally:
+            with self._lock:
+                self._active_conns.discard(conn)
+            try:
+                conn.close()
+            except OSError:
+                pass
+        raw = raw_bytes.decode("utf-8", errors="replace")
         parsed = json.loads(raw) if raw else {}
         return parsed if isinstance(parsed, dict) else {}
 
     def _generate_sync(self, req: AIRequest) -> AIResponse:
         t0 = time.monotonic()
-        self._cancel_event.clear()
         tag = self._resolve_tag(req)
         model_id = format_local_model_id(tag)
         conv_id = req.conversation_id or (uuid.uuid4().hex[:12] if req.keep_session else None)
+        if self._cancel_event.is_set():
+            return AIResponse(
+                data=None,
+                raw="",
+                model=model_id,
+                latency_s=0.0,
+                error="Cancelled",
+                conversation_id=conv_id,
+            )
 
         with self._lock:
             history = (
@@ -604,7 +674,13 @@ class OllamaBackend:
                 error=f"Ollama HTTP {exc.code}: {exc.reason}",
                 conversation_id=conv_id,
             )
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        except (
+            http.client.HTTPException,
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            ValueError,
+        ) as exc:
             dt = time.monotonic() - t0
             if self._cancel_event.is_set():
                 return AIResponse(
@@ -675,7 +751,7 @@ class OllamaBackend:
 
     async def generate(self, req: AIRequest) -> AIResponse:
         """Send ``req`` to Ollama asynchronously without blocking the event loop."""
-        return await asyncio.to_thread(self._generate_sync, req)
+        return await run_in_daemon_thread(self._generate_sync, req, name="udom-ollama-call")
 
 
 class RoutingAIProvider:

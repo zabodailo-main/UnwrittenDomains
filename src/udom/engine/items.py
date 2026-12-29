@@ -590,6 +590,18 @@ def format_item_stats(
         if val != 0:
             parts.append(f"{_fmt_signed(val)} {label}")
 
+    from udom.engine.skills import SKILLS, skill_bonus_key
+
+    _gun_eras = {"blackpowder", "modern", "scifi"}
+    use_guns = str((rules_def or {}).get("tech_era") or "").lower() in _gun_eras
+    skill_bonus_keys: set[str] = set()
+    for sk in SKILLS:
+        skey = skill_bonus_key(sk.id)
+        skill_bonus_keys.add(skey)
+        sval = float(stats.get(skey, 0) or 0)
+        if sval != 0:
+            parts.append(f"{_fmt_signed(sval)} {sk.gun_name if use_guns else sk.name}")
+
     hands = item_hands(item_or_tpl, rules_def)
     if hands:
         parts.append(f"{hands}H")
@@ -632,7 +644,7 @@ def format_item_stats(
         parts.append(f"+{_fmt_num(gold_amt)} {money}")
 
     for key in sorted(stats):
-        if key in _HANDLED_KEYS:
+        if key in _HANDLED_KEYS or key in skill_bonus_keys:
             continue
         raw_v = stats[key]
         if isinstance(raw_v, (int, float)) and not isinstance(raw_v, bool) and raw_v != 0:

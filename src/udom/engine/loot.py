@@ -181,7 +181,10 @@ def drop_loot(
         return []
     rng = Rng(derive_seed(state.seed, f"loot:{victim.id}"))
     luck, danger_shift, luck_god = _divine_luck(state)
-    scavenging = 2 * skill_ranks(state.player().state)["scavenging"]
+    player = state.player()
+    scavenging = 2 * skill_ranks(
+        player.state, equipment=player.equipment, store=state.entities
+    )["scavenging"]
     chance = max(15, min(85, _DROP_CHANCE + scavenging + luck // 2))
     dropped: list[Entity] = []
     is_boss = bool(victim.state.get("boss"))

@@ -95,6 +95,7 @@ from udom.ui.deco import (
 )
 from udom.ui.line_edit import LineEditor, visible_window
 from udom.ui.screen import Screen
+from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.console import (
     LogLine,
     log_style,
@@ -144,6 +145,7 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/lore",
     "/close",
     "/help",
+    "/autopilot",
     "/quests",
     "/library",
     "/web",
@@ -1135,11 +1137,43 @@ def render_gm_chat(
         if is_tech_deco and deco is not None:
             div_col = deco.inner_color if focused else "grey"
             div_ch = "║"
+        elif deco is not None and deco.theme == "pipboy":
+            div_col = deco.inner_color if focused else "grey"
+            div_ch = "│"
+        elif deco is not None and deco.theme == "mojave":
+            div_col = deco.inner_color if focused else "grey"
+            div_ch = "┃"
+        elif deco is not None and deco.theme == "vault":
+            div_col = deco.inner_color if focused else "grey"
+            div_ch = "║"
         else:
             div_col = "cyan" if focused else "grey"
             div_ch = "|"
         for row in range(screen.height):
-            screen.put(mw, row, div_ch, div_col, bold=focused, dim=not focused)
+            gch = div_ch
+            col = div_col
+            bold = focused
+            dim = not focused
+            if deco is not None and deco.theme == "pipboy":
+                if row == (hud_tick % max(1, screen.height)):
+                    gch, col, bold, dim = "┃", deco.outer_color, True, False
+                elif row % 5 == 0:
+                    gch = "┤"
+            elif deco is not None and deco.theme == "mojave":
+                mid_r = screen.height // 2
+                vw = hud_tick % max(1, mid_r)
+                if abs(row - mid_r) == vw:
+                    gch = "▲" if row < mid_r else ("▼" if row > mid_r else "◈")
+                    col, bold, dim = deco.outer_color, True, False
+                elif row % 6 == 0:
+                    gch = "┣" if focused else "┫"
+            elif deco is not None and deco.theme == "vault":
+                if row % 4 == 0:
+                    gch = "╬"
+                elif (row + hud_tick) % 5 == 0:
+                    gch = "▌" if (row + hud_tick) % 2 == 0 else "▐"
+                    col, bold, dim = deco.outer_color, True, False
+            screen.put(mw, row, gch, col, bold=bold, dim=dim)
     else:
         if map_header is not None:
             screen.put(mx, my, map_header[:mw], "yellow", bold=True)
@@ -1212,6 +1246,47 @@ def render_gm_chat(
                 ch_r = edge[(dx + hud_tick) % len(edge)]
                 if ch_r != " ":
                     screen.put(dx, div_y, ch_r, deco.outer_color, dim=(ch_r == "░"))
+        elif deco is not None and deco.theme in ("pipboy", "mojave", "vault"):
+            fill = {"pipboy": "─", "mojave": "━", "vault": "═"}[deco.theme]
+            tag = {
+                "pipboy": "┤ [ GM CHAT ] ├",
+                "mojave": "◀━ GM CHAT ━▶",
+                "vault": "╟═╣ GM CHAT ╠═╢",
+            }[deco.theme]
+            pad = max(0, (screen.width - len(tag)) // 2)
+            bar = (fill * pad + tag + fill * screen.width)[: screen.width]
+            screen.put(
+                0,
+                div_y,
+                bar,
+                deco.inner_color if focused else "grey",
+                bold=focused,
+                dim=not focused,
+            )
+            if deco.theme == "pipboy":
+                cycle = max(1, 2 * max(0, screen.width - 1))
+                pos = (hud_tick * 2) % cycle
+                head = pos if pos < screen.width else cycle - pos
+                for dx, gch in ((head, "█"), (head - 1, "▓"), (head + 1, "▓")):
+                    if 0 <= dx < screen.width:
+                        screen.put(dx, div_y, gch, deco.outer_color, bold=True)
+            elif deco.theme == "mojave":
+                mid = screen.width // 2
+                wave = (hud_tick * 2) % max(1, mid)
+                for dx, gch in ((mid - wave, "«"), (mid + wave, "»")):
+                    if 0 <= dx < screen.width:
+                        screen.put(dx, div_y, gch, deco.outer_color, bold=True)
+            else:
+                teeth = ("▀", "▄", "▄", "▀")[hud_tick % 4 :] + ("▀", "▄", "▄", "▀")[: hud_tick % 4]
+                for dx in range(min(6, screen.width)):
+                    screen.put(dx, div_y, teeth[dx % 4], deco.outer_color, bold=True)
+                    screen.put(
+                        screen.width - 1 - dx,
+                        div_y,
+                        teeth[(dx + 2) % 4],
+                        deco.outer_color,
+                        bold=True,
+                    )
         else:
             tag = " GM CHAT "
             rule = "." * max(0, (screen.width - len(tag)) // 2)
@@ -2025,7 +2100,11 @@ def run_gm_chat(
                 if settings is not None:
                     settings["deco_theme"] = chosen
                     save_settings(settings)
-                active_deco = resolve_world_deco(state, setting=chosen)
+                active_deco = resolve_world_deco(
+                    state,
+                    setting=chosen,
+                    color_theme=str((settings or {}).get("theme", DEFAULT_THEME)),
+                )
                 set_active_deco(active_deco)
                 _append_chat(
                     state,

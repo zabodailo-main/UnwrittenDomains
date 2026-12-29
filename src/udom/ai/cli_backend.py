@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import re
@@ -17,7 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from udom.ai.provider import AIRequest, AIResponse
+from udom.ai.provider import AIRequest, AIResponse, run_in_daemon_thread
 from udom.ai.sessions import SessionArchive
 from udom.config import ROLE_DEFAULTS
 
@@ -782,4 +781,4 @@ class CliBackend:
 
     async def generate(self, req: AIRequest) -> AIResponse:
         """Execute ``agy -p`` off the event loop and return normalized ``AIResponse``."""
-        return await asyncio.to_thread(self._invoke_sync, req)
+        return await run_in_daemon_thread(self._invoke_sync, req, name="udom-agy-call")

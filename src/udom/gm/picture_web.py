@@ -13,7 +13,12 @@ from udom.gm.picture_library import read_json, write_json
 
 _IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
 _MAX_CANDIDATES = 5
-_COPY_COMMANDS = (["pbcopy"], ["wl-copy"], ["xclip", "-selection", "clipboard"])
+_COPY_COMMANDS = (
+    ["pbcopy"],
+    ["wl-copy"],
+    ["xclip", "-selection", "clipboard"],
+    ["xsel", "--clipboard", "--input"],
+)
 
 
 class WebSheets:
@@ -74,6 +79,47 @@ def copy_text(text: str) -> bool:
                 done = subprocess.run(
                     command,
                     input=text.encode(),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=3,
+                    check=False,
+                )
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if done.returncode == 0:
+                return True
+    klipper_commands = (
+        [
+            "dbus-send",
+            "--session",
+            "--type=method_call",
+            "--print-reply",
+            "--dest=org.kde.klipper",
+            "/klipper",
+            "org.kde.klipper.klipper.setClipboardContents",
+            f"string:{text}",
+        ],
+        [
+            "qdbus6",
+            "org.kde.klipper",
+            "/klipper",
+            "org.kde.klipper.klipper.setClipboardContents",
+            text,
+        ],
+        [
+            "qdbus",
+            "org.kde.klipper",
+            "/klipper",
+            "org.kde.klipper.klipper.setClipboardContents",
+            text,
+        ],
+    )
+    for command in klipper_commands:
+        if shutil.which(command[0]):
+            try:
+                done = subprocess.run(
+                    command,
+                    stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     timeout=3,

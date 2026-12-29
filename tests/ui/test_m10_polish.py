@@ -86,12 +86,73 @@ def test_themes_and_ascii_unicode_glyph_toggle() -> None:
     assert col == "white" and not bold
     col2, bold2 = map_color_for_theme("yellow", "high_contrast")
     assert col2 == "yellow" and bold2
+    assert map_color_for_theme("white", "classic") == ("white", False)
+
+    # Fallout themes have distinct rusty-accented palettes, stay idempotent, and preserve
+    # pixel art, urgent red alerts, and raw map world colors.
+    from udom.ui.screen import BufferScreen
+    from udom.ui.themes import (
+        DEFAULT_THEME,
+        THEMES,
+        is_visual_theme,
+        theme_dim_color,
+        theme_label,
+        theme_pinned_256,
+    )
+
+    assert DEFAULT_THEME == "pipboy_green"
+    fallout = ("pipboy_green", "vegas_amber", "vault_tec")
+    for tid in fallout:
+        assert tid in THEMES
+        assert is_visual_theme(tid) is True
+        assert theme_label(tid) != tid
+        assert theme_pinned_256(tid)
+        # Pixel art half-block pairs stay untouched.
+        assert map_color_for_theme("x196:x21", tid) == ("x196:x21", False)
+        # Urgent red alerts stay red.
+        assert map_color_for_theme("red", tid) == ("x203", False)
+        assert map_color_for_theme("x203", tid) == ("x203", False)
+        # Old rusty/weathered accents add non-monochrome variety.
+        brown_col = map_color_for_theme("brown", tid)[0]
+        mag_col = map_color_for_theme("magenta", tid)[0]
+        assert brown_col != map_color_for_theme("green", tid)[0]
+        assert brown_col != map_color_for_theme("white", tid)[0]
+        assert mag_col != map_color_for_theme("cyan", tid)[0]
+        # Idempotent under double-mapping (UI then CursesScreen._attr).
+        for cname in ("white", "grey", "green", "yellow", "brown", "cyan", "blue", "magenta"):
+            mapped, fbold = map_color_for_theme(cname, tid)
+            assert not fbold
+            assert map_color_for_theme(mapped, tid) == (mapped, False)
+            assert theme_dim_color(cname, tid) == theme_dim_color(mapped, tid)
+            assert theme_dim_color(cname, tid) is not None
+    for tid in ("classic", "high_contrast", "monochrome"):
+        assert is_visual_theme(tid) is False
+    # The three Fallout themes are visually distinct from one another.
+    palettes = {tuple(map_color_for_theme(c, tid)[0] for c in ("white", "grey", "green"))
+                for tid in fallout}
+    assert len(palettes) == 3
 
     rules = InProcessRules()
     state = new_game(rules, seed=12)
     screen = _FakeScreen()
     render_map(screen, state, rules.define(), glyph_mode="unicode", theme="high_contrast")
     assert screen.cells
+
+    # Fallout visual themes keep map world colors untouched; monochrome still remaps.
+    buf_classic = BufferScreen(80, 25)
+    buf_pipboy = BufferScreen(80, 25)
+    buf_mono = BufferScreen(80, 25)
+    rdef = rules.define()
+    render_map(buf_classic, state, rdef, theme="classic")
+    render_map(buf_pipboy, state, rdef, theme="pipboy_green")
+    render_map(buf_mono, state, rdef, theme="monochrome")
+    assert [
+        (c.ch, c.color, c.bold, c.dim) for row in buf_pipboy._cells for c in row
+    ] == [
+        (c.ch, c.color, c.bold, c.dim) for row in buf_classic._cells for c in row
+    ]
+    non_blank_mono = [c.color for row in buf_mono._cells for c in row if c.ch != " "]
+    assert non_blank_mono and all(col == "white" for col in non_blank_mono)
 
 
 def test_message_log_history_and_engine_bindings() -> None:
@@ -113,6 +174,7 @@ def test_message_log_history_and_engine_bindings() -> None:
 def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     cfg_path = tmp_path / "settings.json"
     settings = load_settings(cfg_path)
+    assert settings["theme"] == "pipboy_green"
     assert settings["art_style"] == "blocks"
     assert settings["deco_theme"] == "auto"
     assert settings["gm_narrator_ai"] is True
@@ -122,6 +184,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     # Render dashboard check.
     scr = _FakeScreen()
     render_settings(scr, settings, budget)
+    assert any("Pip-Boy Green" in c for c in scr.cells)
     assert any("AI Budget Dashboard" in c for c in scr.cells)
     assert any("350 tokens" in c for c in scr.cells)
     assert any("350 tokens  (+250 cached)" in c for c in scr.cells)
@@ -130,7 +193,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert any("Pixel Art" in c and "ON" in c for c in scr.cells)
     assert any("Narrator AI" in c and "ON" in c for c in scr.cells)
 
-    # Toggle theme (default -> high_contrast), deco (auto -> glitter -> tech), glyphs,
+    # Toggle theme (pipboy_green -> vegas_amber), deco (auto -> glitter -> tech), glyphs,
     # pin chat (True -> False), auto art (True -> False), pixel art (blocks -> ascii),
     # narrator AI (True -> False), +5s timeout, save, exit.
     run_settings_view(
@@ -140,9 +203,17 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
         path=cfg_path,
     )
     reloaded = load_settings(cfg_path)
-    assert reloaded["theme"] == "high_contrast"
+    assert reloaded["theme"] == "vegas_amber"
     assert reloaded["deco_theme"] == "tech"
     assert reloaded["glyph_mode"] == "unicode"
+
+    # Legacy 'default' upgrades to 'pipboy_green'; 'classic' stays 'classic'.
+    old_default = tmp_path / "old_default_settings.json"
+    old_default.write_text('{"theme": "default"}', encoding="utf-8")
+    assert load_settings(old_default)["theme"] == "pipboy_green"
+    classic_path = tmp_path / "classic_settings.json"
+    classic_path.write_text('{"theme": "classic"}', encoding="utf-8")
+    assert load_settings(classic_path)["theme"] == "classic"
 
     # Legacy 'fairy' in settings.json transparently migrates to 'glitter'.
     legacy_path = tmp_path / "legacy_settings.json"
@@ -359,4 +430,10 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     assert state.rules_dir is not None
     assert state.world_name == "Salt & Spire"
     assert captured["ai_provider"] is not None
-    assert decos == ["tech", "tech"]
+    assert decos == ["pipboy", "pipboy"]
+    assert (
+        deco.resolve_world_deco(
+            {"tech_era": "scifi"}, setting="auto", color_theme="classic"
+        ).theme
+        == "tech"
+    )

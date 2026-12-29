@@ -2,10 +2,57 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextvars
 import hashlib
 import json
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
+
+
+async def run_in_daemon_thread[T](
+    func: Callable[..., T],
+    /,
+    *args: Any,
+    name: str = "udom-ai-worker",
+    **kwargs: Any,
+) -> T:
+    """Run ``func`` on a daemon thread without touching the default executor.
+
+    Using ``asyncio.to_thread()`` submits work to a ``ThreadPoolExecutor`` whose
+    threads Python joins in ``concurrent.futures.thread._python_exit()``, which
+    can hang process exit when a background AI request is still in flight.
+    """
+    loop = asyncio.get_running_loop()
+    fut: asyncio.Future[T] = loop.create_future()
+    ctx = contextvars.copy_context()
+
+    def _set_result(value: T) -> None:
+        if not fut.done():
+            fut.set_result(value)
+
+    def _set_exception(exc: BaseException) -> None:
+        if not fut.done():
+            fut.set_exception(exc)
+
+    def _runner() -> None:
+        try:
+            result = ctx.run(func, *args, **kwargs)
+        except BaseException as exc:
+            try:
+                loop.call_soon_threadsafe(_set_exception, exc)
+            except RuntimeError:
+                pass
+        else:
+            try:
+                loop.call_soon_threadsafe(_set_result, result)
+            except RuntimeError:
+                pass
+
+    threading.Thread(target=_runner, name=name, daemon=True).start()
+    return await fut
 
 ROLES: tuple[str, ...] = (
     "genesis",

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from udom.ui.art import poll_key_or_art
-from udom.ui.deco import get_active_deco, normalize_deco_name
+from udom.ui.deco import deco_tick_ms, get_active_deco, normalize_deco_name
 from udom.ui.screen import Screen
 
 _CORNER_CYCLE: tuple[str, ...] = ("*", "+", ".", "+")
@@ -23,6 +23,105 @@ _TECH_LEFT_BAND = " ░▒▓▌▓▒░  "
 _TECH_RIGHT_BAND = " ░▒▓▐▓▒░  "
 _TECH_BOLD_GLYPHS = frozenset("▓▀▄▌▐")
 _TECH_DIM_GLYPHS = frozenset("░·")
+
+# 3-row multi-frame crests for the three Fallout decoration themes.
+_PIPBOY_CRESTS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "default": (
+        (
+            "  ┌──┬──────────┬──┐  ",
+            "  │__│_/\\_______│__│  ",
+            "  └──┴──────────┴──┘  ",
+        ),
+        (
+            "  ┌──┬──────────┬──┐  ",
+            "  │__│___/\\_____│__│  ",
+            "  └──┴──────────┴──┘  ",
+        ),
+        (
+            "  ┌──┬──────────┬──┐  ",
+            "  │__│_____/\\___│__│  ",
+            "  └──┴──────────┴──┘  ",
+        ),
+        (
+            "  ┌──┬──────────┬──┐  ",
+            "  │__│_______/\\_│__│  ",
+            "  └──┴──────────┴──┘  ",
+        ),
+        (
+            "  ┌──┬──────────┬──┐  ",
+            "  │__│_/\\__/\\___│__│  ",
+            "  └──┴──────────┴──┘  ",
+        ),
+        (
+            "  ┌──┬──────────┬──┐  ",
+            "  │__│____/\\____│__│  ",
+            "  └──┴──────────┴──┘  ",
+        ),
+    ),
+}
+_MOJAVE_CRESTS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "default": (
+        (
+            "  ▛━━  (   ·   )  ━━▜  ",
+            "  ┃  ▫   ‹ · ›   ▫  ┃  ",
+            "  ▙━━  (   ·   )  ━━▟  ",
+        ),
+        (
+            "  ▛━━  (  ▫·▫  )  ━━▜  ",
+            "  ┃  ∶  «( · )»  ∶  ┃  ",
+            "  ▙━━  (  ▫·▫  )  ━━▟  ",
+        ),
+        (
+            "  ▛━━  ((  ·  ))  ━━▜  ",
+            "  ┃  ▪ ‹«( · )»› ▪  ┃  ",
+            "  ▙━━  ((  ·  ))  ━━▟  ",
+        ),
+        (
+            "  ▛━━  (   :   )  ━━▜  ",
+            "  ┃  ·   ( · )   ·  ┃  ",
+            "  ▙━━  (   :   )  ━━▟  ",
+        ),
+    ),
+}
+_VAULT_CRESTS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "default": (
+        (
+            "  ╔═╦═▀▄▀▄▀▄▀▄═╦═╗  ",
+            "  ╠═╣ ▌ [VAULT] ▐ ╠═╣  ",
+            "  ╚═╩═▄▀▄▀▄▀▄▀═╩═╝  ",
+        ),
+        (
+            "  ╔═╦═▄▄▀▀▄▄▀▀═╦═╗  ",
+            "  ╠═╣ ▐ [VAULT] ▌ ╠═╣  ",
+            "  ╚═╩═▀▀▄▄▀▀▄▄═╩═╝  ",
+        ),
+        (
+            "  ╔═╦═▄▀▄▀▄▀▄▀═╦═╗  ",
+            "  ╠═╣ █ [VAULT] █ ╠═╣  ",
+            "  ╚═╩═▀▄▀▄▀▄▀▄═╩═╝  ",
+        ),
+        (
+            "  ╔═╦═▀▀▄▄▀▀▄▄═╦═╗  ",
+            "  ╠═╣ ▐ [VAULT] ▌ ╠═╣  ",
+            "  ╚═╩═▄▄▀▀▄▄▀▀═╩═╝  ",
+        ),
+    ),
+}
+
+_VAULT_TOP_RACKS: tuple[str, ...] = (
+    "▀▄▀▄▀ █ ",
+    "▄▀▄▀▄ ▓ ",
+    "▀▀▄▄▀ ▒ ",
+    "▄▄▀▀▄ █ ",
+)
+_VAULT_BOT_RACKS: tuple[str, ...] = (
+    "▄▀▄▀▄ █ ",
+    "▀▄▀▄▀ ▓ ",
+    "▄▄▀▀▄ ▒ ",
+    "▀▀▄▄▀ █ ",
+)
+_VAULT_SIDE_FRAMES: tuple[str, ...] = ("▌", "▐", "█", "║")
+_GEIGER_SPARKS: tuple[str, ...] = ("▪", "▫", "∶")
 
 # 3-row x 4-frame subtle geometric/circuit crests for Tech worlds.
 _TECH_CRESTS: dict[str, tuple[tuple[str, str, str], ...]] = {
@@ -369,6 +468,302 @@ def _render_tech_frame(
     return box
 
 
+def _ping_pong(tick: int, span: int) -> int:
+    if span <= 1:
+        return 0
+    cycle = 2 * (span - 1)
+    pos = tick % cycle
+    return pos if pos < span else cycle - pos
+
+
+def _render_pipboy_frame(
+    screen: Screen,
+    title: str,
+    *,
+    tick: int = 0,
+    motif: str = "tome",
+    inner_color: str = "green",
+    outer_color: str = "yellow",
+    show_crest: bool = False,
+    footer: str = "",
+    footer_color: str = "cyan",
+    bottom_margin: int = 1,
+) -> FrameBox:
+    """Pip-Boy CRT bezel: single-line calibrated frame + fast ping-pong phosphor scan-head."""
+    _ = motif
+    w, h = screen.width, screen.height
+    bottom_y = max(3, h - 1 - bottom_margin)
+    screen.clear()
+
+    # Outer CRT phosphor scan-head (ping-pong horizontally, vertical retrace downward).
+    head_w = max(1, w)
+    head_t = _ping_pong(tick * 3, head_w)
+    head_b = (w - 1) - _ping_pong(tick * 3 + 2, head_w)
+    for x in range(w):
+        if x == head_t:
+            screen.put(x, 0, "█", outer_color, bold=True)
+        elif abs(x - head_t) == 1:
+            screen.put(x, 0, "▓", outer_color, bold=True)
+        elif abs(x - head_t) == 2:
+            screen.put(x, 0, "▒", outer_color)
+        elif abs(x - head_t) == 3:
+            screen.put(x, 0, "░", outer_color, dim=True)
+        elif x % 8 == 0:
+            screen.put(x, 0, "·", outer_color, dim=True)
+
+        if bottom_y < h:
+            if x == head_b:
+                screen.put(x, bottom_y, "█", outer_color, bold=True)
+            elif abs(x - head_b) == 1:
+                screen.put(x, bottom_y, "▓", outer_color, bold=True)
+            elif abs(x - head_b) == 2:
+                screen.put(x, bottom_y, "▒", outer_color)
+            elif abs(x - head_b) == 3:
+                screen.put(x, bottom_y, "░", outer_color, dim=True)
+            elif x % 8 == 0:
+                screen.put(x, bottom_y, "·", outer_color, dim=True)
+
+    v_span = max(1, bottom_y - 1)
+    retrace_y = 1 + (tick % v_span)
+    for y in range(1, bottom_y):
+        dist = (y - retrace_y) % v_span
+        ch = "┃" if dist == 0 else ("│" if dist == 1 else ("·" if y % 4 == 0 else " "))
+        if ch != " ":
+            screen.put(0, y, ch, outer_color, bold=(dist == 0), dim=(ch == "·"))
+            if w > 1:
+                screen.put(w - 1, y, ch, outer_color, bold=(dist == 0), dim=(ch == "·"))
+
+    # Inner stationary single-line calibrated bezel.
+    if w >= 4 and bottom_y >= 3:
+        inner_w = max(0, w - 4)
+        top_chars = ["─"] * inner_w
+        bot_chars = ["─"] * inner_w
+        for idx in range(0, inner_w):
+            if (idx + 1) % 10 == 0:
+                top_chars[idx] = "┬"
+                bot_chars[idx] = "┴"
+        screen.put(1, 1, "┌" + "".join(top_chars) + "┐", inner_color, bold=True)
+        screen.put(1, bottom_y - 1, "└" + "".join(bot_chars) + "┘", inner_color, bold=True)
+        for y in range(2, bottom_y - 1):
+            lc = "├" if y % 5 == 0 else "│"
+            rc = "┤" if y % 5 == 0 else "│"
+            screen.put(1, y, lc, inner_color, bold=True)
+            screen.put(w - 2, y, rc, inner_color, bold=True)
+
+        clean_title = " ".join(title.split())
+        if clean_title:
+            max_inner = max(4, w - 12)
+            if len(clean_title) > max_inner:
+                clean_title = clean_title[: max(1, max_inner - 3)].rstrip() + "..."
+            banner = f"┤ [ {clean_title} ] ├"
+            tx = max(2, (w - len(banner)) // 2)
+            screen.put(tx, 1, banner[: max(0, w - tx - 2)], inner_color, bold=True)
+
+    crest_frames = _PIPBOY_CRESTS["default"]
+    if show_crest and h >= 25 and w >= 36:
+        crest = crest_frames[tick % len(crest_frames)]
+        for dy, line in enumerate(crest):
+            lx = max(3, (w - len(line)) // 2)
+            screen.put(lx, 3 + dy, line[: max(0, w - lx - 3)], inner_color, bold=(dy == 1))
+        box = FrameBox(left=3, top=7, width=max(20, w - 6), height=max(4, bottom_y - 8))
+    else:
+        box = FrameBox(left=3, top=3, width=max(20, w - 6), height=max(4, bottom_y - 4))
+
+    if footer and h >= 2:
+        x = max(0, (w - len(footer)) // 2)
+        screen.put(x, h - 1, footer[:w], footer_color)
+    return box
+
+
+def _render_mojave_frame(
+    screen: Screen,
+    title: str,
+    *,
+    tick: int = 0,
+    motif: str = "tome",
+    inner_color: str = "yellow",
+    outer_color: str = "red",
+    show_crest: bool = False,
+    footer: str = "",
+    footer_color: str = "yellow",
+    bottom_margin: int = 1,
+) -> FrameBox:
+    """New Vegas Mojave chassis: heavy block corners + expanding center-outward radar pings."""
+    _ = motif
+    w, h = screen.width, screen.height
+    bottom_y = max(3, h - 1 - bottom_margin)
+    screen.clear()
+
+    # Outer symmetrical center-outward radar ping + deterministic Geiger sparks.
+    cx = w // 2
+    half_w = max(1, cx)
+    wave1 = (tick * 2) % half_w
+    wave2 = (tick * 2 + half_w // 2) % half_w
+    for x in range(w):
+        dist = abs(x - cx)
+        ch = " "
+        if dist in (wave1, wave2):
+            ch = "‹" if x < cx else ("›" if x > cx else "◈")
+        elif dist - 1 in (wave1, wave2):
+            ch = "«" if x < cx else "»"
+        elif (x * 7 + tick * 13) % 29 == 0:
+            ch = _GEIGER_SPARKS[(x + tick) % len(_GEIGER_SPARKS)]
+        if ch != " ":
+            bold = ch in ("‹", "›", "◈")
+            dim = ch in _GEIGER_SPARKS
+            screen.put(x, 0, ch, outer_color, bold=bold, dim=dim)
+            if bottom_y < h:
+                screen.put(x, bottom_y, ch, outer_color, bold=bold, dim=dim)
+
+    cy = bottom_y // 2
+    half_h = max(1, cy)
+    vwave = tick % half_h
+    for y in range(1, bottom_y):
+        vdist = abs(y - cy)
+        vch = " "
+        if vdist == vwave:
+            vch = "▲" if y < cy else ("▼" if y > cy else "◈")
+        elif vdist == vwave + 1:
+            vch = "▴" if y < cy else "▾"
+        elif (y * 11 + tick * 5) % 13 == 0:
+            vch = _GEIGER_SPARKS[(y + tick) % len(_GEIGER_SPARKS)]
+        if vch != " ":
+            bold = vch in ("▲", "▼", "◈")
+            dim = vch in _GEIGER_SPARKS
+            screen.put(0, y, vch, outer_color, bold=bold, dim=dim)
+            if w > 1:
+                screen.put(w - 1, y, vch, outer_color, bold=bold, dim=dim)
+
+    # Inner stationary riveted heavy block-corner chassis.
+    if w >= 4 and bottom_y >= 3:
+        inner_w = max(0, w - 4)
+        screen.put(1, 1, "▛" + ("━" * inner_w) + "▜", inner_color, bold=True)
+        screen.put(1, bottom_y - 1, "▙" + ("━" * inner_w) + "▟", inner_color, bold=True)
+        for y in range(2, bottom_y - 1):
+            lc = "┣" if y % 6 == 0 else "┃"
+            rc = "┫" if y % 6 == 0 else "┃"
+            screen.put(1, y, lc, inner_color, bold=True)
+            screen.put(w - 2, y, rc, inner_color, bold=True)
+
+        clean_title = " ".join(title.split())
+        if clean_title:
+            max_inner = max(4, w - 12)
+            if len(clean_title) > max_inner:
+                clean_title = clean_title[: max(1, max_inner - 3)].rstrip() + "..."
+            banner = f"◀━ {clean_title} ━▶"
+            tx = max(2, (w - len(banner)) // 2)
+            screen.put(tx, 1, banner[: max(0, w - tx - 2)], inner_color, bold=True)
+
+    crest_frames = _MOJAVE_CRESTS["default"]
+    if show_crest and h >= 25 and w >= 36:
+        crest = crest_frames[tick % len(crest_frames)]
+        for dy, line in enumerate(crest):
+            lx = max(3, (w - len(line)) // 2)
+            screen.put(lx, 3 + dy, line[: max(0, w - lx - 3)], inner_color, bold=(dy == 1))
+        box = FrameBox(left=3, top=7, width=max(20, w - 6), height=max(4, bottom_y - 8))
+    else:
+        box = FrameBox(left=3, top=3, width=max(20, w - 6), height=max(4, bottom_y - 4))
+
+    if footer and h >= 2:
+        x = max(0, (w - len(footer)) // 2)
+        screen.put(x, h - 1, footer[:w], footer_color)
+    return box
+
+
+def _render_vault_frame(
+    screen: Screen,
+    title: str,
+    *,
+    tick: int = 0,
+    motif: str = "tome",
+    inner_color: str = "cyan",
+    outer_color: str = "yellow",
+    show_crest: bool = False,
+    footer: str = "",
+    footer_color: str = "yellow",
+    bottom_margin: int = 1,
+) -> FrameBox:
+    """Vault-Tec blast bulkhead: armored double-line frame + ratcheting cog teeth & pistons."""
+    _ = motif
+    w, h = screen.width, screen.height
+    bottom_y = max(3, h - 1 - bottom_margin)
+    screen.clear()
+
+    # Outer heavy mechanical gear-tooth ratchet across distinct 8-column rack frames.
+    top_rack = _VAULT_TOP_RACKS[tick % len(_VAULT_TOP_RACKS)]
+    bot_rack = _VAULT_BOT_RACKS[tick % len(_VAULT_BOT_RACKS)]
+    for x in range(w):
+        ch_t = top_rack[x % len(top_rack)]
+        ch_b = bot_rack[x % len(bot_rack)]
+        if ch_t != " ":
+            screen.put(
+                x,
+                0,
+                ch_t,
+                outer_color,
+                bold=(ch_t in ("█", "▓")),
+                dim=(ch_t == "▒"),
+            )
+        if ch_b != " " and bottom_y < h:
+            screen.put(
+                x,
+                bottom_y,
+                ch_b,
+                outer_color,
+                bold=(ch_b in ("█", "▓")),
+                dim=(ch_b == "▒"),
+            )
+
+    side_idx = tick % len(_VAULT_SIDE_FRAMES)
+    for y in range(1, bottom_y):
+        lch = _VAULT_SIDE_FRAMES[(y + side_idx) % len(_VAULT_SIDE_FRAMES)]
+        rch = _VAULT_SIDE_FRAMES[(y - side_idx) % len(_VAULT_SIDE_FRAMES)]
+        screen.put(0, y, lch, outer_color, bold=(lch == "█"))
+        if w > 1:
+            screen.put(w - 1, y, rch, outer_color, bold=(rch == "█"))
+
+    # Inner stationary armored bulkhead.
+    if w >= 4 and bottom_y >= 3:
+        inner_w = max(0, w - 4)
+        top_chars = ["═"] * inner_w
+        bot_chars = ["═"] * inner_w
+        for idx in range(0, inner_w):
+            if (idx + 1) % 12 == 0:
+                top_chars[idx] = "╦"
+                bot_chars[idx] = "╩"
+        screen.put(1, 1, "╔" + "".join(top_chars) + "╗", inner_color, bold=True)
+        screen.put(1, bottom_y - 1, "╚" + "".join(bot_chars) + "╝", inner_color, bold=True)
+        for y in range(2, bottom_y - 1):
+            lc = "╠" if y % 4 == 0 else "║"
+            rc = "╣" if y % 4 == 0 else "║"
+            screen.put(1, y, lc, inner_color, bold=True)
+            screen.put(w - 2, y, rc, inner_color, bold=True)
+
+        clean_title = " ".join(title.split())
+        if clean_title:
+            max_inner = max(4, w - 12)
+            if len(clean_title) > max_inner:
+                clean_title = clean_title[: max(1, max_inner - 3)].rstrip() + "..."
+            banner = f"╟═╣ {clean_title} ╠═╢"
+            tx = max(2, (w - len(banner)) // 2)
+            screen.put(tx, 1, banner[: max(0, w - tx - 2)], inner_color, bold=True)
+
+    crest_frames = _VAULT_CRESTS["default"]
+    if show_crest and h >= 25 and w >= 36:
+        crest = crest_frames[tick % len(crest_frames)]
+        for dy, line in enumerate(crest):
+            lx = max(3, (w - len(line)) // 2)
+            screen.put(lx, 3 + dy, line[: max(0, w - lx - 3)], inner_color, bold=(dy == 1))
+        box = FrameBox(left=3, top=7, width=max(20, w - 6), height=max(4, bottom_y - 8))
+    else:
+        box = FrameBox(left=3, top=3, width=max(20, w - 6), height=max(4, bottom_y - 4))
+
+    if footer and h >= 2:
+        x = max(0, (w - len(footer)) // 2)
+        screen.put(x, h - 1, footer[:w], footer_color, bold=True)
+    return box
+
+
 def render_fairy_frame(
     screen: Screen,
     title: str,
@@ -384,7 +779,7 @@ def render_fairy_frame(
     outer_color: str | None = None,
     bottom_margin: int = 1,
 ) -> FrameBox:
-    """Clear ``screen`` and draw an animated Fairy or Tech layered parallax frame.
+    """Clear ``screen`` and draw an animated Fairy, Tech, or Fallout layered frame.
 
     Returns the safe interior ``FrameBox`` for content rendering. Row
     ``screen.height - 1`` is reserved for ``footer``.
@@ -403,6 +798,45 @@ def render_fairy_frame(
             motif=motif,
             inner_color=eff_inner,
             outer_color=eff_outer,
+            show_crest=show_crest,
+            footer=footer,
+            footer_color=footer_color,
+            bottom_margin=bottom_margin,
+        )
+    if eff_theme == "pipboy":
+        return _render_pipboy_frame(
+            screen,
+            title,
+            tick=tick,
+            motif=motif,
+            inner_color=inner_color or (active.inner_color if active is not None else "green"),
+            outer_color=outer_color or (active.outer_color if active is not None else "yellow"),
+            show_crest=show_crest,
+            footer=footer,
+            footer_color=footer_color,
+            bottom_margin=bottom_margin,
+        )
+    if eff_theme == "mojave":
+        return _render_mojave_frame(
+            screen,
+            title,
+            tick=tick,
+            motif=motif,
+            inner_color=inner_color or (active.inner_color if active is not None else "yellow"),
+            outer_color=outer_color or (active.outer_color if active is not None else "red"),
+            show_crest=show_crest,
+            footer=footer,
+            footer_color=footer_color,
+            bottom_margin=bottom_margin,
+        )
+    if eff_theme == "vault":
+        return _render_vault_frame(
+            screen,
+            title,
+            tick=tick,
+            motif=motif,
+            inner_color=inner_color or (active.inner_color if active is not None else "cyan"),
+            outer_color=outer_color or (active.outer_color if active is not None else "yellow"),
             show_crest=show_crest,
             footer=footer,
             footer_color=footer_color,
@@ -517,7 +951,7 @@ def wait_animated_key(
     screen: Screen,
     render_fn: Callable[[int], None],
     *,
-    tick_ms: int = 240,
+    tick_ms: int | None = None,
     start_tick: int = 0,
 ) -> tuple[str, int]:
     """Render ``render_fn(tick)``, animating gently while waiting on live terminals.
@@ -530,7 +964,8 @@ def wait_animated_key(
     poll_fn = getattr(screen, "poll_key", None)
     if getattr(screen, "supports_animation", False) and callable(poll_fn):
         while True:
-            key, art_ready = poll_key_or_art(poll_fn, tick_ms)
+            wait_ms = tick_ms if tick_ms is not None else deco_tick_ms()
+            key, art_ready = poll_key_or_art(poll_fn, wait_ms)
             if key is not None:
                 return key, tick
             tick += not art_ready

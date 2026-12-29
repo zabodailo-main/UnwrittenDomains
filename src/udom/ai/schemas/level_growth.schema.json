@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "properties": {
+    "creatures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": { "type": "string" },
+          "name": { "type": "string" },
+          "desc": { "type": "string" },
+          "glyph": { "type": "string" },
+          "color": { "type": "string" },
+          "kind": { "type": "string" }
+        },
+        "required": ["slot", "name", "desc", "glyph", "color", "kind"],
+        "additionalProperties": false
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": { "type": "string" },
+          "name": { "type": "string" },
+          "desc": { "type": "string" },
+          "color": { "type": "string" }
+        },
+        "required": ["slot", "name", "desc", "color"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["creatures", "items"],
+  "additionalProperties": false
+}

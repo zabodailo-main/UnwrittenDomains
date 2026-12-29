@@ -54,6 +54,7 @@ class BufferScreen:
         self._cells: list[list[Cell]] = [[Cell() for _ in range(width)] for _ in range(height)]
         self._keys: deque[str] = deque(keys or ())
         self.refresh_count = 0
+        self.flashes: list[tuple[str, str]] = []
 
     @property
     def width(self) -> int:
@@ -100,6 +101,11 @@ class BufferScreen:
 
     def refresh(self) -> None:
         self.refresh_count += 1
+
+    def flash_screen(self, color: str = "red", *, duration_ms: int = 140) -> None:
+        """Record a snapshot flash without sleeping in headless tests."""
+        _ = duration_ms
+        self.flashes.append((color, self.render_text()))
 
     def get_key(self) -> str:
         if not self._keys:

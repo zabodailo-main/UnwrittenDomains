@@ -325,12 +325,13 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
         for m in state.gm_chat_history
     )
 
-    # Focused chat renders active cyan divider and cursor; Tab returns focus to map while pinned.
+    # Focused chat renders active divider (green under default Pip-Boy theme) and cursor;
+    # Tab returns focus to map while pinned.
     scr_focus = BufferScreen(130, 35, keys=["\t"])
     run_gm_chat(scr_focus, state, rules, model="offline", settings=settings)
     assert settings["gm_chat_pinned"] is True
     assert "> _" in scr_focus.render_text()
-    assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].color == "cyan"
+    assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].color == "green"
     assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].bold is True
 
     # '/pin off' unpins and persists; ESC returns to map and restores bottom GM section.
@@ -341,7 +342,7 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
 
     eng.render()
     restored = scr.render_text()
-    assert ".. Game Master" in restored
+    assert "── Game Master" in restored
     assert "[/] chat" in restored
 
     # '/pin on' then '/close' unpins and exits chat immediately.
@@ -924,3 +925,51 @@ def test_the_wheel_scrolls_the_chat_while_the_map_has_focus() -> None:
     state.gm_chat_history.append({"turn": 0, "role": "gm", "kind": "chat", "text": "News"})
     engine.render()
     assert "[+" not in screen.render_text() and "News" in screen.render_text()
+
+
+def test_autopilot_help_command_and_static_multiword_examples() -> None:
+    from udom.gm.autopilot import Autopilot, Order
+    from udom.gm.chat import handle_chat_command
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=41, offline_mode=True)
+    rdef = rules.define()
+
+    res = handle_chat_command(state, "/autopilot", rules)
+    res_alias = handle_chat_command(state, "/help autopilot", rules)
+    assert res is not None and res_alias is not None
+    assert res["kind"] == "system" and res_alias["kind"] == "system"
+    assert res["reply"] == res_alias["reply"]
+    assert "Zero-LLM Autopilot" in res["reply"]
+    assert "LLM-assisted Autopilot" in res["reply"]
+    assert "scout the remaining rooms" in res["reply"]
+    assert "sell all spare weapons and armor" in res["reply"]
+
+    help_res = handle_chat_command(state, "/help", rules)
+    assert help_res is not None
+    assert "/autopilot" in help_res["reply"]
+
+    pilot = Autopilot()
+    static_examples = (
+        "explore north",
+        "scout the remaining rooms",
+        "pick up everything here",
+        "loot the whole floor",
+        "go down",
+        "enter the dungeon",
+        "ascend the stairs",
+        "leave this level",
+        "sleep until rested",
+        "wait 10 turns",
+        "drink from waterskin",
+    )
+    for phrase in static_examples:
+        assert phrase in res["reply"]
+        parsed = pilot.parse(state, rdef, phrase)
+        assert isinstance(parsed, Order), f"Failed to parse zero-LLM example: {phrase!r}"
+
+    pilot.last = pilot.parse(state, rdef, "explore")
+    assert pilot.last is not None
+    for phrase in ("keep exploring", "carry on"):
+        assert phrase in res["reply"]
+        assert pilot.parse(state, rdef, phrase) == pilot.last

@@ -8,6 +8,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from udom.ui.deco import DECO_THEMES
+from udom.ui.themes import DEFAULT_THEME, THEMES
+
 APP_NAME = "udom"
 MIN_MAP_PANE_WIDTH = 70
 # Wide enough for airy status rows and a whole map (DUNGEON_WIDTH, OVERWORLD_CHUNK_WIDTH).
@@ -135,7 +138,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "roles": {k: dict(v) for k, v in ROLE_DEFAULTS.items()},
         "mists_timeout_s": DEFAULT_MISTS_TIMEOUT_S,
-        "theme": "default",
+        "theme": DEFAULT_THEME,
         "deco_theme": "auto",
         "glyph_mode": "ascii",
         "show_reasoning": False,
@@ -162,12 +165,14 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                     out["mists_timeout_s"] = float(raw["mists_timeout_s"])
                 except (TypeError, ValueError):
                     pass
-            if raw.get("theme") in ("default", "high_contrast", "monochrome"):
+            if raw.get("theme") in THEMES:
                 out["theme"] = str(raw["theme"])
+            elif raw.get("theme") == "default":
+                out["theme"] = DEFAULT_THEME
             raw_deco = str(raw.get("deco_theme", "")).strip().lower()
             if raw_deco == "fairy":
                 raw_deco = "glitter"
-            if raw_deco in ("auto", "glitter", "tech"):
+            if raw_deco in DECO_THEMES:
                 out["deco_theme"] = raw_deco
             if raw.get("glyph_mode") in ("ascii", "unicode"):
                 out["glyph_mode"] = str(raw["glyph_mode"])

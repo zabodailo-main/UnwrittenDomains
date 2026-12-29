@@ -5,12 +5,17 @@ from __future__ import annotations
 import curses
 import os
 import sys
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from typing import TYPE_CHECKING, Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
-from udom.ui.themes import map_color_for_theme
+from udom.ui.themes import (
+    is_visual_theme,
+    map_color_for_theme,
+    theme_dim_color,
+    theme_pinned_256,
+)
 
 if TYPE_CHECKING:
     from udom.ui.quest_marker import QuestMarker
@@ -42,6 +47,79 @@ _DIM_256_COLORS: dict[str, str] = {
     "red": "x95",
     "magenta": "x96",
 }
+
+# Core UI 256-color foreground pairs pinned permanently outside the art LRU cache
+# so pixel-art saturation can never evict and overwrite text cells mid-frame.
+_PINNED_UI_256: tuple[str, ...] = tuple(
+    dict.fromkeys(
+        (
+            _GREY_256,
+            *_DIM_256_COLORS.values(),
+            "x230",
+            "x83",
+            "x77",
+            "x226",
+            "x184",
+            "x203",
+            "x167",
+            "x222",
+            "x180",
+            "x159",
+            "x187",
+            "x204",
+            "x168",
+            "x211",
+            "x132",
+            "x209",
+            "x210",
+            "x174",
+            "x131",
+        )
+    )
+)
+_PINNED_UI_256_SET: frozenset[str] = frozenset(_PINNED_UI_256)
+
+_ANSI_16_RGB: tuple[tuple[int, int, int], ...] = (
+    (0, 0, 0),
+    (128, 0, 0),
+    (0, 128, 0),
+    (128, 128, 0),
+    (0, 0, 128),
+    (128, 0, 128),
+    (0, 128, 128),
+    (192, 192, 192),
+    (128, 128, 128),
+    (255, 0, 0),
+    (0, 255, 0),
+    (255, 255, 0),
+    (0, 0, 255),
+    (255, 0, 255),
+    (0, 255, 255),
+    (255, 255, 255),
+)
+_XTERM_CUBE_LEVELS: tuple[int, ...] = (0, 95, 135, 175, 215, 255)
+
+
+def _xterm_index_rgb(index: int) -> tuple[int, int, int]:
+    """Return approximate RGB for an xterm color index (treating default < 0 as black)."""
+    if index < 0:
+        return (0, 0, 0)
+    if index < 16:
+        return _ANSI_16_RGB[index]
+    if index >= 232:
+        level = 8 + 10 * min(23, index - 232)
+        return (level, level, level)
+    cube = index - 16
+    return (
+        _XTERM_CUBE_LEVELS[cube // 36],
+        _XTERM_CUBE_LEVELS[cube // 6 % 6],
+        _XTERM_CUBE_LEVELS[cube % 6],
+    )
+
+
+def _rgb_dist_sq(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
+    dr, dg, db = a[0] - b[0], a[1] - b[1], a[2] - b[2]
+    return dr * dr + dg * dg + db * db
 
 # ncurses waits 1000 ms by default to tell a lone ESC from an escape sequence.
 _ESC_DELAY_MS = 50
@@ -129,10 +207,16 @@ class CursesScreen:
         self._stdscr = stdscr
         self._pairs: dict[str, int] = {}
         self._art_pairs: OrderedDict[tuple[int, int], int] = OrderedDict()
+        self._frame_pairs: set[int] = set()
+        self._prev_frame_pairs: set[int] = set()
+        self._frame_fallback: dict[tuple[int, int], int] = {}
+        self._queued_keys: deque[str] = deque()
         self._next_pair = 1
         self._background = curses.COLOR_BLACK
         self._timeout_ms = -1
         self.theme = theme
+        self._bypass_visual_theme = False
+        self._theme_pinned: frozenset[str] = frozenset(theme_pinned_256(theme))
         try:
             curses.curs_set(0)
         except curses.error:
@@ -167,6 +251,10 @@ class CursesScreen:
                     continue
                 if not self._add_pair(name, fg):
                     break
+            if curses.COLORS >= 256:
+                for spec in dict.fromkeys((*_PINNED_UI_256, *theme_pinned_256(theme))):
+                    if not self._add_pair(spec, int(spec[1:])):
+                        break
 
     def _add_pair(self, name: str, fg: int) -> bool:
         # color_pair() can only encode 256 pairs in a character attribute.
@@ -196,6 +284,57 @@ class CursesScreen:
             return int(color[1:]), self._background
         return None
 
+    def _pick_evictable_art_spec(self) -> tuple[int, int] | None:
+        """Pick an LRU art pair not used this frame, preferring ones unused last frame too."""
+        fallback: tuple[int, int] | None = None
+        for spec, pid in self._art_pairs.items():
+            if pid in self._frame_pairs:
+                continue
+            if pid not in self._prev_frame_pairs:
+                return spec
+            if fallback is None:
+                fallback = spec
+        return fallback
+
+    def _fallback_pair_without_init(self, fg: int, bg: int) -> int:
+        """Reuse the closest existing pair without calling ``curses.init_pair`` mid-frame."""
+        key = (fg, bg)
+        cached = self._frame_fallback.get(key)
+        if cached is not None:
+            return cached
+        fg_rgb = _xterm_index_rgb(fg)
+        if bg == self._background:
+            same_bg = [
+                (cand_fg, pid)
+                for (cand_fg, cand_bg), pid in self._art_pairs.items()
+                if cand_bg == self._background
+            ]
+            if same_bg:
+                _, chosen = min(
+                    same_bg, key=lambda item: _rgb_dist_sq(fg_rgb, _xterm_index_rgb(item[0]))
+                )
+            else:
+                chosen = self._pairs.get(basic_color_for_xterm(fg), 0)
+        elif self._art_pairs:
+            bg_rgb = _xterm_index_rgb(bg)
+            non_default = [
+                (spec, pid)
+                for spec, pid in self._art_pairs.items()
+                if spec[1] != self._background
+            ]
+            pool = non_default if non_default else list(self._art_pairs.items())
+            _, chosen = min(
+                pool,
+                key=lambda item: (
+                    _rgb_dist_sq(fg_rgb, _xterm_index_rgb(item[0][0]))
+                    + _rgb_dist_sq(bg_rgb, _xterm_index_rgb(item[0][1]))
+                ),
+            )
+        else:
+            chosen = self._pairs.get(basic_color_for_xterm(fg), 0)
+        self._frame_fallback[key] = chosen
+        return chosen
+
     def _pair_for(self, color: str) -> int:
         """Return the pair for a color name, ``x<fg>``, or ``x<fg>:x<bg>`` half-block pixel."""
         if color in self._pairs:
@@ -206,21 +345,32 @@ class CursesScreen:
         fg, bg = spec
         if curses.COLORS < 256:
             return self._pairs.get(basic_color_for_xterm(fg), 0)
+        if (
+            (color in _PINNED_UI_256_SET or color in self._theme_pinned)
+            and bg == self._background
+            and self._next_pair < min(curses.COLOR_PAIRS, 256)
+        ):
+            if self._add_pair(color, fg):
+                return self._pairs[color]
         if spec in self._art_pairs:
             self._art_pairs.move_to_end(spec)
-            return self._art_pairs[spec]
+            pid = self._art_pairs[spec]
+            self._frame_pairs.add(pid)
+            return pid
         if self._next_pair < min(curses.COLOR_PAIRS, 256):
             pair_id = self._next_pair
             self._next_pair += 1
-        elif self._art_pairs:
-            _, pair_id = self._art_pairs.popitem(last=False)
         else:
-            return 0
+            evict_spec = self._pick_evictable_art_spec()
+            if evict_spec is None:
+                return self._fallback_pair_without_init(fg, bg)
+            pair_id = self._art_pairs.pop(evict_spec)
         try:
             curses.init_pair(pair_id, fg, bg)
         except curses.error:
             return self._pairs.get(basic_color_for_xterm(fg), 0)
         self._art_pairs[spec] = pair_id
+        self._frame_pairs.add(pair_id)
         return pair_id
 
     @property
@@ -238,27 +388,43 @@ class CursesScreen:
 
     def clear(self) -> None:
         self._stdscr.erase()
+        self._prev_frame_pairs = self._frame_pairs
+        self._frame_pairs = set()
+        self._frame_fallback = {}
 
     def set_theme(self, theme: str) -> None:
         self.theme = theme
+        self._theme_pinned = frozenset(theme_pinned_256(theme))
 
     def _attr(self, color: str, bold: bool, dim: bool) -> int:
+        eff_theme = (
+            "classic"
+            if (self._bypass_visual_theme and is_visual_theme(self.theme))
+            else self.theme
+        )
         if color == "cursor":
             return curses.A_REVERSE | (curses.A_BOLD if bold else 0)
         if color.startswith("cursor:"):
             base_col = color.split(":", 1)[1]
-            mapped_color, force_bold = map_color_for_theme(base_col, self.theme)
+            mapped_color, force_bold = map_color_for_theme(base_col, eff_theme)
             pair_id = self._pair_for(mapped_color)
             attr = (curses.color_pair(pair_id) if pair_id else 0) | curses.A_REVERSE
             if bold or force_bold:
                 attr |= curses.A_BOLD
             return attr
-        mapped_color, force_bold = map_color_for_theme(color, self.theme)
+        mapped_color, force_bold = map_color_for_theme(color, eff_theme)
         has_256 = bool(self._pairs) and curses.COLORS >= 256
         if dim:
-            if has_256 and mapped_color in _DIM_256_COLORS:
-                pair_id = self._pair_for(_DIM_256_COLORS[mapped_color])
-                return curses.color_pair(pair_id) if pair_id else 0
+            if has_256:
+                theme_dim = theme_dim_color(mapped_color, eff_theme) or theme_dim_color(
+                    color, eff_theme
+                )
+                if theme_dim is not None:
+                    pair_id = self._pair_for(theme_dim)
+                    return curses.color_pair(pair_id) if pair_id else 0
+                if mapped_color in _DIM_256_COLORS:
+                    pair_id = self._pair_for(_DIM_256_COLORS[mapped_color])
+                    return curses.color_pair(pair_id) if pair_id else 0
             pair_id = self._pair_for(mapped_color)
             attr = curses.color_pair(pair_id) if pair_id else 0
             return attr | curses.A_DIM
@@ -396,14 +562,46 @@ class CursesScreen:
             return "BACKSPACE"
         return ch
 
+    def flash_screen(self, color: str = "red", *, duration_ms: int = 140) -> None:
+        """Snapshot the current buffer once, display it tinted ``color``, then restore it."""
+        if self.is_too_small():
+            return
+        h, w = self._stdscr.getmaxyx()
+        if h <= 0 or w <= 0:
+            return
+        try:
+            saved = curses.newwin(h, w, 0, 0)
+            self._stdscr.overwrite(saved)
+        except curses.error:
+            return
+        attr = self._attr(color, bold=False, dim=False)
+        try:
+            for y in range(h):
+                try:
+                    self._stdscr.chgat(y, 0, -1, attr)
+                except curses.error:
+                    pass
+            self._stdscr.refresh()
+            if duration_ms > 0:
+                key = self._poll_raw_key(duration_ms)
+                if key is not None:
+                    self._queued_keys.append(key)
+        finally:
+            try:
+                saved.overwrite(self._stdscr)
+                self._stdscr.refresh()
+            except curses.error:
+                pass
+
     def get_key(self) -> str:
+        if self._queued_keys:
+            return self._queued_keys.popleft()
         while True:
             decoded = self._read_key()
             if decoded is not None:
                 return decoded
 
-    def poll_key(self, timeout_ms: int = 0) -> str | None:
-        """Non-blocking/timed key read returning ``None`` on timeout or resize."""
+    def _poll_raw_key(self, timeout_ms: int = 0) -> str | None:
         self._timeout_ms = max(0, int(timeout_ms))
         self._stdscr.timeout(self._timeout_ms)
         try:
@@ -411,3 +609,9 @@ class CursesScreen:
         finally:
             self._timeout_ms = -1
             self._stdscr.timeout(-1)
+
+    def poll_key(self, timeout_ms: int = 0) -> str | None:
+        """Non-blocking/timed key read returning ``None`` on timeout or resize."""
+        if self._queued_keys:
+            return self._queued_keys.popleft()
+        return self._poll_raw_key(timeout_ms)

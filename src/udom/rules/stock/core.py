@@ -261,6 +261,7 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
     con_b = 0.0
     int_b = 0.0
     wil_b = 0.0
+    cha_b = 0.0
     for slot, item in e.equipment.items():
         st = item.get("stats", {})
         armor += float(st.get("armor", 0.0))
@@ -269,6 +270,7 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
         con_b += float(st.get("con_bonus", 0.0))
         int_b += float(st.get("int_bonus", 0.0))
         wil_b += float(st.get("wil_bonus", 0.0))
+        cha_b += float(st.get("cha_bonus", 0.0))
         if slot == "main_hand":
             to_hit += float(st.get("to_hit", 0.0))
             dmg_min = float(st.get("dmg_min", 0.0))
@@ -283,6 +285,7 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
         "con_b": con_b,
         "int_b": int_b,
         "wil_b": wil_b,
+        "cha_b": cha_b,
     }
 
 
@@ -385,7 +388,7 @@ def _wrath_fumble_ops(actor: Snapshot, rng: Rng, div: dict) -> list[dict]:
 def derive(e: Snapshot) -> dict:
     """Compute pure derived combat numbers for ``e``."""
     gear = _gear_bonuses(e)
-    eff = skill_ranks(e.state)
+    eff = skill_ranks(e.state, equipment=e.equipment)
     div = _divine(e)
     eff_str = e.stat("str", 10) + gear["str_b"]
     eff_dex = e.stat("dex", 10) + gear["dex_b"]
@@ -440,7 +443,7 @@ def derive(e: Snapshot) -> dict:
         ),
         "eff_con": eff_con,
         "speed": speed(e),
-        "crit_threshold": max(15, crit_threshold(eff["stealth"]) - div_crit),
+        "crit_threshold": max(12, crit_threshold(eff["stealth"]) - div_crit),
         "fov_bonus": eff["perception"] // 3,
     }
 
@@ -450,16 +453,17 @@ def speed(e: Snapshot) -> int:
     base = int(e.stat("speed", 100.0))
     if base <= 0:
         base = 100
+    gear = _gear_bonuses(e)
     if "player" in e.tags:
-        base += int((e.stat("dex", 10.0) - 10.0) * 2.0)
+        base += int((e.stat("dex", 10.0) + gear["dex_b"] - 10.0) * 2.0)
     if "player" in e.tags or e.state.get("skills"):
-        base += skill_ranks(e.state)["athletics"] * 3
+        base += skill_ranks(e.state, equipment=e.equipment)["athletics"] * 3
     base += int(_divine(e).get("speed", 0) or 0)
     if e.has_status("hasted"):
         base = int(base * 1.4)
     if e.has_status("stunned"):
         base = int(base * 0.4)
-    return int(clamp(base, 40, 220))
+    return int(clamp(base, 40, 260))
 
 
 def _hit_math(
@@ -654,7 +658,8 @@ def ranged(ctx: Ctx) -> list[dict]:
     pst = proj.get("stats", {})
     ad = derive(actor)
     td = derive(target)
-    eff = skill_ranks(actor.state)
+    gear = _gear_bonuses(actor)
+    eff = skill_ranks(actor.state, equipment=actor.equipment)
     if combined:
         lo = max(1, int(wpn_st.get("dmg_min", 0)) + int(pst.get("dmg_min", 1)))
         hi = max(lo, int(wpn_st.get("dmg_max", 0)) + int(pst.get("dmg_max", 2)))
@@ -669,7 +674,7 @@ def ranged(ctx: Ctx) -> list[dict]:
     guns = eff[ranged_skill((ctx.weapon or proj).get("tags", ()))]
     r_hit_bonus += guns * _GUNS_HIT - eff["melee"] * _MELEE_HIT
     total_to_hit = ad["to_hit"] + r_hit_bonus + (_POINT_BLANK_TO_HIT if close else 0.0)
-    dex_bonus = max(0, int((actor.stat("dex", 10) - 8) * 0.35))
+    dex_bonus = max(0, int((actor.stat("dex", 10) + gear["dex_b"] - 8) * 0.35))
     ranged_bonus = guns // 2
     div_dmg = int(a_div.get("dmg", 0) or 0)
     roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
@@ -730,14 +735,15 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     adef = _find_by_id(data["abilities"], aid)
     if adef is None:
         return [ops.message("Unknown ability.")]
-    eff = skill_ranks(actor.state)
+    gear = _gear_bonuses(actor)
+    eff = skill_ranks(actor.state, equipment=actor.equipment)
     div = _divine(actor)
     heal_pct = int(div.get("heal_pct", 0) or 0)
     sp_div = float(div.get("spell_power", 0.0) or 0.0)
     sp_note = f" [{sp_div:+g} {div.get('favor_short', 'god')}]" if sp_div else ""
     label = adef["name"]
     cost_stat = str(adef["cost"]["stat"])
-    cost_amt = float(ability_cost(adef, actor.state))
+    cost_amt = float(ability_cost(adef, actor.state, equipment=actor.equipment))
     if actor.stat(cost_stat, 0.0) < cost_amt:
         return [ops.message(f"Not enough {cost_stat.upper()} for {label}.")]
 
@@ -758,7 +764,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"{actor.name} uses {label} on {t.name} for {dmg}!"))
         out.append(ops.damage(t.id, max(1, dmg), "physical", actor.id, math))
     elif aid == "second_wind":
-        base_heal = int(8 + actor.stat("con", 10) * 0.6)
+        base_heal = int(8 + (actor.stat("con", 10) + gear["con_b"]) * 0.6)
         heal_amt = int(round(base_heal * (1.0 + eff["first_aid"] * 0.10 + heal_pct / 100.0)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.message(f"{actor.name} uses {label} (+{heal_amt} HP)."))
@@ -768,7 +774,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
-        base = 4 + actor.stat("dex", 10) * 0.4 + actor.stat("level", 1) * 0.3
+        base = 4 + (actor.stat("dex", 10) + gear["dex_b"]) * 0.4 + actor.stat("level", 1) * 0.3
         rolled = ctx.rng.randint(0, 4)
         dmg = max(2, int(base + rolled))
         math = f"always hits | {rolled} dmg (0-4) +{base:.1f} ={dmg}, no armor"
@@ -794,7 +800,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
             out.append(ops.damage(t.id, dmg, "fire", actor.id, math))
             out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
     elif aid == "mend_wounds":
-        base_heal = int(10 + actor.stat("wil", 10) * 0.8)
+        base_heal = int(10 + (actor.stat("wil", 10) + gear["wil_b"]) * 0.8)
         heal_amt = int(round(base_heal * (1.0 + eff["first_aid"] * 0.10 + heal_pct / 100.0)))
         out.append(ops.heal(actor.id, heal_amt, "hp"))
         out.append(ops.remove_status(actor.id, "bleeding"))
@@ -803,7 +809,7 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"{label}: base {base_heal}{h_note} = +{heal_amt} HP", "math"))
     elif aid == "first_aid":
         rank = eff["first_aid"]
-        chance = first_aid_chance(rank, actor.stat("int", 10))
+        chance = first_aid_chance(rank, actor.stat("int", 10) + gear["int_b"])
         roll = ctx.rng.roll(1, 100)
         math = f"{label}: d100 {roll}{'<=' if roll <= chance else '>'}{chance}%"
         if roll > chance:
@@ -842,7 +848,7 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if actor is None or item is None:
         return []
     st = item.get("stats", {})
-    eff = skill_ranks(actor.state)
+    eff = skill_ranks(actor.state, equipment=actor.equipment)
     div = _divine(actor)
     heal_pct = int(div.get("heal_pct", 0) or 0)
     out: list[dict] = []
@@ -903,7 +909,7 @@ def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
     actor = ctx.actor
     if actor is None:
         return []
-    eff = skill_ranks(actor.state)
+    eff = skill_ranks(actor.state, equipment=actor.equipment)
     dot_red = eff["endurance"] // 3
     out: list[dict] = []
     for status, kind in (("poisoned", "poison"), ("bleeding", "bleed")):
@@ -917,8 +923,8 @@ def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.message(f"Flames lick {actor.name}."))
         out.append(ops.damage(actor.id, max(1, 3 - dot_red), "fire"))
     if "player" in actor.tags:
-        hp_iv = max(5, 10 - eff["survival"] // 2)
-        pp_iv = max(4, 8 - eff["survival"] // 2)
+        hp_iv = max(2, 10 - eff["survival"] // 2)
+        pp_iv = max(2, 8 - eff["survival"] // 2)
         if ctx.turn % hp_iv == 0 and actor.stat("hp") < actor.stat("hp_max"):
             out.append(ops.heal(actor.id, 1, "hp"))
         if ctx.turn % pp_iv == 0 and actor.stat("pp") < actor.stat("pp_max"):
@@ -940,7 +946,7 @@ def on_kill(ctx: Ctx) -> list[dict]:
         ops.message(f"{victim.name} falls! (+{xp_val} XP)", "important"),
     ]
     if "player" in killer.tags:
-        eff = skill_ranks(killer.state)
+        eff = skill_ranks(killer.state, equipment=killer.equipment)
         base_gold = int(victim.stat("danger", 1.0) * ctx.rng.randint(1, 5))
         gold_mult = 1.0 + eff["scavenging"] * 0.10
         gold = max(0, int(round(base_gold * gold_mult)))
@@ -954,10 +960,11 @@ def level_up(ctx: Ctx) -> list[dict]:
     actor = ctx.actor
     if actor is None:
         return []
-    eff = skill_ranks(actor.state)
+    gear = _gear_bonuses(actor)
+    eff = skill_ranks(actor.state, equipment=actor.equipment)
     new_lvl = int(actor.stat("level", 1)) + 1
-    hp_gain = 4 + int(actor.stat("con", 10) * 0.25) + eff["endurance"] // 2
-    pp_gain = 2 + int(actor.stat("wil", 10) * 0.2)
+    hp_gain = 4 + int((actor.stat("con", 10) + gear["con_b"]) * 0.25) + eff["endurance"] // 2
+    pp_gain = 2 + int((actor.stat("wil", 10) + gear["wil_b"]) * 0.2)
     return [
         ops.set_stat(actor.id, "level", new_lvl),
         ops.mod_stat(actor.id, "hp_max", hp_gain),
@@ -989,8 +996,10 @@ def skill_check(ctx: Ctx) -> dict:
     else:
         named = (s["id"] for s in data["stats"] if asked in (s["id"], s["name"].lower()))
         stat_key = gov = next(named, "wil")
-    mod = int((actor.stat(gov, 10.0) - 10.0) * 0.5)
-    rank = skill_ranks(actor.state).get(stat_key, 0)
+    gear = _gear_bonuses(actor)
+    gov_val = actor.stat(gov, 10.0) + gear.get(f"{gov}_b", 0.0)
+    mod = int((gov_val - 10.0) * 0.5)
+    rank = skill_ranks(actor.state, equipment=actor.equipment).get(stat_key, 0)
     div = _divine(actor)
     div_mod = int(div.get("skill_mod", 0) or 0)
     raw_roll, roll_expr, _ = _roll_divine_d20(ctx.rng, div)
@@ -1027,7 +1036,7 @@ def terrain_enter(ctx: Ctx, data: dict | None = None) -> list[dict]:
     if actor is None or tid is None:
         return []
     if tid == "lava":
-        eff = skill_ranks(actor.state)
+        eff = skill_ranks(actor.state, equipment=actor.equipment)
         dmg = max(1, 6 - eff["endurance"] // 3)
         hazard = _find_by_id((data or define())["terrain"], tid) or {}
         return [
@@ -1048,7 +1057,11 @@ def price(ctx: Ctx) -> int:
         cha = ctx.actor.stat("cha", 10.0) + sum(
             float(i.get("stats", {}).get("cha_bonus", 0.0)) for i in worn
         )
-    bargaining = skill_ranks(ctx.actor.state)["persuasion"] if ctx.actor is not None else 0
+    bargaining = (
+        skill_ranks(ctx.actor.state, equipment=ctx.actor.equipment)["persuasion"]
+        if ctx.actor is not None
+        else 0
+    )
     price_pct = int(_divine(ctx.actor).get("price_pct", 0) or 0)
-    factor = clamp(1.15 - (cha - 10.0) * 0.02 - bargaining * 0.04 + price_pct / 100.0, 0.45, 1.75)
+    factor = clamp(1.15 - (cha - 10.0) * 0.02 - bargaining * 0.04 + price_pct / 100.0, 0.30, 1.75)
     return max(1, int(round(base * factor)))

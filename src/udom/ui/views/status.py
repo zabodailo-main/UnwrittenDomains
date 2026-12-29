@@ -176,6 +176,27 @@ _HUD_GLITTER: tuple[str, ...] = (
     ". ~ * . ",
     " + . ~ *",
 )
+_HUD_PIPBOY_ECG: tuple[str, ...] = (
+    "__/\\____",
+    "___/\\___",
+    "____/\\__",
+    "_____/\\_",
+    "_/\\_/\\__",
+    "_/\\_____",
+)
+_HUD_MOJAVE_RADAR: tuple[str, ...] = (
+    "(  ·  )",
+    "( ▫·▫ )",
+    "(( · ))",
+    "‹( · )›",
+    "(  :  )",
+)
+_HUD_VAULT_COG: tuple[str, ...] = (
+    "[═▀▄═]",
+    "[═▄▀═]",
+    "[═█▀═]",
+    "[═▀█═]",
+)
 
 
 def _vital_color(kind: str, frac: float) -> str:
@@ -402,14 +423,37 @@ def render_status(
         lx = meta_line.index("[+LVL]")
         if lx < max_w:
             screen.put(lx, y0 + 1, "[+LVL]"[: max_w - lx], "yellow", bold=(tick % 2 == 0))
+    deco = get_active_deco()
+    dtheme = deco.theme if deco is not None else "glitter"
     if len(meta_line) + 12 <= max_w:
-        pattern = _HUD_GLITTER[tick % len(_HUD_GLITTER)]
-        gx = max_w - len(pattern)
-        for i, ch in enumerate(pattern):
-            if ch == " ":
-                continue
-            col = "yellow" if ch == "*" else ("cyan" if ch == "+" else "grey")
-            screen.put(gx + i, y0 + 1, ch, col, bold=(ch == "*"), dim=(ch in ".~"))
+        if dtheme == "pipboy":
+            pattern = _HUD_PIPBOY_ECG[tick % len(_HUD_PIPBOY_ECG)]
+            gx = max_w - len(pattern)
+            for i, ch in enumerate(pattern):
+                col = deco.outer_color if ch in "/\\" else deco.inner_color
+                screen.put(gx + i, y0 + 1, ch, col, bold=(ch in "/\\"), dim=(ch == "_"))
+        elif dtheme == "mojave":
+            pattern = _HUD_MOJAVE_RADAR[tick % len(_HUD_MOJAVE_RADAR)]
+            gx = max_w - len(pattern)
+            for i, ch in enumerate(pattern):
+                if ch == " ":
+                    continue
+                col = deco.outer_color if ch in "‹›·" else deco.inner_color
+                screen.put(gx + i, y0 + 1, ch, col, bold=(ch in "‹›()"), dim=(ch in "▫:"))
+        elif dtheme == "vault":
+            pattern = _HUD_VAULT_COG[tick % len(_HUD_VAULT_COG)]
+            gx = max_w - len(pattern)
+            for i, ch in enumerate(pattern):
+                col = deco.outer_color if ch in "▀▄█" else deco.inner_color
+                screen.put(gx + i, y0 + 1, ch, col, bold=(ch in "▀▄█"))
+        else:
+            pattern = _HUD_GLITTER[tick % len(_HUD_GLITTER)]
+            gx = max_w - len(pattern)
+            for i, ch in enumerate(pattern):
+                if ch == " ":
+                    continue
+                col = "yellow" if ch == "*" else ("cyan" if ch == "+" else "grey")
+                screen.put(gx + i, y0 + 1, ch, col, bold=(ch == "*"), dim=(ch in ".~"))
 
     if rows == 4:
         hint = format_hint_bar(_MAIN_SCREEN_HINTS, full_w)

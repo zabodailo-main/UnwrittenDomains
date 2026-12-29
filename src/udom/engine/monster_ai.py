@@ -189,7 +189,10 @@ def run_monster_turn(
     dist = chebyshev(mpos, ppos)
     notices = 10
     if not actor.state.get("alerted"):
-        notices -= skill_ranks(player.state)["stealth"] // 2
+        stealth = skill_ranks(
+            player.state, equipment=player.equipment, store=state.entities
+        )["stealth"]
+        notices = max(2, notices - stealth // 2)
     sees_player = dist <= notices and has_line_of_sight(level, mpos, ppos, tdefs)
 
     if sees_player:

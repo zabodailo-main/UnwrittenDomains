@@ -80,8 +80,10 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `m` / `Tab` | Categorized Quick Action Menu |
-| `=` | Settings (themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
+| `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |
+
+Settings (`=`) includes three weathered Fallout-style visual themes — **Pip-Boy Green** (default), **New Vegas Amber**, and **Vault-Tec Blue** — paired with distinct animated borders (`pipboy`, `mojave`, `vault`, overridable via `v`). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
 
@@ -105,6 +107,7 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - Tell it to ignore hostiles on the way out, and it keeps going past enemies, finds and wounds. It then stops only when you are hit with a third of your life or less left, or when an enemy blocks the way.
 - After a walk of several turns, the closing line adds what it took: `[12 turns, HP -8]`. The GM is told the result too, so it knows what really happened.
 - Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If its action can't work as written, such as one with a wrong name, the model gets the reason and one more try. If a local model still can't turn an order into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
+- Type `/autopilot` (or `/help autopilot`) in GM chat to see the list of zero-LLM commands and multiword examples.
 
 ### Chat pane
 
@@ -166,7 +169,7 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 
 ### Skills and locks
 
-Every world has the same 13 skills, up to rank 10. In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
+Every world has the same 13 skills. Trained ranks stop at 10, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
 
 | Skill | What it does |
 |---|---|
@@ -192,6 +195,8 @@ Dungeon floors have locked doors (a red `+`), small locked vaults, and locked ch
 
 Heroes from older saves get their old skill ranks back as points. Floors you have already visited stay without locks.
 
+Each new hero level expands the world (and its saved universe) with two new danger-scaled creatures and two new equippable items carrying random attribute or skill boosts, written via the `content` AI role with an offline fallback.
+
 ### Merchants
 
 A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to trade. The screen opens on selling, or on buying if you have nothing to sell; `TAB` switches, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
@@ -202,7 +207,7 @@ Prices depend on charisma, including worn items, and on the Bargaining (Barter) 
 
 ### Talking to people
 
-Press `T` next to someone, or pick them in look mode. The dialog screen shows their portrait and words on the left, and your portrait and replies on the right. The words stand in speech bubbles that point at the speaker.
+Press `T` next to someone, or pick them in look mode. On wide terminals, full-size portraits of the NPC and your hero stay anchored on the left and right flanks while the speech bubbles scroll down the middle, pointing at the speaker.
 
 - Type what you want to say, or choose a suggested line with `UP`/`DOWN` or `1`-`6`, and press `ENTER`. A number says its line at once.
 - `PGUP`/`PGDN` scroll. `TAB` turns to the next person beside you, as long as nothing was said.

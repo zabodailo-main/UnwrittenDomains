@@ -517,3 +517,171 @@ def test_local_prompt_fewshot_and_fake_action_safeguard() -> None:
     assert "transform_terrain" not in prompt
     assert '"autopilot": {"action": "descend"}' in prompt
     assert "your hero did not move" in res["reply"].lower()
+
+
+def test_ollama_cancel_aborts_inflight_http_and_resets() -> None:
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    entered = threading.Event()
+    release = threading.Event()
+    block_next = {"val": True}
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length") or "0")
+            if length:
+                self.rfile.read(length)
+            if block_next["val"]:
+                entered.set()
+                release.wait(timeout=10.0)
+            body = json.dumps({"message": {"content": '{"reply": "ok"}'}}).encode("utf-8")
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except OSError:
+                pass
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    port = server.server_address[1]
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+    try:
+        backend = OllamaBackend(
+            host=f"http://127.0.0.1:{port}",
+            default_model="phi4-mini",
+            timeout_s=10.0,
+        )
+        req = AIRequest(
+            role="gm",
+            kind="gm_chat",
+            schema_id="gm_chat",
+            prompt="hello",
+            max_latency_s=10.0,
+        )
+        box: dict[str, AIResponse] = {}
+
+        def _worker() -> None:
+            box["resp"] = asyncio.run(backend.generate(req))
+
+        t0 = time.monotonic()
+        worker = threading.Thread(target=_worker, daemon=True)
+        worker.start()
+        assert entered.wait(timeout=2.0)
+        backend.cancel()
+        worker.join(timeout=1.5)
+        elapsed = time.monotonic() - t0
+        assert not worker.is_alive()
+        assert elapsed < 1.5
+        assert box["resp"].error == "Cancelled"
+
+        # Remains cancelled until reset_cancel() is called.
+        still_cancelled = asyncio.run(backend.generate(req))
+        assert still_cancelled.error == "Cancelled"
+        assert still_cancelled.latency_s == 0.0
+
+        # Succeeds again after reset_cancel().
+        block_next["val"] = False
+        backend.reset_cancel()
+        recovered = asyncio.run(backend.generate(req))
+        assert recovered.error is None
+        assert recovered.data == {"reply": "ok"}
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()
+
+
+def test_background_generate_does_not_hang_process_exit() -> None:
+    import subprocess
+    import sys
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    release = threading.Event()
+
+    class _BlockedHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length") or "0")
+            if length:
+                self.rfile.read(length)
+            release.wait(timeout=10.0)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _BlockedHandler)
+    port = server.server_address[1]
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+    script = f"""
+import asyncio
+import subprocess
+import threading
+import time
+from udom.ai.cli_backend import CliBackend
+from udom.ai.ollama_backend import OllamaBackend
+from udom.ai.provider import AIRequest
+
+started_ollama = threading.Event()
+started_cli = threading.Event()
+
+def _run_ollama():
+    started_ollama.set()
+    backend = OllamaBackend(
+        host="http://127.0.0.1:{port}", default_model="phi4-mini", timeout_s=10.0
+    )
+    req = AIRequest(
+        role="flavor",
+        kind="weapon_hands",
+        schema_id="weapon_hands",
+        prompt="hi",
+        max_latency_s=10.0,
+    )
+    asyncio.run(backend.generate(req))
+
+def _slow_runner(*args, **kwargs):
+    started_cli.set()
+    time.sleep(10.0)
+    return subprocess.CompletedProcess(args[0], 0, stdout="{{}}", stderr="")
+
+def _run_cli():
+    backend = CliBackend(runner=_slow_runner, max_retries=0)
+    req = AIRequest(
+        role="flavor",
+        kind="weapon_hands",
+        schema_id="weapon_hands",
+        prompt="hi",
+        max_latency_s=10.0,
+    )
+    asyncio.run(backend.generate(req))
+
+threading.Thread(target=_run_ollama, daemon=True).start()
+threading.Thread(target=_run_cli, daemon=True).start()
+started_ollama.wait(1.0)
+started_cli.wait(1.0)
+time.sleep(0.15)
+"""
+    try:
+        t0 = time.monotonic()
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+        )
+        elapsed = time.monotonic() - t0
+        assert proc.returncode == 0, proc.stderr
+        assert elapsed < 2.0
+    finally:
+        release.set()
+        server.shutdown()
+        server.server_close()

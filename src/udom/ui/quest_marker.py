@@ -11,6 +11,7 @@ from udom.ui.cursor_glitter import (
     resolve_cursor_glitter,
 )
 from udom.ui.screen import Cell, Screen
+from udom.ui.themes import world_colors
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -56,13 +57,14 @@ class QuestMarker:
 
     def draw(self, screen: Screen, state: GameState, *, steady: bool = False) -> None:
         """Draw one frame. Where the map shows something, that takes turns with the glitter."""
-        tick = glitter_frame_index(screen)
-        if self.under is not None and not steady and tick % 4 == 3:
-            under = self.under
-            screen.put(self.x, self.y, under.ch, under.color, bold=under.bold, dim=under.dim)
-            return
-        spec = resolve_cursor_glitter(state)
-        spec["glyphs"] = [g for g in spec["glyphs"] if g not in _FAINT] or ["*", "+"]
-        spec["colors"] = [c for c in spec["colors"] if c != "grey"] or ["yellow", "white"]
-        glyph, color, _, _ = cursor_glitter_frame(spec, tick)
-        screen.put(self.x, self.y, glyph, color, bold=True)
+        with world_colors(screen):
+            tick = glitter_frame_index(screen)
+            if self.under is not None and not steady and tick % 4 == 3:
+                under = self.under
+                screen.put(self.x, self.y, under.ch, under.color, bold=under.bold, dim=under.dim)
+                return
+            spec = resolve_cursor_glitter(state)
+            spec["glyphs"] = [g for g in spec["glyphs"] if g not in _FAINT] or ["*", "+"]
+            spec["colors"] = [c for c in spec["colors"] if c != "grey"] or ["yellow", "white"]
+            glyph, color, _, _ = cursor_glitter_frame(spec, tick)
+            screen.put(self.x, self.y, glyph, color, bold=True)
