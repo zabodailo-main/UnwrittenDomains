@@ -51,6 +51,106 @@
       "name": "Brotherhood Scribe"
     }
   },
+  "extra_items": [
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "Crisp labcoat lined with lead plates and a suspiciously shiny lapel pin.",
+      "glyph": "[",
+      "id": "relic_lv8_1",
+      "name": "Vault-Tec Gala Labcoat",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 5,
+        "int_bonus": 4,
+        "skill_melee_bonus": 1,
+        "skill_perception_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "red",
+      "desc": "Hammered from a rare Nuka-Cola cap; merchants grin and give discounts.",
+      "glyph": "=",
+      "id": "relic_lv8_2",
+      "name": "Bottlecap Signet Ring",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 2,
+        "skill_persuasion_bonus": 1,
+        "skill_small_guns_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "jewelry"
+      ]
+    }
+  ],
+  "extra_monsters": [
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 8,
+      "desc": "A bubbly, glowing apparition smelling faintly of stale cola and regret.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv8_1",
+      "name": "Nuka-Fizz Phantom",
+      "stats": {
+        "armor": 4,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 8,
+        "level": 8,
+        "speed": 111,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 9,
+      "desc": "A towering parade statue of a grinning bottlecap mascot lumbering your way.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv8_2",
+      "name": "Cappy Colossus",
+      "stats": {
+        "armor": 4,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 57,
+        "hp_max": 57,
+        "int": 9,
+        "level": 9,
+        "speed": 90,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "giant"
+      ]
+    }
+  ],
   "items": {
     "amulet_focus": {
       "color": "green",
