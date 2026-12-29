@@ -1,6 +1,6 @@
 # Autopilot API Redesign — Task Specification & Agent Handoff
 
-> **Status:** Spec ready for implementation (not yet coded).
+> **Status:** Phase 1 done (**D-77**). Phases 2 and 3 not started.
 > **Written:** 2026-12-29 (after **D-76**).
 > **Repo:** `UnwrittenDomains` (`udom`), branch `main`.
 > **Purpose:** Self-contained design & implementation brief so another AI coding agent (e.g., on macOS) can pick up this task cold without prior conversation context.
@@ -175,11 +175,11 @@ Follow [AGENTS.md](../AGENTS.md):
   ```
 
 ### Phase 1 Acceptance Criteria
-- [ ] Typing `"pick up everything here"` on a floor with 1+ visible items/gold/containers (including the exact Bunker Meridian D2 scenario with a visible item in an adjacent room) collects every reachable item without calling any LLM, stops on danger/damage, and re-scans containers to pick up spilled loot.
-- [ ] AI emitting `{"action": "loot", "scope": "visible"}` (or legacy `{"action": "pickup", "item_id": <id>}`) succeeds and executes cleanly.
-- [ ] Invalid AI autopilot orders produce a specific `OrderError` (`code`, `reason`, `hint`) surfaced cleanly in GM chat—never the opaque `"Autopilot could not carry out that order from here."`.
-- [ ] Existing autopilot tests (`tests/gm/test_autopilot.py`) stay green alongside new tests covering `loot`, container re-looting, `item_id`/`target`/`name` aliasing, remembered items, and `OrderError` messages.
-- [ ] `tools/dev.py lint` reports `All checks passed!` and `pytest tests` has 0 failures.
+- [x] Typing `"pick up everything here"` on a floor with 1+ visible items/gold/containers (including the exact Bunker Meridian D2 scenario with a visible item in an adjacent room) collects every reachable item without calling any LLM, stops on danger/damage, and re-scans containers to pick up spilled loot.
+- [x] AI emitting `{"action": "loot", "scope": "visible"}` (or legacy `{"action": "pickup", "item_id": <id>}`) succeeds and executes cleanly.
+- [x] Invalid AI autopilot orders produce a specific `OrderError` (`code`, `reason`, `hint`) surfaced cleanly in GM chat—never the opaque `"Autopilot could not carry out that order from here."`.
+- [x] Existing autopilot tests (`tests/gm/test_autopilot.py`) stay green alongside new tests covering `loot`, container re-looting, `item_id`/`target`/`name` aliasing, remembered items, and `OrderError` messages.
+- [x] `tools/dev.py lint` reports `All checks passed!` and `pytest tests` has 0 failures.
 
 ---
 

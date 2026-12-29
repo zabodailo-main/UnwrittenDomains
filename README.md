@@ -83,14 +83,15 @@ While a world is generated, the newest steps and problems are listed on the scre
 
 ### Autopilot
 
-In the GM chat (`/`), tell the GM where to go and it walks your hero there while you watch: `lets pick that axe north-west`, `explore the dark areas`, `go to the stairs`, `walk east 5`.
+In the GM chat (`/`), tell the GM where to go and it walks your hero there while you watch: `lets pick that axe north-west`, `explore the dark areas`, `go to the stairs`, `walk east 5`, `pick up everything here`.
 
 - Every step is a normal turn, so monsters move too. A walk to a known place takes about three seconds. Exploring lasts until something turns up.
 - The GM stops and asks what to do when an enemy appears or reaches you, you are hurt, or an item, a person, stairs, an altar or an entrance comes into view. Any key stops the walk. `continue` resumes it.
 - It uses only tiles you have seen and avoids hazards. A walk never attacks.
 - The GM also does whole jobs, in your own words: go to the exit, climb one floor or all the way to the surface, or sell everything you aren't wearing to a merchant in view. You can limit a sale: `sell all weapons`, `sell everything except food and potions`. One-of-a-kind items are kept unless you name them. Before it sells several items, the game lists them and asks: `ENTER` sells, `ESC` cancels.
+- `pick up everything` collects the items and gold in view, nearest first, and opens containers for what is inside. `pick up everything on this floor` also goes back for things on tiles you saw earlier. You can limit it: `gather the potions lying around`. An enemy, a wound or a key stops it, and `continue` resumes it.
 - Tell it to ignore hostiles on the way out, and it keeps going past enemies, finds and wounds. It then stops only when you are hit with a third of your life or less left, or when an enemy blocks the way.
-- Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If a local model can't turn one into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so.
+- Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If a local model can't turn one into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
 
 ### Fight math
 

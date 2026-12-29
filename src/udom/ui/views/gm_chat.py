@@ -39,7 +39,14 @@ from udom.config import (
     save_settings,
 )
 from udom.engine.trade import sell_price
-from udom.gm.autopilot import Autopilot, Order, WalkFn, looks_like_order, order_from_ai
+from udom.gm.autopilot import (
+    Autopilot,
+    Order,
+    OrderError,
+    WalkFn,
+    looks_like_order,
+    parse_order_from_ai,
+)
 from udom.gm.chat import (
     _append_chat,
     _fmt_k,
@@ -1664,22 +1671,26 @@ def run_gm_chat(
             )
             result = ask(model=active_model)
 
-            def _order_in(answer: dict[str, Any]) -> Order | None:
+            def _order_in(answer: dict[str, Any]) -> tuple[Order | None, OrderError | None]:
                 raw = answer.get("autopilot")
-                return order_from_ai(state, rules.define(), raw) if walk and raw else None
+                if not walk or not raw:
+                    return None, None
+                return parse_order_from_ai(state, rules.define(), raw)
 
-            order = _order_in(result)
+            order, problem = _order_in(result)
             if order is None and (result.get("autopilot") or result.get("only_words")):
                 stronger = handover_model(provider, active_model)
                 if stronger:
+                    why = f" ({problem.reason.rstrip('.')})" if problem is not None else ""
                     _append_chat(
                         state,
                         "gm",
-                        f"The local model couldn't turn that into an action. Asking {stronger}.",
+                        f"The local model couldn't turn that into an action{why}. "
+                        f"Asking {stronger}.",
                         kind="system",
                     )
                     result = ask(model=stronger, handover=True)
-                    order = _order_in(result)
+                    order, problem = _order_in(result)
             if result.get("illustration"):
                 illustrator.request(
                     state, rules.define(), str(result["illustration"]), explain=False
@@ -1696,19 +1707,15 @@ def run_gm_chat(
             if status_cache is not None and provider is not None and not state.offline_mode:
                 status_cache.refresh_async()
             if walk is not None and result.get("autopilot"):
+                if problem is not None:
+                    failed = "" if order is not None else "Autopilot can't do that: "
+                    _append_chat(state, "gm", f"{failed}{problem}", kind="system")
                 question = _sale_question(state, order, rules) if order is not None else ""
                 if question:
                     unconfirmed = order
                     _append_chat(state, "gm", question, kind="system")
                 elif order is not None:
                     _walk(order)
-                else:
-                    _append_chat(
-                        state,
-                        "gm",
-                        "Autopilot could not carry out that order from here.",
-                        kind="system",
-                    )
             scroll = 0
             est_ctx = estimate_model_context_tokens(state, rules, active_model)
         elif key == "\x0c":  # Ctrl+L: snap scroll to latest line

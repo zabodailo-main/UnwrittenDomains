@@ -12,8 +12,10 @@ from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, new_game, update_fov
+from udom.engine.items import is_ammo_item
+from udom.engine.loot import drop_gold
 from udom.gen.fallback._common import spawn_entity_from_template
-from udom.gm.autopilot import Order, order_from_ai, parse_order
+from udom.gm.autopilot import Order, order_from_ai, parse_order, parse_order_from_ai
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 
@@ -835,3 +837,193 @@ def test_parse_order_and_ai_descend_dungeon_exits() -> None:
     assert o_ai_s is not None and o_ai_s.kind == "sequence"
     assert o_ai_s.queue[0].pos == (7, 5)
 
+
+
+# Two rooms joined by a doorway; the hero stands in the lower one.
+TWO_ROOMS = [
+    "...........",
+    "...........",
+    "#####.#####",
+    "...........",
+    ".....@.....",
+]
+
+
+def _box(engine: GameEngine, x: int, y: int, *, main: bool = False) -> Entity:
+    state = engine.state
+    return state.entities.create(
+        "item",
+        "Old Crate",
+        "&",
+        "brown",
+        pos=(state.current_level_id, x, y),
+        tags={"container"},
+        state={"danger": 2, "main": main},
+    )
+
+
+def _look_into_the_upper_room(engine: GameEngine) -> None:
+    player = engine.state.player()
+    home = player.pos
+    player.pos = (engine.state.current_level_id, 6, 2)
+    update_fov(engine.state, RDEF)
+    player.pos = home
+    update_fov(engine.state, RDEF)
+
+
+def _floor(engine: GameEngine) -> list[str]:
+    state = engine.state
+    return [e.name for e in state.entities.items_on(state.current_level_id)]
+
+
+def _answer(engine: GameEngine, order: dict[str, Any]) -> str:
+    """Let the GM model answer with ``order`` and return the last line of the chat."""
+    engine.ai_provider = _Provider({"reply": "Very well.", "autopilot": order})
+    engine.state.offline_mode = False
+    return _say(engine, "you know what I would like, so see to it")
+
+
+def test_everything_in_view_is_picked_up_without_ai() -> None:
+    provider = _Provider({"reply": "No."})
+    engine = _engine(TWO_ROOMS, ai_provider=provider)
+    state = engine.state
+    axe = _add(engine, "item", "hand_axe", 6, 1)  # in the next room, seen through the doorway
+    drop_gold(state, 42, (state.current_level_id, 9, 4), RDEF)
+    _box(engine, 2, 5, main=True)  # Its three items spill onto the floor.
+    purse = state.player().stats.get("gold", 0)
+    words = _say(engine, "pick up everything here")
+
+    assert provider.requests == []
+    assert _floor(engine) == []
+    assert axe.id in state.player().inventory and len(state.player().inventory) >= 2
+    gained = int(state.player().stats["gold"] - purse)
+    assert gained > 42 and f"{gained} " in words
+    assert "Opened Old Crate" in words and "Hand Axe" in words
+
+
+def test_sweep_phrases() -> None:
+    engine = _engine(ROOM)
+    _add(engine, "item", "hand_axe", 3, 2)
+
+    def parse(text: str) -> Order | None:
+        return parse_order(engine.state, RDEF, text)
+
+    for text in ("pick up everything", "loot all", "loot visible", "loot here", "grab all items"):
+        order = parse(text)
+        assert order is not None and (order.kind, order.whole_floor) == ("loot", False), text
+    whole = parse("pick up everything on this floor")
+    assert whole is not None and whole.whole_floor
+    one = parse("take the item")
+    assert one is not None and one.kind == "pickup"
+    for text in ("don't pick up everything", "take everything off", "pick up everything but gold"):
+        assert parse(text) is None, text
+
+
+def test_sweep_can_be_limited_and_says_when_nothing_fits() -> None:
+    engine = _engine(ROOM)
+    state = engine.state
+    _add(engine, "item", "hand_axe", 3, 2)
+    drop_gold(state, 5, (state.current_level_id, 9, 2), RDEF)
+    words = _answer(engine, {"action": "loot", "filter": "gold"})
+    assert _floor(engine) == ["Hand Axe"] and "Picked up 5 " in words
+    assert "I see no potion to pick up" in _answer(engine, {"action": "loot", "filter": "potion"})
+    _answer(engine, {"action": "pickup_all", "filter": "weapons"})
+    assert _floor(engine) == []
+
+
+def test_sweep_goes_back_for_things_seen_earlier() -> None:
+    engine = _engine(TWO_ROOMS)
+    state = engine.state
+    near = _add(engine, "item", "hand_axe", 2, 4)
+    far = _add(engine, "item", "battle_axe", 1, 1)
+    _look_into_the_upper_room(engine)
+    assert (1, 1) not in state.current_level().visible
+
+    # What is in view comes first, and only a wish for the whole floor adds the rest.
+    in_view = parse_order(state, RDEF, "pick up everything here")
+    assert in_view is not None
+    engine._run_autopilot(in_view, lambda _status: None)
+    assert near.id in state.player().inventory and far.id not in state.player().inventory
+    _answer(engine, {"action": "loot", "scope": "floor"})
+    assert far.id in state.player().inventory
+
+
+def test_sweep_stops_for_an_enemy_and_continue_resumes_it() -> None:
+    engine = _engine(ROOM)
+    state = engine.state
+    first = _add(engine, "item", "hand_axe", 5, 5)
+    last = _add(engine, "item", "battle_axe", 1, 1)
+    foe: list[Entity] = []
+
+    def ambush(_status: str) -> None:
+        if first.id in state.player().inventory and not foe:
+            foe.append(_add(engine, "actor", "cave_rat", 5, 8))
+
+    order = parse_order(state, RDEF, "pick up everything")
+    assert order is not None
+    words = engine._run_autopilot(order, ambush)
+    assert foe and foe[0].name in words and "Picked up Hand Axe" in words
+    assert last.id not in state.player().inventory
+    state.entities.remove(foe[0].id)
+    assert "Battle Axe" in _say(engine, "continue")
+    assert last.id in state.player().inventory
+
+
+def test_unreachable_things_are_named() -> None:
+    engine = _engine(["..~.", "@.~.", "..~."])
+    _add(engine, "item", "hand_axe", 2, 1)
+    _add(engine, "item", "battle_axe", 4, 2)
+    words = _say(engine, "pick up everything here")
+    assert "Picked up Hand Axe" in words and "can't safely reach Battle Axe" in words
+
+
+@pytest.mark.parametrize("field", ["item_id", "target", "name", "pos"])
+@pytest.mark.parametrize("in_view", [True, False])
+def test_model_can_name_the_item_in_any_way(field: str, in_view: bool) -> None:
+    engine = _engine(TWO_ROOMS)
+    x, y = (2, 4) if in_view else (1, 1)
+    axe = _add(engine, "item", "hand_axe", x, y)
+    order = {
+        "action": "pickup",
+        field: {"name": "hand axe", "pos": [x, y]}.get(field, axe.id),
+    }
+    if not in_view:
+        assert order_from_ai(engine.state, RDEF, order) is None  # never seen
+        _look_into_the_upper_room(engine)
+    _answer(engine, order)
+    assert axe.id in engine.state.player().inventory
+
+
+@pytest.mark.parametrize(
+    ("order", "code", "words"),
+    [
+        ({"action": "pickup", "item_id": 9999}, "item_not_found", "In sight: Hand Axe"),
+        ({"action": "pickup", "name": "axe"}, "ambiguous_name", "Battle Axe"),
+        ({"action": "equip", "item_id": 9999}, "not_in_pack", "isn't in your pack"),
+        ({"action": "descend"}, "no_exit", "Explore first"),
+        ({"action": "loot", "except": ["gold"]}, "bad_filter", "Name what to pick up"),
+    ],
+)
+def test_chat_says_why_an_order_cannot_be_done(
+    order: dict[str, Any], code: str, words: str
+) -> None:
+    engine = _engine(ROOM)
+    _add(engine, "item", "hand_axe", 3, 2)
+    _add(engine, "item", "battle_axe", 8, 6)
+    parsed, error = parse_order_from_ai(engine.state, RDEF, order)
+    assert parsed is None and error is not None and error.code == code
+    last = _answer(engine, order)
+    assert last.startswith("Autopilot can't do that: ") and words in last
+    assert _tile(engine) == (6, 5)
+
+
+def test_fetched_ammo_that_joins_a_stack_counts_as_picked_up() -> None:
+    engine = _engine(ROOM)
+    ammo = next(t["id"] for t in RDEF["item_templates"] if is_ammo_item(t, RDEF))
+    _give(engine, ammo)
+    pile = _add(engine, "item", ammo, 3, 2)
+    order = order_from_ai(engine.state, RDEF, {"action": "pickup", "item_id": pile.id})
+    assert order is not None
+    words = engine._run_autopilot(order, lambda _status: None)
+    assert engine.state.entities.get(pile.id) is None
+    assert words.startswith("I picked up") and pile.name in words

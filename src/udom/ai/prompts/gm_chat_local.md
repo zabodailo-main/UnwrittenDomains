@@ -42,6 +42,12 @@ JSON: {"reply": "Selling all but the potions.", "autopilot": {"action": "sell_al
 Player: "pick up that dagger"
 JSON: {"reply": "Walking over to pick up the dagger.", "autopilot": {"action": "pickup", "target": 12}}
 
+Player: "pick up everything here"
+JSON: {"reply": "Gathering it all up.", "autopilot": {"action": "loot", "scope": "visible"}}
+
+Player: "grab the potions lying around"
+JSON: {"reply": "Collecting the potions.", "autopilot": {"action": "loot", "filter": "potion"}}
+
 Player: "equip the iron helm and drink water"
 JSON: {"reply": "Equipping the helm and taking a drink.", "autopilot": {"action": "sequence", "actions": [{"action": "equip", "item_id": 7}, {"action": "drink"}]}}
 
