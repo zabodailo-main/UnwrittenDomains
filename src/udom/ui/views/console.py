@@ -11,7 +11,8 @@ Layout (bare dim grey ``.`` dot rulers)::
 
 The log section uses its own color (green; fresh lines bold, older lines dim) so it
 never blends with the yellow Game Master prose below the divider. Fight math follows each
-blow in cyan. Numbers stand out from the text around them in every line.
+blow in cyan. Numbers stand out from the text around them in every line, except those of dice
+rolls, which step back.
 """
 
 from __future__ import annotations
@@ -44,6 +45,12 @@ _NUM = r"(?:\d*d)?\d+(?:\.\d+)?%?"
 _NUMBER_RE = re.compile(
     rf"(?<![\w.])(?<![A-Za-z]-)[-+x]?{_NUM}(?:(?:->|\.\.|<=|>=|[-/=<>+,])[-+]?{_NUM})*t?(?!\w)"
 )
+# A dice roll runs to the next ``|``. ``vs`` finds its rest when a narrow log wraps it.
+_ROLL_RE = re.compile(r"[^|]*(?:\b\d*d\d+\b|\bvs \d)[^|]*")
+# Lost or restored health, but not what an item would restore: ``(+14 HP, +10 Water)``.
+_HP_CHANGE_RE = re.compile(r"\b(HP) \d+->|= \+\d+ (HP)\b| uses .*\(\+\d+ (HP)\)")
+_HP_BRIGHT = "x203"
+_HP_SOFT = "x167"
 _NUMBER_BRIGHT = "x222"
 _NUMBER_SOFT = "x180"
 # Gold would vanish in text that is yellow or orange itself.
@@ -270,11 +277,22 @@ def put_log_text(
     dim: bool = False,
     skip: int = 0,
 ) -> None:
-    """Draw log text with its numbers set off. The first ``skip`` columns stay plain."""
+    """Draw log text with values set off, dice rolls dimmed and a red ``HP`` where it changes.
+
+    The first ``skip`` columns stay plain.
+    """
     screen.put(x, y, text, color, bold=bold, dim=dim)
     num_color = number_color(color, dim=dim)
+    rolls = [m.span() for m in _ROLL_RE.finditer(text, skip)]
     for match in _NUMBER_RE.finditer(text, skip):
-        screen.put(x + match.start(), y, match.group(), num_color, bold=bold)
+        at = match.start()
+        if any(start <= at < end for start, end in rolls):
+            screen.put(x + at, y, match.group(), "grey", dim=True)
+        else:
+            screen.put(x + at, y, match.group(), num_color, bold=bold)
+    hp_color = _HP_SOFT if dim or color in _MUTED | _WARM_SOFT else _HP_BRIGHT
+    for match in _HP_CHANGE_RE.finditer(text, skip):
+        screen.put(x + match.start(match.lastindex or 0), y, "HP", hp_color, bold=bold)
 
 
 def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
