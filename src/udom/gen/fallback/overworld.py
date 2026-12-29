@@ -1,4 +1,4 @@
-"""Seamless noise-based overworld chunk generator (64x32 default)."""
+"""Seamless noise-based overworld chunk generator."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def generate_overworld_chunk(
 ) -> Level:
     """Generate a seamless overworld chunk at chunk coords ``(cx, cy)``.
 
-    Its town and dungeon get none of the names in ``taken``, if the world is themed.
+    Its town and dungeon get none of the names in ``taken``.
     """
     chunk_seed = int.from_bytes(
         hashlib.sha256(f"{world_seed}:ow:{cx},{cy}".encode()).digest()[:8], "big"
@@ -79,10 +79,16 @@ def generate_overworld_chunk(
     )
 
     def _town() -> str:
-        return themed_place(rules_def, "towns", cx, cy, taken) or town_name(rng)
+        name = themed_place(rules_def, "towns", cx, cy, taken) or town_name(rng)
+        while name in taken:
+            name = town_name(rng)
+        return name
 
     def _dungeon() -> str:
-        return themed_place(rules_def, "dungeons", cx, cy, taken) or dungeon_name(rng)
+        name = themed_place(rules_def, "dungeons", cx, cy, taken) or dungeon_name(rng)
+        while name in taken:
+            name = dungeon_name(rng)
+        return name
 
     terrain: list[str] = []
     for y in range(height):

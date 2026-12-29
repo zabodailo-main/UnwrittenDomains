@@ -10,13 +10,13 @@ from typing import Any
 
 APP_NAME = "udom"
 MIN_MAP_PANE_WIDTH = 70
-# Wide enough for airy status rows and a whole dungeon level (DUNGEON_WIDTH).
+# Wide enough for airy status rows and a whole map (DUNGEON_WIDTH, OVERWORLD_CHUNK_WIDTH).
 ROOMY_MAP_PANE_WIDTH = 80
 PANE_DIVIDER_WIDTH = 2
 MIN_CHAT_PANE_WIDTH = 48
 MIN_TERM_WIDTH = MIN_MAP_PANE_WIDTH + PANE_DIVIDER_WIDTH + MIN_CHAT_PANE_WIDTH
 MIN_TERM_HEIGHT = 30
-OVERWORLD_CHUNK_WIDTH = 64
+OVERWORLD_CHUNK_WIDTH = 80  # Saved with each world; older ones have 64.
 OVERWORLD_CHUNK_HEIGHT = 32
 DUNGEON_WIDTH = 80
 DUNGEON_HEIGHT = 21

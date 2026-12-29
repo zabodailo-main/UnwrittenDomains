@@ -291,7 +291,7 @@ def test_divine_odds_affect_derive_combat_skill_checks_price_and_loot() -> None:
 
 def test_gm_context_look_and_autopilot_altar_actions() -> None:
     rules = InProcessRules()
-    state = new_game(rules, seed=17, pantheon=_pantheon())
+    state = new_game(rules, seed=18, pantheon=_pantheon())
     level = state.current_level()
     player = state.player()
     assert player.pos is not None

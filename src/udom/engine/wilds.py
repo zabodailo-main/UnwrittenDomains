@@ -31,7 +31,8 @@ def settle_chunk(state: GameState, level: Level, rules_def: dict[str, Any]) -> b
     level.settled = True
     rng = Rng(derive_seed(state.seed, f"{level.id}:wilds"))
     _add_places(state, level, rules_def, rng)
-    for _ in range(rng.randint(3, 5)):
+    wider = max(0, level.width - 64) // 16  # As many creatures per tile on any size of map.
+    for _ in range(rng.randint(3, 5) + wider):
         _add_group(state, level, rules_def, rng, camp=rng.randint(1, 2) == 1)
     if rng.randint(1, 2) == 1:
         _add_traveller(state, level, rules_def, rng)

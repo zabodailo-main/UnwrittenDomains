@@ -140,7 +140,7 @@ Level
   origin: "ai" | "fallback" | "repaired", gen_request_id
 
 Overworld
-  chunk_size (default 64×32), chunks: dict[(cx, cy), level_id], frontier: set[(cx, cy)]
+  chunk_size (80×32; 64×32 in older worlds), chunks: dict[(cx, cy), level_id], frontier: set[(cx, cy)]
 ```
 
 ## 4. Save format (`~/.local/share/udom/saves/<run_id>/`)

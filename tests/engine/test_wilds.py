@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections import Counter
 
+from udom.config import ROOMY_MAP_PANE_WIDTH
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.level import ensure_overworld_chunk, provide_location_level
 from udom.engine.save import deserialize_state, serialize_state, state_hash
 from udom.engine.wilds import roam
+from udom.gen.fallback.overworld import generate_overworld_chunk
 from udom.rules.api import chebyshev
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
@@ -102,3 +104,20 @@ def test_new_groups_hunt_the_hero_only_on_quiet_maps() -> None:
     hero = state.player().pos
     assert all(f.state["alerted"] and chebyshev(f.pos[1:], hero[1:]) > 12 for f in foes)
     assert all(f.pos[1:] not in state.current_level().visible for f in foes)
+
+
+def test_outdoor_maps_fill_the_map_pane_and_older_worlds_keep_their_width() -> None:
+    state = new_game(RULES, seed=3)
+    assert state.current_level().width == ROOMY_MAP_PANE_WIDTH
+
+    assert state.overworld is not None
+    state.overworld.chunk_size = (64, 32)
+    older = deserialize_state(serialize_state(state))
+    assert ensure_overworld_chunk(older, 4, 0, RDEF).width == 64
+
+
+def test_the_first_places_of_a_map_get_unused_names() -> None:
+    for cx in range(1, 12):
+        first = [e["name"] for e in generate_overworld_chunk(5, cx, 0, RDEF).exits]
+        again = [e["name"] for e in generate_overworld_chunk(5, cx, 0, RDEF, taken=first).exits]
+        assert not set(again) & set(first)
