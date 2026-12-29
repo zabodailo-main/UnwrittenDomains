@@ -199,7 +199,7 @@ Prices depend on charisma, including worn items, and on the Bargaining (Barter) 
 
 ### Talking to people
 
-Press `T` next to someone, or pick them in look mode. The dialog screen shows their portrait and words on the left, and your portrait and replies on the right.
+Press `T` next to someone, or pick them in look mode. The dialog screen shows their portrait and words on the left, and your portrait and replies on the right. The words stand in speech bubbles that point at the speaker.
 
 - Type what you want to say, or choose a suggested line with `UP`/`DOWN` or `1`-`6`, and press `ENTER`. A number says its line at once.
 - `PGUP`/`PGDN` scroll. `TAB` turns to the next person beside you, as long as nothing was said.

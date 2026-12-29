@@ -73,16 +73,39 @@ def test_the_npc_speaks_on_the_left_and_the_hero_on_the_right(w: int, h: int) ->
     render_dialogue(screen, state, Talk("Caleb", "Wanderer", TALK[:1]), LineEditor())
     rows = screen.render_text().split("\n")
 
-    said = next(row for row in rows if "What brings you to me?" in row)
-    name = next(row for row in rows if "Caleb" in row and "Talking" not in row)
-    assert said.index("A new face") == name.index("Caleb")
+    # The bubble closes around the words, and its tip points at the portrait.
+    at = next(y for y, row in enumerate(rows) if "What brings you to me?" in row)
+    x, end = rows[at].index("< A new face"), rows[at].index("to me? │") + len("to me? ")
+    assert rows[at - 1][x : end + 1].startswith("╭─ Caleb ─") and rows[at - 1][end] == "╮"
+    assert rows[at + 1][x : end + 1] == f"╰{'─' * (end - x - 1)}╯"
     assert min(row.index(_NPC_ICON[0].strip()) for row in rows if ".---." in row) < w // 2
 
-    choices = [row for row in rows if "] " in row + " " and any(f"[{n}]" in row for n in "12345")]
-    ends = {row.index(f"[{n}]") for n, row in enumerate(choices[:5], 1)}
-    assert len(choices) >= 5 and len(ends) == 1
+    choices = [next(row for row in rows if f"[{n}] " in row) for n in range(1, 6)]
+    assert len({row.index(f"[{n}]") for n, row in enumerate(choices, 1)}) == 1
     hero = next(row for row in rows if _HERO_ICON[5] in row)
-    assert hero.index(_HERO_ICON[5]) > ends.pop()
+    tip = next(row.index(" > ", row.index("] ")) for row in choices if " > " in row)
+    assert hero.index(_HERO_ICON[5]) > tip
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (170, 46), (220, 40)])
+def test_the_scrollbar_stands_at_the_frame(w: int, h: int) -> None:
+    _, state, _ = sample_world()
+    screen = BufferScreen(w, h)
+    render_dialogue(screen, state, Talk("Caleb", "Wanderer", TALK * 4), LineEditor())
+    bars = [row.rindex("█") for row in screen.render_text().split("\n") if "█" in row]
+    assert bars and set(bars) == {w - 3}
+
+
+def test_typing_moves_the_bubble_only_once() -> None:
+    _, state, _ = sample_world()
+    screen, editor = BufferScreen(130, 40), LineEditor()
+    edges = []
+    for _n in range(90):
+        render_dialogue(screen, state, Talk("Caleb", "Wanderer", TALK[:1]), editor)
+        row = next(r for r in screen.render_text().split("\n") if "╭─ Wanderer" in r)
+        edges.append((row.index("╭─ Wanderer"), row.rindex("╮")))
+        editor.insert("a")
+    assert len(set(edges)) == 2 and len({right for _, right in edges}) == 1
 
 
 def test_an_old_line_is_never_cut_at_the_top_until_the_player_scrolls() -> None:
@@ -91,7 +114,7 @@ def test_an_old_line_is_never_cut_at_the_top_until_the_player_scrolls() -> None:
     screen = BufferScreen(80, 25)
     assert render_dialogue(screen, state, talk, LineEditor()) > 0
     first = next(r for r in screen.render_text().split("\n")[1:] if r[2:-4].strip())
-    assert first[2:-4].strip() in {_NPC_ICON[0].strip(), _HERO_ICON[0].strip()}
+    assert "╭─ " in first or first[2:-4].strip() in {_NPC_ICON[0].strip(), _HERO_ICON[0].strip()}
     talk.scroll = 999
     render_dialogue(screen, state, talk, LineEditor())
     assert "What brings you to me?" in screen.render_text() and talk.scroll < 999
@@ -115,7 +138,7 @@ def test_a_talk_goes_to_the_chat_and_every_answer_knows_what_was_said(tmp_path: 
     assert {m["npc"] for m in state.gm_chat_history if m["kind"] == "dialogue"} == {npc.id}
     assert "(it starts now)" not in provider.prompts[1]
     assert "Player: Relay?\n" in provider.prompts[1]
-    assert "Why does it hum? [1]" in screen.seen[-1] and "Farewell. [2]" in screen.seen[-1]
+    assert "[1] Why does it hum?" in screen.seen[-1] and "[2] Farewell." in screen.seen[-1]
 
     # The person remembers the hero after a reload.
     again = deserialize_state(serialize_state(state)).entities.require(npc.id)

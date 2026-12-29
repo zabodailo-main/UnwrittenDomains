@@ -30,7 +30,9 @@ Portraits = tuple[dict[str, Any] | None, dict[str, Any] | None]
 _MAX_WIDTH = 104
 _MAX_TEXT = 68  # Longer lines are hard to read.
 _ART_ROWS = (6, 12)
-_GAP = 3
+_GAP = 2
+_BUBBLE = 4  # Columns that the sides of a speech bubble take.
+_INPUT_WIDTH = 40
 _MAX_CHOICES = 6
 _POLL_MS = 120
 _NPC_COLOR, _HERO_COLOR = "green", "cyan"
@@ -130,6 +132,38 @@ def _beside(art: list[Row], text: list[Row], width: int, *, right: bool) -> list
     return out
 
 
+def _bubble(
+    name: str, color: str, body: Sequence[Row], width: int, *, tip: str = "", bright: bool = False
+) -> list[Row]:
+    """Return a speech bubble with ``width`` columns of text and the name in its top border.
+
+    ``tip`` is ``<`` or ``>``, for a portrait on that side.
+    """
+    name = name[: width - 2]
+    dim = not bright
+    end = width + _BUBBLE - 1
+    rows = [
+        [
+            Span(0, "╭─ ", color, dim=dim),
+            Span(3, name, color, bold=True),
+            Span(3 + len(name), f" {'─' * (end - 4 - len(name))}╮", color, dim=dim),
+        ]
+    ]
+    middle = (len(body) - 1) // 2
+    for y, row in enumerate(body):
+        left = tip if tip == "<" and y == middle else "│"
+        right = tip if tip == ">" and y == middle else "│"
+        rows.append(
+            [
+                Span(0, left, color, bold=left == tip, dim=dim and left != tip),
+                *_shift(row, 2),
+                Span(end, right, color, bold=right == tip, dim=dim and right != tip),
+            ]
+        )
+    rows.append([Span(0, f"╰{'─' * (end - 1)}╯", color, dim=dim)])
+    return rows
+
+
 def _input_row(screen: Screen, state: GameState, editor: LineEditor, room: int) -> Row:
     """Return the typed text and its cursor, starting at column 0."""
     glyph, color, bold, dim = cursor_glitter_frame(
@@ -167,18 +201,22 @@ def _conversation(
         )
     npc_x = _width(npc_art) + _GAP if npc_art else 0
     hero_end = width - (_width(hero_art) + _GAP if hero_art else 0)
-    npc_w, hero_w = min(_MAX_TEXT, width - npc_x), min(_MAX_TEXT, hero_end)
+    npc_w = min(_MAX_TEXT, width - npc_x - _BUBBLE)
+    hero_w = min(_MAX_TEXT, hero_end - _BUBBLE)
 
     def _npc(text: Sequence[str], *, dim: bool = False) -> list[Row]:
-        head = [Span(npc_x, talk.npc_name[:npc_w], _NPC_COLOR, bold=True)]
-        body = [[Span(npc_x, line, "white", dim=dim)] for line in text]
-        return _beside(npc_art, [head, *body], width, right=False)
+        body = [[Span(0, line, "white", dim=dim)] for line in text]
+        inner = min(npc_w, max(_width(body), len(talk.npc_name) + 2))
+        tip = "<" if npc_art else ""
+        rows = _bubble(talk.npc_name, _NPC_COLOR, body, inner, tip=tip)
+        return _beside(npc_art, [_shift(row, npc_x) for row in rows], width, right=False)
 
-    def _hero(body: list[Row]) -> list[Row]:
-        name = talk.hero_name[:hero_w]
-        rows = [[Span(0, name, _HERO_COLOR, bold=True)], *body]
-        aligned = [_shift(row, hero_end - _width([row])) for row in rows]
-        return _beside(hero_art, aligned, width, right=True)
+    def _hero(body: list[Row], least: int = 0, *, bright: bool = False) -> list[Row]:
+        inner = min(hero_w, max(_width(body), len(talk.hero_name) + 2, least))
+        tip = ">" if hero_art else ""
+        rows = _bubble(talk.hero_name, _HERO_COLOR, body, inner, tip=tip, bright=bright)
+        by = hero_end - inner - _BUBBLE
+        return _beside(hero_art, [_shift(row, by) for row in rows], width, right=True)
 
     blocks: list[list[Row]] = []
     for line in talk.lines:
@@ -198,11 +236,12 @@ def _conversation(
         body = [_input_row(screen, state, editor, hero_w), []]
         for i, topic in enumerate(talk.topics):
             here = i == talk.choice and not editor.text
-            text = f"{textwrap.shorten(topic, hero_w - 6, placeholder='...')} "
-            mark = Span(0, text, "yellow" if here else "grey", bold=here)
-            number = Span(len(text), f"[{i + 1}]", "yellow" if here else "cyan", bold=here)
-            body.append([mark, number])
-        blocks.append(_hero(body))
+            text = textwrap.shorten(topic, hero_w - 4, placeholder="...")
+            number = Span(0, f"[{i + 1}]", "yellow" if here else "cyan", bold=here)
+            body.append([number, Span(4, text, "yellow" if here else "grey", bold=here)])
+        # Growing with each letter would move the bubble, so it grows once.
+        fits = len(editor.text) + 4 <= max(_INPUT_WIDTH, _width(body[1:]))
+        blocks.append(_hero(body, _INPUT_WIDTH if fits else hero_w, bright=True))
     return blocks
 
 
@@ -245,7 +284,7 @@ def render_dialogue(
         tick=tick,
         footer=format_hint_bar(hints, screen.width),
     )
-    # The scrollbar needs two columns, and the other side the same for balance.
+    # The scrollbar stands at the frame, and the other side gets the same room for balance.
     area = box.centered(min(_MAX_WIDTH, box.width - 4))
     # Three speakers fit on a high screen, and two on a low one.
     room = box.height // (3 if box.height >= 24 else 2) - 1
@@ -271,7 +310,7 @@ def render_dialogue(
     for y, row in enumerate(shown, top):
         for span in row:
             screen.put(area.left + span.x, y, span.text, span.color, bold=span.bold, dim=span.dim)
-    draw_scrollbar(screen, area.left + area.width + 1, box.top, box.height, first, len(rows))
+    draw_scrollbar(screen, box.left + box.width, box.top, box.height, first, len(rows))
     screen.refresh()
     return limit
 
