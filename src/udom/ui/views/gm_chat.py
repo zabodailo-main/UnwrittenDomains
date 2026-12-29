@@ -46,6 +46,7 @@ from udom.gm.autopilot import (
     WalkFn,
     looks_like_order,
     parse_order_from_ai,
+    run_facts,
 )
 from udom.gm.chat import (
     _append_chat,
@@ -53,6 +54,7 @@ from udom.gm.chat import (
     estimate_model_context_tokens,
     format_role_models,
     handover_model,
+    repair_order,
     send_chat_message,
 )
 from udom.gm.illustrator import Illustrator, scene_subject
@@ -1092,7 +1094,10 @@ def _send_with_spinner(
     pinned: bool = False,
     art_style: str = "blocks",
     handover: bool = False,
+    last_run: dict[str, Any] | None = None,
+    job: Callable[[], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    """Send ``text`` to the GM, or run ``job``, while the chat shows that it thinks."""
     if (
         provider is None
         or state.offline_mode
@@ -1116,6 +1121,9 @@ def _send_with_spinner(
 
     def _worker() -> None:
         try:
+            if job is not None:
+                done_box["result"] = job()
+                return
             done_box["result"] = send_chat_message(
                 state,
                 text,
@@ -1127,6 +1135,7 @@ def _send_with_spinner(
                 can_illustrate=can_illustrate,
                 can_walk=can_walk,
                 handover=handover,
+                last_run=last_run,
             )
         except BaseException as exc:
             done_box["error"] = exc
@@ -1161,9 +1170,12 @@ def _send_with_spinner(
             time.sleep(0.12)
         if key == "ESC" and on_cancel is not None:
             on_cancel()
+            done_box["cancelled"] = True
     thread.join()
     if callable(reset_cancel):
         reset_cancel()
+    if done_box.get("cancelled"):
+        return {**done_box["result"], "cancelled": True}
     return done_box["result"]
 
 
@@ -1270,6 +1282,11 @@ def run_gm_chat(
             )
 
         words = walk(order, _draw)
+        if words and autopilot is not None:
+            rdef = rules.define()
+            life = stat_name(rdef, str(rdef.get("life_stat", "hp")))
+            facts = run_facts(autopilot.report(state, rdef), life)
+            words += f" [{facts}]" if facts else ""
         if words:
             _append_chat(state, "gm", words, kind="chat")
 
@@ -1668,6 +1685,7 @@ def run_gm_chat(
                 can_walk=walk is not None,
                 pinned=pinned,
                 art_style=art_style,
+                last_run=autopilot.last_report if autopilot is not None else None,
             )
             result = ask(model=active_model)
 
@@ -1678,7 +1696,36 @@ def run_gm_chat(
                 return parse_order_from_ai(state, rules.define(), raw)
 
             order, problem = _order_in(result)
-            if order is None and (result.get("autopilot") or result.get("only_words")):
+            if (
+                order is None
+                and problem is not None
+                and problem.repairable
+                and provider is not None
+                and not result.get("cancelled")
+            ):
+                fixed = ask(
+                    model=active_model,
+                    job=partial(
+                        repair_order,
+                        state,
+                        msg,
+                        result["autopilot"],
+                        str(problem),
+                        rules,
+                        provider=provider,
+                        budget=budget,
+                        model=active_model,
+                    ),
+                )
+                if fixed.get("cancelled"):
+                    result["cancelled"] = True
+                elif fixed.get("autopilot"):
+                    order, problem = _order_in(fixed)
+            if (
+                order is None
+                and (result.get("autopilot") or result.get("only_words"))
+                and not result.get("cancelled")
+            ):
                 stronger = handover_model(provider, active_model)
                 if stronger:
                     why = f" ({problem.reason.rstrip('.')})" if problem is not None else ""

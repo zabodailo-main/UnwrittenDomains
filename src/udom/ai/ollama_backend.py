@@ -569,7 +569,7 @@ class OllamaBackend:
             "keep_alive": self.keep_alive,
             "options": {
                 # Orders to the GM must come out the same way each time.
-                "temperature": 0.2 if req.kind == "gm_chat" else self.temperature,
+                "temperature": 0.2 if req.kind in ("gm_chat", "gm_order") else self.temperature,
                 "num_ctx": self.num_ctx,
                 "num_predict": num_predict,
             },

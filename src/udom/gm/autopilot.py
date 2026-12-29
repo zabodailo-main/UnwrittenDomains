@@ -125,6 +125,8 @@ AUTOPILOT_INSTRUCTION = (
     "For multiple steps set `{\"action\": \"sequence\", \"actions\": [...]}` (up to 20 steps). "
     "`pickup` takes one floor item by `item_id`, `name` or `pos`. "
     "Use exact ids from context: `inventory` (`item_id`), `in_sight` (`target`/`pos`), "
+    "(items there with `visible`: false were seen earlier and can be fetched too; never promise "
+    "one with `reachable`: false), "
     "`nearby_merchants` (`target` merchant id, `item_id` stock id), `ability_defs` "
     "(`ability_id`), `player.skills` (`skill`), `level_up_pending` (`stat`), "
     "`pantheon_status` / `current_altar` (`god_id`). "
@@ -156,6 +158,12 @@ LOOT_KINDS: dict[str, frozenset[str]] = {
 }
 
 
+# Asking the model again can't help with these.
+_WORLD_FORBIDS = frozenset(
+    "no_altar no_exit no_points no_way no_weapon not_equippable not_hostile not_usable".split()
+)
+
+
 @dataclass(frozen=True)
 class OrderError:
     """Why the GM model's order can't be carried out, in words for the player."""
@@ -166,6 +174,11 @@ class OrderError:
 
     def __str__(self) -> str:
         return f"{self.reason} {self.hint}".strip()
+
+    @property
+    def repairable(self) -> bool:
+        """Whether a better worded order could work, as nothing in the world forbids it."""
+        return self.code not in _WORLD_FORBIDS
 
 
 @dataclass(frozen=True)
@@ -394,9 +407,21 @@ def in_sight(state: GameState, rules_def: dict[str, Any]) -> list[dict[str, Any]
     player = state.player()
     px, py = _player_tile(state)
     out: list[dict[str, Any]] = []
-    for ent in _visible(state, "item"):
+    level, tdefs = state.current_level(), terrain_map(rules_def)
+    reachable, _ = _paths(state, tdefs, [])
+    for ent in _floor_items(state, remembered=True):
         assert ent.pos is not None
-        out.append({"id": ent.id, "name": ent.name, "pos": [ent.pos[1], ent.pos[2]]})
+        tile = (ent.pos[1], ent.pos[2])
+        thing: dict[str, Any] = {
+            "id": ent.id,
+            "name": ent.name,
+            "pos": list(tile),
+            "visible": tile in level.visible,
+            "reachable": tile in reachable,
+        }
+        if is_container(ent):
+            thing["container"] = True
+        out.append(thing)
     for ent in _visible(state, "actor"):
         assert ent.pos is not None
         entry: dict[str, Any] = {"id": ent.id, "name": ent.name, "pos": [ent.pos[1], ent.pos[2]]}
@@ -405,14 +430,15 @@ def in_sight(state: GameState, rules_def: dict[str, Any]) -> list[dict[str, Any]
         if is_merchant(ent):
             entry["merchant"] = True
         out.append(entry)
-    for (x, y), name in _landmarks(state, terrain_map(rules_def)).items():
+    for (x, y), name in _landmarks(state, tdefs).items():
         out.append({"name": name, "pos": [x, y]})
     for entry in out:
         dx, dy = entry["pos"][0] - px, entry["pos"][1] - py
         entry["steps"] = max(abs(dx), abs(dy))
         if entry["steps"]:
             entry["direction"] = bearing(dx, dy)
-    out.sort(key=lambda e: int(e["steps"]))
+    # Things seen earlier come last, so that they never crowd out what is in view.
+    out.sort(key=lambda e: (not e.get("visible", True), int(e["steps"])))
     return out[:30]
 
 
@@ -1459,6 +1485,11 @@ class Autopilot:
         self._gained: list[str] = []
         self._opened: list[str] = []
         self._purse = 0
+        # For the report: why the run ended, and how things were when it began.
+        self._why = "completed"
+        self._start: dict[str, Any] = {}
+        self._news_kind = "event"
+        self.last_report: dict[str, Any] = {}
 
     @property
     def is_sleeping(self) -> bool:
@@ -1493,6 +1524,8 @@ class Autopilot:
         self._rules = None
         self._intentional_transition = False
         self._floors = 0
+        self._why = "completed"
+        self._start = self._measure(state, rules_def)
         self._prepare_step(state)
         self._origin = _player_tile(state)
         self._level_id = state.current_level_id
@@ -1501,6 +1534,35 @@ class Autopilot:
         self._remember(state, rules_def)
         if self.order.kind == "attack" and self.order.entity_id is not None:
             self._adjacent.add(self.order.entity_id)
+
+    def _measure(self, state: GameState, rules_def: dict[str, Any]) -> dict[str, Any]:
+        player = state.player()
+        pack = [e for i in player.inventory if (e := state.entities.get(i)) is not None]
+        return {
+            "turn": state.turn,
+            "life": int(player.stats.get(str(rules_def.get("life_stat", "hp")), 0)),
+            "pack": {e.id: item_qty(e) for e in pack},
+            "foes": {e.id for e in self._hostiles(state)},
+        }
+
+    def report(self, state: GameState, rules_def: dict[str, Any]) -> dict[str, Any]:
+        """Return what the run that just ended really did, and keep it as ``last_report``."""
+        if not self._start:
+            return {}
+        now, was = self._measure(state, rules_def), self._start
+        turns = now["turn"] - was["turn"]
+        why = self._why if state.alive else "died"
+        gained = [i for i, qty in now["pack"].items() if qty > was["pack"].get(i, 0)]
+        foes = sorted(now["foes"] - was["foes"])
+        self.last_report = {
+            "status": "done" if why == "completed" else "stopped" if turns else "failed",
+            "reason": why,
+            "turns": turns,
+            "gained_items": [state.entities.require(i).name for i in gained],
+            "hp_delta": now["life"] - was["life"],
+            "spotted": [state.entities.require(i).name for i in foes],
+        }
+        return self.last_report
 
     def _prepare_step(self, state: GameState) -> None:
         self._steps = 0
@@ -1535,6 +1597,7 @@ class Autopilot:
 
     def pause_for_key(self, state: GameState, rules: RulesInterface) -> str:
         """Save remaining queued steps on manual interrupt and return closing words."""
+        self._why = "user_interrupt"
         self._note_loot(state, rules.define())
         remaining: list[Order] = []
         if self.order.kind != "done":
@@ -1557,7 +1620,10 @@ class Autopilot:
             self._completed.append(label)
         self.order = replace(self.order, kind="done", label=label)
 
-    def _abort(self, state: GameState, rules: RulesInterface, reason: str) -> str:
+    def _abort(
+        self, state: GameState, rules: RulesInterface, reason: str, why: str = "blocked"
+    ) -> str:
+        self._why = why
         self._note_loot(state, rules.define())
         if self._completed:
             return self._finish_text(state, rules, tail=reason)
@@ -1829,7 +1895,7 @@ class Autopilot:
         if _standing_on_exit(state, down=False):
             res = ascend_or_leave(state, state.player_id, rules)
             if not res.ok:
-                return f"{state.messages[-1].text} {_ASK}"
+                return self._abort(state, rules, f"{state.messages[-1].text} {_ASK}")
             self._intentional_transition = True
             self._floors += 1
             self._steps = 0
@@ -1838,7 +1904,7 @@ class Autopilot:
             return "We are already out of the dungeon. What next?"
         exits = _known_exit_tiles(state, down=False)
         if not exits:
-            return f"I haven't seen a way up here yet. {_ASK}"
+            return self._abort(state, rules, f"I haven't seen a way up here yet. {_ASK}")
         self.order = replace(self.order, pos=_nearest(state, [(t, t) for t in exits], ""))
         return self._act_walk(state, rules, rdef)
 
@@ -1968,7 +2034,7 @@ class Autopilot:
         if not self._queue and not self._is_sequence:
             self.last = self._exploring
             if not took:
-                return f"{words}. What next?"
+                return self._abort(state, rules, f"{words}. What next?")
         self._finish_step(words, note=bool(words))
         return 0
 
@@ -2130,7 +2196,7 @@ class Autopilot:
         """Walk to the merchant and sell all chosen items at once."""
         merch = state.entities.get(self.order.entity_id or 0)
         if merch is None or merch.pos is None or merch.pos[0] != state.current_level_id:
-            return "I see no merchant here. What next?"
+            return self._abort(state, rules, "I see no merchant here. What next?")
         step_res = self._step_toward(state, rules, rdef, merch)
         if step_res != 0:
             return step_res
@@ -2191,7 +2257,7 @@ class Autopilot:
         self._remember(state, rules_def)
         if moved:
             reason = f"We are in {state.current_level().name} now. {_ASK}"
-            return self._abort(state, self._rules, reason)
+            return self._abort(state, self._rules, reason, "new_place")
 
         if found:
             if self._queue:
@@ -2199,7 +2265,7 @@ class Autopilot:
                 walk = [self.order] if self.order.kind in ("go", "loot") else []
                 queue = (*walk, *self._queue)
                 self.last = Order("sequence", f"{len(queue)} actions", queue=queue)
-            return self._abort(state, self._rules, found)
+            return self._abort(state, self._rules, found, self._news_kind)
 
         if self.order.kind == "done":
             if self._queue:
@@ -2369,6 +2435,7 @@ class Autopilot:
         self._memory = set(state.current_level().memory)
 
     def _news(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        self._news_kind = "found_something"
         player = state.player()
         here = _player_tile(state)
         level = state.current_level()
@@ -2398,6 +2465,7 @@ class Autopilot:
         fresh = [e for e in hostiles if e.id not in self._dangers]
         dangers = list({e.id: e for e in (*fresh, *close)}.values())
         if hurt or dangers:
+            self._news_kind = "took_damage" if hurt else "hostile_spotted"
             parts = []
             if hurt:
                 top = float(player.stats.get(f"{life_stat}_max", life))
@@ -2416,11 +2484,13 @@ class Autopilot:
             if message is self._last_message:
                 break
             if message.importance not in ("normal", "math"):
+                self._news_kind = "event"
                 return f"{message.text} {_ASK}"
         gained = set(player.statuses) - self._statuses
         if gained:
             names = {str(s["id"]): str(s["name"]) for s in rules_def.get("statuses", ())}
             changes = ", ".join(names.get(s, s) for s in sorted(gained))
+            self._news_kind = "event"
             return f"Something changed: {changes}. {_ASK}"
         if self.order.kind == "loot":
             return ""  # Finds are what a sweep is for.
@@ -2456,3 +2526,11 @@ class Autopilot:
 
 #: Runs an order to its end, drawing frames with the given function, and returns the GM's words.
 WalkFn = Callable[[Order, Callable[[str], None]], str]
+
+
+def run_facts(report: dict[str, Any], life_name: str) -> str:
+    """Return the turns and life a run took in a few words, or nothing for a short one."""
+    facts = [f"{report['turns']} turns"] if report.get("turns", 0) > 1 else []
+    if report.get("hp_delta", 0) < 0:
+        facts.append(f"{life_name} {report['hp_delta']}")
+    return ", ".join(facts)

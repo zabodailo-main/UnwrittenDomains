@@ -91,7 +91,8 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - The GM also does whole jobs, in your own words: go to the exit, climb one floor or all the way to the surface, or sell everything you aren't wearing to a merchant in view. You can limit a sale: `sell all weapons`, `sell everything except food and potions`. One-of-a-kind items are kept unless you name them. Before it sells several items, the game lists them and asks: `ENTER` sells, `ESC` cancels.
 - `pick up everything` collects the items and gold in view, nearest first, and opens containers for what is inside. `pick up everything on this floor` also goes back for things on tiles you saw earlier. You can limit it: `gather the potions lying around`. An enemy, a wound or a key stops it, and `continue` resumes it.
 - Tell it to ignore hostiles on the way out, and it keeps going past enemies, finds and wounds. It then stops only when you are hit with a third of your life or less left, or when an enemy blocks the way.
-- Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If a local model can't turn one into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
+- After a walk of several turns, the closing line adds what it took: `[12 turns, HP -8]`. The GM is told the result too, so it knows what really happened.
+- Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If its action can't work as written, such as one with a wrong name, the model gets the reason and one more try. If a local model still can't turn an order into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
 
 ### Fight math
 

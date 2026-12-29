@@ -15,7 +15,7 @@ from udom.engine.game import GameEngine, new_game, update_fov
 from udom.engine.items import is_ammo_item
 from udom.engine.loot import drop_gold
 from udom.gen.fallback._common import spawn_entity_from_template
-from udom.gm.autopilot import Order, order_from_ai, parse_order, parse_order_from_ai
+from udom.gm.autopilot import Order, in_sight, order_from_ai, parse_order, parse_order_from_ai
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 
@@ -211,7 +211,7 @@ def test_lost_life_stops_the_walk() -> None:
 
 def test_hazards_are_walked_around_or_refused() -> None:
     engine = _engine([".......", "@..~..>", "...~..."])
-    assert _say(engine, "go to the stairs") == "Here we are. What next?"
+    assert _say(engine, "go to the stairs") == "Here we are. What next? [6 turns]"
     assert _tile(engine) == (7, 2)
     assert engine.state.player().stats["hp"] == 200
 
@@ -231,7 +231,7 @@ def test_model_can_start_a_walk_only_to_what_the_hero_sees(walks: bool) -> None:
     provider.data["autopilot"]["target"] = axe.id if walks else unseen.id
 
     words = _say(engine, "I would love to own that chopping tool")
-    assert len(provider.requests) == 1
+    assert len(provider.requests) == (1 if walks else 2)  # a refused order is asked again once
     assert f'"id": {axe.id}' in provider.requests[0].prompt
     assert str(unseen.id) not in provider.requests[0].prompt.split("in_sight")[1][:300]
     assert (axe.id in engine.state.player().inventory) is walks
@@ -602,13 +602,16 @@ def test_a_bulk_sale_waits_for_a_yes(keys: list[str], sells: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    "answer",
+    ("answer", "local_calls"),
     [
-        {"reply": "Selling.", "autopilot": {"action": "sell", "item_id": 9999}},
-        {"reply": "You walk to the east."},
+        ({"reply": "Selling.", "autopilot": {"action": "sell", "item_id": 9999}}, 2),
+        ({"reply": "Up.", "autopilot": {"action": "train_stat", "stat": "str"}}, 1),
+        ({"reply": "You walk to the east."}, 1),
     ],
 )
-def test_agy_takes_over_what_the_local_model_cannot_do(answer: dict[str, Any]) -> None:
+def test_agy_takes_over_what_the_local_model_cannot_do(
+    answer: dict[str, Any], local_calls: int
+) -> None:
     class _Hybrid(_Provider):
         def handover_model(self, role: str) -> str:
             return "gemini-test"
@@ -628,8 +631,10 @@ def test_agy_takes_over_what_the_local_model_cannot_do(answer: dict[str, Any]) -
     text = "wander over there, would you"
     _say(engine, text)
 
-    assert [r.model for r in provider.requests] == ["ollama:phi4-mini:latest", "gemini-test"]
-    assert text in provider.requests[1].prompt
+    # An order that is only badly worded gets a second try first.
+    models = [r.model for r in provider.requests]
+    assert models == ["ollama:phi4-mini:latest"] * local_calls + ["gemini-test"]
+    assert text in provider.requests[-1].prompt
     chat = [str(m["text"]) for m in engine.state.gm_chat_history]
     assert chat.count(text) == 1
     assert any("Asking gemini-test" in line for line in chat)
@@ -1027,3 +1032,69 @@ def test_fetched_ammo_that_joins_a_stack_counts_as_picked_up() -> None:
     words = engine._run_autopilot(order, lambda _status: None)
     assert engine.state.entities.get(pile.id) is None
     assert words.startswith("I picked up") and pile.name in words
+
+
+def test_model_corrects_its_refused_order_once() -> None:
+    class _Learner(_Provider):
+        def handover_model(self, role: str) -> str:
+            return "gemini-test"
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            if req.kind == "gm_order":
+                self.data = {"autopilot": {"action": "pickup", "item_id": axe.id}}
+            return await super().generate(req)
+
+    provider = _Learner({"reply": "Yours.", "autopilot": {"action": "pickup", "item_id": 9999}})
+    engine = _engine(ROOM, ai_provider=provider)
+    engine._gm_model = lambda: "ollama:phi4-mini:latest"  # type: ignore[method-assign]
+    axe = _add(engine, "item", "hand_axe", 7, 5)
+
+    assert "picked up Hand Axe" in _say(engine, "I would love to own that chopping tool")
+    assert [r.kind for r in provider.requests] == ["gm_chat", "gm_order"]
+    assert "9999" in provider.requests[1].prompt and str(axe.id) in provider.requests[1].prompt
+    chat = [str(m["text"]) for m in engine.state.gm_chat_history]
+    assert not any("Asking" in line or "can't do" in line for line in chat)
+
+
+def test_items_seen_earlier_are_listed_after_those_in_view() -> None:
+    engine = _engine(TWO_ROOMS)
+    state = engine.state
+    far = _add(engine, "item", "hand_axe", 1, 1)
+    _look_into_the_upper_room(engine)
+    near = _add(engine, "item", "battle_axe", 7, 5)
+    items = [e for e in in_sight(state, RDEF) if e["id"] in (far.id, near.id)]
+    assert [(e["id"], e["visible"], e["reachable"]) for e in items] == [
+        (near.id, True, True),
+        (far.id, False, True),
+    ]
+
+    state.current_level().set_tile(6, 3, "wall")
+    assert [e["reachable"] for e in in_sight(state, RDEF) if e["id"] == far.id] == [False]
+
+
+def test_the_report_tells_what_a_run_did() -> None:
+    engine = _engine(ROOM)
+    _add(engine, "item", "hand_axe", 9, 5)
+    assert _say(engine, "pick up the axe").endswith("[4 turns]")
+    report = engine.autopilot.last_report
+    assert (report["status"], report["turns"], report["hp_delta"]) == ("done", 4, 0)
+    assert report["gained_items"] == ["Hand Axe"]
+
+    _answer(engine, {"action": "wait", "steps": 1})
+    prompt = engine.ai_provider.requests[0].prompt  # type: ignore[union-attr]
+    assert '"last_autopilot_run"' in prompt and '"gained_items": ["Hand Axe"]' in prompt
+
+    engine = _engine(["@.........."])
+    state, spend_turn = engine.state, engine._spend_turn
+
+    def _ambush(cost: int, *, asleep: bool = False) -> None:
+        spend_turn(cost, asleep=asleep)
+        if _tile(engine) == (3, 1):
+            state.player().stats["hp"] -= 7
+            _add(engine, "actor", "cave_rat", 5, 1)
+
+    engine._spend_turn = _ambush  # type: ignore[method-assign]
+    assert _say(engine, "walk east 9").endswith("[2 turns, Vitality -7]")
+    report = engine.autopilot.last_report
+    assert (report["status"], report["reason"]) == ("stopped", "took_damage")
+    assert report["hp_delta"] <= -7 and len(report["spotted"]) == 1

@@ -251,6 +251,7 @@ def _compact_context_for_local(
         "divine_effects",
         "in_sight",
         "nearby_merchants",
+        "last_autopilot_run",
         "patron_god_id",
     ):
         if key in ctx and ctx[key] is not None:
@@ -1151,6 +1152,69 @@ def handover_model(provider: AIProvider | None, model: str) -> str:
     return str(find("gm")) if is_local_model(model) and callable(find) else ""
 
 
+_ORDER_CONTEXT_KEYS = (
+    "in_sight",
+    "nearby_merchants",
+    "inventory",
+    "ability_defs",
+    "level_up_pending",
+    "current_altar",
+)
+
+
+def _order_context(state: GameState, rules: RulesInterface) -> str:
+    """Return only what is needed to turn an order into an action, as compact JSON."""
+    ctx = pack_chat_context(state, rules, god_mode=False)
+    ctx["in_sight"] = in_sight(state, rules.define())
+    ctx["nearby_merchants"] = nearby_merchants(state, rules)
+    slim = _compact_context_for_local(state, rules, ctx)
+    kept = {k: slim[k] for k in _ORDER_CONTEXT_KEYS if slim.get(k)}
+    for item in kept.get("inventory", ()):
+        item.pop("stats_text", None)
+    return json.dumps(kept, sort_keys=True, separators=(",", ":"))
+
+
+def repair_order(
+    state: GameState,
+    user_text: str,
+    rejected: Any,
+    problem: str,
+    rules: RulesInterface,
+    *,
+    provider: AIProvider,
+    budget: BudgetManager | None = None,
+    model: str,
+) -> dict[str, Any]:
+    """Ask ``model`` once to correct its refused order. The prompt is short and has no history.
+
+    Returns a dict with the new, unchecked ``autopilot``, or an empty one.
+    """
+    req = AIRequest(
+        role="gm",
+        kind="gm_order",
+        schema_id="gm_order",
+        prompt=render_prompt(
+            "gm_order_repair",
+            autopilot_instruction=AUTOPILOT_INSTRUCTION,
+            context=_order_context(state, rules),
+            user_message=user_text.strip(),
+            rejected=json.dumps(rejected, sort_keys=True)[:600],
+            problem=problem,
+        ),
+        model=model,
+        max_latency_s=30.0,
+    )
+    try:
+        resp = _call_provider(provider, req)
+    except Exception:  # like the chat itself: a failed call must not end the game
+        return {}
+    if budget is not None:
+        budget.record("gm", resp.usage)
+        state.budget = budget.to_dict()
+    data = resp.data if resp.error is None and isinstance(resp.data, dict) else {}
+    return {"autopilot": data["autopilot"]} if data.get("autopilot") else {}
+
+
 def send_chat_message(
     state: GameState,
     user_text: str,
@@ -1163,10 +1227,12 @@ def send_chat_message(
     can_illustrate: bool = False,
     can_walk: bool = False,
     handover: bool = False,
+    last_run: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Process one user turn in the Game Master session chat.
 
     With ``handover``, ``user_text`` is already in the chat and another model failed at it.
+    ``last_run`` is the autopilot's report on what it did last.
 
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
     Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
@@ -1221,6 +1287,8 @@ def send_chat_message(
             merchants = nearby_merchants(state, rules)
             if merchants:
                 ctx["nearby_merchants"] = merchants
+        if last_run:
+            ctx["last_autopilot_run"] = last_run
         if local_mode:
             ctx = _compact_context_for_local(state, rules, ctx)
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]

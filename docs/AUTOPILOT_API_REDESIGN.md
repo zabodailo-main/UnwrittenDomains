@@ -1,6 +1,6 @@
 # Autopilot API Redesign — Task Specification & Agent Handoff
 
-> **Status:** Phase 1 done (**D-77**). Phases 2 and 3 not started.
+> **Status:** Phases 1 (**D-77**) and 2 (**D-78**) done. Phase 3 not started.
 > **Written:** 2026-12-29 (after **D-76**).
 > **Repo:** `UnwrittenDomains` (`udom`), branch `main`.
 > **Purpose:** Self-contained design & implementation brief so another AI coding agent (e.g., on macOS) can pick up this task cold without prior conversation context.
