@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from udom.engine.actions import look_at
 from udom.engine.entities import Entity
 from udom.engine.game import new_game
@@ -25,6 +27,7 @@ from udom.gods.religion import (
     offering_affinity,
     piety_tier,
     resolve_domain_profile,
+    short_god_name,
     sync_player_divine_state,
 )
 from udom.rules.api import Ctx
@@ -344,3 +347,21 @@ def test_gm_context_look_and_autopilot_altar_actions() -> None:
             break
     assert state.patron_god_id == "korr"
     assert state.altar_overrides[altar_key(lid, px, py)] == "vael"
+
+
+@pytest.mark.parametrize(
+    ("name", "short"),
+    [
+        ("Solen the Ash-Lantern", "Solen"),
+        ("Bren Stone-Oath", "Bren"),
+        ("The Codex of Steel", "Codex"),
+        ("The Wise Mothman", "Wise Mothman"),
+        ("The Mysterious Stranger", "Stranger"),
+        ("John-Caleb Bradberton", "John-Caleb"),
+        ("Vault Boy", "Vault Boy"),
+        ("The", "The"),
+        ("", "God"),
+    ],
+)
+def test_the_short_name_of_a_god_tells_who_it_is(name: str, short: str) -> None:
+    assert short_god_name({"name": name}) == short

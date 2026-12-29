@@ -249,18 +249,30 @@ def altar_key(level_id: str, x: int, y: int) -> str:
     return f"{level_id}:{x}:{y}"
 
 
+_MAX_SHORT_NAME = 14
+
+
 def short_god_name(god_or_name: Mapping[str, Any] | str) -> str:
-    """Return a concise deity label (first word, <=14 chars) for compact roll math."""
+    """Return a label of at most 14 characters for roll math, like "Solen" or "Wise Mothman".
+
+    An article and everything from "of" or "the" on are left out. If the rest is too long, a name
+    with an article keeps its last word, the noun, and any other its first.
+    """
     raw = (
         str(god_or_name.get("name", god_or_name.get("id", "?")))
         if isinstance(god_or_name, Mapping)
         else str(god_or_name)
     )
-    cleaned = raw.strip()
-    if not cleaned:
+    words = [w for w in (part.strip(",:;.") for part in raw.split()) if w]
+    if not words:
         return "God"
-    first = cleaned.split()[0].strip(",:;.")
-    return (first or cleaned)[:14]
+    article = len(words) > 1 and words[0].lower() in ("the", "a", "an")
+    words = words[article:]
+    end = next((i for i, w in enumerate(words) if i and w.lower() in ("of", "the")), len(words))
+    label = " ".join(words[:end])
+    if len(label) > _MAX_SHORT_NAME:
+        label = words[end - 1] if article else words[0]
+    return label[:_MAX_SHORT_NAME]
 
 
 def _tokenize_god(god: Mapping[str, Any]) -> list[str]:
