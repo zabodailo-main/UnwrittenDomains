@@ -780,7 +780,7 @@ def test_trade_screen_pictures_and_aesthetics() -> None:
         right_inner = w - 2
         list_w = (right_inner - left_inner) // 2
         div_x = left_inner + list_w
-        assert s_pic._cells[4][div_x].ch == ":" and s_pic._cells[4][div_x].dim is True
+        assert s_pic._cells[4][div_x].ch in "│█" and s_pic._cells[4][div_x].dim is True
         # Non-empty art characters drawn inside the right pane.
         right_art = "".join(
             s_pic.row_text(y)[div_x + 2 : right_inner] for y in range(5, min(h - 6, 15))

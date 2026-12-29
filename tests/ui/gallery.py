@@ -16,7 +16,7 @@ from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.death import render_death
 from udom.ui.views.genesis import render_genesis_theme_screen, render_universe_picker
-from udom.ui.views.inventory import render_inventory
+from udom.ui.views.inventory import ItemPane, render_inventory
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import render_character_sheet
 from udom.ui.views.log import render_message_history
@@ -120,7 +120,9 @@ def gallery() -> dict[str, Callable[[Screen], Any]]:
         "mists": lambda s: render_mists(s, "The Old Mine", 3.0),
         "quick menu": lambda s: render_radial_menu(s),
         "help": lambda s: render_help(s),
-        "inventory": lambda s: render_inventory(s, state, rules_def=rdef),
+        "inventory": lambda s: render_inventory(
+            s, state, rules_def=rdef, cursor=0, pane=ItemPane(rules)
+        ),
         "character sheet": lambda s: render_character_sheet(s, state, rules),
     }
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from udom.engine.actions import drop, equip, look_at, pickup, unequip
 from udom.engine.game import GameEngine, new_game
 from udom.engine.items import annotate_item_mentions, format_item_stats, is_ranged_item
@@ -13,7 +15,8 @@ from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import build_tactical_advice, scan_visible_situation
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
-from udom.ui.views.inventory import draw_scrollbar, pick_item, render_inventory
+from udom.ui.views.inventory import ItemPane, draw_scrollbar, pick_item, render_inventory
+from udom.ui.views.trade import render_trade
 
 
 def test_format_item_stats_covers_all_categories() -> None:
@@ -140,6 +143,97 @@ def test_scrollbar_shows_size_and_place_in_the_list() -> None:
     assert _bar(0, 1000) == "█" + "│" * 9
     # Next to an end, the bar doesn't claim that the list ends there.
     assert _bar(1, 1000)[0] == "│" and _bar(989, 1000)[-1] == "│"
+
+
+def _full_pack() -> tuple[InProcessRules, Any]:
+    rules = InProcessRules()
+    state = new_game(rules, seed=5, class_id="archer")
+    for n, tpl in enumerate(rules.define()["item_templates"][:30]):
+        item = state.entities.create(
+            "item", tpl["name"], tpl["glyph"], "white", template_id=tpl["id"],
+            tags=set(tpl.get("tags", ())), stats=dict(tpl.get("stats", {})), state={"n": n},
+        )
+        state.player().inventory.append(item.id)
+    return rules, state
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (106, 30), (154, 41), (184, 34)])
+@pytest.mark.parametrize("beside", [False, True])
+def test_scrollbar_has_a_home_and_touches_no_text(w: int, h: int, beside: bool) -> None:
+    rules, state = _full_pack()
+    pane = ItemPane(rules) if beside else None
+    bars: set[int] = set()
+    for cursor in (0, 15, 31):
+        scr = BufferScreen(w, h)
+        render_inventory(scr, state, rules_def=rules.define(), cursor=cursor, pane=pane)
+        rows = [scr.row_text(y).ljust(w) for y in range(2, h - 2)]
+        bar = next(row.index("█") for row in rows if "█" in row)
+        bars.add(bar)
+        assert all(row[bar] in "█│" and row[bar - 1] == row[bar + 1] == " " for row in rows)
+    assert len(bars) == 1
+    if beside and w > 100:
+        assert w // 3 < bars.pop() < w * 2 // 3
+    else:
+        # Beside the frame, not in the middle of the screen.
+        assert w - 1 - bars.pop() <= 4
+
+
+@pytest.mark.parametrize(("w", "h"), [(70, 20), (154, 25)])
+def test_trade_scrollbar_touches_no_price(w: int, h: int) -> None:
+    rules, state = _full_pack()
+    merchant = state.entities.create("npc", "Trader", "t", "magenta")
+    scr = BufferScreen(w, h)
+    render_trade(scr, state, merchant, rules, selling=True, cursor=10)
+    rows = [row for y in range(h) if "█" in (row := scr.row_text(y).ljust(w))]
+    assert rows
+    for row in rows:
+        bar = row.index("█")
+        assert row[bar - 1] == row[bar + 1] == " "
+
+
+def test_pane_shows_the_item_under_the_cursor() -> None:
+    rules, state = _full_pack()
+    rdef = rules.define()
+    asked: list[str] = []
+
+    def _picture(item: Any) -> tuple[None, str]:
+        asked.append(item.name)
+        return None, "Picture: a sketch"
+
+    scr = BufferScreen(154, 41, keys=["DOWN", "DOWN", "ESC"])
+    pick_item(scr, state, rdef, pane=ItemPane(rules, _picture))
+    bar = next(scr.row_text(y).index("█") for y in range(2, 39) if "█" in scr.row_text(y))
+    side = "\n".join(scr.row_text(y)[bar + 1 :] for y in range(2, 39))
+    assert asked[-1] in side and "Picture: a sketch" in side and "in use now" in side
+    assert len(set(asked)) == 3
+
+    # The waterskin isn't an item, and an empty list has nothing to show.
+    render_inventory(scr, state, rules_def=rdef, cursor=-1, water="Drink", pane=ItemPane(rules))
+    assert "Water" in scr.row_text(2)
+    render_inventory(
+        scr, state, rules_def=rdef, item_filter=lambda _: False, pane=ItemPane(rules)
+    )
+    assert "(Your pack is empty.)" in scr.render_text()
+
+
+def test_moving_through_the_inventory_starts_no_drawing() -> None:
+    rules, state = _full_pack()
+    scr = BufferScreen(154, 41, keys=["DOWN", "DOWN", "ESC"])
+    engine = GameEngine(state, rules, scr, settings={"auto_illustrate_mentions": True})
+    draws: list[bool] = []
+
+    def _picture_for(*_: Any, draw: bool = True) -> tuple[None, str]:
+        draws.append(draw)
+        return None, ""
+
+    engine.illustrator.picture_for = _picture_for  # type: ignore[method-assign]
+    assert engine._run_inventory() == 0
+    assert draws and not any(draws)
+    # Opening an item still draws it.
+    scr = BufferScreen(154, 41, keys=["ENTER", "ESC", "ESC"])
+    engine.screen = scr
+    engine._run_inventory()
+    assert any(draws)
 
 
 def test_inventory_and_action_messages_show_item_stats() -> None:

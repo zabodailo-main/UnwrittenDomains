@@ -103,7 +103,14 @@ from udom.ui.views.gm_chat import (
     render_gm_chat,
     run_gm_chat,
 )
-from udom.ui.views.inventory import WATER_ROW, flash_item, pack_ids, pick_item, run_item_detail
+from udom.ui.views.inventory import (
+    WATER_ROW,
+    ItemPane,
+    flash_item,
+    pack_ids,
+    pick_item,
+    run_item_detail,
+)
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
@@ -731,13 +738,23 @@ class GameEngine:
                 else "Your illustration is ready. Open the GM chat to see it."
             )
 
-    def _item_picture(self, item: Entity) -> tuple[dict[str, Any] | None, str]:
+    def _item_picture(
+        self, item: Entity, *, draw: bool = True
+    ) -> tuple[dict[str, Any] | None, str]:
         self._collect_pictures(self._gm_chat_pinned())
         return self.illustrator.picture_for(
             self.state,
             self.rules.define(),
             item,
-            draw=bool(self.settings.get("auto_illustrate_mentions", True)),
+            draw=draw and bool(self.settings.get("auto_illustrate_mentions", True)),
+        )
+
+    def _item_pane(self) -> ItemPane:
+        """Return the pane beside item lists. Moving through a list must not start drawings."""
+        return ItemPane(
+            self.rules,
+            picture_for=lambda item: self._item_picture(item, draw=False),
+            art_style=self._art_style(),
         )
 
     def _art_style(self) -> str:
@@ -748,7 +765,9 @@ class GameEngine:
         rdef = self.rules.define()
         cursor = tick = 0
         while True:
-            iid, tick = pick_item(self.screen, self.state, rdef, cursor=cursor, tick=tick)
+            iid, tick = pick_item(
+                self.screen, self.state, rdef, cursor=cursor, tick=tick, pane=self._item_pane()
+            )
             if iid is None:
                 return 0
             key, iid, tick = run_item_detail(
@@ -880,6 +899,7 @@ class GameEngine:
             water=row,
             item_filter=item_filter,
             empty_text=empty_text,
+            pane=self._item_pane(),
         )[0]
 
     def _pick_target(self, prompt: str) -> tuple[int, int] | None:
@@ -1575,6 +1595,7 @@ class GameEngine:
             tracker=self.piety_tracker,
             illustrator=self.illustrator,
             art_style=art_style,
+            item_pane=self._item_pane(),
         )
         if choice == "cancel":
             return 0

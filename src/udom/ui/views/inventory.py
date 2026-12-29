@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import textwrap
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
@@ -31,6 +32,21 @@ if TYPE_CHECKING:
 
 # ``(picture, where it is from)`` for an item. ``None`` while there is no picture.
 PictureSource = Callable[[Entity], tuple[dict[str, Any] | None, str]]
+
+# The pane beside the list appears from this width on, and takes at least 2/5 of it.
+_PANE_FROM = 90
+_PANE_MAX = 72
+_PANE_GAP = 3  # The dividing line with an empty column on both sides.
+
+
+@dataclass(frozen=True)
+class ItemPane:
+    """What a list needs to show the item under the cursor beside it."""
+
+    rules: RulesInterface
+    picture_for: PictureSource | None = None
+    art_style: str = "blocks"
+
 
 _SHIMMER = ("magenta", "yellow", "cyan", "white")
 _FLASH_FRAMES, _FLASH_MS = 6, 90
@@ -207,6 +223,7 @@ def render_inventory(
     item_filter: Callable[[Entity], bool] | None = None,
     empty_text: str = "(Your pack is empty.)",
     note: Callable[[Entity], str] | None = None,
+    pane: ItemPane | None = None,
 ) -> list[int]:
     """Render what is worn, then the pack by section, with identical items on one row.
 
@@ -214,6 +231,7 @@ def render_inventory(
 
     ``water`` adds a first row for drinking. The cursor is on it at -1.
     ``note`` returns a text to show before an item's stats.
+    ``pane`` shows the item under the cursor beside the list if the screen is wide enough.
     """
     player = state.entities.require(state.player_id)
     box = render_fairy_frame(
@@ -223,16 +241,16 @@ def render_inventory(
     rdef = rules_def or {}
     sections = pack_sections(state, player, rdef, item_filter=item_filter)
     piles = [pile for _, _, part in sections for pile in part]
-    room = box.width - ITEM_INDENT
     leads = []
     for pile in piles:
         qty = pile_qty(pile)
         count = f" x{qty}" if qty > 1 else ""
         leads.append(f"{pile[0].glyph} {pile[0].name}{count}")
     pad = max(map(len, leads), default=0)
+    beside = pane is not None and box.width >= _PANE_FROM and bool(piles)
 
-    def _row(pile: list[Entity], lead: str) -> str:
-        """Return an item's row with as much of its stats as fits."""
+    def _row(pile: list[Entity], lead: str, room: int, value: bool = True) -> str:
+        """Return an item's row with as much of its stats as fits into ``room``."""
 
         def _stats(slot: bool, value: bool) -> str:
             stats = format_item_stats(
@@ -240,19 +258,55 @@ def render_inventory(
             )
             return ", ".join(filter(None, (note(pile[0]) if note else "", stats)))
 
-        full, short, bare = _stats(True, True), _stats(True, False), _stats(False, False)
+        full, short, bare = _stats(True, value), _stats(True, False), _stats(False, False)
         if pile_qty(pile) > 1 and full != short:
             full += " each"
         choices = [f"{lead:<{pad}}  ({text})" for text in (full, short) if text]
-        choices += [f"{lead} ({text})" for text in (short, bare) if text]
+        if beside:
+            # The pane has all stats, so the row keeps its column and drops the last ones.
+            parts = short.split(", ") if short else []
+            cuts = (", ".join(parts[:n]) for n in range(len(parts), 0, -1))
+            choices += [f"{lead:<{pad}}  ({text})" for text in cuts]
+        else:
+            choices += [f"{lead} ({text})" for text in (short, bare) if text]
         return next((c for c in choices if len(c) <= room), lead[:room])
 
-    rows = [_row(pile, lead) for pile, lead in zip(piles, leads, strict=True)]
+    def _rows(room: int, value: bool = True) -> list[str]:
+        return [_row(pile, lead, room, value) for pile, lead in zip(piles, leads, strict=True)]
+
     drink = f"~ {water}" if water else ""
+    # The last column stays empty, so that no row touches the scrollbar.
+    room = box.width - ITEM_INDENT - 1
+    if beside:
+        room = box.width - _PANE_GAP - max(36, box.width * 2 // 5) - ITEM_INDENT
+    rows = _rows(room)
+    if beside and rows != _rows(10_000):
+        # The pane tells the value, so it is left out of all rows rather than of some.
+        rows = _rows(room, value=False)
     # As wide as the widest row of the whole list, so that scrolling doesn't move it sideways.
-    wide = max(map(len, (drink, *rows)))
-    box = box.centered(max(ITEM_INDENT + wide, 0 if rows else len(empty_text)))
+    list_w = max(ITEM_INDENT + max(map(len, (drink[:room], *rows))), 0 if rows else len(empty_text))
+    bar_x = box.left + box.width
+    pane_w = min(_PANE_MAX, box.width - _PANE_GAP - list_w) if beside else 0
+    box = box.centered(list_w + (_PANE_GAP + pane_w if beside else 0))
     top, height, left = box.top, box.height, box.left + ITEM_INDENT
+    if beside and pane is not None:
+        bar_x = box.left + list_w + 1
+        for y in range(top, top + height):
+            screen.put(bar_x, y, "│", "grey", dim=True)
+        x, bottom = bar_x + 2, top + height
+        if cursor == WATER_ROW:
+            screen.put(x, top, "Water", "cyan", bold=True)
+            draw_art_block(
+                screen, None, _ICONS["drink"], "cyan", x, top + 1, pane_w, min(18, height - 1),
+                art_style=pane.art_style, note="", tick=tick, pane_bottom=bottom,
+            )
+        else:
+            item = piles[max(0, cursor or 0)][0]
+            picture, about = pane.picture_for(item) if pane.picture_for else (None, "")
+            draw_item_pane(
+                screen, state, item, pane.rules, x, top, pane_w, bottom,
+                picture=picture, note=about, art_style=pane.art_style, tick=tick,
+            )
     if water:
         here = cursor == WATER_ROW
         screen.put(left, top, drink[:room], "cyan", bold=here)
@@ -264,10 +318,10 @@ def render_inventory(
 
     lines = section_lines(sections, height)
     first = first_line(lines, max(0, cursor or 0), height)
-    draw_scrollbar(screen, box.left + box.width, top, height, first, len(lines))
+    draw_scrollbar(screen, bar_x, top, height, first, len(lines))
     for y, entry in enumerate(lines[first : first + height], top):
         if isinstance(entry, tuple):
-            screen.put(box.left, y, entry[0][: box.width], entry[1], bold=True)
+            screen.put(box.left, y, entry[0][:list_w], entry[1], bold=True)
             continue
         here = entry == cursor
         color = item_color(piles[entry][0], rdef, tick)
@@ -292,6 +346,7 @@ def pick_item(
     item_filter: Callable[[Entity], bool] | None = None,
     empty_text: str = "(Your pack is empty.)",
     note: Callable[[Entity], str] | None = None,
+    pane: ItemPane | None = None,
 ) -> tuple[int | None, int]:
     """Let the player choose an item. Returns ``(item_id, tick)``, or ``None`` to close.
 
@@ -320,6 +375,7 @@ def pick_item(
                 item_filter=item_filter,
                 empty_text=empty_text,
                 note=note,
+                pane=pane,
             ),
             start_tick=tick,
         )
@@ -394,9 +450,105 @@ def _detail_lines(
             head = f"Instead of your {old.name}:"
         _add("", "white")
         _add(head, "yellow")
-        for part in _comparison(state, item, slot, rules).split(", "):
+        changes = _comparison(state, item, slot, rules)
+        if changes.startswith("Stats unchanged"):
+            changes = "Stats unchanged"
+        for part in changes.split(", "):
             _add(f"  {part}", "white")
     return lines
+
+
+def draw_art_block(
+    screen: Screen,
+    thumb: dict[str, Any] | None,
+    fallback_lines: tuple[str, ...],
+    fallback_color: str,
+    x: int,
+    y: int,
+    width: int,
+    max_h: int,
+    *,
+    art_style: str,
+    note: str,
+    tick: int,
+    pane_bottom: int,
+) -> int:
+    """Draw a centered portrait or ASCII fallback inside ``(x, y, width, max_h)``."""
+    art_w = max(12, min(width - 2, 56))
+    art_rows = (
+        render_art(thumb, art_w, max_h, style=art_style, frame=current_frame(screen))
+        if thumb is not None
+        else ()
+    )
+    if not art_rows:
+        art_rows = tuple(((line, fallback_color),) for line in fallback_lines[:max_h])
+    cols = max((sum(len(t) for t, _ in row) for row in art_rows), default=0)
+    ax = x + max(0, (width - cols) // 2)
+    pad = min(2, max(0, (max_h - len(art_rows)) // 2))
+    cur_y = y + pad
+    right_edge = x + width
+    for row in art_rows:
+        if cur_y >= pane_bottom:
+            break
+        px = ax
+        for text, color in row:
+            room = right_edge - px
+            if room <= 0:
+                break
+            screen.put(px, cur_y, text[:room], color)
+            px += len(text)
+        cur_y += 1
+    if note and cur_y < pane_bottom - 1:
+        dots = "." * (tick % 4) if note.endswith("...") else ""
+        shown = (note.removesuffix("...") + dots)[:width]
+        nx = x + max(0, (width - len(shown)) // 2)
+        screen.put(nx, cur_y, shown, "grey", dim=True)
+        cur_y += 1
+    return cur_y
+
+
+def draw_item_pane(
+    screen: Screen,
+    state: GameState,
+    item: Entity,
+    rules: RulesInterface,
+    x: int,
+    top: int,
+    width: int,
+    bottom: int,
+    *,
+    picture: dict[str, Any] | None = None,
+    note: str = "",
+    art_style: str = "blocks",
+    tick: int = 0,
+) -> None:
+    """Draw an item's name, picture and details beside a list, above row ``bottom``."""
+    rdef = rules.define()
+    height = max(1, bottom - top)
+    title_color = item_color(item, rdef, tick) if item.state.get("unique") else item.color
+    screen.put(x, top, item.name[:width], title_color, bold=True)
+    lines = _detail_lines(state, item, rules, width)
+    while lines and not lines[0][0]:
+        lines.pop(0)
+    detail_reserve = min(len(lines), max(6, height // 2))
+    y = draw_art_block(
+        screen,
+        picture,
+        _ICONS[_kind(item, rdef)],
+        item.color,
+        x,
+        top + 1,
+        width,
+        max(6, min(18, height - 2 - detail_reserve)),
+        art_style=art_style,
+        note=note,
+        tick=tick,
+        pane_bottom=bottom,
+    )
+    if y < bottom - 1:
+        y += 1
+    for i, (line, color) in enumerate(lines[: max(0, bottom - y)]):
+        screen.put(x, y + i, line[:width], color)
 
 
 def render_item_detail(

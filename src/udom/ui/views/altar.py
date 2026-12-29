@@ -18,7 +18,7 @@ from udom.gods.religion import (
 from udom.ui.art import render_art
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
-from udom.ui.views.inventory import pack_ids, pick_item
+from udom.ui.views.inventory import ItemPane, pack_ids, pick_item
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -552,7 +552,11 @@ def render_altar_menu(
 
 
 def _pick_offering(
-    screen: Screen, state: GameState, rules_def: dict[str, Any], god: dict[str, Any] | None
+    screen: Screen,
+    state: GameState,
+    rules_def: dict[str, Any],
+    god: dict[str, Any] | None,
+    pane: ItemPane | None = None,
 ) -> int | None:
     """Let the player choose an offering from the inventory list."""
 
@@ -572,6 +576,7 @@ def _pick_offering(
         verb="sacrifice",
         cursor=start,
         note=_favor,
+        pane=pane,
     )[0]
 
 
@@ -585,6 +590,7 @@ def run_altar_menu(
     tracker: PietyTracker | None = None,
     illustrator: Illustrator | None = None,
     art_style: str = "blocks",
+    item_pane: ItemPane | None = None,
 ) -> tuple[str, Any]:
     """Run the interactive altar hub menu. Returns ``(action, payload)``."""
     subjects = _altar_subjects(god, rules_def) if not shattered else []
@@ -639,7 +645,7 @@ def run_altar_menu(
             if key in ("p", "P"):
                 return "pray", None
             if key == "s":
-                item_id = _pick_offering(screen, state, rules_def, god)
+                item_id = _pick_offering(screen, state, rules_def, god, item_pane)
                 if item_id is not None:
                     return "sacrifice", item_id
                 continue
