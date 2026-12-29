@@ -155,7 +155,7 @@ def test_combat_kill_ability_and_consumable() -> None:
         pos=("lvl:1", 3, 2),
         template_id="cave_rat",
         tags={"beast"},
-        stats={"hp": 6, "hp_max": 6, "str": 4, "dex": 6, "xp_value": 40, "danger": 1},
+        stats={"hp": 6, "hp_max": 6, "str": 4, "dex": 6, "xp_value": 70, "danger": 1},
         faction="hostile",
         ai="chase",
     )
@@ -173,7 +173,7 @@ def test_combat_kill_ability_and_consumable() -> None:
             break
         move_or_bump(state, hero_id, 1, 0, rules)
     assert state.entities.get(rat.id) is None
-    assert hero.stats["level"] >= 2.0  # 40 XP crosses level 2 (30 XP)
+    assert hero.stats["level"] >= 2.0  # 70 XP crosses level 2 (60 XP)
 
     # Ranged throw.
     arrow = state.entities.create(

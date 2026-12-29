@@ -184,8 +184,8 @@ log says which dungeon has one and which way everything is: outside it points to
 inside it points to the person. Any copy counts, also a bought one.
 
 Talk to that person, or walk into them, with the item in your pack; a wielded one has to come off
-first. The reward is the XP of ten monsters of your level, times 60% to 150% (1d10). At the highest
-level you also get money. If the recipient dies, the quest fails.
+first. The reward is 30% to 75% (1d10) of the XP that your next level takes. At the highest level you
+also get money. If the recipient dies, the quest fails.
 
 `J` shows your quests and what to do next. It costs no turn and no tokens. The current quest glitters
 on the map: on the exact spot of the dungeon, item or person, even in the dark, or at the edge of the

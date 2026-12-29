@@ -147,9 +147,9 @@ def test_the_recipient_takes_the_item_and_the_hero_gets_xp(bump: bool) -> None:
         _ask(state, recipient, "hello")
     assert quest["status"] == "done"
     assert state.entities.get(item.id) is None and item.id not in hero.inventory
-    base = quests.kill_xp(RULES.define(), 1) * 10
-    assert base * 6 // 10 <= hero.stats["xp"] <= base * 15 // 10
-    assert hero.stats["level"] > 1
+    step_xp = RULES.define()["xp_table"][1]
+    assert step_xp * 30 // 100 <= hero.stats["xp"] <= step_xp * 75 // 100
+    assert hero.stats["level"] == 1
 
 
 def test_at_the_highest_level_the_reward_includes_money() -> None:

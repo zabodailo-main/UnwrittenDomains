@@ -576,6 +576,11 @@ class GameEngine:
             ensure_merchants(state, level, rules.define())
         if state.entities.get(state.player_id) is not None:
             self._settle_hands()
+            # A run from before levels cost more keeps its level.
+            hero, table = state.player(), rules.define().get("xp_table", ())
+            if table:
+                least = table[max(1, min(int(hero.stats.get("level", 1)), len(table))) - 1]
+                hero.stats["xp"] = max(float(least), float(hero.stats.get("xp", 0)))
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)

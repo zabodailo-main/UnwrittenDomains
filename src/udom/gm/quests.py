@@ -23,7 +23,6 @@ if TYPE_CHECKING:
 MAX_OPEN = 3
 _NEAREST = 4  # The destination is one of so many places.
 _KINDS = ("weapon", "shield")
-_REWARD_KILLS = 10
 _WORK_RE = re.compile(
     r"\b(quests?|work|jobs?|tasks?|errands?|missions?|bount(?:y|ies)|hire|hiring|"
     r"(?:can|could|may) i help|need(?: any| some| my)? help)\b",
@@ -383,19 +382,11 @@ def announce(state: GameState) -> None:
             state.add_message(f"Quest: {next_step(state, quest)}")
 
 
-def kill_xp(rules_def: dict[str, Any], level: int) -> int:
-    """Return the usual XP for a monster of ``level``, also above the strongest there is."""
-    worth: dict[int, list[float]] = {}
-    for tpl in rules_def.get("monster_templates", ()):
-        if "boss" not in tpl.get("tags", ()):
-            stats = tpl.get("stats", {})
-            rank = max(1, int(stats.get("level", tpl.get("danger", 1))))
-            worth.setdefault(rank, []).append(float(stats.get("xp_value", 10)))
-    if not worth:
-        return 10 * level
-    rank = min(worth, key=lambda r: (abs(r - level), r))
-    mean = sum(worth[rank]) / len(worth[rank])
-    return max(1, round(mean * max(1.0, level / max(worth)) if level > max(worth) else mean))
+def level_xp(rules_def: dict[str, Any], level: int) -> int:
+    """Return the XP between ``level`` and the next one, or of the last step at the top."""
+    table = rules_def.get("xp_table") or (0, 100)
+    step = max(1, min(level, len(table) - 1))
+    return int(table[step] - table[step - 1])
 
 
 def deliver(state: GameState, npc_id: int, rules: RulesInterface) -> dict[str, Any] | None:
@@ -422,14 +413,14 @@ def deliver(state: GameState, npc_id: int, rules: RulesInterface) -> dict[str, A
         rdef = rules.define()
         level = int(hero.stats.get("level", 1))
         roll = state.rng.stream("quests").randint(1, 10)
-        percent = 50 + 10 * roll
-        xp = max(1, kill_xp(rdef, level) * _REWARD_KILLS * percent // 100)
+        percent = 25 + 5 * roll
+        whole = level_xp(rdef, level)
+        xp = max(1, whole * percent // 100)
         state.add_message(
             f"Quest done: {quest['to']} takes the {quest['item']}. (+{xp} XP)", "important"
         )
         state.add_message(
-            f"Reward: {_REWARD_KILLS} x {kill_xp(rdef, level)} XP, 1d10 = {roll} -> {percent}%",
-            "math",
+            f"Reward: 1d10 = {roll} -> {percent}% of a level ({whole} XP)", "math"
         )
         apply_ops(state, [{"op": "grant_xp", "target": hero.id, "amount": xp}], rdef)
         table = rdef.get("xp_table", ())

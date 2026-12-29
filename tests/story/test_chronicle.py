@@ -41,7 +41,7 @@ def test_chronicle_records_lifecycle_events_and_renders_on_death(tmp_path: Path)
         pos=(state.current_level_id, 1, 1),
         template_id="cave_rat",
         tags={"beast"},
-        stats={"hp": 0, "hp_max": 10, "xp_value": 45, "danger": 2},
+        stats={"hp": 0, "hp_max": 10, "xp_value": 70, "danger": 2},
         faction="hostile",
     )
     handle_post_effects(state, rules, hero.id, [rat.id])

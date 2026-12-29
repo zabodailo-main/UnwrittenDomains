@@ -154,7 +154,7 @@ def test_god_mode_reveals_edits_map_and_persists_session(tmp_path: Path) -> None
     assert level.tile_at(2, 2) == "water"
 
     # Give item and XP via God Mode commands.
-    send_chat_message(state, "/xp 40", rules)
+    send_chat_message(state, "/xp 70", rules)
     assert int(player.stats["level"]) == 2
 
     # Save & load preserves God Mode, conversation ID, lore, and chat history.

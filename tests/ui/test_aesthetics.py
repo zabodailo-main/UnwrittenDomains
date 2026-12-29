@@ -387,12 +387,12 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     player.stats["hp_max"] = 79.0
     player.stats["pp"] = 14.0
     player.stats["pp_max"] = 72.0
-    player.stats["xp"] = 1189.0
+    player.stats["xp"] = 2389.0
     player.stats["level"] = 9.0
     s90 = BufferScreen(90, 25)
     render_status(s90, state, rdef, tick=0)
     row90 = s90.row_text(22)
-    xp_idx = row90.index("XP:1189/1200")
+    xp_idx = row90.index("XP:2389/2400")
     assert s90._cells[22][xp_idx].color == "x230"
     assert any(ch in row90[xp_idx : xp_idx + 18] for ch in "█░▓")
 
