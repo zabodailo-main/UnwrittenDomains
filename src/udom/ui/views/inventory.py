@@ -98,7 +98,8 @@ def _kind(item: Entity, rules_def: dict[str, Any]) -> str:
 
 # Sections of the pack: heading, color and the kinds of items in it.
 _SECTIONS: tuple[tuple[str, str, frozenset[str]], ...] = (
-    ("Weapons", "red", frozenset({"weapon", "bow", "missile"})),
+    ("Weapons", "red", frozenset({"weapon", "bow"})),
+    ("Ammo and throwables", "white", frozenset({"missile"})),
     (
         "Apparel",
         "cyan",
@@ -157,6 +158,27 @@ def section_lines(
     return lines
 
 
+def first_line(lines: list[tuple[str, str] | int], at: int, height: int) -> int:
+    """Return the first row to show, so that item ``at`` is in the middle where possible."""
+    row = lines.index(at) if at in lines else 0
+    return max(0, min(row - height // 2, len(lines) - height))
+
+
+def draw_scrollbar(screen: Screen, x: int, top: int, height: int, first: int, total: int) -> None:
+    """Draw which part of ``total`` rows is on screen. Draws nothing if all of them are."""
+    if height < 2 or total <= height:
+        return
+    size = max(1, min(height - 1, round(height * height / total)))
+    # The thumb touches an end only when the list is at that end.
+    room, last = height - size, total - height
+    at = round(first * room / last)
+    if room > 1 and 0 < first < last:
+        at = max(1, min(at, room - 1))
+    for i in range(height):
+        on = at <= i < at + size
+        screen.put(x, top + i, "█" if on else "│", "yellow" if on else "grey", dim=not on)
+
+
 def pack_ids(
     state: GameState,
     rules_def: dict[str, Any],
@@ -174,7 +196,7 @@ def render_inventory(
     *,
     rules_def: dict[str, Any] | None = None,
     title: str = "Inventory",
-    prompt: str = "[letter] select  [ESC] close",
+    prompt: str = "[ENTER] select  [UP/DOWN] move  [ESC] close",
     cursor: int | None = None,
     tick: int = 0,
     water: str = "",
@@ -200,7 +222,7 @@ def render_inventory(
     top, height = box.top, box.height
     if water:
         here = cursor == WATER_ROW
-        screen.put(box.left, top, f"D) ~ {water}"[: box.width], "cyan", bold=here)
+        screen.put(box.left, top, f"~ {water}"[: box.width], "cyan", bold=here)
         if here:
             screen.put(box.left - 1, top, ">*"[tick % 2], "yellow", bold=True)
         top, height = top + 1, height - 1
@@ -208,15 +230,14 @@ def render_inventory(
         screen.put(box.left, top, empty_text[: box.width], "grey")
 
     leads = []
-    for idx, pile in enumerate(piles):
-        letter = chr(ord("a") + idx) if idx < 26 else str(idx)
+    for pile in piles:
         qty = pile_qty(pile)
         count = f" x{qty}" if qty > 1 else ""
-        leads.append(f"{letter}) {pile[0].glyph} {pile[0].name}{count}")
+        leads.append(f"{pile[0].glyph} {pile[0].name}{count}")
     pad = max(map(len, leads), default=0)
     lines = section_lines(sections, height)
-    at = lines.index(max(0, cursor or 0)) if piles else 0
-    first = max(0, at - height + 1)
+    first = first_line(lines, max(0, cursor or 0), height)
+    draw_scrollbar(screen, box.left + box.width, top, height, first, len(lines))
     for y, entry in enumerate(lines[first : first + height], top):
         if isinstance(entry, tuple):
             screen.put(box.left, y, entry[0][: box.width], entry[1], bold=True)
@@ -263,7 +284,7 @@ def pick_item(
     With ``water``, the first row offers a drink, and choosing it returns ``WATER_ROW``.
     """
     ids = pack_ids(state, rules_def, item_filter=item_filter)
-    prompt = f"[letter/ENTER] {verb}  [UP/DOWN] move  [ESC] close" if ids else "[any key] close"
+    prompt = f"[ENTER] {verb}  [UP/DOWN] move  [ESC] close" if ids else "[any key] close"
     if water:
         prompt = f"[D] drink  {prompt}" if ids else "[D/ENTER] drink  [any key] close"
     first = WATER_ROW if water else 0
@@ -298,8 +319,6 @@ def pick_item(
             cursor -= 1
         elif key == "ENTER":
             return ids[cursor], tick
-        elif len(key) == 1 and "a" <= key <= "z" and ord(key) - ord("a") < len(ids):
-            return ids[ord(key) - ord("a")], tick
 
 
 def _comparison(state: GameState, item: Entity, slot: str, rules: RulesInterface) -> str:

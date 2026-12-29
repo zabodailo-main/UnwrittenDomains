@@ -338,7 +338,7 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     # 2. Unpinned 80x25: Tab jumps to Goblin, 't' opens ranged-only picker and shoots target.
     foe.stats["hp"] = 25.0
     shots.clear()
-    scr_t = _CaptureScreen(80, 25, keys=["\t", "t", "a"])
+    scr_t = _CaptureScreen(80, 25, keys=["\t", "t", "ENTER"])
     eng_t = GameEngine(state, rules, scr_t, settings={"gm_chat_pinned": False})
     eng_t.illustrator._gallery_dir = tmp_path / "gal"
     eng_t.illustrator._gallery = {"goblin scout": thumb}

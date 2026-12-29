@@ -19,6 +19,8 @@ from udom.ui.views.inventory import (
     PictureSource,
     _detail_lines,
     _kind,
+    draw_scrollbar,
+    first_line,
     item_color,
     pack_sections,
     section_lines,
@@ -124,7 +126,7 @@ def render_trade(
         screen,
         merchant.name,
         tick=tick,
-        footer=format_hint_bar([*hints, "[UP/DOWN/letter] choose"], screen.width),
+        footer=format_hint_bar([*hints, "[UP/DOWN] choose"], screen.width),
     )
     player = state.player()
     purse = int(player.stats.get("gold", 0))
@@ -152,7 +154,8 @@ def render_trade(
         text = "You have nothing to sell." if selling else "Everything is sold."
         screen.put(box.left, top, text[:list_w], "grey")
     lines_shown = section_lines(sections, rows)
-    first = max(0, lines_shown.index(cursor) - rows + 1) if goods else 0
+    first = first_line(lines_shown, cursor, rows)
+    draw_scrollbar(screen, box.left + list_w - 1, top, rows, first, len(lines_shown))
     for y, entry in enumerate(lines_shown[first : first + rows], top):
         if isinstance(entry, tuple):
             heading, tint = entry
@@ -164,12 +167,11 @@ def render_trade(
         item = pile[0]
         price = (sell_price if selling else buy_price)(state, item, rules)
         worn = " [equipped]" if item.id in player.equipment.values() else ""
-        letter = f"{chr(ord('a') + idx)})" if idx < 26 else "  "
         cost = f"{price:>5}" if price else "    -"
         qty = pile_qty(pile)
         tail = f" x{qty}" if qty > 1 else worn
         room = list_w - len(cost) - 2 - len(tail)
-        name = f"{letter} {item.glyph} {item.name}"[:room] + tail
+        name = f"{item.glyph} {item.name}"[:room] + tail
         here = idx == cursor
         dear = bool(worn) if selling else price > purse
         screen.put(box.left, y, name, "grey" if dear else item_color(item, rdef, tick), bold=here)
@@ -299,8 +301,6 @@ def run_trade(
             cursor += 1
         elif key in ("UP", "SCROLL_UP"):
             cursor -= 1
-        elif len(key) == 1 and "a" <= key <= "z" and ord(key) - ord("a") < len(goods):
-            cursor = ord(key) - ord("a")
         elif key == "ENTER" and goods:
             item = goods[cursor][0]
             worn = item.id in state.player().equipment.values()

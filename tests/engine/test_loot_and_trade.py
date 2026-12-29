@@ -232,7 +232,7 @@ def test_walking_into_a_merchant_opens_the_trade_screen(size: tuple[int, int]) -
             shots.append(self.render_text())
             return super().get_key()
 
-    screen = _Screen(*size, keys=["b", "ENTER", "\t", "ESC"])
+    screen = _Screen(*size, keys=["DOWN", "ENTER", "\t", "ESC"])
     engine = GameEngine(state, RULES, screen)
     key = _STEP_KEYS[dx, dy]
     assert engine.handle_player_key(key) > 0
@@ -258,7 +258,7 @@ def test_what_is_worn_is_listed_first_but_not_chosen_for_sale() -> None:
 
     screen = _Screen(80, 25, keys=["\t", "ENTER", "ESC"])
     GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy])
-    order = ["Equipped (not for sale)", "[equipped]", "Apparel", ">b)", "Food and drink"]
+    order = ["Equipped (not for sale)", "[equipped]", "Apparel", ">[", "Food and drink"]
     at = [shots[1].index(text) for text in order]
     assert at == sorted(at)
     assert set(hero.inventory) == {worn.id, ration.id}

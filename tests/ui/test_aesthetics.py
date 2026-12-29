@@ -611,7 +611,7 @@ def test_ranged_ammo_hud_and_inventory_aesthetics() -> None:
 
     for w, h in ((80, 25), (106, 30), (140, 40)):
         inv = BufferScreen(w, h)
-        render_inventory(inv, state, rules_def=rdef, prompt="[letter] select  [ESC] close")
+        render_inventory(inv, state, rules_def=rdef)
         txt = inv.render_text()
         assert "Short Bow" in txt
         assert "Iron Arrow x24" in txt

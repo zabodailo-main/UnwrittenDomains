@@ -151,7 +151,7 @@ Prices depend on charisma, including worn items, and on trade skills such as per
 
 ### Item pages
 
-The inventory lists what you wear first, then your pack in colored sections: weapons, apparel, food and drink, potions and scrolls, and the rest. Identical items share a row with their number (`x2`), and an action takes one of them. Move with the arrows and press `ENTER`, or press the item's letter. The page shows the item's picture, its stats and what changes if you put it on. From there you can equip, use, throw or drop it. An item without a picture gets one drawn in the background, unless automatic pictures are off.
+The inventory lists what you wear first, then your pack in colored sections: weapons, ammo and throwables, apparel, food and drink, potions and scrolls, and the rest. Identical items share a row with their number (`x2`), and an action takes one of them. Move with the arrows or the mouse wheel and press `ENTER`. If the list is longer than the screen, a bar on the right shows how long it is and where you are. The page shows the item's picture, its stats and what changes if you put it on. From there you can equip, use, throw or drop it. An item without a picture gets one drawn in the background, unless automatic pictures are off.
 
 ### Illustrations
 

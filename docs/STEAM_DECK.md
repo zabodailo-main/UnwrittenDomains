@@ -26,7 +26,7 @@ Create a **Keyboard & Mouse** layout for your non-Steam shortcut:
 | **View (Select)** | `?` | Help overlay |
 
 ## Known Limits
-- Picking an item, ability, race or class needs a letter key, so open the virtual keyboard (`STEAM + X`) or bind spare buttons to `a`–`d`.
+- Picking a race or class needs a letter key, so open the virtual keyboard (`STEAM + X`) or bind spare buttons to `a`–`d`.
 - `--deck` uses its own preset and ignores a custom `keymap.json`.
 
 ## Tips for Small Screens

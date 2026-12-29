@@ -227,16 +227,15 @@ def test_inventory_opens_an_item_page_that_can_equip_it(tmp_path: Path) -> None:
     state = new_game(RULES, seed=3, offline_mode=True)
     player = state.player()
     worn = next(iter(player.equipment.values()))
-    letter = chr(ord("a") + player.inventory.index(worn))
-    screen = BufferScreen(80, 25, keys=[letter])
+    screen = BufferScreen(80, 25, keys=["ENTER"])
     engine = GameEngine(state, RULES, screen)
     with pytest.raises(EOFError):
         engine._run_inventory()
     page = screen.render_text()
     assert state.entities.require(worn).name in page and "[e] take off" in page
 
-    engine.screen = BufferScreen(80, 25, keys=[letter, "e"])
+    engine.screen = BufferScreen(80, 25, keys=["ENTER", "e"])
     assert engine._run_inventory() > 0
     assert worn not in player.equipment.values()
-    engine.screen = BufferScreen(80, 25, keys=[letter, "ESC", "ESC"])
+    engine.screen = BufferScreen(80, 25, keys=["DOWN", "ENTER", "ESC", "ESC"])
     assert engine._run_inventory() == 0

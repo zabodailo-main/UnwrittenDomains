@@ -13,7 +13,7 @@ from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import build_tactical_advice, scan_visible_situation
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
-from udom.ui.views.inventory import pick_item, render_inventory
+from udom.ui.views.inventory import draw_scrollbar, pick_item, render_inventory
 
 
 def test_format_item_stats_covers_all_categories() -> None:
@@ -54,9 +54,9 @@ def test_inventory_stats_line_up_after_long_names() -> None:
         rows = [r for r in map(scr.row_text, range(h)) if " Au)" in r]
         assert len(rows) > 1
         assert ("Leviathan" in scr.render_text()) is (h == 25)
-        lead = len("a) ! Leviathan Bone-Dart of Deep")
-        starts = {r.index("  (", r.index(") ") + 4) for r in rows}
-        assert starts == {rows[0].index("a) ") + lead}
+        lead = len("! Leviathan Bone-Dart of Deep")
+        starts = {r.index("  (", 6) for r in rows}
+        assert starts == {3 + lead}
 
 
 def test_inventory_has_sections_and_groups_identical_items() -> None:
@@ -93,18 +93,43 @@ def test_inventory_has_sections_and_groups_identical_items() -> None:
     assert ids.index(sword.id) < ids.index(spare) < ids.index(food.id) < ids.index(odd)
     assert len(ids) == len(player.inventory) - 1
 
-    # The letter shown in a row picks the item of that row, also when the list scrolls.
-    for iid in ids:
-        key = chr(ord("a") + ids.index(iid))
-        assert pick_item(BufferScreen(60, 6, keys=[key]), state, rdef)[0] == iid
-        small = BufferScreen(60, 6)
-        render_inventory(small, state, rules_def=rdef, cursor=ids.index(iid))
-        assert f"{key}) " in small.render_text()
+    # Every row can be reached with the arrows, also when the list scrolls. Letters do nothing.
+    for n, iid in enumerate(ids):
+        small = BufferScreen(60, 9, keys=["a", *["DOWN"] * n, "z", "ENTER"])
+        assert pick_item(small, state, rdef)[0] == iid
+        assert any(f">{e.glyph} {e.name}" in small.render_text().replace("*", ">")
+                   for e in [state.entities.require(iid)])
 
     # Dropping from a pile takes one of it.
     assert drop(state, player.id, food.id).ok
     render_inventory(scr, state, rules_def=rdef)
     assert f"{food.name} x2" not in scr.render_text() and food.name in scr.render_text()
+
+
+def test_ammo_has_its_own_section() -> None:
+    rules = InProcessRules()
+    rdef = rules.define()
+    state = new_game(rules, seed=5, class_id="archer")
+    del state.player().equipment["missile"]
+    scr = BufferScreen(100, 40)
+    render_inventory(scr, state, rules_def=rdef)
+    text = scr.render_text()
+    assert text.index("Ammo and throwables") < text.index("Iron Arrow x24")
+    assert "│" not in text and "█" not in text
+
+
+def test_scrollbar_shows_size_and_place_in_the_list() -> None:
+    def _bar(first: int, total: int, height: int = 10) -> str:
+        scr = BufferScreen(3, height)
+        draw_scrollbar(scr, 1, 0, height, first, total)
+        return "".join(scr.row_text(y)[1:2] or " " for y in range(height))
+
+    assert _bar(0, 10).strip() == ""
+    assert _bar(0, 20) == "█" * 5 + "│" * 5
+    assert _bar(10, 20) == "│" * 5 + "█" * 5
+    assert _bar(0, 1000) == "█" + "│" * 9
+    # Next to an end, the bar doesn't claim that the list ends there.
+    assert _bar(1, 1000)[0] == "│" and _bar(989, 1000)[-1] == "│"
 
 
 def test_inventory_and_action_messages_show_item_stats() -> None:
@@ -125,8 +150,8 @@ def test_inventory_and_action_messages_show_item_stats() -> None:
         assert "+14 HP" in txt
         for y in range(2, h - 1):
             row = scr.row_text(y)
-            # Check text after hotkey "a)" and item glyph (e.g. shield ")") for balanced delimiters.
-            body = row[7:] if len(row) > 7 else ""
+            # Skip the item glyph (e.g. shield ")").
+            body = row[4:]
             assert body.count("(") == body.count(")"), f"Unbalanced () at {w}x{h}: {row!r}"
             assert body.count("[") == body.count("]"), f"Unbalanced [] at {w}x{h}: {row!r}"
 
@@ -279,8 +304,8 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
             shots.append(self.render_text())
             return super().get_key()
 
-    # Pressing 't' shows only ranged weapons & ammo, and 'a' selects the bow (not the sword).
-    scr = _CaptureScreen(100, 25, keys=["a", "ESC"])
+    # Pressing 't' shows only ranged weapons & ammo, and ENTER selects the bow (not the sword).
+    scr = _CaptureScreen(100, 25, keys=["ENTER", "ESC"])
     engine = GameEngine(state, rules, scr)
     turn_before = state.turn
     assert engine.handle_player_key("t") == 0
