@@ -572,9 +572,8 @@ def _illustrates(msg: dict[str, Any], following: dict[str, Any] | None) -> bool:
     )
 
 
-def _inline_art_rows(body_h: int) -> int:
-    """Return the most rows a picture gets in the chat: half of it, within limits."""
-    # One row stays free so the caption is visible together with its picture.
+def _beside_art_rows(body_h: int) -> int:
+    """Return the most rows a picture gets beside text: half of the chat, within limits."""
     half = max(_MIN_INLINE_ART_ROWS, min(_MAX_INLINE_ART_ROWS, body_h // 2))
     return min(body_h - 1, half)
 
@@ -655,10 +654,14 @@ def _wrap_history(
     *,
     show_reasoning: bool = False,
     art_rows: int = 0,
+    beside_rows: int | None = None,
     art_style: str = "blocks",
     frame: int = 0,
 ) -> list[ChatLine]:
-    """Return the wrapped chat. In wide panes the messages flow around the pictures."""
+    """Return the wrapped chat. In wide panes the messages flow around the pictures.
+
+    Pictures get up to ``art_rows`` rows, or ``beside_rows`` where text stands beside them.
+    """
     if not state.gm_chat_history:
         return [
             ChatLine("GM Session ready. Ask UI/lore or /god on.", "yellow", True),
@@ -670,7 +673,7 @@ def _wrap_history(
 
     def _beside(msg: dict[str, Any]) -> tuple[tuple[ArtRow, ...], int]:
         """Return the rows of a picture at the right edge, and the column where they start."""
-        art = _art(msg, beside_cols)
+        art = _art(msg, beside_cols, art_rows if beside_rows is None else beside_rows)
         return art, width - max((sum(len(text) for text, _ in row) for row in art), default=0)
 
     flow = _ChatFlow(width)
@@ -1108,7 +1111,8 @@ def render_gm_chat(
         state,
         cw,
         show_reasoning=show_reasoning,
-        art_rows=_inline_art_rows(body_h),
+        art_rows=body_h - 1,  # The caption stays visible together with its picture.
+        beside_rows=_beside_art_rows(body_h),
         art_style=art_style,
         frame=current_frame(screen),
     )

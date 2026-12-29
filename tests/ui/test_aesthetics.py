@@ -1013,6 +1013,20 @@ def test_chat_picture_takes_at_most_half_the_chat(w: int, h: int) -> None:
     assert any("A chest stands here." in scr.row_text(y) for y in rows)
 
 
+def test_a_picture_without_text_beside_it_keeps_its_size() -> None:
+    rules, state, _ = sample_world()
+    state.gm_chat_history = [
+        {"role": "gm", "kind": "narrator", "text": "A chest stands here."},
+        _art_message(44, 60),
+    ]
+    scr = BufferScreen(120, 45)
+    render_gm_chat(scr, state, rules, focused=False, pinned=True)
+    _, _, (cx, _, cw, _) = compute_chat_layout(120, 45)
+    rows = [y for y in range(45) if "█" * 20 in scr.row_text(y)[cx:]]
+    assert 44 <= cw < 70
+    assert len(rows) == 30 and "█" * 44 in scr.row_text(rows[0])
+
+
 def test_later_messages_fill_the_space_beside_a_picture() -> None:
     from udom.ui.views.gm_chat import _wrap_history
 
