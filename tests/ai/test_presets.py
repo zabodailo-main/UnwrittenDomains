@@ -154,6 +154,51 @@ def test_local_switch_reapplies_the_current_preset(tmp_path: Path) -> None:
     assert settings["model_preset"] == "local_only"
 
 
+def test_the_local_model_can_be_changed_for_all_its_tasks(tmp_path: Path) -> None:
+    pulled = ["qwen3.5:4b", "phi4-mini:latest"]
+    settings = load_settings(tmp_path / "none.json")
+    settings["local_ai"]["model"] = pulled[0]
+    apply_model_preset(settings, "mostly_local", pulled)
+    online = settings["roles"]["genesis"]["model"]
+    scr = _view(settings, ["L", "s"], tmp_path, pulled)
+    assert "[l/L] Local Ollama: ON (phi4-mini:latest" in scr.render_text()
+    saved = load_settings(tmp_path / "s.json")
+    for cfg in (settings, saved):
+        assert cfg["local_ai"]["model"] == pulled[1] and cfg["model_preset"] == "mostly_local"
+        assert {cfg["roles"][r]["model"] for r in ("gm", "flavor")} == {f"ollama:{pulled[1]}"}
+        assert cfg["roles"]["genesis"]["model"] == online
+    _view(settings, ["o", "LEFT"], tmp_path, pulled)
+    assert settings["roles"]["gm"]["model"] == f"ollama:{pulled[1]}", "presets keep it"
+
+    # A Custom choice changes too, also while a preset is tried out.
+    settings["roles"]["genesis"]["model"] = "gemini-4-neon-low"
+    _view(settings, ["d", "L", "LEFT", "LEFT", "LEFT"], tmp_path, pulled)
+    assert settings["model_preset"] == "custom"
+    assert settings["roles"]["gm"]["model"] == f"ollama:{pulled[0]}"
+    assert settings["roles"]["genesis"]["model"] == "gemini-4-neon-low"
+
+
+@pytest.mark.parametrize(
+    ("enabled", "pulled", "note"),
+    [
+        (True, ["qwen3.5:4b"], "is the only local model"),
+        (True, [], "has no model yet"),
+        (False, ["qwen3.5:4b", "phi4-mini"], "Press l to switch it on"),
+        (True, ["qwen3.5:4b", "phi4-mini"], "No task uses it now"),
+    ],
+)
+def test_changing_the_local_model_explains_itself(
+    enabled: bool, pulled: list[str], note: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("udom.ui.views.settings._probe_local_models", lambda _: [])
+    settings = load_settings(tmp_path / "none.json")
+    settings["local_ai"].update(enabled=enabled, model="qwen3.5:4b")
+    apply_model_preset(settings, "online_strong", pulled)
+    roles = json.dumps(settings["roles"])
+    assert note in _view(settings, ["L"], tmp_path, pulled).render_text()
+    assert json.dumps(settings["roles"]) == roles
+
+
 @pytest.mark.parametrize(
     ("saved", "preset"),
     [({"smart_model_defaults": False}, "custom"), ({"smart_model_defaults": True}, "balanced")],

@@ -16,6 +16,7 @@ from udom.ai.ollama_backend import (
     check_ollama_health,
     format_local_model_id,
     is_local_model,
+    pick_default_local_model,
     strip_local_prefix,
 )
 from udom.ai.presets import (
@@ -111,6 +112,31 @@ def _picker_entries_for_role(
     return entries
 
 
+def _next_local_model(
+    settings: dict[str, Any], pulled: Sequence[str], own_roles: dict[str, Any] | None
+) -> str:
+    """Change to the next pulled local model, in every task that uses one. Return a note."""
+    lai = settings.setdefault("local_ai", {})
+    if not lai.get("enabled", True):
+        return "Local Ollama is off. Press l to switch it on."
+    if not pulled:
+        return "Ollama isn't running or has no model yet."
+    now = pick_default_local_model(pulled, str(lai.get("model") or LOCAL_AI_DEFAULTS["model"]))
+    tag = pulled[(list(pulled).index(now) + 1) % len(pulled)]
+    if tag == now == lai.get("model"):
+        return f"{tag} is the only local model in Ollama."
+    lai["model"] = tag
+    for roles in (settings.get("roles") or {}, own_roles or {}):
+        for cfg in roles.values():
+            for field in ("model", "fallback_model"):
+                if is_local_model(cfg.get(field)):
+                    cfg[field] = format_local_model_id(tag)
+    users = [r for r, c in settings.get("roles", {}).items() if is_local_model(c.get("model"))]
+    if not users:
+        return f"Local model: {tag}. No task uses it now; o picks a local preset."
+    return f"Local model: {tag}, for {', '.join(sorted(users))}. Press s to save."
+
+
 def _preset_note(settings: dict[str, Any], pulled_local: Sequence[str]) -> str:
     preset = settings["model_preset"]
     local_on = bool((settings.get("local_ai") or {}).get("enabled", True))
@@ -186,9 +212,9 @@ def render_settings(
         )
         short_host = local_host.replace("http://", "").replace("https://", "")
         state_lbl = "ON" if local_on else "OFF"
-        local_line = f"[l] Local Ollama  : {state_lbl} ({local_model} @ {short_host})"
+        local_line = f"[l/L] Local Ollama: {state_lbl} ({local_model} @ {short_host})"
         if len(local_line) > max_col2:
-            local_line = f"[l] Local Ollama  : {state_lbl} ({local_model})"
+            local_line = f"[l/L] Local Ollama: {state_lbl} ({local_model})"
         screen.put(col2, 5, local_line[:max_col2], "white")
         screen.put(col2, 6, f"[v] Deco Theme    : {deco_theme}", "white")
         dash_y = 8
@@ -213,7 +239,7 @@ def render_settings(
             preset_color,
         )
         local_line = (
-            f"[l] Local Ollama  : {'ON' if local_on else 'OFF'} "
+            f"[l/L] Local Ollama: {'ON' if local_on else 'OFF'} "
             f"({local_model} @ {local_host})"
         )
         screen.put(2, 10, local_line[: max(20, screen.width - 4)], "white")
@@ -330,6 +356,7 @@ def render_settings(
                 "[v] deco",
                 "[g] glyphs",
                 "[l] local",
+                "[L] local model",
                 "[n] narrator",
                 "[p] pin",
                 "[a] art",
@@ -486,6 +513,10 @@ def run_settings_view(
                     now_local = pulled_local if new_state else []
                     apply_model_preset(settings, settings["model_preset"], now_local)
                     note += " " + _preset_note(settings, now_local)
+        elif key == "L":
+            if not pulled_local:
+                pulled_local = eff_local = _probe_local_models(settings)
+            note = _next_local_model(settings, pulled_local, own_roles)
         elif key == "+":
             settings["mists_timeout_s"] = min(
                 120.0, float(settings.get("mists_timeout_s", 20.0)) + 5.0
