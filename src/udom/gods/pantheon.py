@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from string import ascii_lowercase
 from typing import TYPE_CHECKING, Any
 
 from udom.gods.religion import (
@@ -19,6 +20,10 @@ from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
+
+CONVERT_GAIN, CONVERT_WRATH = 12, 10
+DESECRATE_LOSS, DESECRATE_RIVAL_GAIN = 25, 6
+PATRON_GAIN, PATRON_LEFT_LOSS = 5, 15
 
 
 @dataclass(frozen=True)
@@ -91,13 +96,21 @@ def rival_gods(pantheon: list[dict[str, Any]], god_id: str) -> list[str]:
     return [str(g["id"]) for g in pantheon if str(g.get("id", "")) != god_id]
 
 
+def gods_to_choose(
+    pantheon: list[dict[str, Any]], owner_id: str = ""
+) -> list[tuple[str, dict[str, Any]]]:
+    """Return who an altar can be consecrated to, each with the key in the altar menu."""
+    others = [g for g in pantheon if str(g.get("id", "")) != owner_id or not owner_id]
+    return list(zip(ascii_lowercase, others, strict=False))
+
+
 def convert_altar(
     state: GameState,
     god_id: str,
     *,
     previous_god_id: str | None = None,
-    piety_gain: int = 12,
-    wrath_penalty: int = 10,
+    piety_gain: int = CONVERT_GAIN,
+    wrath_penalty: int = CONVERT_WRATH,
     altar_pos: tuple[str, int, int] | None = None,
 ) -> AltarActionResult:
     """Consecrate an altar to ``god_id``, angering the former owner if any."""
@@ -142,8 +155,8 @@ def desecrate_altar(
     state: GameState,
     god_id: str,
     *,
-    piety_loss: int = 25,
-    rival_gain: int = 6,
+    piety_loss: int = DESECRATE_LOSS,
+    rival_gain: int = DESECRATE_RIVAL_GAIN,
     altar_pos: tuple[str, int, int] | None = None,
 ) -> AltarActionResult:
     """Desecrate an altar, incurring severe piety loss and wrath from ``god_id``."""
@@ -201,19 +214,21 @@ def swear_patron(state: GameState, god_id: str) -> AltarActionResult:
         )
     old_id = state.patron_god_id
     wrath: dict[str, int] = {}
-    after = max(-100, min(100, cur + 5))
+    after = max(-100, min(100, cur + PATRON_GAIN))
     state.piety[god_id] = after
     math_parts = [
         f"Patron oath: {short_god_name(god)} {cur:+d}->{after:+d} "
-        f"({piety_tier(after).label}, +5, +1 rank boost)"
+        f"({piety_tier(after).label}, +{PATRON_GAIN}, +1 rank boost)"
     ]
     if old_id and old_id != god_id:
         o_before = int(state.piety.get(old_id, 0))
-        o_after = max(-100, min(100, o_before - 15))
+        o_after = max(-100, min(100, o_before - PATRON_LEFT_LOSS))
         state.piety[old_id] = o_after
-        wrath[old_id] = -15
+        wrath[old_id] = -PATRON_LEFT_LOSS
         ogod = get_god(state.pantheon, old_id) or old_id
-        math_parts.append(f"forsaken {short_god_name(ogod)} {o_before:+d}->{o_after:+d} (-15)")
+        math_parts.append(
+            f"forsaken {short_god_name(ogod)} {o_before:+d}->{o_after:+d} (-{PATRON_LEFT_LOSS})"
+        )
     state.patron_god_id = god_id
     sync_player_divine_state(state)
     msg = f"You swear yourself to {gname}! Their favor now burns stronger."
@@ -227,4 +242,4 @@ def swear_patron(state: GameState, god_id: str) -> AltarActionResult:
         weight=0.90,
         tags=["altar", "oath", "patron", god_id],
     )
-    return AltarActionResult(True, god_id, msg, piety_delta=5, rival_wrath=wrath)
+    return AltarActionResult(True, god_id, msg, piety_delta=PATRON_GAIN, rival_wrath=wrath)

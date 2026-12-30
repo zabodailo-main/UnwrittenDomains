@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 NOT_RECOGNIZED = "not recognized"
-_BASE_CHANCE, _PER_RANK, _PER_INT = 25, 8, 3
+BASE_CHANCE, PER_RANK, PER_INT = 25, 8, 3
 _MIN_CHANCE, _MAX_CHANCE = 5, 95
 
 _COLORS = (
@@ -157,7 +157,7 @@ def chance(state: GameState) -> int:
     ranks = skill_ranks(player.state, equipment=player.equipment, store=state.entities)
     gear = gear_attr_bonuses(player.equipment, state.entities)
     wits = float(player.stats.get("int", 10)) + gear["int"] - 10
-    raw = _BASE_CHANCE + _PER_RANK * ranks["appraisal"] + _PER_INT * wits
+    raw = BASE_CHANCE + PER_RANK * ranks["appraisal"] + PER_INT * wits
     return max(_MIN_CHANCE, min(_MAX_CHANCE, int(raw) + gift(state, "insight")))
 
 
@@ -180,7 +180,7 @@ def study(state: GameState, item: Entity, rules_def: dict[str, Any]) -> bool:
     look, known = item.name, roll <= percent
     state.add_message(
         f"Recognize roll ({look}): d100 {roll}{'<=' if known else '>'}{percent}% "
-        f"({_BASE_CHANCE}% +{_PER_RANK}%/rank of Appraisal, INT) -> "
+        f"({BASE_CHANCE}% +{PER_RANK}%/rank of Appraisal, INT) -> "
         f"{'recognized' if known else 'no idea'}",
         "math",
     )

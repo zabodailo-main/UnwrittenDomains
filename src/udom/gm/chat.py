@@ -30,9 +30,18 @@ from udom.gm.autopilot import (
 )
 from udom.gm.chat_subjects import find_item, find_npc, subject_of
 from udom.gm.context import pack_gm_context
+from udom.gm.handbook import look_up
 from udom.gm.narrator import sanitize_ai_prose
-from udom.gm.quests import describe, drop, goal, known_places, next_step, open_quests
-from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
+from udom.gm.quests import (
+    current_quest,
+    describe,
+    drop,
+    goal,
+    known_places,
+    next_step,
+    open_quests,
+)
+from udom.gods.pantheon import altar_god_for_pos, gods_to_choose, is_altar_shattered
 from udom.gods.piety import PietyTracker
 from udom.gods.religion import (
     DOMAIN_DESCRIPTIONS,
@@ -517,6 +526,11 @@ def pack_chat_context(
                     "desecrate_altar",
                 ],
             }
+    if "current_altar" in ctx:
+        owner = ctx["current_altar"].get("god_id", "")
+        ctx["current_altar"]["keys_to_consecrate"] = {
+            str(g["name"]): f"P, c, {letter}" for letter, g in gods_to_choose(state.pantheon, owner)
+        }
     ctx["gm_lore"] = select_lore_for_context(state, limit=20)
     ctx["quests"] = [
         {"goal": goal(q), "from": q["from"], "next": next_step(state, q)}
@@ -1195,6 +1209,15 @@ def _offline_reply(
             "god_ops": [],
         }
 
+    # Without a model the handbook itself is the answer to "how do I ...?".
+    asks = re.search(r"\b(how|why|what|where|when|can i|explain|help)\b", low)
+    if asks and not open_item and not re.search(r"\b(keys?|controls?|ui)\b", low):
+        found = look_up(state, rules, user_text, limit=1)
+        if found:
+            quest = current_quest(state)
+            step = f"Your quest: {next_step(state, quest)}\n\n" if quest and "quest" in low else ""
+            return {"reply": step + found[0], "new_lore": [], "god_ops": []}
+
     if re.search(r"\b(keys?|controls?|exit|leave|ui|how do i|level)\b", low):
         return {"reply": UI_CONTROLS_SUMMARY, "new_lore": [], "god_ops": []}
 
@@ -1453,6 +1476,12 @@ def send_chat_message(
             ctx["open_item"] = open_item
             asked += item_note(open_item) + _ITEM_ADVICE
         convo_msgs = [m for m in state.gm_chat_history if m.get("kind") != "narrator"]
+        asked_before = [str(m["text"]) for m in convo_msgs if m.get("role") == "user"][:-1]
+        pages = look_up(
+            state, rules, cleaned, "".join(asked_before[-1:]), limit=2 if local_mode else 3
+        )
+        if pages:
+            ctx["handbook"] = pages
         cur_lid = state.current_level_id
         local_msgs = [m for m in convo_msgs if m.get("level_id") in (None, "", cur_lid)]
         hist_cap = 4 if local_mode else 10

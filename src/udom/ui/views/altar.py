@@ -6,6 +6,15 @@ import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from udom.gm.quests import quest_at_altar
+from udom.gods.pantheon import (
+    CONVERT_GAIN,
+    CONVERT_WRATH,
+    DESECRATE_LOSS,
+    DESECRATE_RIVAL_GAIN,
+    PATRON_GAIN,
+    gods_to_choose,
+)
 from udom.gods.piety import PietyTracker, deed_label, is_engine_deed
 from udom.gods.religion import (
     DOMAIN_DESCRIPTIONS,
@@ -29,6 +38,7 @@ if TYPE_CHECKING:
 _SPINNER = "|/-\\"
 # Text below the picture is wrapped to this width.
 _TEXT_COLS = 80
+_QUEST_MARK = " ← quest"
 
 # 4-frame x 8-row pure-ASCII animated candlelit altar scene (zero hyphens or Unicode).
 _ALTAR_FRAMES: tuple[tuple[str, ...], ...] = (
@@ -399,6 +409,8 @@ def render_altar_menu(
     tier = piety_tier(favor)
     profile = resolve_domain_profile(god) if god and not shattered else "wild"
     is_patron = bool(god_id and state.patron_god_id == god_id)
+    consecrate = quest_at_altar(state, "consecrate")
+    convert_mark = _QUEST_MARK if consecrate else ""
 
     if mode == "sacrifice":
         hints: tuple[str, ...] = ("[letter] offer", "[ESC] back")
@@ -486,7 +498,7 @@ def render_altar_menu(
         title = "Re-consecrate altar to:" if shattered else "Consecrate altar to another god:"
         screen.put(box.left + 1, cur_y, title[: box.width - 2], "yellow", bold=True)
         cur_y += 1
-        others = [g for g in state.pantheon if shattered or str(g.get("id", "")) != god_id]
+        others = gods_to_choose(state.pantheon, god_id)
         if not others:
             screen.put(
                 box.left + 1,
@@ -494,14 +506,15 @@ def render_altar_menu(
                 "(No other deities in this pantheon.)"[: box.width - 2],
                 "grey",
             )
-        for idx, og in enumerate(others[: max(1, max_y - cur_y)]):
-            letter = chr(ord("a") + idx) if idx < 26 else "?"
+        for idx, (letter, og) in enumerate(others[: max(1, max_y - cur_y)]):
             ogid = str(og.get("id", ""))
             op = resolve_domain_profile(og)
             ofav = int(state.piety.get(ogid, 0))
-            wrath = "" if shattered else " / prev -10"
-            line = f"  {letter}) {og.get('name', ogid)} [{op}] ({ofav:+d}, +12{wrath})"
-            screen.put(box.left + 1, cur_y + idx, line[: box.width - 2], "white")
+            wrath = "" if shattered else f" / prev -{CONVERT_WRATH}"
+            line = f"  {letter}) {og.get('name', ogid)} [{op}] ({ofav:+d}, +{CONVERT_GAIN}{wrath})"
+            wanted = consecrate is not None and consecrate["god_id"] == ogid
+            line = line[: box.width - 2 - len(_QUEST_MARK)] + _QUEST_MARK * wanted
+            screen.put(box.left + 1, cur_y + idx, line, "yellow" if wanted else "white")
     elif mode == "desecrate":
         screen.put(
             box.left + 1,
@@ -514,7 +527,10 @@ def render_altar_menu(
         screen.put(
             box.left + 1,
             cur_y,
-            "Costs -25 favor here; rivals gain +6 favor. [y/n]"[: box.width - 2],
+            (
+                f"Costs -{DESECRATE_LOSS} favor here; "
+                f"rivals gain +{DESECRATE_RIVAL_GAIN} favor. [y/n]"
+            )[: box.width - 2],
             "yellow",
         )
     elif shattered:
@@ -522,7 +538,9 @@ def render_altar_menu(
             screen.put(
                 box.left + 1,
                 cur_y,
-                "  [c] Re-consecrate to a god (+12 favor)"[: box.width - 2],
+                f"  [c] Re-consecrate to a god (+{CONVERT_GAIN} favor){convert_mark}"[
+                    : box.width - 2
+                ],
                 "white",
             )
             cur_y += 1
@@ -534,17 +552,29 @@ def render_altar_menu(
         if is_patron:
             patron_note = "already your patron"
         elif favor >= PATRON_MIN_PIETY:
-            patron_note = "+5 favor, +1 tier boost"
+            patron_note = f"+{PATRON_GAIN} favor, +1 tier boost"
         else:
             patron_note = f"needs {PATRON_MIN_PIETY} favor ({favor}/{PATRON_MIN_PIETY})"
         pack_cnt = len(state.player().inventory)
         patron_col = "yellow" if favor >= PATRON_MIN_PIETY and not is_patron else "grey"
+        offer_mark = _QUEST_MARK if quest_at_altar(state, "sacrifice") else ""
         rows = (
             (f"  [p] Pray for a World Law ({pray_note})", "white" if pray_ok else "grey"),
-            (f"  [s] Sacrifice an item ({pack_cnt} in pack)", "white" if pack_cnt else "grey"),
+            (
+                f"  [s] Sacrifice an item ({pack_cnt} in pack){offer_mark}",
+                "white" if pack_cnt else "grey",
+            ),
             (f"  [o] Swear Patron oath ({patron_note})", patron_col),
-            ("  [c] Convert altar to another god (+12 / prev -10)", "white"),
-            ("  [X] Desecrate altar (-25 favor / rivals +6)", "red"),
+            (
+                f"  [c] Convert altar to another god (+{CONVERT_GAIN} / prev -{CONVERT_WRATH})"
+                f"{convert_mark}",
+                "white",
+            ),
+            (
+                f"  [X] Desecrate altar (-{DESECRATE_LOSS} favor / "
+                f"rivals +{DESECRATE_RIVAL_GAIN})",
+                "red",
+            ),
         )
         for text, col in rows:
             if cur_y >= max_y:
@@ -564,9 +594,14 @@ def _pick_offering(
 ) -> int | None:
     """Let the player choose an offering from the inventory list."""
 
+    quest = quest_at_altar(state, "sacrifice")
+    god_id = str(god.get("id", "")) if god else ""
+    wanted = quest["template"] if quest and quest["god_id"] == god_id else None
+
     def _favor(item: Entity) -> str:
         gain, note = offering_affinity(item, god)
-        return f"+{gain} favor{', favored' if 'favored' in note else ''}"
+        mark = _QUEST_MARK if item.template_id == wanted else ""
+        return f"+{gain} favor{', favored' if 'favored' in note else ''}{mark}"
 
     # The cursor starts below what is worn, so that ENTER doesn't offer the hero's weapon.
     worn = set(state.player().equipment.values())
@@ -662,11 +697,9 @@ def run_altar_menu(
             if key == "ESC":
                 mode = "menu"
                 continue
-            if len(key) == 1 and "a" <= key <= "z":
-                idx = ord(key) - ord("a")
-                others = [g for g in state.pantheon if shattered or str(g.get("id", "")) != god_id]
-                if 0 <= idx < len(others):
-                    return "convert", str(others[idx]["id"])
+            chosen = dict(gods_to_choose(state.pantheon, god_id)).get(key)
+            if chosen is not None:
+                return "convert", str(chosen["id"])
         elif mode == "desecrate":
             if key in ("y", "Y"):
                 return "desecrate", None

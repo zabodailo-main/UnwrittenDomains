@@ -17,7 +17,7 @@ from udom.gen.validators.ruleset import sanitize_law_id
 from udom.gm.adjudicator import _call_provider
 from udom.gods.codex import CodexEntry
 from udom.gods.pantheon import get_god, rival_gods
-from udom.gods.piety import PietyTracker
+from udom.gods.piety import PRAYER_RIVAL_LOSS, PietyTracker
 from udom.gods.religion import piety_tier, short_god_name
 from udom.rules.client import RulesInterface
 from udom.rules.content import CONTENT_NAME
@@ -672,7 +672,7 @@ def pray_at_altar(
     else:
         after_piety = before_piety
     for rid in rival_gods(state.pantheon, god_id):
-        pt.adjust(state, rid, -4)
+        pt.adjust(state, rid, -PRAYER_RIVAL_LOSS)
     pt.mark_prayed(god_id, state.turn, halved=False)
     disc = f", tier discount from {raw_cost}" if piety_cost < raw_cost else ""
     state.add_message(

@@ -43,6 +43,8 @@ _ALIASES = {
     "construct": "machine",
 }
 REACTION_COOLDOWN_TURNS = 20
+LIKED, DISLIKED = 3, -4
+PRAYER_RIVAL_LOSS = 4
 
 
 def _deed(tag: Any) -> str:
@@ -155,9 +157,9 @@ class PietyTracker:
             dislikes = _deeds(god.get("dislikes", ()))
             delta = 0
             if tag_set & likes:
-                delta += 3
+                delta += LIKED
             if tag_set & dislikes:
-                delta -= 4
+                delta += DISLIKED
             if delta:
                 self.adjust(state, gid, delta)
                 self._last_reaction[gid] = state.turn

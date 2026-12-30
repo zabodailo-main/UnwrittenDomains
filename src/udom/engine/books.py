@@ -16,10 +16,10 @@ if TYPE_CHECKING:
 # Below this danger there are no books, and no unique ones below the second.
 BOOK_DANGER, RARE_BOOK_DANGER = 5, 6
 # A merchant near the start brings books to a hero of these levels too.
-_BOOK_LEVEL, _RARE_BOOK_LEVEL = 8, 12
+BOOK_LEVEL, RARE_BOOK_LEVEL = 8, 12
 _CHEST_ODDS, _MAIN_CHEST_ODDS = 4, 35  # Percent of the containers with an ordinary book.
 _SHOP_ODDS, _RARE_SHOP_ODDS = 60, 25  # Percent of the deliveries, and of the merchants.
-_RARE_PRICE = (3000, 5000)
+RARE_PRICE = (3000, 5000)
 _ATTRS = ("str", "dex", "con", "int", "wil", "cha")
 # For rulesets without a "books" section. A world's content.json can change each of these.
 _DEFAULTS: dict[str, dict[str, Any]] = {
@@ -40,7 +40,7 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
 }
 
 
-def _kind(rules_def: dict[str, Any] | None, kind: str) -> dict[str, Any]:
+def book_kind(rules_def: dict[str, Any] | None, kind: str) -> dict[str, Any]:
     return {**_DEFAULTS[kind], **(rules_def or {}).get("books", {}).get(kind, {})}
 
 
@@ -78,7 +78,7 @@ def forge_book(state: GameState, rng: Rng, rules_def: dict[str, Any]) -> Entity 
     if abilities and (not gods or rng.randint(1, 100) <= 60):
         ability = rng.choice(abilities)
         name = str(ability.get("name", ability["id"]))
-        kind = _kind(rules_def, "ability")
+        kind = book_kind(rules_def, "ability")
         return _book(
             state,
             f"book_ability_{ability['id']}",
@@ -91,7 +91,7 @@ def forge_book(state: GameState, rng: Rng, rules_def: dict[str, Any]) -> Entity 
         return None
     god = rng.choice(gods)
     name = short_god_name(god)
-    kind = _kind(rules_def, "scripture")
+    kind = book_kind(rules_def, "scripture")
     return _book(
         state,
         f"book_god_{_slug(str(god['id']))}",
@@ -110,7 +110,7 @@ def forge_rare_book(state: GameState, rng: Rng, rules_def: dict[str, Any]) -> En
 
     attr = rng.choice(_ATTRS)
     label = _attr_name(attr, rules_def)
-    kind = _kind(rules_def, "rare")
+    kind = book_kind(rules_def, "rare")
     names = rules_def.get("places", {}).get("first_names")
     author = npc_name(rng, "Author", names).split(" the ", 1)[0]
     return _book(
@@ -181,15 +181,15 @@ def books_for_sale(
     level = int(hero.stats.get("level", 1))
     rng = Rng(derive_seed(state.seed, f"books:{merchant.id}:{state.turn}"))
     out: list[Entity] = []
-    if danger >= BOOK_DANGER or level >= _BOOK_LEVEL:
+    if danger >= BOOK_DANGER or level >= BOOK_LEVEL:
         if rng.randint(1, 100) <= _SHOP_ODDS and (book := forge_book(state, rng, rules_def)):
             out.append(book)
-    ready = danger >= RARE_BOOK_DANGER or level >= _RARE_BOOK_LEVEL
+    ready = danger >= RARE_BOOK_DANGER or level >= RARE_BOOK_LEVEL
     if ready and not merchant.state.get("had_rare_book"):
         merchant.state["had_rare_book"] = True
         if rng.randint(1, 100) <= _RARE_SHOP_ODDS:
             rare = forge_rare_book(state, rng, rules_def)
-            rare.state["asking"] = rng.randint(*_RARE_PRICE)
+            rare.state["asking"] = rng.randint(*RARE_PRICE)
             out.append(rare)
     return out
 

@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from udom.rules.client import RulesInterface
 
 MAX_OPEN = 3
+CONSECRATE_FAVOR = 8
 QUEST_KINDS: tuple[str, ...] = (
     "deliver",
     "boss_bounty",
@@ -1011,6 +1012,47 @@ def _item_step(state: GameState, quest: dict[str, Any]) -> str:
     return f"Dungeon floors you haven't entered yet have {_a(quest['item'])}."
 
 
+def _altar_spot(quest: dict[str, Any]) -> tuple[str, int, int]:
+    return quest["altar_level"], int(quest["altar_pos"][0]), int(quest["altar_pos"][1])
+
+
+def quest_at_altar(state: GameState, kind: str) -> dict[str, Any] | None:
+    """Return the open quest of this kind for the altar the hero stands on."""
+    return next(
+        (
+            q
+            for q in state.quests
+            if q["status"] == "open"
+            and quest_kind(q) == kind
+            and _altar_spot(q) == state.player().pos
+        ),
+        None,
+    )
+
+
+def _altar_step(state: GameState, quest: dict[str, Any]) -> tuple[str, str, bool]:
+    """Return the way to the quest's altar, whose it is, and whether the hero stands on it."""
+    level_id, x, y = _altar_spot(quest)
+    pos = state.player().pos
+    if pos is not None and pos[0] == level_id:
+        way = _way(pos[1:], (x, y))
+    else:
+        way = _way(_hero_spot(state), world_spot(state, level_id, (x, y)))
+    if is_altar_shattered(state.altar_overrides, level_id, x, y):
+        owner = ""
+    else:
+        god = altar_god_for_pos(
+            state.pantheon, level_id, x, y, overrides=state.altar_overrides
+        )
+        owner = str(god["id"]) if god else ""
+    return way, owner, pos == (level_id, x, y)
+
+
+def _owner_note(state: GameState, owner: str) -> str:
+    name = next((str(g["name"]) for g in state.pantheon if g["id"] == owner), "")
+    return f"The altar now belongs to {name}." if name else "The altar is shattered."
+
+
 def next_step(state: GameState, quest: dict[str, Any]) -> str:
     """Say what to do next, and which way that is from where the hero is now."""
     here = _hero_spot(state)
@@ -1022,7 +1064,10 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
             giver = state.entities.get(quest["to_id"])
             if giver is not None and giver.pos is not None and hero.pos is not None:
                 if giver.pos[0] == hero.pos[0]:
-                    return f"Return to {quest['to']} ({_way(hero.pos[1:], giver.pos[1:])})."
+                    return (
+                        f"Return to {quest['to']} ({_way(hero.pos[1:], giver.pos[1:])}). "
+                        "Next to them, press T."
+                    )
                 there = world_spot(state, giver.pos[0])
                 return f"Return to {quest['to']} in {quest['place']} ({_way(here, there)})."
             return f"Return to {quest['to']} for your reward."
@@ -1032,14 +1077,19 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
 
     if kind == "sacrifice":
         pack, worn = _copies(state, quest)
-        pos = quest["altar_pos"]
-        altar_spot = world_spot(state, quest["altar_level"], (int(pos[0]), int(pos[1])))
-        if hero.pos is not None and hero.pos[0] == quest["altar_level"]:
-            way = _way(hero.pos[1:], (int(pos[0]), int(pos[1])))
-        else:
-            way = _way(here, altar_spot)
+        way, owner, on_it = _altar_step(state, quest)
+        if owner != quest["god_id"]:
+            first = f"Press P, then c, then choose {quest['god_name']}."
+            if not on_it:
+                first = f"Stand on the altar in {quest['altar_place']} ({way}). {first}"
+            return f"{first} {_owner_note(state, owner)} Then offer the {quest['item']}."
+        if pack and on_it:
+            return f"Press P, then s, then choose the {quest['item']}."
         if pack:
-            return f"Offer the {quest['item']} at the altar of {quest['god_name']} ({way})."
+            return (
+                f"Offer the {quest['item']} at the altar of {quest['god_name']} ({way}): "
+                "stand on it, press P, then s."
+            )
         if worn:
             return f"Take the {quest['item']} off and offer it at {quest['altar_place']} ({way})."
         return f"{_item_step(state, quest)} Then offer it at {quest['altar_place']} ({way})."
@@ -1065,13 +1115,11 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
         return f"Enter {quest['dungeon_name']} ({_way(here, spot)}) to find the locked cell."
 
     if kind == "consecrate":
-        pos = quest["altar_pos"]
-        altar_spot = world_spot(state, quest["altar_level"], (int(pos[0]), int(pos[1])))
-        if hero.pos is not None and hero.pos[0] == quest["altar_level"]:
-            way = _way(hero.pos[1:], (int(pos[0]), int(pos[1])))
-        else:
-            way = _way(here, altar_spot)
-        return f"Stand at the altar in {quest['altar_place']} ({way}) and consecrate it (P)."
+        way, owner, on_it = _altar_step(state, quest)
+        keys = f"ress P, then c, then choose {quest['god_name']}."
+        if on_it:
+            return f"P{keys} {_owner_note(state, owner)}"
+        return f"Stand on the altar in {quest['altar_place']} ({way}). There p{keys}"
 
     if kind == "hunt":
         kills = int(quest.get("kills", 0))
@@ -1080,7 +1128,10 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
             giver = state.entities.get(quest["to_id"])
             if giver is not None and giver.pos is not None and hero.pos is not None:
                 if giver.pos[0] == hero.pos[0]:
-                    return f"Return to {quest['to']} ({_way(hero.pos[1:], giver.pos[1:])})."
+                    return (
+                        f"Return to {quest['to']} ({_way(hero.pos[1:], giver.pos[1:])}). "
+                        "Next to them, press T."
+                    )
                 there = world_spot(state, giver.pos[0])
                 return f"Return to {quest['to']} in {quest['place']} ({_way(here, there)})."
             return f"Return to {quest['to']} for your reward."
@@ -1088,14 +1139,15 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
 
     pack, worn = _copies(state, quest)
     target = state.entities.get(quest["to_id"])
-    there = ""
+    there, whom = "", "them"
     if target is not None and target.pos is not None and hero.pos is not None:
         if target.pos[0] == hero.pos[0]:
             there = f"{quest['to']} is {_way(hero.pos[1:], target.pos[1:])}"
         else:
             there = f"{quest['place']} is {_way(here, world_spot(state, target.pos[0]))}"
+            whom = quest["to"]
     if pack:
-        return f"You have the {quest['item']}. {there}."
+        return f"You have the {quest['item']}. {there}. Next to {whom}, press T."
     if worn:
         return f"Take the {quest['item']} off before you hand it over. {there}."
     return f"{_item_step(state, quest)} {there}."
@@ -1329,12 +1381,13 @@ def on_altar_consecrated(
     if matched is None:
         return None
     matched["status"] = "done"
-    PietyTracker(rules.define()).adjust(state, god_id, 8)
+    PietyTracker(rules.define()).adjust(state, god_id, CONSECRATE_FAVOR)
     _grant_quest_xp(
         state,
         rules,
         done_msg=(
-            f"Quest done: altar consecrated to {matched['god_name']} (+8 bonus favor)."
+            f"Quest done: altar consecrated to {matched['god_name']} "
+            f"(+{CONSECRATE_FAVOR} bonus favor)."
         ),
         chronicle_text=(
             f"Consecrated an altar at {matched['altar_place']} to {matched['god_name']}."

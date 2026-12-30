@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 
 SHATTERED_ALTAR = "__shattered__"
 PATRON_MIN_PIETY = 20
+# The favor for an offering, and the most for one that suits the god.
+OFFER_MIN, OFFER_MAX, OFFER_BEST = 3, 25, 35
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
 
@@ -539,7 +541,7 @@ def offering_affinity(item: Any, god: Mapping[str, Any] | None) -> tuple[int, st
     """Compute piety gain and affinity note for sacrificing ``item`` to ``god``."""
     stats = getattr(item, "stats", {}) or {}
     base_val = max(1, int(stats.get("value", 10) or 10))
-    base = max(3, min(25, base_val // 4))
+    base = max(OFFER_MIN, min(OFFER_MAX, base_val // 4))
     if god is None:
         return base, "standard offering"
     profile = resolve_domain_profile(god)
@@ -558,7 +560,7 @@ def offering_affinity(item: Any, god: Mapping[str, Any] | None) -> tuple[int, st
     if profile == "shadow" and ("gold_amount" in stats or "cha_bonus" in stats):
         aligned = True
     if aligned:
-        gain = min(35, max(base + 2, int(round(base * 1.5))))
+        gain = min(OFFER_BEST, max(base + 2, int(round(base * 1.5))))
         return gain, "favored offering (+50%)"
     return base, "standard offering"
 

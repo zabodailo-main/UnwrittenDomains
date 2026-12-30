@@ -129,6 +129,10 @@ If the chat is at least 70 columns wide, text flows around the pictures, like an
 
 What is said about a creature or person stands together beside its picture, or beside its grave once it is dead: the encounter, your orders, the answers, a sale. Log messages join it, with the blows and the loot. Messages about an item stand beside the item's picture in the same way. The group moves down with each new message. When you pick an item up, its picture goes and the text stays. The chat keeps the five newest pictures. When one expires, its messages return to their places. When the log names that creature or item again, the picture comes back and all its messages move beside it.
 
+### Asking for help
+
+Ask the GM in the chat (`/`) how something works, or why it didn't: "I converted the altar, but the quest is still open. What did I do wrong?" He gets the matching pages of the game's handbook, your quests with their next steps, and the altar's owner, and answers with the exact keys and the cost. The numbers in the handbook come from the running game. Without AI, the chat shows the handbook page itself. The text is in `src/udom/gm/handbook.md`; the GM cannot read the code or your files.
+
 ### Fight math
 
 Numbers in the log have a color of their own, so they are easy to find. Dice rolls are dimmed, and `HP` is red where health changes. The health that is left is green above 60%, yellow above 30% and red below, like the HP bar. Under each blow, the log shows the math in cyan:
@@ -256,7 +260,7 @@ Talk to that person, or walk into them, with the item in your pack; a wielded on
 first. The reward is 30% to 75% (1d10) of the XP that your next level takes. At the highest level you
 also get money. If the recipient dies, the quest fails.
 
-`J` shows your quests and what to do next. It costs no turn and no tokens. The current quest glitters
+`J` shows your quests and what to do next, with the keys to press. In the altar menu, `← quest` marks what a quest wants there. `J` costs no turn and no tokens. The current quest glitters
 on the map: on the exact spot of the dungeon, item or person, even in the dark, or at the edge of the
 map if the way leads further. On a dungeon floor that you have to leave, it marks the stairs up. With
 several quests, `UP`/`DOWN` or `1`-`3` choose the current one; otherwise it is the newest.
