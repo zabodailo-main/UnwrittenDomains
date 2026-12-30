@@ -467,6 +467,42 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A warm ebony ring that steadies the stomach and stiffens wandering willpower.",
+      "glyph": "=",
+      "id": "relic_lv13_1",
+      "name": "Band of Stubborn Ash",
+      "slot": "ring_l",
+      "stats": {
+        "con_bonus": 1,
+        "value": 226,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Stately bonemold plate fitted with brass sling-racks for absurdly heavy ordnance.",
+      "glyph": "[",
+      "id": "relic_lv13_2",
+      "name": "Bonemold Bombard Coat",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "cha_bonus": 1,
+        "skill_big_guns_bonus": 2,
+        "str_bonus": 1,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1119,6 +1155,66 @@
       "tags": [
         "mutant",
         "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 13,
+      "desc": "A fussy ancestor spirit that mends with steam and bolts if its kettle dents.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv13_1",
+      "name": "Velothi Tea-Ghost",
+      "stats": {
+        "armor": 6,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 13,
+        "speed": 108,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "spirit",
+        "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 14,
+      "desc": "A dreamy spirit drifting through ash, shedding razor-sharp glass confetti.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv13_2",
+      "name": "Shard-Shedding Shade",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 83,
+        "hp_max": 83,
+        "int": 10,
+        "level": 14,
+        "speed": 103,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "spirit",
+        "bleed"
       ]
     }
   ],
