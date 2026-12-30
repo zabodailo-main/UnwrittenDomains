@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from udom.engine.items import annotate_item_mentions, format_item_stats, is_rang
 from udom.gm.context import pack_gm_context
 from udom.gm.illustrator import Illustrator
 from udom.gm.narrator import build_tactical_advice, scan_visible_situation
+from udom.rules.api import Snapshot
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 from udom.ui.views.inventory import (
@@ -38,8 +40,8 @@ def test_format_item_stats_covers_all_categories() -> None:
     assert "+14 HP" in format_item_stats(by_id["healing_potion"], rules_def=rdef)
     assert "+12 PP" in format_item_stats(by_id["spirit_potion"], rules_def=rdef)
     assert "Cures poison/bleed" in format_item_stats(by_id["antidote"], rules_def=rdef)
-    assert "Haste 12t" in format_item_stats(by_id["haste_potion"], rules_def=rdef)
-    assert "Bless 15t" in format_item_stats(by_id["bless_potion"], rules_def=rdef)
+    assert "+40% Speed for 12t" in format_item_stats(by_id["haste_potion"], rules_def=rdef)
+    assert "+2 Arm & +2 Hit for 15t" in format_item_stats(by_id["bless_potion"], rules_def=rdef)
     assert "12 AoE Fire" in format_item_stats(by_id["scroll_flame"], rules_def=rdef)
     assert "Reveal r12" in format_item_stats(by_id["scroll_reveal"], rules_def=rdef)
     assert "+25 Au" in format_item_stats(by_id["gold_pouch"], rules_def=rdef)
@@ -47,6 +49,15 @@ def test_format_item_stats_covers_all_categories() -> None:
     custom = {"name": "Star Shard", "stats": {"crit_bonus": 2, "value": 50}}
     assert "crit_bonus +2" in format_item_stats(custom, rules_def=rdef)
     assert "50 Au" in format_item_stats(custom, rules_def=rdef, include_value=True)
+
+
+def test_the_shown_effects_of_potions_match_the_rules() -> None:
+    rules = InProcessRules()
+    plain = Snapshot(id=1, kind="actor", name="H", stats={"speed": 100.0})
+    was = rules.derive(plain)
+    blessed = rules.derive(replace(plain, statuses={"blessed": {"turns": 3}}))
+    assert (blessed["armor"] - was["armor"], blessed["to_hit"] - was["to_hit"]) == (2, 2)
+    assert rules.derive(replace(plain, statuses={"hasted": {"turns": 3}}))["speed"] == 140
 
 
 def test_inventory_stats_line_up_after_long_names() -> None:

@@ -626,11 +626,11 @@ def format_item_stats(
 
     haste = float(stats.get("grant_status_hasted", 0) or 0)
     if haste > 0:
-        parts.append(f"Haste {_fmt_num(haste)}t")
+        parts.append(f"+40% Speed for {_fmt_num(haste)}t")
 
     bless = float(stats.get("grant_status_blessed", 0) or 0)
     if bless > 0:
-        parts.append(f"Bless {_fmt_num(bless)}t")
+        parts.append(f"+2 Arm & +2 Hit for {_fmt_num(bless)}t")
 
     aoe = float(stats.get("aoe_dmg", 0) or 0)
     if aoe > 0:
