@@ -723,6 +723,44 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A gilded band that turns harsh blows aside with a courteous chime.",
+      "glyph": "=",
+      "id": "relic_lv20_1",
+      "name": "Tribunal Etiquette Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 5,
+        "cha_bonus": 4,
+        "value": 338
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A two-handed insect-plate blade wrapped in clean kwama-silk bandages.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv20_2",
+      "name": "Healer's Chitin Glaive",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 20,
+        "dmg_min": 12,
+        "skill_first_aid_bonus": 1,
+        "to_hit": 5,
+        "value": 338,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1790,6 +1828,66 @@
         "person",
         "pack",
         "fire"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A brass dream-bell sprouted stubborn legs and chases tardy sleepers.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv20_1",
+      "name": "Sixth House Bell-Mimic",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 109,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "Grumpy family ghosts in damp packs puffing noxious tomb-mildew.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv20_2",
+      "name": "Mildewed Ancestor-Wisp",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 121,
+        "hp_max": 121,
+        "int": 12,
+        "level": 20,
+        "speed": 117,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "pack",
+        "poison"
       ]
     }
   ],

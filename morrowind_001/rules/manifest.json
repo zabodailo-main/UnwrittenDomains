@@ -2,7 +2,7 @@
   "api_version": 1,
   "created_by": "genesis",
   "files": {
-    "content.json": "eb61e74a702fb45c1d3653d30ff793889be5f2a898d7357fc895d79a21d5debd",
+    "content.json": "19ba6070d28e27b92144cce621fc61416d4d616eed759189fe4fb0f693033728",
     "laws/law_arcane_echo.json": "8c7210f3715a39ce06ba89bd8349786fb2a0dc4ee947b26ba1aaf5108a91073b",
     "laws/law_azura_soul_gem.json": "18b4fa98efb9c9be156afcd37548cf8688296d19d87455548bf5a16243b66557",
     "laws/law_blessed_vigor.json": "4d26e0db7dd167caa6c18a492d1ed7a55d631ad364bdacdf8c01065dce459a8e",
