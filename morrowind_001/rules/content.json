@@ -280,6 +280,40 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Sturdy bone-plate lined with warm marsh-moss; turns blows and dampens drafts.",
+      "glyph": "[",
+      "id": "relic_lv8_1",
+      "name": "Cozy Bonemold Breastplate",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A glossy Dunmer charm that smooths awkward pauses and softens heavy footsteps.",
+      "glyph": "\"",
+      "id": "relic_lv8_2",
+      "name": "Smug Tribunal Locket",
+      "slot": "neck",
+      "stats": {
+        "cha_bonus": 2,
+        "skill_stealth_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -637,6 +671,65 @@
       "tags": [
         "machine",
         "ranged",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 8,
+      "desc": "A fussy undead clerk chasing down tomb visitors for overdue ancestral fees.",
+      "faction": "hostile",
+      "glyph": "L",
+      "id": "foe_lv8_1",
+      "name": "Lich of Unpaid Dues",
+      "stats": {
+        "armor": 3,
+        "atk": 15,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 51,
+        "hp_max": 51,
+        "int": 8,
+        "level": 8,
+        "speed": 100,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 9,
+      "desc": "A massive wandering scarab that oozes sour ash-venom whenever it bumps a rock.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv8_2",
+      "name": "Snoring Venom-Scarab",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 60,
+        "hp_max": 60,
+        "int": 9,
+        "level": 9,
+        "speed": 93,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "insect",
         "poison"
       ]
     }
