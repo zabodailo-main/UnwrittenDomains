@@ -239,6 +239,47 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "A hefty ash-wood staff-sling built to lob basalt with stubborn grit.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv7_1",
+      "name": "Basalt Hurling-Staff",
+      "slot": "ranged",
+      "stats": {
+        "con_bonus": 4,
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "range": 8,
+        "to_hit": 2,
+        "value": 130
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:light_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A snug ash-dyed hood that muffles footsteps and steadies wandering minds.",
+      "glyph": "[",
+      "id": "relic_lv7_2",
+      "name": "Velothi Whisper-Hood",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "skill_stealth_bonus": 4,
+        "value": 130,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -536,6 +577,66 @@
       "tags": [
         "undead",
         "pack",
+        "poison"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 7,
+      "desc": "Patrols in gilded armor while snoring vows of Vivec and swinging wildly.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv7_1",
+      "name": "Sleepwalking Ordinator",
+      "stats": {
+        "armor": 3,
+        "atk": 12,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 42,
+        "hp_max": 42,
+        "int": 8,
+        "level": 7,
+        "speed": 93,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 8,
+      "desc": "Skittering brass spider that backs away while puffing sour green soot.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv7_2",
+      "name": "Clockwork Fume-Spitter",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 8,
+        "level": 8,
+        "speed": 98,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "machine",
+        "ranged",
         "poison"
       ]
     }
