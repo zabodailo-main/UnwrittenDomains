@@ -23,6 +23,7 @@ from udom.ai.ollama_backend import (
 from udom.ai.presets import LOCAL_ONLY, PRESET_IDS, apply_model_preset
 from udom.ai.sessions import SESSIONS_DIR, SessionArchive
 from udom.config import (
+    DEFAULT_LOCAL_MODEL,
     apply_hybrid_local_defaults,
     load_settings,
     load_user_pinned_roles,
@@ -107,10 +108,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--local-gm",
         nargs="?",
-        const="phi4-mini",
+        const=DEFAULT_LOCAL_MODEL,
         default=None,
         metavar="MODEL",
-        help="Use a local Ollama model for GM chat and narrator (default: phi4-mini).",
+        help=f"Use a local Ollama model for GM chat and narrator (default: {DEFAULT_LOCAL_MODEL}).",
     )
     parser.add_argument(
         "--ollama-host",
@@ -157,7 +158,7 @@ def _prepare_live_backend(
     """Build ``RoutingAIProvider`` combining ``agy`` and local Ollama when available."""
     lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
     host = str(lai.get("host") or "http://localhost:11434")
-    pref_model = str(lai.get("model") or "phi4-mini")
+    pref_model = str(lai.get("model") or DEFAULT_LOCAL_MODEL)
     timeout_s = float(lai.get("timeout_s") or 15.0)
     num_ctx = int(lai.get("num_ctx") or 8192)
     note: str | None = None

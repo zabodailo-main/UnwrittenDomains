@@ -17,6 +17,7 @@ from udom.ai.ollama_backend import (
     pick_default_local_model,
 )
 from udom.ai.provider import AIRequest
+from udom.config import DEFAULT_LOCAL_MODEL
 
 _GM_PROMPT = (
     "You are the Game Master of a terminal roguelike. "
@@ -77,7 +78,7 @@ async def _run_bench(host: str, model_tag: str, runs: int) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Benchmark local Ollama latency for udom.")
     parser.add_argument("--host", default=DEFAULT_LOCAL_HOST, help="Ollama server URL.")
-    parser.add_argument("--model", default="phi4-mini", help="Ollama model tag to benchmark.")
+    parser.add_argument("--model", default=DEFAULT_LOCAL_MODEL, help="Ollama model to benchmark.")
     parser.add_argument("--runs", type=int, default=3, help="Warm inference iterations.")
     args = parser.parse_args(argv)
 

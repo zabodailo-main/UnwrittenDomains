@@ -1,4 +1,4 @@
-"""The quest screen: what to bring to whom, and which way that is."""
+"""The quest screen: errands and rumors, and which way they lead."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
     """Show the open quests. The current one, which the map points to, is marked."""
     mine = quests.open_quests(state)
     current = quests.current_quest(state)
-    hints = ("[UP/DOWN] or [1-3] show on the map",) if len(mine) > 1 else ()
+    hints = (f"[UP/DOWN] or [1-{len(mine)}] show on the map",) if len(mine) > 1 else ()
     box = render_fairy_frame(
         screen,
         "Quests",
@@ -40,25 +40,39 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
             for line in textwrap.wrap(text, width, initial_indent=indent, subsequent_indent=rest)
         )
 
+    seen, until = 0, 0
     for number, quest in enumerate(mine, 1):
         chosen = quest is current
+        rumor = quests.quest_kind(quest) == "rumor"
         text = quests.goal(quest)
         if lines:
             lines.append(("", "white", False))
+        start = len(lines)
+        if rumor and (number == 1 or quests.quest_kind(mine[number - 2]) != "rumor"):
+            lines.append(("Rumors", "magenta", True))
         _add(
             f"{text[0].upper()}{text[1:]}.",
             "yellow" if chosen else "white",
             f"{'>' if chosen else ' '}{number}. ",
             chosen,
         )
-        _add(f"For {quest['from']}.", "grey")
+        if rumor:
+            _add(f"{quest['from']}: \"{quest['story']}\"", "grey")
+            _add(f"{quest['label']}.", "magenta")
+        else:
+            _add(f"For {quest['from']}.", "grey")
         _add(quests.next_step(state, quest), "cyan" if chosen else "white")
+        if chosen:
+            seen, until = start, len(lines)
     if not mine:
-        _add("No open quests. Ask people for work: stand next to them and press T.", "white", "")
+        text = "No open quests. Ask people for work: press T next to them. They know rumors too."
+        _add(text, "white", "")
     done = sum(q["status"] == "done" for q in state.quests)
     if done:
         lines += [("", "white", False), (f"{done} done so far.", "grey", False)]
     box = box.centered(max(len(line) for line, _, _ in lines), len(lines))
-    for row, (line, color, bold) in enumerate(lines[: box.height]):
+    # If not everything fits, the current quest is in view.
+    first = min(seen, max(0, until - box.height)) if until > box.height else 0
+    for row, (line, color, bold) in enumerate(lines[first : first + box.height]):
         screen.put(box.left, box.top + row, line[: box.width], color, bold=bold)
     screen.refresh()

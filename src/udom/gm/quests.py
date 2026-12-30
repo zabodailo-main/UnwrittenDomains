@@ -1,5 +1,7 @@
 """Quests: delivery, boss bounty, altar sacrifice, prisoner rescue, consecration, and hunt.
 
+What people tell as rumors is a kind of quest too, see ``rumors.py``.
+
 The game picks real people, places, altars, bosses, and items and checks completion itself.
 The AI only words the conversations.
 """
@@ -61,6 +63,10 @@ def asks_for_work(text: str) -> bool:
 def _is_quest_valid(state: GameState, quest: dict[str, Any]) -> tuple[bool, str]:
     """Check whether an open quest is still completable; returns ``(valid, fail_reason)``."""
     kind = quest_kind(quest)
+    if kind == "rumor":
+        from udom.gm import rumors
+
+        return rumors.check(state, quest)
     if kind in ("deliver", "boss_bounty", "hunt"):
         if state.entities.get(quest["to_id"]) is None:
             if kind == "deliver":
@@ -86,7 +92,7 @@ def _is_quest_valid(state: GameState, quest: dict[str, Any]) -> tuple[bool, str]
 
 
 def open_quests(state: GameState) -> list[dict[str, Any]]:
-    """Return the open quests, after closing those that can no longer be finished."""
+    """Return the open quests, rumors last, after closing those that can't be finished."""
     for quest in state.quests:
         if quest["status"] != "open":
             continue
@@ -95,7 +101,13 @@ def open_quests(state: GameState) -> list[dict[str, Any]]:
             quest["status"] = "failed"
             if reason:
                 state.add_message(reason, "important")
-    return [q for q in state.quests if q["status"] == "open"]
+    mine = [q for q in state.quests if q["status"] == "open"]
+    return sorted(mine, key=lambda q: quest_kind(q) == "rumor")
+
+
+def open_errands(state: GameState) -> list[dict[str, Any]]:
+    """Return the open quests that somebody asked for, so without the rumors."""
+    return [q for q in open_quests(state) if quest_kind(q) != "rumor"]
 
 
 def world_spot(state: GameState, level_id: str, pos: Spot | None = None) -> Spot | None:
@@ -160,9 +172,16 @@ def _hero_spot(state: GameState) -> Spot | None:
 
 
 def current_quest(state: GameState) -> dict[str, Any] | None:
-    """Return the open quest that the map points to: the chosen one, or else the newest."""
+    """Return the quest that the map points to: the chosen one, or else the newest.
+
+    A rumor comes last, so that hearing one doesn't move the marker of an errand.
+    """
     mine = [q for q in state.quests if q["status"] == "open" and _is_quest_valid(state, q)[0]]
-    return max(mine, key=lambda q: (bool(q.get("chosen")), q["id"]), default=None)
+    return max(
+        mine,
+        key=lambda q: (bool(q.get("chosen")), quest_kind(q) != "rumor", q["id"]),
+        default=None,
+    )
 
 
 def choose(state: GameState, quest: dict[str, Any]) -> None:
@@ -257,9 +276,26 @@ def _dungeon_prefix_from_exit(ex: dict[str, Any]) -> str | None:
     return None
 
 
+def way_down(state: GameState, map_id: str, x: int, y: int) -> tuple[str, int, int]:
+    """Return the stairs to the first new floor of a dungeon, or else its entrance."""
+    outside = state.levels.get(map_id)
+    ex = outside.exit_at(x, y) if outside is not None else None
+    d_prefix = _dungeon_prefix_from_exit(ex) if ex is not None else None
+    if d_prefix is not None:
+        for lvl in _dungeon_floors(state, d_prefix):
+            for lex in lvl.exits:
+                if lex.get("kind") == "down" and lex.get("to_level") not in state.levels:
+                    return lvl.id, int(lex["pos"][0]), int(lex["pos"][1])
+    return map_id, x, y
+
+
 def _goal_tile(state: GameState, quest: dict[str, Any]) -> tuple[str, int, int] | None:
     """Return where the next step of ``quest`` leads, in step with ``next_step``."""
     kind = quest_kind(quest)
+    if kind == "rumor":
+        from udom.gm import rumors
+
+        return rumors.goal_tile(state, quest)
     if kind == "deliver":
         pack, worn = _copies(state, quest)
         if pack or worn:
@@ -276,16 +312,8 @@ def _goal_tile(state: GameState, quest: dict[str, Any]) -> tuple[str, int, int] 
             boss = state.entities.get(bid)
             if boss is not None and boss.pos is not None:
                 return boss.pos
-        ow = state.levels.get(quest["dungeon_map"])
-        d_pos = (int(quest["dungeon_pos"][0]), int(quest["dungeon_pos"][1]))
-        ex = ow.exit_at(*d_pos) if ow is not None else None
-        d_prefix = _dungeon_prefix_from_exit(ex) if ex is not None else None
-        if d_prefix is not None:
-            for lvl in _dungeon_floors(state, d_prefix):
-                for lex in lvl.exits:
-                    if lex.get("kind") == "down" and lex.get("to_level") not in state.levels:
-                        return lvl.id, int(lex["pos"][0]), int(lex["pos"][1])
-        return quest["dungeon_map"], d_pos[0], d_pos[1]
+        x, y = quest["dungeon_pos"]
+        return way_down(state, quest["dungeon_map"], int(x), int(y))
 
     if kind == "sacrifice":
         pack, worn = _copies(state, quest)
@@ -660,6 +688,8 @@ def _offer_boss_bounty(
     boss_id: int | None = None
     boss_level: str | None = None
     boss_tpl, boss_name = _pick_boss_spec(rules_def, danger, rng)
+    if (ruler := ex.get("ruler")) is not None:  # A rumor has named the boss already.
+        boss_tpl, boss_name = str(ruler["template"]), str(ruler["name"])
 
     d_prefix = _dungeon_prefix_from_exit(ex)
     if d_prefix is not None and ex.get("to_level") in state.levels:
@@ -938,7 +968,7 @@ def offer(
     kind: str | None = None,
 ) -> dict[str, Any] | None:
     """Create a quest from ``giver``, or return ``None`` if there is nothing to do."""
-    if giver.faction != "peaceful" or len(open_quests(state)) >= MAX_OPEN:
+    if giver.faction != "peaceful" or len(open_errands(state)) >= MAX_OPEN:
         return None
     rng = state.rng.stream("quests")
     if kind is not None:
@@ -983,6 +1013,10 @@ def _a(name: str) -> str:
 
 def goal(quest: dict[str, Any]) -> str:
     kind = quest_kind(quest)
+    if kind == "rumor":
+        from udom.gm import rumors
+
+        return rumors.goal(quest)
     if kind == "boss_bounty":
         return f"slay {quest['boss_name']} in {quest['dungeon_name']}"
     if kind == "sacrifice":
@@ -1058,6 +1092,10 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
     here = _hero_spot(state)
     hero = state.player()
     kind = quest_kind(quest)
+    if kind == "rumor":
+        from udom.gm import rumors
+
+        return rumors.next_step(state, quest)
 
     if kind == "boss_bounty":
         if quest.get("slain"):
@@ -1402,6 +1440,8 @@ def announce(state: GameState) -> None:
     level = state.current_level()
     for quest in open_quests(state):
         kind = quest_kind(quest)
+        if kind == "rumor" and quest is not current_quest(state):
+            continue
         target_lvl = quest.get("level") or quest.get("altar_level") or ""
         if level.kind == "overworld_chunk" or level.id == target_lvl:
             state.add_message(f"Quest: {next_step(state, quest)}")
@@ -1575,7 +1615,7 @@ def quest_talk(
         line = completion_line(done)
         note = f"The hero just completed your quest: {goal(done)}. Thank them."
         return note, f"'{line}'", False
-    mine = open_quests(state)
+    mine = open_errands(state)
     wait = waiting_line(state, npc.id)
     waiting = next((q for q in mine if q.get("to_id") == npc.id), None)
     if wait is not None and waiting is not None:
@@ -1630,7 +1670,8 @@ def describe(state: GameState) -> str:
     lines = [f"Open quests ({done} done). /quests drop <number> gives one up."]
     for quest in mine:
         text = goal(quest)
-        lines.append(f"  {quest['id']}. {text[0].upper()}{text[1:]}, for {quest['from']}.")
+        source = "heard from" if quest_kind(quest) == "rumor" else "for"
+        lines.append(f"  {quest['id']}. {text[0].upper()}{text[1:]}, {source} {quest['from']}.")
         lines.append(f"     {next_step(state, quest)}")
     return "\n".join(lines)
 

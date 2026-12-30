@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from udom.engine import books, needs, recognition, skills, trade
-from udom.gm import quests
+from udom.gm import quests, rumors
 from udom.gods import pantheon, piety, religion
 from udom.rules.content import stat_name
 
@@ -78,6 +78,7 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "prayer_rest": piety.PietyTracker(rdef).default_cooldown,
         "prayer_rival": piety.PRAYER_RIVAL_LOSS,
         "max_quests": quests.MAX_OPEN,
+        "max_rumors": rumors.MAX_RUMORS,
         "quest_favor": quests.CONSECRATE_FAVOR,
         "know_base": recognition.BASE_CHANCE,
         "know_rank": recognition.PER_RANK,

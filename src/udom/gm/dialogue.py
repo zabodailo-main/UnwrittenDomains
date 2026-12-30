@@ -9,12 +9,15 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.budget import BudgetManager
+from udom.ai.ollama_backend import is_local_model
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.gm import rumors
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
 from udom.gm.context import pack_gm_context
 from udom.gm.quests import (
     announce_new,
+    asks_for_work,
     completion_line,
     deliver,
     offer,
@@ -240,6 +243,16 @@ def run_dialogue_turn(
     leaving = _is_farewell(cleaned)
     if npc is not None and npc.faction == "peaceful" and not leaving:
         facts, line, may_offer = quest_talk(state, npc, cleaned, rules)
+    # A freed prisoner is off the map already, but still has something to tell.
+    rumor = None
+    if (
+        ref.isdigit()
+        and (npc is None or npc.faction == "peaceful")
+        and rumors.asks_for_rumors(cleaned)
+        and not asks_for_work(cleaned)
+    ):
+        rumor, told, line = rumors.talk(state, npc_name, int(ref), rules.define())
+        facts, may_offer = f"{facts}\n{told}", False
 
     can_call_ai = (
         provider is not None
@@ -248,16 +261,22 @@ def run_dialogue_turn(
         and (budget is None or budget.can_spend("gm"))
     )
     if can_call_ai and provider is not None:
-        ctx = pack_gm_context(state, rules, radius=3, story=story, chronicle_limit=5)
-        prompt = render_prompt(
-            "dialogue_turn",
-            npc_persona=str(rec.get("persona", npc_name)),
-            memories="\n".join(f"- {m}" for m in memories[-6:]) or "(none yet)",
-            conversation=_transcript(npc_name, said),
-            player_input=cleaned,
-            quest=facts,
-            context=json.dumps(ctx, sort_keys=True),
-        )
+        parts = {
+            "npc_persona": str(rec.get("persona", npc_name)),
+            "memories": "\n".join(f"- {m}" for m in memories[-6:]) or "(none yet)",
+            "conversation": _transcript(npc_name, said),
+            "player_input": cleaned,
+            "quest": facts,
+        }
+        if is_local_model(model):
+            # The full context is longer than a small model can read in time, or at all.
+            place = state.current_level().name
+            prompt = render_prompt("dialogue_local", world=state.world_name, place=place, **parts)
+        else:
+            ctx = pack_gm_context(state, rules, radius=3, story=story, chronicle_limit=5)
+            prompt = render_prompt(
+                "dialogue_turn", context=json.dumps(ctx, sort_keys=True), **parts
+            )
         req = AIRequest(
             role="gm",
             kind="dialogue_turn",
@@ -288,6 +307,8 @@ def run_dialogue_turn(
     reply = _spoken(npc_name, str(payload.get("reply", "")).strip())
     if len(reply) > MAX_REPLY:
         reply = _whole_sentences(reply)
+    if rumor is not None and used_ai and not rumors.keep_wording(rumor, reply):
+        reply = rumor["story"]  # The AI mixed up the names.
     topics = [str(t)[:_MAX_TOPIC] for t in payload.get("topics", DEFAULT_TOPICS)][:6]
     mem_note = str(payload.get("memory_note", "")).strip()[:120]
     disp_delta = max(-10, min(10, int(payload.get("disposition_delta", 0) or 0)))

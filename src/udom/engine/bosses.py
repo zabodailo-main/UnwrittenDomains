@@ -38,7 +38,8 @@ def place_boss(
     """Turn ``level`` into a last floor: no way down, and a boss where the stairs were."""
     from udom.gen.fallback._common import spawn_entity_from_template
     from udom.gen.fallback.names import npc_name
-    from udom.gm.quests import bounty_for_level
+    from udom.gm.quests import bounty_for_level, dungeon_entrance_for_level
+    from udom.gm.rumors import crown
 
     x, y = down_pos
     level.exits = [e for e in level.exits if e.get("kind") != "down"]
@@ -51,7 +52,10 @@ def place_boss(
     rng = Rng(derive_seed(state.seed, f"{level.id}:boss"))
     want = level.danger + _DANGER_ABOVE_FLOOR
     bounty = bounty_for_level(state, level.id)
-    tpl = None
+    entrance = dungeon_entrance_for_level(state, level.id)
+    outside = state.levels[entrance[0]].exit_at(*entrance[1:]) if entrance is not None else None
+    ruler = (outside or {}).get("ruler") or {}
+    tpl = next((m for m in monsters if m.get("id") == ruler.get("template")), None)
     if bounty is not None and bounty.get("boss_template"):
         tpl = next((m for m in monsters if m.get("id") == bounty["boss_template"]), None)
     if tpl is None:
@@ -63,11 +67,15 @@ def place_boss(
         boss.state["bounty_quest_id"] = bounty["id"]
         bounty["boss_id"] = boss.id
         bounty["boss_level"] = level.id
+    elif ruler:
+        boss.name = str(ruler["name"])
     else:
         boss.name = npc_name(rng, boss.name, rules_def.get("places", {}).get("first_names"))
     boss.tags.add("boss")
     boss.ai = "chase"
     boss.state["boss"] = True
+    if outside is not None:
+        crown(state, boss, outside)
     stats = boss.stats
     life = str(rules_def.get("life_stat", "hp"))
     life_max = round(float(stats.get(f"{life}_max", stats.get(life, 10))) * _LIFE_FACTOR)
@@ -150,7 +158,9 @@ def drop_unique(state: GameState, boss: Entity, rules_def: dict[str, Any]) -> En
     unique_seed = (
         f"{level_id}:unique:{bounty_qid}" if bounty_qid is not None else f"{level_id}:unique"
     )
-    item = forge_unique(
+    held = (state.entities.get(iid) for iid in boss.inventory)
+    item = next((i for i in held if i is not None and i.state.get("unique")), None)
+    item = item or forge_unique(
         state,
         Rng(derive_seed(state.seed, unique_seed)),
         max(1, int(boss.stats.get("danger", 1))),

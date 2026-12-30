@@ -16,6 +16,7 @@ from udom.engine.actions import move_or_bump, terrain_map, use_ability
 from udom.engine.game import GameEngine, GameState
 from udom.engine.save import list_saves, load_game, save_game, state_hash
 from udom.gen.fallback._common import spawn_entity_from_template
+from udom.gm import quests, rumors
 from udom.rules.client import RulesInterface, load_rules
 from udom.ui.screen import BufferScreen
 
@@ -100,3 +101,18 @@ def test_its_hero_can_fight_with_every_ability(save: Path, tmp_path: Path) -> No
         assert ("(miss 1-" in log) == (ability["id"] in AIMED), ability["id"]
     assert move_or_bump(state, hero.id, spot[0] - x, spot[1] - y, rules).ok
     assert foe.stats["hp"] < 99999.0
+
+
+def test_people_know_rumors_that_can_be_followed(save: Path, tmp_path: Path) -> None:
+    state, rules = _open(save, tmp_path)
+    rdef = rules.define()
+    for teller in range(5):
+        rumors.hear(state, f"Teller {teller}", 900_000 + teller, rdef)
+    mine = [q for q in quests.open_quests(state) if rumors.is_rumor(q)]
+    assert len(mine) == rumors.MAX_RUMORS
+    for quest in mine:
+        assert quests._goal_tile(state, quest) is not None and quests.next_step(state, quest)
+        assert quest["item"] in quest["story"] and quest["place"] in quest["story"]
+    again = load_game(save_game(state, tmp_path / "again"), graveyard_root=tmp_path / "graveyard")
+    assert state_hash(again) == state_hash(state)
+    GameEngine(state, rules, BufferScreen(80, 25, keys=["J", "ESC", "ESC"]), settings={}).run()

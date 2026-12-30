@@ -26,10 +26,12 @@ DUNGEON_HEIGHT = 21
 DEFAULT_FOV_RADIUS = 8
 DEFAULT_MISTS_TIMEOUT_S = 20.0
 
+DEFAULT_LOCAL_MODEL = "qwen3.5:4b"
+
 LOCAL_AI_DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "host": "http://localhost:11434",
-    "model": "phi4-mini",
+    "model": DEFAULT_LOCAL_MODEL,
     "timeout_s": 15.0,
     "num_ctx": 8192,
     "default_roles": ["gm", "flavor"],
@@ -260,7 +262,7 @@ def apply_hybrid_local_defaults(
     lai = settings.get("local_ai")
     if not isinstance(lai, dict) or not lai.get("enabled", True) or not available_models:
         return None
-    tag = pick_default_local_model(available_models, str(lai.get("model") or "phi4-mini"))
+    tag = pick_default_local_model(available_models, str(lai.get("model") or DEFAULT_LOCAL_MODEL))
     lai["model"] = tag
     local_id = format_local_model_id(tag)
     pinned = user_pinned_roles or set()
@@ -286,7 +288,7 @@ def compute_smart_role_models(
     local_on = bool(lai.get("enabled", True)) and bool(available_local_models)
     local_id = ""
     if local_on:
-        preferred = str(lai.get("model") or "phi4-mini")
+        preferred = str(lai.get("model") or DEFAULT_LOCAL_MODEL)
         picked_tag = pick_default_local_model(available_local_models, preferred)
         local_id = format_local_model_id(picked_tag)
 

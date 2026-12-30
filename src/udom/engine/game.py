@@ -89,6 +89,7 @@ from udom.gm.dialogue import (
 from udom.gm.illustrator import Illustrator, hero_subject
 from udom.gm.narrator import GMNarrator, render_commentary_strip
 from udom.gm.quests import choose, current_quest, open_quests
+from udom.gm.rumors import settle as settle_rumors
 from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
 from udom.gods.pantheon import (
@@ -1687,6 +1688,7 @@ class GameEngine:
         tick_actor_turn(self.state, player.id, self.rules)
         tick_needs(self.state, self.rules, asleep=asleep)
         spend_energy(player, cost)
+        settle_rumors(self.state, self.rules)
         if not asleep:
             roam(self.state, self.rules.define())
 

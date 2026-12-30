@@ -358,7 +358,7 @@ def _model_size_gb(model: str) -> float:
     if "phi4-mini" in low:
         return 2.5
     if "qwen3.5:4b" in low or "qwen3:4b" in low:
-        return 3.3
+        return 4.0
     return 3.0
 
 

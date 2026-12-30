@@ -11,7 +11,7 @@ Requires **Python ≥ 3.12** (Linux / SteamOS / macOS). The only runtime depende
 ```sh
 python3 tools/dev.py setup     # create .venv, install deps, and best-effort local Ollama setup
 python3 tools/dev.py update    # git pull --ff-only + rerun setup (updates deps + local LLM)
-python3 tools/dev.py local-ai  # install/check Ollama (~/.local) and pull phi4-mini
+python3 tools/dev.py local-ai  # install/check Ollama (~/.local) and pull qwen3.5:4b
 .venv/bin/udom --offline       # play offline with The Old Law stock ruleset
 .venv/bin/udom --local-gm      # force local Ollama for GM chat + narrator
 .venv/bin/udom --deck          # launch with the Steam Deck keymap preset
@@ -24,10 +24,10 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 
 ### Local LLM (Ollama) Resource Requirements
 
-`phi4-mini` (default) and `qwen3.5:4b` run at Q4 quantization via Ollama (`~/.local/bin/ollama` on Linux/SteamOS — no `sudo` needed, safe on read-only rootfs):
+`qwen3.5:4b` (default) and the smaller `phi4-mini` run at Q4 quantization via Ollama (`~/.local/bin/ollama` on Linux/SteamOS — no `sudo` needed, safe on read-only rootfs):
 
-- **Disk:** ~2.5 GB (`phi4-mini`) to ~3.3 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
-- **RAM / VRAM:** ~2.5–3.5 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5 GB total while loaded; unloads automatically after 5 min idle).
+- **Disk:** ~2.5 GB (`phi4-mini`) to ~4 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
+- **RAM / VRAM:** ~2.5–4 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5.5 GB total while loaded; unloads automatically after 5 min idle).
 - **In-game runtime setup:** on startup (when not `--offline` and local AI is enabled), `udom` checks Ollama, the configured model, and Linux/SteamOS Vulkan iGPU offload (`OLLAMA_IGPU_ENABLE=1`), consults `agy` (with a built-in fallback) to document exact steps and disk/RAM/CPU impact, shows a single in-place progress bar during install/pull, runs a live inference smoke test, and on any failure consults `agy` to diagnose, offer safe whitelisted fixes, and save Markdown code change proposals under `~/.local/share/udom/proposals/` if a code flaw is found.
 - **AI model presets:** in Settings (`=`), `o` or the left and right arrows pick which models do the AI's work, and `d` returns to the default. `s` saves the choice.
   - **Local only:** no online AI. New worlds use The Old Law, prayers get stock boons and no new pictures are drawn. Pictures you already have still show. If Ollama isn't running, there is no AI at all. Sharing pictures and universes has its own settings.
@@ -44,7 +44,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | Flag | Purpose |
 |---|---|
 | `--offline` | Play offline using **The Old Law** stock ruleset |
-| `--local-gm [MODEL]` | Route GM chat and narrator to a local Ollama model (default: `phi4-mini`) |
+| `--local-gm [MODEL]` | Route GM chat and narrator to a local Ollama model (default: `qwen3.5:4b`) |
 | `--ollama-host URL` | Override the Ollama server URL (default: `http://localhost:11434`) |
 | `--no-local-ai` | Disable local Ollama probing/routing for this run |
 | `--deck` | Use the Steam Deck controller-friendly keymap preset |
@@ -264,10 +264,12 @@ also get money. If the recipient dies, the quest fails.
 `J` shows your quests and what to do next, with the keys to press. In the altar menu, `← quest` marks what a quest wants there. `J` costs no turn and no tokens. The current quest glitters
 on the map: on the exact spot of the dungeon, item or person, even in the dark, or at the edge of the
 map if the way leads further. On a dungeon floor that you have to leave, it marks the stairs up. With
-several quests, `UP`/`DOWN` or `1`-`3` choose the current one; otherwise it is the newest.
+several quests, `UP`/`DOWN` or the number keys choose the current one; otherwise it is the newest.
 
 `/quests` in the chat lists open quests, `/quests drop <number>` gives one up. You can have three at
 a time, one from each person. It all works offline too.
+
+**Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss, or a merchant who sells it. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a side quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it. The last three rumors are kept besides your three quests, and the one you follow is never forgotten.
 
 ### Item pages
 

@@ -35,6 +35,7 @@ from udom.ai.ollama_backend import (
 from udom.ai.presets import match_model_preset
 from udom.ai.provider import ROLES, AIProvider
 from udom.config import (
+    DEFAULT_LOCAL_MODEL,
     MIN_CHAT_PANE_WIDTH,
     MIN_TERM_WIDTH,
     PANE_DIVIDER_WIDTH,
@@ -1420,7 +1421,8 @@ def _combined_model_catalog(
             if isinstance(lai, dict)
             else DEFAULT_LOCAL_HOST
         )
-        pref = str(lai.get("model") or "phi4-mini") if isinstance(lai, dict) else "phi4-mini"
+        chosen = lai.get("model") if isinstance(lai, dict) else None
+        pref = str(chosen or DEFAULT_LOCAL_MODEL)
         for mid, lbl in list_local_model_catalog(host, preferred=pref):
             if mid not in seen:
                 seen.add(mid)
@@ -1492,7 +1494,8 @@ def _resolve_model_alias(
     low = raw_model.strip().lower()
     if low == "local":
         lai = (settings or {}).get("local_ai")
-        pref = str(lai.get("model") or "phi4-mini") if isinstance(lai, dict) else "phi4-mini"
+        chosen = lai.get("model") if isinstance(lai, dict) else None
+        pref = str(chosen or DEFAULT_LOCAL_MODEL)
         return format_local_model_id(pref)
     if low == "agy":
         ref_role = "gm" if target_role == "all" else target_role

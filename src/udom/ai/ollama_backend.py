@@ -27,12 +27,13 @@ from typing import Any
 from udom.ai.cli_backend import ImageResult
 from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse, run_in_daemon_thread
 from udom.ai.schemas import load_schema
+from udom.config import DEFAULT_LOCAL_MODEL
 
 _DEFAULT_URLOPEN = urllib.request.urlopen
 
 LOCAL_PREFIX = "ollama:"
 DEFAULT_LOCAL_HOST = "http://localhost:11434"
-DEFAULT_LOCAL_MODELS: tuple[str, ...] = ("phi4-mini", "qwen3.5:4b")
+DEFAULT_LOCAL_MODELS: tuple[str, ...] = (DEFAULT_LOCAL_MODEL, "phi4-mini")
 DEFAULT_LOCAL_CTX = 8192
 # The first start after an install took over 8 seconds on an M3 Pro, mostly to detect the GPU.
 SETUP_START_WAIT_S = 30.0
@@ -374,7 +375,7 @@ def _match_tag(available: Sequence[str], target: str) -> str | None:
 
 def pick_default_local_model(
     available: Sequence[str],
-    preferred: str = "phi4-mini",
+    preferred: str = DEFAULT_LOCAL_MODEL,
 ) -> str:
     """Pick the best pulled model matching ``preferred``, ``DEFAULT_LOCAL_MODELS``, or first."""
     if not available:
@@ -392,7 +393,7 @@ def pick_default_local_model(
 def list_local_model_catalog(
     host: str = DEFAULT_LOCAL_HOST,
     *,
-    preferred: str = "phi4-mini",
+    preferred: str = DEFAULT_LOCAL_MODEL,
     timeout_s: float = 1.0,
 ) -> list[tuple[str, str]]:
     """Return ``(model_id, label)`` entries for pulled Ollama models or suggested tags."""
@@ -468,7 +469,7 @@ class OllamaBackend:
         self,
         *,
         host: str = DEFAULT_LOCAL_HOST,
-        default_model: str = "phi4-mini",
+        default_model: str = DEFAULT_LOCAL_MODEL,
         role_config: Mapping[str, Mapping[str, Any]] | None = None,
         timeout_s: float = 15.0,
         num_ctx: int = DEFAULT_LOCAL_CTX,
@@ -476,7 +477,7 @@ class OllamaBackend:
         keep_alive: str = "5m",
     ) -> None:
         self.host = host.rstrip("/")
-        self.default_model = strip_local_prefix(default_model) or "phi4-mini"
+        self.default_model = strip_local_prefix(default_model) or DEFAULT_LOCAL_MODEL
         self.role_config = dict(role_config or {})
         self.timeout_s = max(1.0, float(timeout_s))
         self.num_ctx = max(1024, int(num_ctx))
@@ -636,6 +637,8 @@ class OllamaBackend:
             "model": tag,
             "messages": messages,
             "stream": False,
+            # Qwen would spend all its tokens on thinking and leave no answer.
+            "think": False,
             "format": fmt,
             "keep_alive": self.keep_alive,
             "options": {
@@ -776,14 +779,16 @@ class RoutingAIProvider:
         host = str(self.local_settings.get("host") or DEFAULT_LOCAL_HOST)
         ok, _, err = ensure_local_ollama_running(host, wait_s=1.5)
         if not ok:
-            tag = strip_local_prefix(model) or str(self.local_settings.get("model") or "phi4-mini")
+            chosen = strip_local_prefix(model) or self.local_settings.get("model")
+            tag = str(chosen or DEFAULT_LOCAL_MODEL)
             detail = err or "not running"
             return (
                 None,
                 f"Ollama unavailable at {host} ({detail}). "
                 f"Run 'python3 tools/dev.py local-ai --model {tag}'.",
             )
-        pref = str(self.local_settings.get("model") or strip_local_prefix(model) or "phi4-mini")
+        chosen = self.local_settings.get("model") or strip_local_prefix(model)
+        pref = str(chosen or DEFAULT_LOCAL_MODEL)
         timeout_s = float(self.local_settings.get("timeout_s") or 15.0)
         num_ctx = int(self.local_settings.get("num_ctx") or DEFAULT_LOCAL_CTX)
         self.ollama_backend = OllamaBackend(

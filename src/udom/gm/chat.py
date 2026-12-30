@@ -17,6 +17,7 @@ from udom.ai.ollama_backend import (
 )
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import MODEL_OFF, AIProvider, AIRequest
+from udom.config import DEFAULT_LOCAL_MODEL
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.engine.skills import ability_cost, pending_points, trainable_stats
@@ -252,7 +253,8 @@ def format_role_models(
     if probe:
         ok, pulled, err = check_ollama_health(host, timeout_s=0.6)
         if ok:
-            pulled_txt = ", ".join(pulled[:5]) if pulled else "none (run: ollama pull phi4-mini)"
+            missing = f"none (run: ollama pull {DEFAULT_LOCAL_MODEL})"
+            pulled_txt = ", ".join(pulled[:5]) or missing
             lines.append(f"Ollama ({host}): online | pulled: {pulled_txt}")
         else:
             lines.append(f"Ollama ({host}): offline ({err or 'unreachable'})")

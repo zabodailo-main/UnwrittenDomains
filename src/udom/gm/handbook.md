@@ -18,7 +18,7 @@ words: pray, law, miracle, gift, blessing
 Stand on an altar, press P, then p, and write the wish. The god needs favor of 0 or more and rests {{prayer_rest}} turns after a prayer, half as long after a refusal. A granted prayer costs favor, less from tier Devoted on, and rivals lose {{prayer_rival}} favor. The answer is a World Law: a new rule for the whole world, monsters included. It may also hold a gift for the hero alone, such as a skill, an attribute or an ability; that is how a beast can learn to read. A refusal says why; change the wish and ask again later. The codex (K) lists the laws in force.
 
 ## Quests
-words: quest, task, errand, reward, bounty, job, mission
+words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip
 Ask for one with T next to a person. At most {{max_quests}} are open at once. J lists them; choose one there with the arrows or its number, and the map points to it. "/quests drop 1" in this chat gives one up.
 Deliver: bring the item and press T next to the person. A bought or found copy counts too. A worn item must be taken off first.
 Sacrifice: offer the named item (P, then s) at the named altar, while that altar belongs to the named god. If it belongs to another god now, consecrate it to the named god first. The reward is a World Law.
@@ -27,6 +27,7 @@ Rescue: find the locked cell, open the door with a lockpick or a kick (k), and p
 Bounty: kill the boss on the lowest floor, then go back to the giver and press T.
 Hunt: kill the named number of creatures, then go back and press T.
 A delivery fails if the person it is for dies.
+Rumor: ask a person with T "Heard any rumors?". Each knows one, about a unique item nearby: a boss on the lowest floor of a dungeon has it, or a merchant sells it. It is listed in J besides the errands and ends when the hero has the item. Only the last {{max_rumors}} are kept, and the one being followed. An errand has the map marker first; choose the rumor in J to follow it.
 
 ## Unknown items
 words: recogni, identif, unknown, unidentified, apprais, strange

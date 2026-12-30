@@ -30,7 +30,7 @@ from udom.ai.local_setup import (
     verify_local_inference,
 )
 from udom.ai.ollama_backend import is_localhost_url
-from udom.config import save_settings
+from udom.config import DEFAULT_LOCAL_MODEL, save_settings
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -791,7 +791,7 @@ def run_local_setup_wizard(
     """
     lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
     host = str(lai.get("host") or "http://localhost:11434")
-    model = str(lai.get("model") or "phi4-mini")
+    model = str(lai.get("model") or DEFAULT_LOCAL_MODEL)
     report = check_local_ai_requirements(host, model)
 
     if not report.needs_setup:

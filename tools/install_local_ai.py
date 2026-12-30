@@ -31,7 +31,7 @@ from udom.ai.ollama_backend import (
     find_ollama_bin,
     is_localhost_url,
 )
-from udom.config import load_settings
+from udom.config import DEFAULT_LOCAL_MODEL, load_settings
 
 _model_present = model_present
 _find_brew = find_brew
@@ -200,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     settings = load_settings()
     lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
     default_host = str(lai.get("host") or DEFAULT_LOCAL_HOST)
-    default_model = str(lai.get("model") or "phi4-mini")
+    default_model = str(lai.get("model") or DEFAULT_LOCAL_MODEL)
 
     parser = argparse.ArgumentParser(
         description="Install Ollama rootlessly (~/.local) and pull a local GM model."

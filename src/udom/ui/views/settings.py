@@ -11,6 +11,7 @@ from udom.ai.agy_info import FALLBACK_MODELS, model_display_name
 from udom.ai.budget import BudgetManager
 from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
+    DEFAULT_LOCAL_MODELS,
     IMAGE_ROLES,
     check_ollama_health,
     format_local_model_id,
@@ -97,7 +98,7 @@ def _picker_entries_for_role(
                     entries.append((mid, f"Local: {tag}"))
                     seen.add(mid)
         else:
-            for tag in ("phi4-mini", "qwen3.5:4b"):
+            for tag in DEFAULT_LOCAL_MODELS:
                 mid = format_local_model_id(tag)
                 if mid not in seen:
                     entries.append((mid, f"Local: {tag} (pull)"))

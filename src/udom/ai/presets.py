@@ -14,7 +14,12 @@ from udom.ai.ollama_backend import (
     strip_local_prefix,
 )
 from udom.ai.provider import MODEL_OFF
-from udom.config import ROLE_DEFAULTS, SMART_LOCAL_ROLES, compute_smart_role_models
+from udom.config import (
+    DEFAULT_LOCAL_MODEL,
+    ROLE_DEFAULTS,
+    SMART_LOCAL_ROLES,
+    compute_smart_role_models,
+)
 
 CUSTOM = "custom"
 DEFAULT_PRESET = "balanced"
@@ -126,7 +131,8 @@ def compute_preset_models(
         out = compute_smart_role_models(settings, available_local)
     if preset_id == LOCAL_ONLY:
         lai = _local_settings(settings)
-        tag = pick_default_local_model(available_local, str(lai.get("model") or "phi4-mini"))
+        preferred = str(lai.get("model") or DEFAULT_LOCAL_MODEL)
+        tag = pick_default_local_model(available_local, preferred)
         local = format_local_model_id(tag) if lai.get("enabled", True) else MODEL_OFF
         out.update({role: local for role in SMART_LOCAL_ROLES})
     out.update(preset.models)
@@ -166,7 +172,7 @@ def match_model_preset(settings: dict[str, Any], available_local: Sequence[str] 
         role: str((roles.get(role) or {}).get("model") or cfg["model"])
         for role, cfg in ROLE_DEFAULTS.items()
     }
-    configured = str(_local_settings(settings).get("model") or "phi4-mini")
+    configured = str(_local_settings(settings).get("model") or DEFAULT_LOCAL_MODEL)
     saved = str(settings.get("model_preset") or "")
     order = sorted(PRESET_IDS, key=lambda p: (p != saved, p != DEFAULT_PRESET))
     for preset_id in order:
