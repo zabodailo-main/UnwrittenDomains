@@ -652,6 +652,42 @@
         "ranged",
         "ammo_type:arrow_ammo"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Overbuilt sea-chitin armor padded against ash storms and stray cliff racers.",
+      "glyph": "[",
+      "id": "relic_lv18_1",
+      "name": "Puffy Dreugh-Shell Plate",
+      "slot": "body",
+      "stats": {
+        "armor": 8,
+        "con_bonus": 2,
+        "value": 306
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A brass charm humming with nimble warding from misplaced wizard spires.",
+      "glyph": "\"",
+      "id": "relic_lv18_2",
+      "name": "Chime of Lost Towers",
+      "slot": "neck",
+      "stats": {
+        "armor": 4,
+        "dex_bonus": 5,
+        "skill_endurance_bonus": 2,
+        "value": 306,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1599,6 +1635,64 @@
       },
       "tags": [
         "other"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 18,
+      "desc": "A colossal drifting mushroom that bumps into walls and sheds grumpy spores.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv18_1",
+      "name": "Swaying Emperor Parasol",
+      "stats": {
+        "armor": 9,
+        "atk": 28,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 109,
+        "hp_max": 109,
+        "int": 12,
+        "level": 18,
+        "speed": 116,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 19,
+      "desc": "A prickly shelf-fungus clump that lashes out when stepped on or critiqued.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv18_2",
+      "name": "Fussy Bungler's Bane",
+      "stats": {
+        "armor": 10,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 107,
+        "hp_max": 107,
+        "int": 12,
+        "level": 19,
+        "speed": 87,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "plant"
       ]
     }
   ],
