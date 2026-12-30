@@ -157,6 +157,45 @@
       "tags": [
         "shield"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A shiny brass ring smelling of salve and suspiciously high resale value.",
+      "glyph": "=",
+      "id": "relic_lv5_1",
+      "name": "Fargoth's Lost Signet",
+      "slot": "ring_l",
+      "stats": {
+        "dex_bonus": 1,
+        "skill_appraisal_bonus": 2,
+        "skill_first_aid_bonus": 1,
+        "value": 98
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "A heavy ridged blade bolted from tough dreugh carapace; hacks and blocks alike.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv5_2",
+      "name": "Dreugh-Shell Cleaver",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "skill_endurance_bonus": 2,
+        "str_bonus": 2,
+        "to_hit": 2,
+        "value": 98
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -335,6 +374,65 @@
       "tags": [
         "insect",
         "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 5,
+      "desc": "A carved Sixth House idol that waddles after you, muttering sleepy slogans.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv5_1",
+      "name": "Grumbling Ash Statue",
+      "stats": {
+        "armor": 2,
+        "atk": 10,
+        "cha": 4,
+        "con": 10,
+        "danger": 5,
+        "dex": 11,
+        "hp": 35,
+        "hp_max": 35,
+        "int": 7,
+        "level": 5,
+        "speed": 109,
+        "str": 10,
+        "wil": 7,
+        "xp_value": 97
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 6,
+      "desc": "A bloated crimson tick that chases heels to share stinging Red Mountain venom.",
+      "faction": "hostile",
+      "glyph": "t",
+      "id": "foe_lv5_2",
+      "name": "Spiteful Ash-Tick",
+      "stats": {
+        "armor": 3,
+        "atk": 11,
+        "cha": 4,
+        "con": 11,
+        "danger": 6,
+        "dex": 12,
+        "hp": 40,
+        "hp_max": 40,
+        "int": 8,
+        "level": 6,
+        "speed": 85,
+        "str": 11,
+        "wil": 8,
+        "xp_value": 118
+      },
+      "tags": [
+        "insect",
+        "poison"
       ]
     }
   ],
