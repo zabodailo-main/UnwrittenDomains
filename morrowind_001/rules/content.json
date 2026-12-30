@@ -880,6 +880,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Polished bug-shell armor inlaid with velvet that charms even grumpy nobles.",
+      "glyph": "[",
+      "id": "relic_lv25_1",
+      "name": "Chitin Gala Breastplate",
+      "slot": "body",
+      "stats": {
+        "armor": 10,
+        "cha_bonus": 4,
+        "value": 418
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A brass pot-helm with rangefinder lenses that also helps you haggle prices.",
+      "glyph": "[",
+      "id": "relic_lv25_2",
+      "name": "Dwemer Mortar-Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 9,
+        "skill_big_guns_bonus": 3,
+        "skill_persuasion_bonus": 1,
+        "value": 418
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2184,6 +2219,64 @@
       },
       "tags": [
         "person"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A squint-eyed wizard searching the ashlands for a misplaced mushroom keep.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv25_1",
+      "name": "Telvanni Tower-Locator",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 92,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A glossy beetle that spits sparks, then bolts behind the nearest mushroom.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv25_2",
+      "name": "Fainting Shalk Monarch",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 118,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect"
       ]
     }
   ],
