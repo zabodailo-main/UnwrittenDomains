@@ -103,6 +103,26 @@
         "additionalProperties": false
       }
     },
+    "gifts": {
+      "type": "object",
+      "properties": {
+        "skill": {"type": "string"},
+        "ranks": {"type": "integer"},
+        "hp_max": {"type": "integer"},
+        "pp_max": {"type": "integer"},
+        "sight": {"type": "integer"},
+        "thrift": {"type": "integer"},
+        "insight": {"type": "integer"},
+        "xp_pct": {"type": "integer"},
+        "last_breath": {"type": "integer"},
+        "loot_luck": {"type": "integer"},
+        "heal_pct": {"type": "integer"},
+        "ailment_ward_pct": {"type": "integer"},
+        "pp_discount": {"type": "integer"},
+        "spell_power": {"type": "integer"}
+      },
+      "additionalProperties": false
+    },
     "god_reply": {"type": "string"},
     "piety_cost": {"type": "integer"}
   },

@@ -554,8 +554,15 @@ def format_item_stats(
     include_value: bool = False,
 ) -> str:
     """Format an item's mechanical stats into a concise, human-readable string."""
+    own_state = getattr(item_or_tpl, "state", None)
+    if isinstance(own_state, Mapping) and own_state.get("unknown"):
+        return "not recognized"
     stats = _extract_stats(item_or_tpl, rules_def)
     parts: list[str] = []
+    if "book" in (getattr(item_or_tpl, "tags", None) or ()):
+        from udom.engine.books import describe_book
+
+        parts += describe_book(item_or_tpl, dict(rules_def or {})).split(", ")
     resolved_slot = slot if slot is not None else item_slot(item_or_tpl, rules_def)
     if include_slot and resolved_slot:
         parts.append(SLOT_LABELS.get(resolved_slot, resolved_slot.replace("_", "-")))

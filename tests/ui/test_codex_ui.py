@@ -39,3 +39,23 @@ def test_codex_opens_via_K_key_in_engine() -> None:
     eng = GameEngine(state, rules, scr)
     eng.run()
     assert scr.refresh_count >= 5
+
+
+def test_codex_says_what_a_law_does_in_plain_words() -> None:
+    rules = InProcessRules()
+    law = {
+        "id": "x",
+        "title": "The Law of the Lesson",
+        "text": "Verse nobody understands.",
+        "mechanics": "Mechanics: You learn.",
+        "god": DEFAULT_PANTHEON[0]["id"],
+        "hooks": ["on_turn"],
+        "gifts": {"skill": "random", "ranks": 2},
+    }
+    codex = Codex.from_game(rules.define(), [law], list(DEFAULT_PANTHEON), picks={"x": "reading"})
+    scr = BufferScreen(100, 25)
+    render_codex(scr, codex)
+    text = scr.render_text()
+    assert "You learn. You get: 2 ranks in Reading." in text
+    assert f"from {DEFAULT_PANTHEON[0]['name']}" in text
+    assert "Verse" not in text and "Mechanics" not in text

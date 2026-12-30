@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
+from typing import Any
 
+from udom.engine.skills import race_can_read
 from udom.gods.codex import Codex
 from udom.gods.piety import deed_label
 from udom.gods.religion import DOMAIN_DESCRIPTIONS, piety_tier, resolve_domain_profile
+from udom.rules.gifts import describe_gifts
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.status import format_hint_bar
@@ -14,72 +18,85 @@ from udom.ui.views.status import format_hint_bar
 TABS: tuple[str, ...] = ("Laws", "Gods", "Races", "Classes")
 
 
+_DONE = {
+    "genesis": "the world began with",
+    "add": "added",
+    "replace": "changed",
+    "remove": "removed",
+}
+
+
+def _law_effect(law: dict[str, Any], picks: dict[str, str]) -> str:
+    """Return what a law does in plain words, without its verse."""
+    text = re.sub(r"^\s*mechanics:\s*", "", str(law.get("mechanics") or ""), flags=re.I)
+    text = text.strip() or str(law.get("text") or "").strip()
+    if gifts := law.get("gifts"):
+        # Without rules, the gifts are all that the law does.
+        text = text if law.get("hooks") else ""
+        given = "; ".join(describe_gifts(gifts, skill=picks.get(str(law.get("id")), "")))
+        text = f"{text} You get: {given}.".strip()
+    return text
+
+
+def _mods(entry: dict[str, Any]) -> str:
+    stats = entry.get("stat_mods", {})
+    mods = [f"{v:+d} {k.replace('_', ' ').upper()}" for k, v in stats.items() if v]
+    return f" ({', '.join(mods)})" if mods else ""
+
+
 def _tab_lines(codex: Codex, tab_idx: int, width: int = 78) -> list[str]:
     lines: list[str] = []
+
+    def _add(text: str) -> None:
+        lines.extend(
+            textwrap.wrap(text, width, initial_indent=" " * 4, subsequent_indent=" " * 4)
+        )
+
     if tab_idx == 0:
         if not codex.laws:
-            lines.append("(No laws recorded.)")
+            lines.append("(No laws yet.)")
+        names = {str(g.get("id", "")): str(g.get("name", "")) for g in codex.gods}
         for law in codex.laws:
-            great = " [GREAT]" if law.get("great") else ""
-            god = f" (patron: {law['god']})" if law.get("god") else ""
-            lines.append(f"* {law.get('title', law.get('id', '?'))}{great}{god}")
-            if law.get("text"):
-                lines.append(f"    \"{law['text']}\"")
-            if law.get("mechanics"):
-                lines.append(f"    Mechanics: {law['mechanics']}")
+            great = ", can't be undone" if law.get("great") else ""
+            god = names.get(str(law.get("god") or ""), "")
+            giver = f", from {god}" if god else ""
+            lines.append(f"* {law.get('title', law.get('id', '?'))}{giver}{great}")
+            _add(_law_effect(law, codex.picks))
             lines.append("")
         if codex.history:
-            lines.append("--- History ---")
+            lines.append("What changed:")
             for h in reversed(codex.history[-10:]):
-                lines.append(
-                    f"  v{h.get('version', 1)} T{h.get('turn', 0)} [{h.get('action', '?')}] "
-                    f"{h.get('title', h.get('law_id', '?'))}"
-                )
+                done = _DONE.get(str(h.get("action")), str(h.get("action", "")))
+                title = h.get("title") or h.get("law_id", "?")
+                lines.append(f"    Turn {h.get('turn', 0)}: {done} {title}")
     elif tab_idx == 1:
         if not codex.gods:
             lines.append("(No gods known.)")
-        titles = {law.get("id"): law.get("title") for law in codex.laws}
         for god in codex.gods:
             gid = str(god.get("id", ""))
             score = int(codex.piety.get(gid, 0))
-            tier = piety_tier(score)
-            profile = resolve_domain_profile(god)
-            patron = " [PATRON]" if codex.patron_god_id and codex.patron_god_id == gid else ""
-            affinities = god.get("law_affinities", ())
-            aff = ", ".join(titles.get(a) or a.replace("_", " ") for a in affinities) or "none"
+            patron = ", your patron" if codex.patron_god_id and codex.patron_god_id == gid else ""
             lines.append(
-                f"{god.get('altar_glyph', '_')} {god.get('name', '?')} — "
-                f"{god.get('domain', '?')} ({god.get('alignment', '?')}, "
-                f"{god.get('temperament', '?')}){patron}"
+                f"{god.get('altar_glyph', '_')} {god.get('name', '?')}, god of "
+                f"{god.get('domain', '?')}{patron}"
             )
-            lines.append(
-                f"    Standing: {tier.label} ({score:+d}) | "
-                f"Profile: {profile} ({DOMAIN_DESCRIPTIONS[profile]})"
-            )
-            lines.append(f"    Affinities: {aff}")
+            _add(f"You are {piety_tier(score).label} ({score:+d})")
+            _add(f"In favor: {DOMAIN_DESCRIPTIONS[resolve_domain_profile(god)]}")
             for label, key in (("Likes", "likes"), ("Dislikes", "dislikes")):
-                text = ", ".join(map(deed_label, god.get(key, ()))) or "none"
-                lines += textwrap.wrap(
-                    f"{label}: {text}", width, initial_indent=" " * 4, subsequent_indent=" " * 6
-                )
-            lines.append("")
-    elif tab_idx == 2:
-        for race in codex.races:
-            mods = " ".join(f"{k}:{v:+d}" for k, v in race.get("stat_mods", {}).items())
-            lines.append(f"* {race.get('name', race.get('id', '?'))}  [{mods}]")
-            if race.get("desc"):
-                lines.append(f"    {race['desc']}")
+                if deeds := ", ".join(map(deed_label, god.get(key, ()))):
+                    _add(f"{label}: {deeds}")
             lines.append("")
     else:
         ability_names = {a["id"]: a["name"] for a in codex.abilities}
-        for cls in codex.classes:
-            mods = " ".join(f"{k}:{v:+d}" for k, v in cls.get("stat_mods", {}).items())
-            lines.append(f"* {cls.get('name', cls.get('id', '?'))}  [{mods}]")
-            if cls.get("desc"):
-                lines.append(f"    {cls['desc']}")
-            if cls.get("abilities"):
-                known = ", ".join(ability_names.get(a, a) for a in cls["abilities"])
-                lines.append(f"    Abilities: {known}")
+        for entry in codex.races if tab_idx == 2 else codex.classes:
+            lines.append(f"* {entry.get('name', entry.get('id', '?'))}{_mods(entry)}")
+            if entry.get("desc"):
+                _add(str(entry["desc"]))
+            if entry.get("abilities"):
+                known = ", ".join(ability_names.get(a, a) for a in entry["abilities"])
+                _add(f"Abilities: {known}")
+            if tab_idx == 2 and not race_can_read(entry):
+                _add("Can't read, unless a god gives the gift")
             lines.append("")
     return lines
 

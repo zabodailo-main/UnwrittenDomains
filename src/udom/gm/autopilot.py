@@ -52,6 +52,7 @@ from udom.engine.loot import is_container, take_from_floor
 from udom.engine.needs import _SLEEP_HEAL_EVERY, _TOO_AWAKE, CRITICAL, FULL, drink
 from udom.engine.needs import levels as needs_levels
 from udom.engine.ops import apply_ops
+from udom.engine.recognition import seen_as
 from udom.engine.skills import (
     collect_available_skills,
     pending_points,
@@ -153,7 +154,8 @@ SELL_KINDS: dict[str, frozenset[str]] = {
     "ammo": frozenset({"ammo"}),
     "food": frozenset({"food"}),
     "drink": frozenset({"drink"}),
-    "potion": frozenset({"healing", "mana", "buff", "cure"}),
+    "potion": frozenset({"healing", "mana", "buff", "cure", "potion"}),
+    "book": frozenset({"book"}),
 }
 
 #: The kinds of things the GM model may name in the ``filter`` of ``loot``.
@@ -499,7 +501,7 @@ def order_context(state: GameState, rules: RulesInterface) -> str:
     names = [str(e["name"]) for e in seen]
 
     def _kind(item: Entity) -> str:
-        return next((k for k, tags in LOOT_KINDS.items() if tags & item.tags), "")
+        return next((k for k, tags in LOOT_KINDS.items() if tags & seen_as(item)[1]), "")
 
     def _line(title: str, parts: Iterable[str]) -> list[str]:
         text = "; ".join(p for p in parts if p)
@@ -741,6 +743,12 @@ def _go_direction(
     return Order("go", label, pos=pos, steps=steps) if pos else None
 
 
+def _known_words(item: Entity) -> set[str]:
+    """Return the words that fit an item, as far as the hero knows it."""
+    template_id, tags = seen_as(item)
+    return _words(item.name) | _words(template_id) | tags
+
+
 def _match_pack_item(
     state: GameState,
     names: set[str],
@@ -757,7 +765,7 @@ def _match_pack_item(
             continue
         if predicate is not None and not predicate(item):
             continue
-        known = _words(item.name) | _words(item.template_id) | set(item.tags)
+        known = _known_words(item)
         if names <= known:
             hits.append(item)
     if len(hits) == 1 or (hits and all(h.template_id == hits[0].template_id for h in hits)):
@@ -803,7 +811,7 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
     if verb in _PICKUP_VERBS and rest:
         items = []
         for item in _visible(state, "item"):
-            known = _words(item.name) | _words(item.template_id) | set(item.tags)
+            known = _known_words(item)
             if set(rest) <= known | _ANY_ITEM_WORDS and item.pos is not None:
                 items.append(((item.pos[1], item.pos[2]), item))
         # Falling back to index order in `_nearest` keeps entities out of comparisons.
@@ -885,7 +893,7 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
         for slot, iid in player.equipment.items():
             ent = state.entities.get(iid)
             label_words = _words(SLOT_LABELS.get(slot, slot)) | _words(slot)
-            ent_words = (_words(ent.name) | _words(ent.template_id)) if ent is not None else set()
+            ent_words = (_words(ent.name) | _words(seen_as(ent)[0])) if ent is not None else set()
             if names and names <= label_words | ent_words:
                 nm = ent.name if ent is not None else slot
                 return Order("unequip", f"unequipping {nm}", item_id=iid, slot=slot)
@@ -1132,10 +1140,11 @@ def _means_many(raw: dict[str, Any]) -> bool:
 
 def _fits(item: Entity, names: tuple[str, ...]) -> bool:
     """Whether ``item`` is of one of the kinds or names; no names means that all fit."""
-    known = _singular(f"{item.name} {item.template_id}") | item.tags
+    template_id, seen = seen_as(item)
+    known = _singular(f"{item.name} {template_id}") | seen
     for name in names:
         tags = LOOT_KINDS.get(name) or LOOT_KINDS.get(name.removesuffix("s"), frozenset())
-        if tags & item.tags or (_singular(name) and _singular(name) <= known):
+        if tags & seen or (_singular(name) and _singular(name) <= known):
             return True
     return not names
 
@@ -1648,7 +1657,7 @@ def _goods_meant(pack: list[Entity], names: Any) -> list[tuple[Entity, bool]] | 
             continue
         tags = SELL_KINDS.get(text) or SELL_KINDS.get(text.removesuffix("s"))
         if tags is not None:
-            hits = [(e, False) for e in pack if tags & set(e.tags)]
+            hits = [(e, False) for e in pack if tags & seen_as(e)[1]]
         else:
             words = {w.removesuffix("s") for w in _words(text)}
             hits = [

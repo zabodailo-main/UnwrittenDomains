@@ -71,6 +71,7 @@ def validate_law_patch(
             "god": god_id,
             "great": False,
             "rules": patch.get("rules"),
+            **({"gifts": patch["gifts"]} if patch.get("gifts") else {}),
         }
         errors.extend(validate_law_dict(candidate))
 

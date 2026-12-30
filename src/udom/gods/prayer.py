@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -82,7 +83,119 @@ OFFLINE_BOONS: dict[str, dict[str, Any]] = {
             }
         ],
     },
+    "letters": {
+        "action": "add",
+        "law_id": "open_page",
+        "title": "The Law of the Open Page",
+        "text": "No page stays shut to the faithful.",
+        "mechanics": "You can read, whatever you are.",
+        "god_reply": "Look again. The marks are words now.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"skill": "reading", "ranks": 2},
+    },
+    "lesson": {
+        "action": "add",
+        "law_id": "hidden_lesson",
+        "title": "The Law of the Hidden Lesson",
+        "text": "A god teaches in one night what takes others years.",
+        "mechanics": "You gain 2 ranks in a random skill.",
+        "god_reply": "Sleep. You will wake knowing more.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"skill": "random", "ranks": 2},
+    },
+    "insight": {
+        "action": "add",
+        "law_id": "clear_eye",
+        "title": "The Law of the Clear Eye",
+        "text": "Nothing hides its nature from the faithful.",
+        "mechanics": "You recognize unknown things more often.",
+        "god_reply": "See things as I see them.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"insight": 20},
+    },
+    "sight": {
+        "action": "add",
+        "law_id": "far_lamp",
+        "title": "The Law of the Far Lamp",
+        "text": "The dark steps back from the faithful.",
+        "mechanics": "You see 2 tiles farther.",
+        "god_reply": "I will hold the lamp.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"sight": 2},
+    },
+    "thrift": {
+        "action": "add",
+        "law_id": "full_bowl",
+        "title": "The Law of the Full Bowl",
+        "text": "A little bread lasts the faithful long.",
+        "mechanics": "You grow hungry and thirsty more slowly.",
+        "god_reply": "Eat little and walk far.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"thrift": 30},
+    },
+    "luck": {
+        "action": "add",
+        "law_id": "open_hand",
+        "title": "The Law of the Open Hand",
+        "text": "The road leaves gifts for the faithful.",
+        "mechanics": "You find more and better loot.",
+        "god_reply": "Look where others don't.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"loot_luck": 15},
+    },
+    "study": {
+        "action": "add",
+        "law_id": "hard_road",
+        "title": "The Law of the Hard Road",
+        "text": "Every fight teaches the faithful something.",
+        "mechanics": "You learn more from each kill.",
+        "god_reply": "Let your enemies teach you.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"xp_pct": 15},
+    },
+    "vigor": {
+        "action": "add",
+        "law_id": "deep_root",
+        "title": "The Law of the Deep Root",
+        "text": "The faithful are hard to fell.",
+        "mechanics": "You have more HP.",
+        "god_reply": "Stand like an old tree.",
+        "piety_cost": 15,
+        "rules": [],
+        "gifts": {"hp_max": 10},
+    },
+    "breath": {
+        "action": "add",
+        "law_id": "last_breath",
+        "title": "The Law of the Last Breath",
+        "text": "Death must ask twice for the faithful.",
+        "mechanics": "Now and then you survive a deadly blow.",
+        "god_reply": "Not yet. Get up.",
+        "piety_cost": 25,
+        "rules": [],
+        "gifts": {"last_breath": 1},
+    },
 }
+
+# Which words ask for which gift. The first fit counts.
+_GIFT_WORDS: tuple[tuple[str, str], ...] = (
+    ("letters", r"read|reading|letters|literate|books?|scrolls?"),
+    ("insight", r"recogni[sz]e|identify|appraisal|unknown"),
+    ("lesson", r"skills?|teach|talent|knowledge|craft"),
+    ("study", r"experience|xp|learn|wisdom"),
+    ("breath", r"death|dying|die|survive|last breath|resurrect"),
+    ("vigor", r"tough|tougher|endurance|vigou?r|hit points|hp"),
+    ("sight", r"sight|see|eyes?|darkness|dark"),
+    ("thrift", r"hunger|hungry|thirst|thirsty|food|water|starv\w+"),
+    ("luck", r"luck|lucky|loot|treasure|fortune"),
+)
 
 
 @dataclass
@@ -101,7 +214,10 @@ class PrayerResult:
 def select_offline_boon(prayer_text: str, god_id: str) -> dict[str, Any]:
     """Choose a curated offline declarative boon matching keywords in ``prayer_text``."""
     low = prayer_text.lower()
-    if any(k in low for k in ("blade", "sword", "strike", "damage", "strength", "kill")):
+    asked = next((k for k, words in _GIFT_WORDS if re.search(rf"\b(?:{words})\b", low)), "")
+    if asked:
+        base = OFFLINE_BOONS[asked]
+    elif any(k in low for k in ("blade", "sword", "strike", "damage", "strength", "kill")):
         base = OFFLINE_BOONS["keen"]
     elif any(k in low for k in ("fast", "speed", "haste", "swift", "step", "run")):
         base = OFFLINE_BOONS["step"]
@@ -110,7 +226,7 @@ def select_offline_boon(prayer_text: str, god_id: str) -> dict[str, Any]:
     return {
         **base,
         "god": god_id,
-        "rules": json.loads(json.dumps(base["rules"])),
+        **json.loads(json.dumps({k: base[k] for k in ("rules", "gifts") if k in base})),
     }
 
 
@@ -151,6 +267,7 @@ def stage_law_patch(
             "god": patch.get("god", god_id),
             "great": False,
             "rules": list(patch.get("rules", ())),
+            **({"gifts": dict(patch["gifts"])} if patch.get("gifts") else {}),
         }
         write_law_json(laws_dst, law_obj)
 
@@ -181,6 +298,15 @@ _QUEST_OFFLINE_BOONS: tuple[dict[str, Any], ...] = (
         ],
     },
     {
+        "base_id": "lesson",
+        "label": "Lesson",
+        "text": "Those who serve learn what no master could teach them.",
+        "mechanics": "You gain 2 ranks in a random skill.",
+        "god_reply": "You served me well. Now know what I know.",
+        "rules": [],
+        "gifts": {"skill": "random", "ranks": 2},
+    },
+    {
         "base_id": "keen",
         "label": "Edge",
         "text": "An oath-bound strike bites deeper when the offering is accepted.",
@@ -194,6 +320,15 @@ _QUEST_OFFLINE_BOONS: tuple[dict[str, Any], ...] = (
                 "effect": {"type": "damage", "who": "target", "amount": 1, "kind": "physical"},
             }
         ],
+    },
+    {
+        "base_id": "breath",
+        "label": "Last Breath",
+        "text": "Death must ask twice for a proven servant.",
+        "mechanics": "Now and then you survive a deadly blow.",
+        "god_reply": "I am not done with you. Get up when you fall.",
+        "rules": [],
+        "gifts": {"last_breath": 1},
     },
     {
         "base_id": "step",
@@ -290,7 +425,7 @@ def select_quest_boon(god: dict[str, Any], active_laws: list[dict[str, Any]]) ->
         "god": god_id,
         "god_reply": str(chosen["god_reply"]),
         "piety_cost": 0,
-        "rules": json.loads(json.dumps(chosen["rules"])),
+        **json.loads(json.dumps({k: chosen[k] for k in ("rules", "gifts") if k in chosen})),
     }
 
 

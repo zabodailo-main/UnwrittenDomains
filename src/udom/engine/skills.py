@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -44,6 +45,20 @@ def pick_multiplier(rank: int, dexterity: float) -> float:
 def first_aid_chance(rank: int, intelligence: float) -> int:
     """Return the percentage of First Aid attempts that work."""
     return max(10, min(95, int(40 + 6 * rank + (intelligence - 10.0))))
+
+
+# The rank of Reading that each kind of text asks for.
+SCROLL_RANK, BOOK_RANK, RARE_BOOK_RANK = 1, 3, 5
+SCROLL_PCT_PER_RANK = 5
+
+
+def readable_at(rank: int) -> str:
+    """Return in words what a hero with this rank of Reading can read."""
+    if rank < SCROLL_RANK:
+        return "nothing"
+    if rank < BOOK_RANK:
+        return "scrolls"
+    return "scrolls and books" if rank < RARE_BOOK_RANK else "everything"
 
 
 def ability_cost(
@@ -154,6 +169,18 @@ SKILLS: tuple[Skill, ...] = (
         "You find more on the dead: things, money, and ammo that can be used again.",
         lambda r: f"loot chance +{r * 2}%, money from kills +{r * 10}%, ammo recovery +{r * 4}%",
     ),
+    Skill(
+        "appraisal", "Appraisal", "Appraisal", "int", "Apr",
+        "You recognize more of the unknown things that you find.",
+        lambda r: f"chance to recognize a find +{r * 8}%",
+    ),
+    Skill(
+        "reading", "Reading", "Reading", "int", "Rdg",
+        "You can read scrolls, later books, and get more out of them.",
+        lambda r: (
+            f"reads {readable_at(r)}, scroll effects +{max(0, r - 1) * SCROLL_PCT_PER_RANK}%"
+        ),
+    ),
 )
 _BY_ID = {s.id: s for s in SKILLS}
 
@@ -222,23 +249,31 @@ def gear_attr_bonuses(
     return out
 
 
+def gifted_ranks(actor_state: Mapping[str, Any] | None) -> dict[str, int]:
+    """Return the skill ranks that the laws of the gods give, by skill."""
+    gifts = actor_state.get("gifts") if isinstance(actor_state, Mapping) else None
+    skills = gifts.get("skills") if isinstance(gifts, Mapping) else None
+    return {str(s): int(r) for s, r in skills.items()} if isinstance(skills, Mapping) else {}
+
+
 def skill_ranks(
     actor_state: Mapping[str, Any] | None,
     *,
     equipment: Mapping[str, Any] | None = None,
     store: Any = None,
 ) -> dict[str, int]:
-    """Return effective skill ranks: trained base (0..10) plus uncapped gear boosts."""
+    """Return effective skill ranks: trained base (0..10) plus boosts from gear and gods."""
     raw = actor_state.get("skills") if isinstance(actor_state, Mapping) else None
     trained = raw if isinstance(raw, Mapping) else {}
     bonuses = gear_skill_bonuses(equipment, store) if equipment is not None else {}
+    gifts = gifted_ranks(actor_state)
     out: dict[str, int] = {}
     for sid in _BY_ID:
         try:
             base = max(0, min(MAX_SKILL_RANK, int(trained.get(sid) or 0)))
         except (TypeError, ValueError):
             base = 0
-        out[sid] = max(0, base + bonuses.get(sid, 0))
+        out[sid] = max(0, base + bonuses.get(sid, 0) + gifts.get(sid, 0))
     return out
 
 
@@ -296,7 +331,12 @@ def collect_available_skills(
     return out
 
 
-def _learn_abilities(player: Entity) -> list[str]:
+def taught_abilities() -> set[str]:
+    """Return the abilities that come with a skill, so that nothing else has to teach them."""
+    return set(_TEACHES.values())
+
+
+def learn_abilities(player: Entity) -> list[str]:
     """Add the abilities that the hero's skills teach, and return the new ones."""
     ranks = skill_ranks(player.state)
     known = list(player.state.get("abilities", ()))
@@ -309,7 +349,54 @@ def _learn_abilities(player: Entity) -> list[str]:
 def init_character_skills(player: Entity) -> None:
     """Clean up a new hero's skill ranks and add the abilities that they teach."""
     player.state["skills"] = {s: r for s, r in skill_ranks(player.state).items() if r}
-    _learn_abilities(player)
+    learn_abilities(player)
+
+
+# Words in a race's name or description that make it a beast or a monster, unless the world says.
+_BRUTISH = re.compile(
+    r"\b(?:mutants?|brutes?|brutish|beasts?|bestial|animals?|animalistic|feral|hulks?|hulking|"
+    r"golems?|giants?|ogres?|trolls?|monsters?|monstrous|abominations?|mindless|vermin)\b"
+)
+_BRUTISH_NAME = re.compile(r"\borcs?\b|hulk|brute")
+
+
+def race_can_read(race: Mapping[str, Any]) -> bool:
+    """Tell whether people of this race learn to read. Beasts and monsters don't."""
+    kind = race.get("kind")
+    if kind in ("beast", "monster"):
+        return False
+    if kind in ("person", "machine"):
+        return True
+    name = str(race.get("name", "")).lower()
+    text = f"{name} {str(race.get('desc', '')).lower()}"
+    return not (_BRUTISH.search(text) or _BRUTISH_NAME.search(name))
+
+
+def settle_literacy(player: Entity, rules_def: Mapping[str, Any]) -> bool | None:
+    """Decide once whether the hero can read. Returns the answer, or ``None`` if it was known."""
+    if "literate" in player.state:
+        return None
+    race_id = player.state.get("race")
+    race = next((r for r in rules_def.get("races", ()) if r.get("id") == race_id), {})
+    literate = race_can_read(race)
+    player.state["literate"] = literate
+    skills = player.state.setdefault("skills", {})
+    if literate:
+        skills["reading"] = max(1, int(skills.get("reading", 0) or 0))
+    else:
+        skills.pop("reading", None)
+    return literate
+
+
+def cannot_learn(player: Entity, skill_id: str) -> str:
+    """Return why the hero can't train a skill, or an empty string."""
+    if (
+        skill_id == "reading"
+        and not player.state.get("literate", True)
+        and not gifted_ranks(player.state).get("reading")
+    ):
+        return "Your kind cannot read. Only a god can give you that gift."
+    return ""
 
 
 def refund_old_skills(player: Entity) -> int | None:
@@ -339,6 +426,7 @@ def player_skill_rows(
     raw = player.state.get("skills", {})
     ranks = raw if isinstance(raw, Mapping) else {}
     bonuses = gear_skill_bonuses(player.equipment, store) if store is not None else {}
+    gifts = gifted_ranks(player.state)
     rows: list[dict[str, Any]] = []
     for sdef in collect_available_skills(rules_def, world_concept):
         sid = str(sdef["id"])
@@ -347,8 +435,16 @@ def player_skill_rows(
         except (TypeError, ValueError):
             base = 0
         gear_b = int(bonuses.get(sid, 0))
+        gift = gifts.get(sid, 0)
         rows.append(
-            {**sdef, "base_rank": base, "gear_bonus": gear_b, "rank": max(0, base + gear_b)}
+            {
+                **sdef,
+                "base_rank": base,
+                "gear_bonus": gear_b,
+                "gift": gift,
+                "rank": max(0, base + gear_b + gift),
+                "blocked": cannot_learn(player, sid),
+            }
         )
     rows.sort(key=lambda r: (-r["rank"], r["name"].lower()))
     return rows
@@ -381,6 +477,7 @@ _STAT_BENEFITS: dict[str, tuple[str, list[str]]] = {
         [
             "Raises energy ability power (+0.8/pt).",
             "Boosts First Aid (+1% per point) and technical checks.",
+            "Helps to recognize unknown things (+3% per point).",
         ],
     ),
     "wil": (
@@ -474,6 +571,10 @@ def describe_skill_benefit(
         bullets.append(
             f"Gear boost: {gear_b:+d} (trained {base_rank}/{MAX_SKILL_RANK} -> effective {rank})."
         )
+    if skill_row.get("gift"):
+        bullets.append(f"Gift of the gods: {int(skill_row['gift']):+d}.")
+    if skill_row.get("blocked"):
+        bullets.append(str(skill_row["blocked"]))
     attr_note = f" incl. {attr_b:+d} gear" if attr_b else ""
     bullets.append(
         f"Governing attribute: {gov.upper()} ({int(round(gov_val))}{attr_note} -> mod {gov_mod:+d})"
@@ -497,6 +598,13 @@ def pending_points(player: Entity) -> tuple[int, int]:
         max(0, int(player.state.get("pending_stat_pts", 0) or 0)),
         max(0, int(player.state.get("pending_skill_pts", 0) or 0)),
     )
+
+
+def study_pack(state: GameState, rules_def: Mapping[str, Any]) -> None:
+    """Let a hero who got wiser look at the unknown things in the pack again."""
+    from udom.engine.recognition import study_pack as study
+
+    study(state, dict(rules_def))
 
 
 def spend_stat_point(
@@ -529,6 +637,8 @@ def spend_stat_point(
         weight=0.5,
         tags=["growth", "stat", stat_id],
     )
+    if stat_id == "int":
+        study_pack(state, rules_def)
     return True, msg
 
 
@@ -546,6 +656,8 @@ def spend_skill_point(
     sdef = next((s for s in avail if s["id"] == skill_id), None)
     if sdef is None:
         return False, f"Unknown skill {skill_id!r}."
+    if why := cannot_learn(player, skill_id):
+        return False, why
     skills = player.state.setdefault("skills", {})
     if not isinstance(skills, dict):
         skills = {}
@@ -568,8 +680,10 @@ def spend_skill_point(
         tags=["growth", "skill", skill_id],
     )
     names = {a["id"]: a["name"] for a in rules_def.get("abilities", ())}
-    for ability in _learn_abilities(player):
+    for ability in learn_abilities(player):
         state.add_message(
             f"You learn the ability {names.get(ability, ability)} (press z).", "important"
         )
+    if skill_id in ("appraisal", "reading"):
+        study_pack(state, rules_def)
     return True, msg

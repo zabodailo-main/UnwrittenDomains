@@ -183,7 +183,7 @@ def render_levelup_skill_step(
     for idx, sk in enumerate(visible):
         ch = chr(ord("a") + idx)
         base_r = int(sk.get("base_rank", sk["rank"]))
-        gear_b = int(sk.get("gear_bonus", 0))
+        gear_b = int(sk.get("gear_bonus", 0)) + int(sk.get("gift", 0))
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
         gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)
@@ -366,7 +366,7 @@ def render_character_sheet(
     skills: list[str] = []
     for sk in rows:
         base_r = int(sk.get("base_rank", sk["rank"]))
-        gear_b = int(sk.get("gear_bonus", 0))
+        gear_b = int(sk.get("gear_bonus", 0)) + int(sk.get("gift", 0))
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
         gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)

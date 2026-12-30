@@ -98,7 +98,7 @@ def test_inventory_has_sections_and_groups_identical_items() -> None:
     scr = BufferScreen(100, 30)
     ids = render_inventory(scr, state, rules_def=rdef)
     text = scr.render_text()
-    heads = ["Equipped", "Weapons", "Food and drink", "Potions and scrolls"]
+    heads = ["Equipped", "Weapons", "Food and drink", "Potions, scrolls and books"]
     assert sorted(heads, key=text.index) == heads
     assert "Apparel" not in text
     # Items are indented below their title.

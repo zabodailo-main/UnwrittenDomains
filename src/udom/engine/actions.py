@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.books import book_problem, read_book
 from udom.engine.bosses import drop_unique
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
@@ -42,16 +43,20 @@ from udom.engine.locks import (
 )
 from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
+from udom.engine.recognition import reading_rank, recognize, study
 from udom.engine.skills import (
+    SCROLL_PCT_PER_RANK,
     SKILL_POINTS_PER_LEVEL,
     STAT_POINTS_PER_LEVEL,
     ability_cost,
+    cannot_learn,
     skill_ranks,
 )
 from udom.gm.chat_subjects import item_taken
 from udom.gods.piety import is_engine_deed
 from udom.rules.api import Ctx, Rng, chebyshev
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.rules.gifts import gift, save_from_death
 from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
@@ -184,6 +189,8 @@ def handle_post_effects(
         v_snap = snapshot_entity(victim, state.entities)
         if rules.is_dead(v_snap):
             if victim.id == state.player_id:
+                if state.alive and save_from_death(state, life_stat):
+                    continue
                 if state.alive:
                     state.alive = False
                     killer = state.entities.get(killer_id) if killer_id is not None else None
@@ -217,6 +224,13 @@ def handle_post_effects(
                     earned = [op for op in kill_ops if _is_gold_for(op, killer.id)]
                     kill_ops = [op for op in kill_ops if op not in earned]
                     gold = int(sum(op["delta"] for op in earned))
+                    if more := gift(state, "xp_pct"):
+                        kill_ops = [
+                            {**op, "amount": round(op["amount"] * (1 + more / 100))}
+                            if op.get("op") == "grant_xp" and op.get("target") == killer.id
+                            else op
+                            for op in kill_ops
+                        ]
                 apply_ops(state, kill_ops, rdef)
                 danger = int(victim.stats.get("danger", 1))
                 weight = min(0.95, 0.2 + 0.08 * danger)
@@ -519,11 +533,12 @@ def pickup(
         return ActionResult(False, 0, "item not here")
     stored, taken = _merge_or_append(state, actor, target, rules_def)
     if actor.id == state.player_id:
-        item_taken(state, stored.name)
         if taken > 1:
             state.add_message(f"You pick up {taken} {stored.name} (total {item_qty(stored)}).")
         else:
             state.add_message(f"You pick up the {format_item_label(stored)}.")
+        study(state, stored, rules_def or {})
+        item_taken(state, stored.name)
     return ActionResult(True, 100)
 
 
@@ -585,6 +600,8 @@ def equip(
             why = "Its weapon takes it from your pack." if is_weapon_ammo(item, rules_def) else ""
             state.add_message(f"You cannot equip the {item.name}. {why}".strip())
         return ActionResult(False, 0, "not equippable")
+    if actor.id == state.player_id:
+        recognize(state, item)
     before = snapshot_entity(actor, state.entities) if actor.id == state.player_id else None
     away = _wear(state, actor, equipment_with(actor, item, state.entities, rules_def))
     if actor.id == state.player_id:
@@ -671,6 +688,28 @@ def unequip(
     return ActionResult(True, 100)
 
 
+def _reading(state: GameState) -> int:
+    hero = state.player()
+    return skill_ranks(hero.state, equipment=hero.equipment, store=state.entities)["reading"]
+
+
+def _cannot_read(state: GameState, item: Entity, rules_def: dict[str, Any]) -> str:
+    """Return why the hero can't read an item, or an empty string if nothing prevents it."""
+    needed, rank = reading_rank(item, rules_def), _reading(state)
+    if rank >= needed:
+        return ""
+    if not rank:
+        why = cannot_learn(state.player(), "reading") or "You never learned to read."
+        return f"{why} You keep the {item.name}."
+    return f"The {item.name} is too hard for you: it takes Reading {needed}, yours is {rank}."
+
+
+def _read_well(state: GameState, stats: dict[str, float]) -> dict[str, float]:
+    """Return a scroll's stats as a hero with this skill in reading brings them out."""
+    better = 1 + SCROLL_PCT_PER_RANK * max(0, _reading(state) - 1) / 100
+    return {k: v if k == "value" else float(round(v * better)) for k, v in stats.items()}
+
+
 def use_item(
     state: GameState,
     actor_id: int,
@@ -696,6 +735,27 @@ def use_item(
             state.add_message(f"You aren't thirsty. You keep the {item.name}.")
             return ActionResult(False, 0, "not thirsty")
     rdef = rules.define()
+    ware = _item_dict(item)
+    if actor.id == state.player_id:
+        if why := _cannot_read(state, item, rdef):
+            state.add_message(why)
+            return ActionResult(False, 0, "cannot read")
+        look = item.name
+        if recognize(state, item):
+            state.add_message(
+                f"The {look} is {format_item_label(item, rules_def=rdef)}.", "important"
+            )
+        if "book" in item.tags:
+            if why := book_problem(state, item, rdef):
+                state.add_message(why)
+                return ActionResult(False, 0, "nothing to learn")
+            read_book(state, item, rdef)
+            actor.inventory.remove(item.id)
+            state.entities.remove(item.id)
+            return ActionResult(True, 100)
+        ware = _item_dict(item)
+        if reading_rank(item, rdef):
+            ware["stats"] = _read_well(state, ware["stats"])
     a_snap = snapshot_entity(actor, state.entities)
     targets = ()
     if target_id is not None:
@@ -719,7 +779,7 @@ def use_item(
             turn=state.turn,
             actor=a_snap,
             targets=targets,
-            item=_item_dict(item),
+            item=ware,
         )
     )
     res = apply_ops(state, out, rdef)

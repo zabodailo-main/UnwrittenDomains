@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.actions import _item_dict, _merge_or_append
+from udom.engine.books import books_for_sale
 from udom.engine.bosses import forge_unique
 from udom.engine.entities import Entity
 from udom.engine.items import (
@@ -16,6 +17,7 @@ from udom.engine.items import (
     player_carried_ammo_types,
 )
 from udom.engine.loot import roll_ammo_template, roll_item
+from udom.engine.recognition import recognize
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import skill_ranks
 from udom.rules.api import Ctx
@@ -27,7 +29,7 @@ if TYPE_CHECKING:
     from udom.engine.level import Level
 
 _RESTOCK_TURNS = 1500
-_ASSORTMENT = 5  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
+_ASSORTMENT = 6  # Raise it when `_STOCK` changes, so merchants in saves restock at once.
 _VARIETY_TRIES = 8  # Rolls for something that isn't in the stock yet.
 # How many items of these categories a merchant has.
 _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
@@ -152,6 +154,7 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
             ent.qty = rng.randint(base_b, base_b + 14)
             merchant.inventory.append(ent.id)
     _offer_unique(state, merchant, danger, rules_def)
+    merchant.inventory += [b.id for b in books_for_sale(state, merchant, danger, rules_def)]
     merchant.state["stocked"] = state.turn
     merchant.state["assortment"] = _ASSORTMENT
 
@@ -273,6 +276,7 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
         return f"{item.name} costs {cost} {money}. You need {cost - purse} more."
     player.stats["gold"] = float(player.stats.get("gold", 0)) - cost
     merchant.inventory.remove(item_id)
+    recognize(state, item)
     qty = item_qty(item)
     name = item.name
     _merge_or_append(state, player, item, rules.define())
@@ -293,6 +297,7 @@ def sell(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface
     paid = sell_price(state, item, rules)
     if paid <= 0:
         return f"{item.name} is worth nothing to me."
+    recognize(state, item)
     qty = item_qty(item)
     name = item.name
     player.inventory.remove(item_id)

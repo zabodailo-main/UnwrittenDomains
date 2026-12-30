@@ -176,7 +176,10 @@ _CONTENT_SCHEMAS = {
     "places": "content_places",
 }
 _PART_RULES = {
-    "people": "",
+    "people": (
+        "- `kind`: for a people, `person`, `machine`, `beast` or `monster`. Beasts and monsters "
+        "cannot read. For anything else, leave it out"
+    ),
     "items": (
         "- `hands`: 1 if a person uses the weapon you named with one hand, so that a shield fits "
         "in the other, 2 if it takes both hands, 0 for anything that isn't a weapon\n\n"
@@ -585,6 +588,7 @@ async def run_genesis(
                 "god": None,
                 "great": False,
                 "rules": resp.data.get("rules"),
+                **({"gifts": resp.data["gifts"]} if resp.data.get("gifts") else {}),
             }
             schema_errs = validate_law_dict(law_obj)
             if schema_errs:

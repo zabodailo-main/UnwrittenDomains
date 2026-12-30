@@ -185,6 +185,15 @@ def define() -> dict:
         "skills": stock_skills(),
         "item_categories": ['weapon', 'missile', 'armor', 'shield', 'ring', 'amulet', 'potion', 'scroll', 'food', 'drink', 'tool', 'treasure'],
         "item_templates": _make_items(),
+        "books": {
+            "ability": {"name": "Manual of {}", "value": 650, "reading": 3},
+            "scripture": {
+                "name": "Scripture of {}", "value": 400, "reading": 3, "favor": 20, "rival": -10,
+            },
+            "rare": {
+                "name": "{author}'s Secrets of {}", "value": 2500, "reading": 5, "raise": 2,
+            },
+        },
         "monster_templates": _make_monsters(),
         "xp_table": list(_XP_TABLE),
         "piety": {'min': -100, 'max': 100, 'prayer_timeout': 500},
@@ -240,6 +249,10 @@ def create_character(race_id: str, class_id: str, rng: Rng) -> dict:
         "human": "persuasion", "dwarf": "endurance", "elf": "perception", "orc": "melee"
     }
     skills = dict(class_skills.get(cls["id"], {}))
+    if cls["id"] in ("wizard", "priest"):
+        skills["reading"] = 2
+    if cls["id"] == "wizard":
+        skills["appraisal"] = 1
     rb = race_bonus.get(race["id"])
     if rb:
         skills[rb] = int(skills.get(rb, 0)) + 1

@@ -60,6 +60,8 @@ class Codex:
     abilities: list[dict[str, Any]] = field(default_factory=list)
     piety: dict[str, int] = field(default_factory=dict)
     patron_god_id: str | None = None
+    # Which skill a law's random gift became, by law id.
+    picks: dict[str, str] = field(default_factory=dict)
 
     def record_change(self, entry: CodexEntry) -> None:
         self.history.append(entry.to_dict())
@@ -74,6 +76,7 @@ class Codex:
         *,
         piety: dict[str, int] | None = None,
         patron_god_id: str | None = None,
+        picks: dict[str, str] | None = None,
     ) -> Codex:
         return cls(
             laws=list(laws_meta),
@@ -84,4 +87,5 @@ class Codex:
             abilities=list(rules_def.get("abilities", ())),
             piety=dict(piety or {}),
             patron_god_id=patron_god_id,
+            picks=dict(picks or {}),
         )

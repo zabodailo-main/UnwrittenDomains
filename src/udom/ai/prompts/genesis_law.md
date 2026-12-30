@@ -26,6 +26,14 @@ DECLARATIVE RULE VOCABULARY:
   - `skill_check`: `{"type": "skill_bonus", "delta": -5..5}`
   - `derive`: `{"type": "derive_add", "key": "...", "delta": -10..10}`
 
+`gifts` (optional) is what the law gives the hero alone. Use at most two of these. With gifts, `rules` may be `[]`:
+- `skill`: a skill's name, or `random`, with `ranks` 1-3. `reading` lets even a beast or monster read
+- `hp_max` 1-20, `pp_max` 1-15, `sight` 1-3 (tiles), `spell_power` 1-6, `pp_discount` 1-2
+- in percent: `thrift` 5-60 (slower hunger and thirst), `insight` 5-40 (recognize unknown things), `xp_pct` 5-30, `loot_luck` 5-30, `heal_pct` 5-40, `ailment_ward_pct` 10-50
+- `last_breath` 1: the hero survives a deadly blow once in 1000 turns
+
+Write `text` as one short sentence (up to 90 characters). Write `mechanics` as one or two short, plain sentences that say what changes for the player, with the numbers. No riddles, no archaic words.
+
 Keep laws balanced and flavorful (1-3 rules). Example:
 ```json
 {

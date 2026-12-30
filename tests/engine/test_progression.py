@@ -47,7 +47,12 @@ def test_race_and_class_give_different_skills_that_help_checks() -> None:
     s_fighter = new_game(rules, seed=10, race_id="orc", class_id="fighter")
     s_wizard = new_game(rules, seed=10, race_id="elf", class_id="wizard")
     assert s_fighter.player().state["skills"] == {"melee": 3, "endurance": 1}
-    assert s_wizard.player().state["skills"] == {"lore": 2, "perception": 2}
+    assert s_wizard.player().state["skills"] == {
+        "lore": 2,
+        "perception": 2,
+        "reading": 2,
+        "appraisal": 1,
+    }
 
     hero = s_fighter.player()
     margins = []

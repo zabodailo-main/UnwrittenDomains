@@ -24,7 +24,8 @@ from udom.engine.items import (
     pile_qty,
     total_matching_ammo,
 )
-from udom.engine.skills import player_skill_rows, ranged_skill
+from udom.engine.recognition import chance, is_unknown, reading_rank
+from udom.engine.skills import player_skill_rows, ranged_skill, skill_ranks
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import art_wait, current_frame, render_art
 from udom.ui.cursor_glitter import glitter_frame_index
@@ -110,6 +111,8 @@ def _template(item: Entity, rules_def: dict[str, Any]) -> dict[str, Any]:
 
 def _kind(item: Entity, rules_def: dict[str, Any]) -> str:
     """Return the key of an item's icon and description."""
+    if "book" in item.tags:
+        return "scroll"
     slot = item_slot(item, rules_def)
     category = str(_template(item, rules_def).get("category", ""))
     if slot in ("head", "feet"):
@@ -135,7 +138,7 @@ _SECTIONS: tuple[tuple[str, str, frozenset[str]], ...] = (
     ),
     ("Food and drink", "green", frozenset({"food", "drink"})),
     ("Tools", "yellow", frozenset({"tool"})),
-    ("Potions and scrolls", "magenta", frozenset({"potion", "scroll"})),
+    ("Potions, scrolls and books", "magenta", frozenset({"potion", "scroll"})),
 )
 _OTHER = ("Other", "yellow")
 
@@ -433,6 +436,11 @@ def _weapon_skills(item: Entity, rdef: Mapping[str, Any]) -> dict[str, str]:
     return out
 
 
+def _hero_reads(state: GameState) -> int:
+    hero = state.player()
+    return skill_ranks(hero.state, equipment=hero.equipment, store=state.entities)["reading"]
+
+
 def _detail_lines(
     state: GameState, item: Entity, rules: RulesInterface, width: int
 ) -> list[tuple[str, str]]:
@@ -444,6 +452,23 @@ def _detail_lines(
     def _add(text: str, color: str) -> None:
         lines.extend((row, color) for row in textwrap.wrap(text, width) or [""])
 
+    if is_unknown(item):
+        percent = chance(state)
+        _add("You don't recognize this", "yellow")
+        _add("", "white")
+        if reading_rank(item, rdef) and not _hero_reads(state):
+            _add("You can't read, so it stays a riddle. A merchant buys it as it is.", "grey")
+        else:
+            way = "Put it on" if slot else "Use it"
+            _add(f"{way} to find out what it is, or sell it: a merchant knows.", "grey")
+            _add(f"Your chance to recognize things: {percent}%. INT and Appraisal raise it, "
+                 "and you then look at your pack again.", "grey")
+        if item_qty(item) > 1:
+            _add(f"Quantity: {item_qty(item)}", "cyan")
+        return lines
+    if needed := reading_rank(item, rdef):
+        rank = _hero_reads(state)
+        _add(f"Takes Reading {needed}, yours is {rank}", "cyan" if rank >= needed else "red")
     if item.state.get("unique"):
         _add("Unique: the only one of its kind", "magenta")
     if slot:

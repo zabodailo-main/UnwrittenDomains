@@ -486,6 +486,8 @@ def _clean_look(section: str, eid: str, raw: Any) -> dict[str, str]:
             and glyph not in _RESERVED_GLYPHS
         ):
             out["glyph"] = glyph
+    if section == "races" and raw.get("kind") in ("person", "machine", "beast", "monster"):
+        out["kind"] = str(raw["kind"])
     if section == "monsters":
         out["kind"] = str(raw["kind"]) if raw.get("kind") in KINDS else "other"
     return out
@@ -686,6 +688,35 @@ def clean_extra_monster(
     return out
 
 
+_BOOK_NUMBERS = {
+    "value": (50, 10_000),
+    "reading": (1, 10),
+    "favor": (1, 50),
+    "rival": (-50, 0),
+    "raise": (1, 5),
+}
+
+
+def _clean_books(raw: Any, base: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Return a world's own names and numbers for the kinds of books that ``base`` has."""
+    out: dict[str, dict[str, Any]] = {}
+    for kind, stock in base.items():
+        own = raw.get(kind) if isinstance(raw, dict) else None
+        if not isinstance(own, dict):
+            continue
+        clean: dict[str, Any] = {}
+        name = own.get("name")
+        if isinstance(name, str) and "{}" in name and ":" not in name and len(name) <= MAX_NAME:
+            clean["name"] = name
+        for key, (low, high) in _BOOK_NUMBERS.items():
+            value = own.get(key)
+            if key in stock and type(value) is int and low <= value <= high:
+                clean[key] = value
+        if clean:
+            out[kind] = clean
+    return out
+
+
 def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
     """Return only the valid entries of a pack keyed by stock id. Never raises."""
     if not isinstance(raw, dict):
@@ -712,6 +743,8 @@ def clean_content(raw: Any, base: dict[str, Any]) -> dict[str, Any]:
             out[section] = clean
     if places := _clean_places(raw.get("places")):
         out["places"] = places
+    if books := _clean_books(raw.get("books"), base.get("books", {})):
+        out["books"] = books
     if isinstance(raw.get("tech_era"), str) and raw["tech_era"].strip().lower() in TECH_ERAS:
         out["tech_era"] = raw["tech_era"].strip().lower()
 
@@ -811,7 +844,7 @@ def apply_content(base: dict[str, Any], content: dict[str, Any]) -> dict[str, An
     if not content:
         return base
     out = copy.deepcopy(base)
-    has_reskin = any(k not in ("extra_items", "extra_monsters") for k in content)
+    has_reskin = any(k not in ("extra_items", "extra_monsters", "books") for k in content)
     if has_reskin:
         out["themed"] = True
         if content.get("tech_era") in TECH_ERAS:
@@ -823,7 +856,7 @@ def apply_content(base: dict[str, Any], content: dict[str, Any]) -> dict[str, An
                 look = looks.get(str(entry["id"]))
                 if look is None:
                     continue
-                entry.update({k: v for k, v in look.items() if k != "kind"})
+                entry.update({k: v for k, v in look.items() if k != "kind" or section == "races"})
                 tags = entry.get("tags", ())
                 if section == "monsters":
                     kept = [t for t in tags if t in _MECHANIC_MONSTER_TAGS]
@@ -842,6 +875,9 @@ def apply_content(base: dict[str, Any], content: dict[str, Any]) -> dict[str, An
             if stat["id"] == "gold" and "gold" in content.get("resources", {}):
                 letters = [c for c in stat["name"] if c.isalpha()]
                 stat["abbr"] = "".join(letters[:2]).title() or stat["abbr"]
+
+    for kind, own in content.get("books", {}).items():
+        out.setdefault("books", {}).setdefault(kind, {}).update(own)
 
     # Append additive mid-play items and creatures without colliding with existing IDs.
     extra_items = content.get("extra_items")

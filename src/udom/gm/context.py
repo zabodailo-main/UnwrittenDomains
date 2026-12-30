@@ -8,6 +8,7 @@ from udom.engine.bosses import boss_of
 from udom.engine.items import format_item_stats, item_slot
 from udom.engine.needs import SKIN_SIPS, sips
 from udom.engine.needs import levels as needs_levels
+from udom.engine.recognition import is_unknown, seen_as
 from udom.engine.skills import player_skill_rows
 from udom.gods.piety import deed_label, is_engine_deed
 from udom.rules.client import RulesInterface
@@ -16,6 +17,11 @@ from udom.story.state import StoryState
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
+
+
+def _known_stats(item: Any) -> dict[str, float]:
+    """Return an item's stats, or none if the hero doesn't recognize it."""
+    return {} if is_unknown(item) else {k: float(v) for k, v in item.stats.items()}
 
 
 def pack_gm_context(
@@ -61,20 +67,21 @@ def pack_gm_context(
             continue
         dist = max(abs(ent.pos[1] - px), abs(ent.pos[2] - py))
         if dist <= radius:
+            template_id, tags = seen_as(ent)
             entry: dict[str, Any] = {
                 "id": ent.id,
                 "kind": ent.kind,
                 "name": ent.name,
-                "template_id": ent.template_id,
+                "template_id": template_id or None,
                 "faction": ent.faction,
-                "tags": sorted(ent.tags),
+                "tags": sorted(tags),
                 "x": ent.pos[1],
                 "y": ent.pos[2],
                 "distance": dist,
             }
             if ent.kind == "item":
                 entry["slot"] = item_slot(ent, rdef)
-                entry["stats"] = {k: float(v) for k, v in ent.stats.items()}
+                entry["stats"] = _known_stats(ent)
                 entry["stats_text"] = format_item_stats(ent, rules_def=rdef, include_slot=True)
             else:
                 entry["hp"] = ent.stats.get(str(rdef.get("life_stat", "hp")))
@@ -87,15 +94,16 @@ def pack_gm_context(
         item = state.entities.get(iid)
         if item is None:
             continue
+        template_id, tags = seen_as(item)
         inventory.append(
             {
                 "id": item.id,
                 "name": item.name,
-                "template_id": item.template_id,
-                "tags": sorted(item.tags),
+                "template_id": template_id or None,
+                "tags": sorted(tags),
                 "slot": item_slot(item, rdef),
                 "equipped_slot": equipped_by_id.get(item.id),
-                "stats": {k: float(v) for k, v in item.stats.items()},
+                "stats": _known_stats(item),
                 "stats_text": format_item_stats(
                     item, rules_def=rdef, include_slot=True, include_value=True
                 ),

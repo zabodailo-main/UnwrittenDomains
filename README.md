@@ -175,9 +175,22 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 - Every new dungeon floor has one to three containers (`&`) with gold, and often items. Walk onto one to open it. The items end up at your feet.
 - The last floor also has the main chest, next to the boss. It holds the most gold and three good items.
 
+### Unknown things, scrolls and books
+
+- Potions, scrolls, rings, amulets, books and some odd weapons that you find have a plain name, such as "Unknown Red Potion", until you recognize them. When you pick one up you roll 25% + 8% per rank of Appraisal + 3% per point of INT above 10. You roll again when your chance grows. Using or wearing a thing also tells what it is. So does a merchant when you sell it.
+- Scrolls need Reading 1. Each further rank makes them 5% stronger. If you can't read a text, you keep it.
+- Most heroes start with Reading 1. Beasts and monsters, such as orcs or super mutants, can't learn to read unless a god's law gives them the gift.
+- Books are used up when read. A manual teaches an ability (Reading 3). A scripture gives +20 favor with its god and -10 with a rival (Reading 3). A unique book raises an attribute by 2 for good (Reading 5).
+- Books lie in containers from danger 5. Unique ones are in the main chest on the last floor of dungeons from danger 6. Merchants there sell both, and other merchants do once you are level 8 (unique: 12). Unique ones cost 3000 to 5000.
+- Book names, values and effects are data. A world can change them in the `books` section of its `content.json`.
+
+### Gifts of the gods
+
+A law can also give something to you alone: ranks in a skill (named or random), more HP or PP, farther sight, slower hunger and thirst, better recognition, more experience, better loot, better healing, protection from ailments, stronger or cheaper abilities, or one escape from death every 1000 turns. Say in your prayer what you want. If you lose the law, you lose the gift.
+
 ### Skills and locks
 
-Every world has the same 13 skills. Trained ranks stop at 10, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
+Every world has the same 15 skills. Trained ranks stop at 10, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
 
 | Skill | What it does |
 |---|---|
@@ -192,6 +205,8 @@ Every world has the same 13 skills. Trained ranks stop at 10, while equipped gea
 | Stealth (Sneak) | Foes notice you later and miss more; more critical hits |
 | Perception | Sight, and hits with every weapon |
 | Arcana (Science) | Stronger, cheaper energy abilities (at most half off) |
+| Appraisal | You recognize unknown things more often |
+| Reading | Opens scrolls and books, and makes scrolls stronger |
 | Bargaining (Barter) | Better prices |
 | Scavenging | More loot and money from kills, more ammo to reuse |
 

@@ -37,7 +37,7 @@ _MIN_LOWER_ROWS = 3
 _GAP = 2
 _BAR = 6
 _WAY = 6  # ``12 NE``
-_SUPPLIES = ("Food and drink", "Potions and scrolls")
+_SUPPLIES = ("Food and drink", "Potions, scrolls and books")
 
 # Text, color, and whether it is dim.
 _Seg = tuple[str, str, bool]

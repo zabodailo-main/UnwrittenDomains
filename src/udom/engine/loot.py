@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.books import book_in_container
 from udom.engine.entities import Entity
 from udom.engine.items import (
     is_ammo_item,
@@ -12,6 +13,7 @@ from udom.engine.items import (
     item_qty,
     player_carried_ammo_types,
 )
+from udom.engine.recognition import disguise
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import skill_ranks
 from udom.gm.chat_subjects import item_taken
@@ -144,6 +146,7 @@ def _drop(
         ent.qty = ammo_bundle_qty(tpl, rng, era)
     elif is_lockpick(tpl) and rng is not None:
         ent.qty = rng.randint(1, 3)
+    disguise(state, ent, rules_def or {})
     return ent
 
 
@@ -360,6 +363,11 @@ def _open(state: GameState, box: Entity, rules_def: dict[str, Any]) -> None:
             if biased is not None:
                 tpl = biased
         items.append(_drop(state, tpl, box.pos, rules_def=rules_def, rng=rng))
+    book_rng = Rng(derive_seed(state.seed, f"book:{box.id}"))
+    if (book := book_in_container(state, box, book_rng, rules_def)) is not None:
+        book.pos = box.pos
+        disguise(state, book, rules_def)
+        items.append(book)
     if luck:
         state.add_message(
             f"Container luck ({box.name}): {luck:+d} {luck_god}, "

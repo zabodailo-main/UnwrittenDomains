@@ -65,6 +65,7 @@ def materialize_ruleset(
             "god": law.get("god"),
             "great": bool(law.get("great", False)),
             "rules": list(law.get("rules", ())),
+            **({"gifts": law["gifts"]} if law.get("gifts") else {}),
         }
         if validate_law_dict(normalized):
             continue

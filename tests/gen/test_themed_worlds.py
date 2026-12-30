@@ -105,7 +105,7 @@ def test_themed_genesis_renames_everything_but_keeps_mechanics(
     assert len(provider.content_calls) == 4
     assert verify_manifest(res.rules_dir).ok
 
-    looks = {"name", "desc", "color", "glyph", "tags", "abbr"}
+    looks = {"name", "desc", "color", "glyph", "tags", "abbr", "kind"}
     with InProcessRules(res.rules_dir) as rules:
         themed = rules.define()
         for key in ("races", "classes", "abilities", "skills", "item_templates",

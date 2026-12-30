@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from udom.rules.api import HOOK_NAMES, VALUE_HOOKS, Ctx, Snapshot, clamp, ops
+from udom.rules.gifts import validate_gifts
 
 SAFE_LAW_ID = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 MAX_RULES_PER_LAW = 6
@@ -238,8 +239,13 @@ def validate_law_dict(law: dict[str, Any]) -> list[str]:
     if "great" in law and not isinstance(law["great"], bool):
         errors.append("law field 'great' must be a bool")
 
+    gifts = law.get("gifts")
+    if gifts:
+        errors.extend(validate_gifts(gifts))
+    # A law that gives the hero something needs no rules for the world.
+    fewest = 0 if gifts else 1
     rules = law.get("rules")
-    if not isinstance(rules, list) or not (1 <= len(rules) <= MAX_RULES_PER_LAW):
+    if not isinstance(rules, list) or not (fewest <= len(rules) <= MAX_RULES_PER_LAW):
         errors.append(f"law 'rules' must be a list of 1-{MAX_RULES_PER_LAW} rule objects")
         return errors
 
@@ -281,6 +287,7 @@ def law_metadata(law: dict[str, Any]) -> dict[str, Any]:
         "god": law.get("god"),
         "great": bool(law.get("great", False)),
         "hooks": hooks,
+        **({"gifts": dict(law["gifts"])} if law.get("gifts") else {}),
     }
 
 

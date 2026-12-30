@@ -340,10 +340,12 @@ def provide_location_level(
     rules_def: dict[str, Any],
 ) -> tuple[str, int, int] | None:
     """Lazily generate a town or multi-level dungeon connected back to ``from_level``."""
+    from udom.engine.books import hide_rare_book
     from udom.engine.bosses import last_floor, place_boss
     from udom.engine.locks import place_locks
     from udom.engine.loot import place_containers
     from udom.engine.needs import add_provisions
+    from udom.engine.recognition import disguise_floor
     from udom.engine.rng import Rng, derive_seed
     from udom.gen.fallback.bsp import generate_bsp
     from udom.gen.fallback.caves import generate_caves
@@ -390,6 +392,7 @@ def provide_location_level(
                 ex["to_level"] = from_level.id
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
+        disguise_floor(state, lid, rules_def)
         add_provisions(state, lvl, rules_def)
         place_locks(state, lvl, rules_def)
         place_containers(state, lvl, rules_def)
@@ -433,6 +436,7 @@ def provide_location_level(
                 ex["to_level"] = from_level.id
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
+        disguise_floor(state, lid, rules_def)
         # Saves from before bosses may be deeper already: the next new floor ends those.
         is_last = next_depth >= last_floor(state.seed, d_prefix)
         if is_last:
@@ -446,6 +450,8 @@ def provide_location_level(
         add_provisions(state, lvl, rules_def)
         place_locks(state, lvl, rules_def)
         place_containers(state, lvl, rules_def, beside=down_pos if is_last else None)
+        if is_last:
+            hide_rare_book(state, lid, danger)
         _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
         plant_items(state, lvl, rules_def)
         place_quest_cells(state, lvl, rules_def)

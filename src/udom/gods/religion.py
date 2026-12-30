@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.rules.gifts import with_gifts
+
 if TYPE_CHECKING:
     from udom.engine.game import GameState
 
@@ -163,12 +165,12 @@ _DOMAIN_KEYWORDS: tuple[tuple[str, frozenset[str]], ...] = (
 )
 
 DOMAIN_DESCRIPTIONS: dict[str, str] = {
-    "war": "+dmg, sharper crits",
-    "arcana": "+spell power, lower PP cost",
-    "sanctuary": "+armor, +healing, ailment ward",
-    "shadow": "+defense, +loot luck, better prices",
-    "death": "+dmg, grim crits",
-    "wild": "+hit, +dmg, +speed, +loot luck",
+    "war": "you hit harder, with more critical hits",
+    "arcana": "stronger abilities that cost less",
+    "sanctuary": "more armor, better healing, fewer ailments",
+    "shadow": "harder to hit, better loot and prices",
+    "death": "you hit harder, with deadly critical hits",
+    "wild": "faster, surer strikes and better loot",
 }
 
 _FAVOR_BASE: dict[int, tuple[float, int, int, bool]] = {
@@ -571,6 +573,7 @@ def sync_player_divine_state(state: GameState) -> dict[str, Any]:
         state.pantheon,
         getattr(state, "patron_god_id", None),
     )
+    eff = with_gifts(eff, player.state.get("gifts"))
     if eff:
         player.state["divine"] = eff
     else:

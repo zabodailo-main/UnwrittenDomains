@@ -22,6 +22,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import role_is_off
 from udom.config import ROLE_DEFAULTS, data_dir
 from udom.engine.items import item_stats_by_name
+from udom.engine.recognition import is_unknown
 from udom.gm.chat import _append_chat
 from udom.gm.chat_subjects import (
     ART_MARKER,
@@ -1812,10 +1813,13 @@ class Illustrator:
         Call ``collect`` to receive it.
         """
         self._rules_def = rules_def
+        if is_unknown(item):
+            return None, "Not recognized yet"
         gallery = self._load_gallery(state)
         templates = rules_def.get("item_templates", ())
         tpl = next((t for t in templates if t["id"] == item.template_id), None)
-        kind = _template_subject(tpl) if tpl is not None else f"{item.name}: item"
+        plain = "worn old book" if "book" in item.tags else "item"
+        kind = _template_subject(tpl) if tpl is not None else f"{item.name}: {plain}"
         key, kind_key = subject_key(item.name), subject_key(kind)
         own = key != kind_key
         if key in gallery:

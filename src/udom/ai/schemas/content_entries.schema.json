@@ -17,6 +17,9 @@
           },
           "color": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string"
           }
         },
         "required": [

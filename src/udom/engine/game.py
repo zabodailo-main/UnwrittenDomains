@@ -58,6 +58,7 @@ from udom.engine.level import (
 )
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.needs import drink, drink_label, sleep, tick_needs
+from udom.engine.recognition import learn_kinds
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
 from udom.engine.skills import (
@@ -66,6 +67,7 @@ from udom.engine.skills import (
     init_character_skills,
     pending_points,
     refund_old_skills,
+    settle_literacy,
     skill_ranks,
 )
 from udom.engine.trade import ensure_merchants, greet, merchant_at
@@ -103,6 +105,7 @@ from udom.rules.api import Rng as ApiRng
 from udom.rules.api import chebyshev
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.rules.content import stat_name
+from udom.rules.gifts import gift, sync_gifts
 from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
@@ -384,6 +387,7 @@ def new_game(
         faction="player",
     )
     init_character_skills(hero)
+    settle_literacy(hero, rdef)
     state.player_id = hero.id
     items_by_id = {t["id"]: t for t in rdef.get("item_templates", ())}
     for tid in ch.get("inventory", ()):
@@ -416,6 +420,8 @@ def new_game(
         item = spawn_entity_from_template(store, "item", ration, chunk.id, start_x, start_y)
         item.pos = None
         hero.inventory.append(item.id)
+    learn_kinds(state, [store.require(i).template_id for i in hero.inventory])
+    sync_gifts(state, rules.laws_metadata(), rdef)
     update_fov(state, rdef)
     state.add_message(
         f"Welcome to {wname}, {player_name}. "
@@ -442,7 +448,7 @@ def update_fov(
         return
     if radius is None:
         eff = skill_ranks(player.state, equipment=player.equipment, store=state.entities)
-        radius = min(16, DEFAULT_FOV_RADIUS + eff["perception"] // 3)
+        radius = min(16, DEFAULT_FOV_RADIUS + eff["perception"] // 3 + gift(state, "sight"))
     level = state.levels[player.pos[0]]
     vis = compute_fov(level, (player.pos[1], player.pos[2]), radius, terrain_map(rules_def))
     level.mark_visible(vis)
@@ -589,6 +595,7 @@ class GameEngine:
                     "press @ to spend them.",
                     "important",
                 )
+            self._settle_mind()
         self.gm_limiter = GMRateLimiter()
         self.piety_tracker = PietyTracker(self.rules.define())
         self.piety_tracker.skip_past_events(state)
@@ -620,6 +627,20 @@ class GameEngine:
                 color_theme=str(self.settings.get("theme", DEFAULT_THEME)),
             )
         )
+
+    def _settle_mind(self) -> None:
+        """Give a hero from an older version what they know: letters, and the things they carry."""
+        state, rdef = self.state, self.rules.define()
+        player = state.player()
+        if settle_literacy(player, rdef) is False:
+            state.add_message(
+                "Your kind cannot read scrolls and books. Only a god can give you that gift.",
+                "important",
+            )
+        if "known_items" not in player.state:
+            carried = (state.entities.get(i) for i in player.inventory)
+            learn_kinds(state, [e.template_id for e in carried if e is not None])
+        sync_gifts(state, self.rules.laws_metadata(), rdef)
 
     def _settle_hands(self) -> None:
         """Apply what this world says about the hands of weapons to the rules and the hero."""
@@ -1288,6 +1309,7 @@ class GameEngine:
             self.state.codex_history,
             piety=self.state.piety,
             patron_god_id=self.state.patron_god_id,
+            picks=(self.state.player().state.get("gifts") or {}).get("picks"),
         )
         tab = 0
         offset = 0
@@ -1818,6 +1840,7 @@ class GameEngine:
             old_rules = self.rules
             self.rules = new_rules
             self._settle_hands()
+            sync_gifts(self.state, new_rules.laws_metadata(), new_rules.define())
             close_fn = getattr(old_rules, "close", None)
             if callable(close_fn):
                 close_fn()
