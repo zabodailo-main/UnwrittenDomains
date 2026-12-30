@@ -356,6 +356,42 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Sturdy padded helm with a secret bobby-pin tucked inside its woolly brim.",
+      "glyph": "[",
+      "id": "relic_lv10_1",
+      "name": "Colovian Tinker-Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 3,
+        "skill_lockpicking_bonus": 1,
+        "value": 178
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Bonemold plates lined with tax receipts that steady the mind and hide picks.",
+      "glyph": "[",
+      "id": "relic_lv10_2",
+      "name": "Hlaalu Ledger-Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "skill_lockpicking_bonus": 1,
+        "value": 178,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -832,6 +868,65 @@
       },
       "tags": [
         "undead"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 10,
+      "desc": "Patches its misty ribs with dream-ash while humming lullabies in reverse.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv10_1",
+      "name": "Wailing Dream-Mender",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 62,
+        "hp_max": 62,
+        "int": 9,
+        "level": 10,
+        "speed": 89,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "spirit",
+        "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 11,
+      "desc": "Lumbers through ash-drifts snapping its claws at suspiciously loud pebbles.",
+      "faction": "hostile",
+      "glyph": "D",
+      "id": "foe_lv10_2",
+      "name": "Crag-Snorting Dreugh",
+      "stats": {
+        "armor": 5,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 73,
+        "hp_max": 73,
+        "int": 9,
+        "level": 11,
+        "speed": 120,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "beast"
       ]
     }
   ],
