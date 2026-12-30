@@ -17,6 +17,7 @@ from udom.engine.universe import (
     find_universe,
     list_universes,
     prepare_universe_run,
+    remake_universe_maps,
     save_universe,
 )
 from udom.gm.illustrator import Illustrator
@@ -350,3 +351,40 @@ def test_autosave_failure_does_not_stop_the_game(tmp_path: Path) -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=1, run_id="run_1", world_concept={"name": "Reef"})
     assert autosave_universe(state, rules.define(), None, universes_dir=blocked) is None
+
+
+def test_a_saved_universe_can_get_new_maps_and_keeps_everything_else(tmp_path: Path) -> None:
+    dirs = {"universes_dir": tmp_path / "universes", "gallery_dir": tmp_path / "gallery"}
+    r_dir = _make_rules_dir(tmp_path)
+    rules, _ = load_rules(r_dir, is_stock=False, require_manifest=True)
+    state = new_game(
+        rules, seed=5, run_id="run_5", world_concept={"name": "Reef"}, rules_dir=str(r_dir)
+    )
+    assert state.overworld is not None
+    state.overworld.layout = 1
+    save_universe(state, rules.define(), **dirs)
+    u_dir = dirs["universes_dir"] / "reef"
+    kept = {p: p.read_bytes() for p in (u_dir / "rules").rglob("*") if p.is_file()}
+    old = json.loads((u_dir / "maps.json").read_text())
+
+    land = {"water": "much", "mountains": "little", "climate": "wet"}
+    remade = remake_universe_maps("Reef", 77, land=land, universes_dir=dirs["universes_dir"])
+    assert remade["universe_id"] == "reef" and remade["source_run_id"] == "run_5"
+    new = json.loads((u_dir / "maps.json").read_text())
+    assert new["overworld"]["layout"] == 2 and new["levels"] != old["levels"]
+    assert not any("player" in e.get("tags", ()) for e in new["entities"])
+    assert kept == {p: p.read_bytes() for p in (u_dir / "rules").rglob("*") if p.is_file()}
+    assert json.loads((u_dir / "gallery.json").read_text())["seed"] == 77
+
+    meta, new_rules, _, _ = prepare_universe_run(
+        u_dir, tmp_path / "run", run_id="run_6", gallery_dir=dirs["gallery_dir"]
+    )
+    assert meta["world_concept"]["land"] == land
+    replay = new_game(new_rules, seed=meta["seed"], run_id="run_6")
+    apply_universe_maps(replay, u_dir, new_rules.define())
+    level = replay.current_level()
+    assert {**level.to_dict(), "memory": ""} == new["levels"]["ow:0,0"]
+    assert replay.player().pos == (level.id, *level.crossroads)
+
+    with pytest.raises(ValueError, match="no saved universe"):
+        remake_universe_maps("Atlantis", 1, universes_dir=dirs["universes_dir"])

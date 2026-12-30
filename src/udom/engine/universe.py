@@ -79,6 +79,20 @@ def _collect_universe_entities(state: GameState) -> list[dict[str, Any]]:
     return out
 
 
+def _snapshot_maps(state: GameState) -> dict[str, Any]:
+    """Export the maps, without what the player remembers of them, and who and what is there."""
+    levels: dict[str, Any] = {}
+    for lid, lvl in sorted(state.levels.items()):
+        levels[lid] = {**lvl.to_dict(), "memory": ""}
+    return {
+        "overworld": state.overworld.to_dict() if state.overworld is not None else None,
+        "next_dungeon_id": state.next_dungeon_id,
+        "next_town_id": state.next_town_id,
+        "levels": levels,
+        "entities": _collect_universe_entities(state),
+    }
+
+
 def _snapshot_gallery(
     state: GameState,
     gallery_dir: Path | None,
@@ -236,20 +250,8 @@ def save_universe(
         shutil.copytree(Path(state.rules_dir), dest_rules)
     has_rules = (dest_rules / "manifest.json").is_file()
 
-    # 2. Save generated maps (clearing fog-of-war memory) and non-player entities.
-    levels_data: dict[str, Any] = {}
-    for lid, lvl in sorted(state.levels.items()):
-        ld = lvl.to_dict()
-        ld["memory"] = ""
-        levels_data[lid] = ld
-    entities_data = _collect_universe_entities(state)
-    maps_payload = {
-        "overworld": state.overworld.to_dict() if state.overworld is not None else None,
-        "next_dungeon_id": state.next_dungeon_id,
-        "next_town_id": state.next_town_id,
-        "levels": levels_data,
-        "entities": entities_data,
-    }
+    # 2. Save generated maps and non-player entities.
+    maps_payload = _snapshot_maps(state)
     _atomic_write(
         u_dir / "maps.json",
         json.dumps(maps_payload, sort_keys=True, ensure_ascii=False) + "\n",
@@ -269,7 +271,7 @@ def save_universe(
         "creatures": len(rules_def.get("monster_templates", ())),
         "items": len(rules_def.get("item_templates", ())),
         "laws": law_count,
-        "maps": len(levels_data),
+        "maps": len(maps_payload["levels"]),
         "pictures": len(gallery_payload["pictures"]),
     }
     meta: dict[str, Any] = {
@@ -352,6 +354,66 @@ def delete_universe(universe_id: str, universes_dir: Path | None = None) -> bool
         return False
     shutil.rmtree(target)
     return True
+
+
+def remake_universe_maps(
+    universe_id: str,
+    seed: int,
+    *,
+    land: dict[str, str] | None = None,
+    universes_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Give a saved universe new maps from ``seed``; the rest of the universe stays as it is.
+
+    Only the first map is made here. The others are generated when somebody goes there.
+    """
+    from udom.engine.game import new_game
+    from udom.engine.save import _atomic_write
+
+    found = find_universe(universe_id, universes_dir)
+    if found is None:
+        raise ValueError(f"There is no saved universe '{universe_id}'.")
+    u_dir = Path(found["path"])
+    meta = {k: v for k, v in found.items() if k != "path"}
+    if meta.get("has_rules"):
+        rules, warning = load_rules(u_dir / "rules", is_stock=False, require_manifest=True)
+        if warning:
+            raise ValueError(f"The rules of '{universe_id}' can't be loaded: {warning}")
+    else:
+        rules, _ = load_rules(is_stock=True)
+    rdef = rules.define()
+    concept = dict(meta.get("world_concept") or {})
+    if land:
+        concept["land"] = dict(land)
+    state = new_game(
+        rules,
+        seed=seed,
+        race_id=str(rdef["races"][0]["id"]),
+        class_id=str(rdef["classes"][0]["id"]),
+        world_concept=concept,
+        pantheon=meta.get("pantheon"),
+    )
+    maps = _snapshot_maps(state)
+    # Pictures belong to a seed, so the universe's own must follow it.
+    gallery = read_json(u_dir / "gallery.json")
+    if isinstance(gallery, dict):
+        _atomic_write(
+            u_dir / "gallery.json",
+            json.dumps({**gallery, "seed": seed}, sort_keys=True, ensure_ascii=False) + "\n",
+        )
+    _atomic_write(
+        u_dir / "maps.json", json.dumps(maps, sort_keys=True, ensure_ascii=False) + "\n"
+    )
+    meta["seed"] = seed
+    meta["world_concept"] = concept
+    meta["counts"] = {**(meta.get("counts") or {}), "maps": len(maps["levels"])}
+    # The newer copy wins when universes are synced.
+    meta["saved_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+    _atomic_write(
+        u_dir / "universe.json",
+        json.dumps(meta, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+    )
+    return {**meta, "path": str(u_dir)}
 
 
 def prepare_universe_run(
@@ -528,7 +590,8 @@ def grow_saved_universe(
     if match is None:
         wname = str(state.world_name or "").strip().lower()
         for entry in list_universes(base):
-            if (
+            # New maps change the seed of a universe, but not the run it came from.
+            if entry.get("source_run_id") == state.run_id or (
                 int(entry.get("seed", -1)) == int(state.seed)
                 and str(entry.get("world_name", "")).strip().lower() == wname
             ):

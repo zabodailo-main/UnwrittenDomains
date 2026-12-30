@@ -67,7 +67,16 @@ def _beside(state: GameState, npc: Entity) -> tuple[int, int]:
     assert npc.pos is not None
     lid, x, y = npc.pos
     level = state.levels[lid]
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+    others = [
+        a.pos for a in state.entities.actors_on(lid) if a.id not in (npc.id, state.player_id)
+    ]
+
+    def company(way: tuple[int, int]) -> int:
+        """Count who else is next to that spot: the game would ask whom to talk to."""
+        sx, sy = x + way[0], y + way[1]
+        return sum(p is not None and max(abs(p[1] - sx), abs(p[2] - sy)) <= 1 for p in others)
+
+    for dx, dy in sorted(((1, 0), (-1, 0), (0, 1), (0, -1)), key=company):
         spot = (x + dx, y + dy)
         if level.in_bounds(*spot) and state.entities.actor_at(lid, *spot) is None:
             _stand_at(state, lid, *spot)

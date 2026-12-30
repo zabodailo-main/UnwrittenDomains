@@ -46,6 +46,7 @@ from udom.engine.universe import (
     list_universes,
     prepare_universe_run,
     refresh_world_themes,
+    remake_universe_maps,
 )
 from udom.engine.universe_sync import UniverseSync
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
@@ -98,6 +99,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         help="Start a new run in a saved universe (by ID or name).",
+    )
+    parser.add_argument(
+        "--new-maps",
+        type=str,
+        default=None,
+        metavar="UNIVERSE",
+        help="Replace the maps of a saved universe (by ID or name) with new ones and exit.",
     )
     parser.add_argument(
         "--deck",
@@ -747,6 +755,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             if u_sync is not None:
                 u_sync.run()
         print(format_universes_text(list_universes()))
+        return 0
+    if args.new_maps is not None:
+        seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(4), "big")
+        try:
+            remade = remake_universe_maps(args.new_maps, seed)
+        except (OSError, ValueError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        print(f"{remade['name']} has new maps (seed {seed}). Runs already started keep theirs.")
         return 0
     try:
         curses.setupterm()
