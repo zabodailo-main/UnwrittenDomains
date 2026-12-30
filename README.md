@@ -77,7 +77,8 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | `J` | Open [quests](#quests) and the way there, without AI |
 | `g` / `G` | [Walk to the quest goal](#walking-to-the-goal) / the same, ignoring enemies |
-| `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
+| `l` / `L` | Loot everything in sight, or else what you saw earlier on this floor / the same, ignoring enemies. The stops are those of [`g` and `G`](#walking-to-the-goal), and any key stops both |
+| `C` / `K` / `H` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |

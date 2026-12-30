@@ -19,9 +19,9 @@ def render_legends(
 ) -> None:
     """Render scrollable Hall of Legends screen inside an animated fairy frame."""
     footer = format_hint_bar(
-        ("[ESC/ENTER/q/L] close",)
+        ("[ESC/ENTER/q/H] close",)
         if not legends
-        else ("[UP/DN] scroll", "[ESC/ENTER/q/L] close"),
+        else ("[UP/DN] scroll", "[ESC/ENTER/q/H] close"),
         screen.width,
     )
     box = render_fairy_frame(

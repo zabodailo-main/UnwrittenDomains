@@ -83,6 +83,7 @@ from udom.gm.autopilot import (
     Order,
     approach_order,
     log_words,
+    loot_order,
     order_for_item,
     quest_order,
     visit_order,
@@ -1397,7 +1398,7 @@ class GameEngine:
                 start_tick=tick,
             )
             key = menu_key(key)
-            if key in ("ESC", "ENTER", "q", "L"):
+            if key in ("ESC", "ENTER", "q") or self.keymap.resolve(key) == "legends":
                 return
             if key in ("DOWN", "SCROLL_DOWN") and offset + 1 < len(legends):
                 offset += 1
@@ -1651,6 +1652,11 @@ class GameEngine:
     def _run_quest_walk(self, *, bold: bool) -> int:
         """Walk to the goal of the current quest. With ``bold``, enemies don't stop the walk."""
         log_words(self.state, self._run_autopilot(quest_order(bold=bold), self._draw_walk))
+        return 0
+
+    def _run_loot(self, *, bold: bool) -> int:
+        """Pick up everything in view. With ``bold``, enemies don't stop the round."""
+        log_words(self.state, self._run_autopilot(loot_order(bold=bold), self._draw_walk))
         return 0
 
     def _draw_walk(self, status: str) -> None:
@@ -2293,6 +2299,8 @@ class GameEngine:
             return self._run_quests()
         if action in ("quest_walk", "quest_run"):
             return self._run_quest_walk(bold=action == "quest_run")
+        if action in ("loot", "loot_run"):
+            return self._run_loot(bold=action == "loot_run")
         if action == "chronicle":
             self._run_chronicle()
             return 0

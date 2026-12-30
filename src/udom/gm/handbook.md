@@ -73,7 +73,7 @@ Experience comes from kills and quests. Each level gives {{stat_points}} attribu
 
 ## Saving and death
 words: save, die, dying, death, dead, grave, quit, load, permadeath
-S saves and quits; the game goes on from there. Q quits without saving. Death is final: the hero goes to the Hall of Legends (L).
+S saves and quits; the game goes on from there. Q quits without saving. Death is final: the hero goes to the Hall of Legends (H).
 
 ## Talking and free actions
 words: talk, npc, speak, persuade, free-text, free text, anything, special action

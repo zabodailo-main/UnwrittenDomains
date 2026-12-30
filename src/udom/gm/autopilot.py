@@ -806,6 +806,11 @@ def quest_order(*, bold: bool = False) -> Order:
     return Order("quest", "following the quest", direct=True, bold=bold)
 
 
+def loot_order(*, bold: bool = False) -> Order:
+    """Return the order to pick up everything in view, or else what was seen on this floor."""
+    return Order("loot", "picking up everything", bold=bold)
+
+
 def approach_order(foe: Entity, reach: int = 1) -> Order:
     """Return the order to come close enough to ``foe`` to hit it."""
     return Order("approach", f"approaching {foe.name}", entity_id=foe.id, reach=reach, direct=True)
@@ -3181,7 +3186,7 @@ class Autopilot:
                 found = self._fight_news(state, rules_def)
             if self.order.bold:
                 found = self._low_life(state, rules_def) if found else ""
-                if not found and self.order.kind in _CROSSING_KINDS:
+                if not found and self.order.kind in _CROSSING_KINDS | {"loot"}:
                     found = self._needs_care(state, rules_def)
         self._remember(state, rules_def)
         if moved:
@@ -3240,7 +3245,7 @@ class Autopilot:
         return f"We are badly hurt ({int(life)}/{int(top)}). {ASK}"
 
     def _needs_care(self, state: GameState, rules_def: dict[str, Any]) -> str:
-        """Return what a quest walk that ignores enemies must stop for, besides low life."""
+        """Return what a round that ignores enemies must stop for, besides low life."""
         hero = state.player()
         stat = str(rules_def.get("life_stat", "hp"))
         life = float(hero.stats.get(stat, 0))

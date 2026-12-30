@@ -134,14 +134,14 @@ def test_hall_of_legends_view_keymap_and_cli(
     export_legend(state, path=tmp_path / "udom" / "legends.jsonl")
 
     km = Keymap(DEFAULT_KEYMAP)
-    assert km.resolve("L") == "legends"
+    assert km.resolve("H") == "legends"
 
-    screen = _FakeScreen(["L", "ESC"])
+    screen = _FakeScreen(["H", "ESC"])
     render_legends(screen, load_legends(path=tmp_path / "udom" / "legends.jsonl"))
     assert any("Vesper" in line for line in screen.lines)
 
     engine = GameEngine(state, rules, screen, keymap=km)
-    assert engine.handle_player_key("L") == 0
+    assert engine.handle_player_key("H") == 0
 
     assert cli_main(["--legends"]) == 0
     out = capsys.readouterr().out

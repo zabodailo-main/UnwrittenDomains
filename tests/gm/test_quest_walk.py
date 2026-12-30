@@ -156,3 +156,66 @@ def test_a_key_given_back_to_an_old_action_beats_the_new_default(tmp_path: Any) 
     path.write_text('{"pickup": ["g"]}')
     keys = Keymap.load(path)
     assert keys.resolve("g") == "pickup" and keys.resolve("G") == "quest_run"
+
+
+def _drop_arrow(state: GameState, rdef: dict[str, Any], dx: int, dy: int = 0) -> int:
+    template = next(t for t in rdef["item_templates"] if t["id"] == "iron_arrow")
+    assert state.player().pos is not None
+    level, x, y = state.player().pos
+    return state.entities.create(
+        "item", template["name"], "-", "white", pos=(level, x + dx, y + dy),
+        template_id="iron_arrow", stats=dict(template.get("stats", {})),
+    ).id
+
+
+def _lies(state: GameState, item_id: int) -> bool:
+    item = state.entities.get(item_id)
+    return item is not None and item.pos is not None
+
+
+@pytest.mark.parametrize("key", ["l", "L"])
+def test_l_picks_up_everything_in_sight_and_says_so_when_nothing_is_left(key: str) -> None:
+    rules, rdef, state = _arena()
+    items = [_drop_arrow(state, rdef, 3), _drop_arrow(state, rdef, -2, 2)]
+    engine = _engine(state, rules)
+    assert engine.handle_player_key(key) == 0
+    assert not any(_lies(state, i) for i in items)
+    assert "Picked up" in state.messages[-1].text
+    turn = state.turn
+    engine.handle_player_key(key)
+    assert state.turn == turn and "Picked up" not in state.messages[-1].text
+
+
+@pytest.mark.parametrize("key", ["l", "L"])
+@pytest.mark.parametrize("trouble", ["enemy", "water", "poison", "blow", "wound"])
+def test_only_the_capital_letter_loots_on_past_enemies_but_not_past_harm(
+    key: str, trouble: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rules, rdef, state = _arena()
+    hero, start = state.player(), _x(state)
+    hero.stats.update(hp=100.0, hp_max=100.0)
+    item = _drop_arrow(state, rdef, 8)
+    engine = _engine(state, rules)
+    spend = engine._spend_turn
+
+    if trouble == "water":  # Thirsty from the third turn on.
+        hero.state["needs"] = {"food": 100.0, "water": 30.25, "sleep": 100.0}
+
+    def _turn(cost: int, *, asleep: bool = False) -> None:
+        spend(cost, asleep=asleep)
+        if _x(state) != start + 3:
+            return
+        if trouble == "enemy":
+            _foe(state, rdef, -6).stats.update(speed=1.0)
+            update_fov(state, rdef)
+        elif trouble == "poison":
+            hero.statuses["poisoned"] = {"turns_left": 5}
+        elif trouble in ("blow", "wound"):
+            hero.stats["hp"] -= 30 if trouble == "blow" else 5
+
+    monkeypatch.setattr(engine, "_spend_turn", _turn)
+    engine.handle_player_key(key)
+    goes_on = key == "L" and trouble in ("enemy", "wound")
+    assert _lies(state, item) is not goes_on, _texts(state)
+    if not goes_on:
+        assert _x(state) == start + 3

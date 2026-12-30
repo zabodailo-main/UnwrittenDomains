@@ -28,7 +28,7 @@ LATEST = [Path(meta["path"]) for meta in list_saves(saves_dir())[:COUNT]]
 AIMED = {"arcane_bolt", "smite", "cinder_burst", "piercing_shot"}
 SCREENS = ["b", "@", "K", "J", "M", "C", "z", "X", "/", "?"]
 WALK = ["UP", "RIGHT", "DOWN", "LEFT", "7", "3", "9", "1", *"yuihknm,", ".", "."]
-WALK += ["g", "ESC", "ESC", "G", "ESC", "ESC"]
+WALK += ["g", "ESC", "ESC", "G", "ESC", "ESC", "l", "ESC", "ESC", "L", "ESC", "ESC"]
 WALK += ["j", "ESC", "ESC", "5", "ESC", "ESC", "x", "k", "k", "j", "ESC", "ESC", "ESC"]
 
 pytestmark = pytest.mark.parametrize("save", LATEST, ids=lambda path: path.name)
