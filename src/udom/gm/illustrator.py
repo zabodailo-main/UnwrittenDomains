@@ -39,8 +39,10 @@ from udom.gm.narrator import latest_slain
 from udom.gm.picture_checks import PictureChecks
 from udom.gm.picture_files import MAX_PER_NAME
 from udom.gm.picture_library import (
+    BOOK_LOOK,
     PictureLibrary,
     catalog,
+    describe_item,
     describe_person,
     describe_world,
     read_json,
@@ -1785,6 +1787,12 @@ class Illustrator:
         self._show(state, subject, found[0], mark_unseen=mark_unseen, source=found[1])
         return True
 
+    def _describe(self, state: GameState) -> dict[str, dict[str, Any]]:
+        """Describe everything that gets a picture, also the books made during the game."""
+        books = (e for e in state.entities.all() if "book" in e.tags and not is_unknown(e))
+        known = describe_world(self._rules_def or {}, state.pantheon)
+        return {**{subject_key(b.name): describe_item(b) for b in books}, **known}
+
     def _find_borrowed(
         self, state: GameState, subject: str, *, loose: bool = False
     ) -> tuple[dict[str, Any], str] | None:
@@ -1793,7 +1801,7 @@ class Illustrator:
         gallery = self._load_gallery(state)
         known = self._borrowed.get(key)
         # A poor match is looked up again, because the library may have a better one by now.
-        want = describe_world(self._rules_def or {}, state.pantheon).get(key)
+        want = self._describe(state).get(key)
         if want is None and _is_person(state, key):
             want = describe_person(subject)
         if known is not None and known[2] and not loose:
@@ -1844,7 +1852,7 @@ class Illustrator:
         gallery = self._load_gallery(state)
         templates = rules_def.get("item_templates", ())
         tpl = next((t for t in templates if t["id"] == item.template_id), None)
-        plain = "worn old book" if "book" in item.tags else "item"
+        plain = BOOK_LOOK if "book" in item.tags else "item"
         kind = _template_subject(tpl) if tpl is not None else f"{item.name}: {plain}"
         key, kind_key = subject_key(item.name), subject_key(kind)
         own = key != kind_key
@@ -1872,7 +1880,7 @@ class Illustrator:
             return self._item_look(gallery, kind_key, item), note
         if found is None:
             found = self._find_borrowed(state, kind, loose=True)
-            want = catalog(rules_def).get(kind_key)
+            want = self._describe(state).get(kind_key) or describe_item(item)
             if found is not None and not self._library.alike(self._borrowed[kind_key][0], want):
                 found = None  # A bow on the page of a sling is worse than no picture.
         if found is None:
@@ -1921,7 +1929,7 @@ class Illustrator:
         looks: list[tuple[str, Any]],
     ) -> None:
         """Add new pictures. Replaced ones and other designs are kept under a numbered key."""
-        known = describe_world(self._rules_def or {}, state.pantheon)
+        known = self._describe(state)
 
         def _add(key: str, thumb: Any) -> None:
             base = key.split("~", 1)[0]

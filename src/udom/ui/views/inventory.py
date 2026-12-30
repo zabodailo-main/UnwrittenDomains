@@ -77,6 +77,16 @@ _ICONS: dict[str, tuple[str, ...]] = {
     "potion": ("   __", "   ||", "  /  \\", " /~~~~\\", "|      |", " \\____/"),
     "drink": ("   __", "  _||_", " |~~~~|", " |    |", " |    |", " |____|"),
     "scroll": (" _______", "(_______)", " | ~~~ |", " | ~~  |", " | ~~~ |", "(_______)"),
+    "book": (
+        "   ________",
+        "  /       /|",
+        " /_______/ |",
+        "|  ____ || |",
+        "| |_/\\_||| |",
+        "| | \\/ ||| |",
+        "| |____||| /",
+        "|_______|/",
+    ),
     "food": ("   _____", "  /  /  \\", " /  /  / \\", "|  /  /   |", " \\_______/"),
     "tool": ("  ___", " / _ \\", " \\___/", "   |", "   |", "   |_", "   |_"),
     "treasure": ("   ____", "  /____\\", " |  $$  |", " |  $$  |", "  \\____/"),
@@ -95,6 +105,7 @@ _ABOUT: dict[str, str] = {
     "potion": "Drink it once. It also takes the edge off your thirst.",
     "drink": "Drink it once. It quenches your thirst.",
     "scroll": "Read it once, and its magic is spent.",
+    "book": "Read it once. What it teaches stays with you.",
     "food": "Eat it once. It fills you up and heals a little.",
     "tool": "Walk into a locked door or chest to use one. It breaks if the attempt fails.",
     "treasure": "Open it to add it to your purse.",
@@ -113,7 +124,7 @@ def _template(item: Entity, rules_def: dict[str, Any]) -> dict[str, Any]:
 def _kind(item: Entity, rules_def: dict[str, Any]) -> str:
     """Return the key of an item's icon and description."""
     if "book" in item.tags:
-        return "scroll"
+        return "book"
     slot = item_slot(item, rules_def)
     category = str(_template(item, rules_def).get("category", ""))
     if slot in ("head", "feet"):
@@ -139,7 +150,7 @@ _SECTIONS: tuple[tuple[str, str, frozenset[str]], ...] = (
     ),
     ("Food and drink", "green", frozenset({"food", "drink"})),
     ("Tools", "yellow", frozenset({"tool"})),
-    ("Potions, scrolls and books", "magenta", frozenset({"potion", "scroll"})),
+    ("Potions, scrolls and books", "magenta", frozenset({"potion", "scroll", "book"})),
 )
 _OTHER = ("Other", "yellow")
 

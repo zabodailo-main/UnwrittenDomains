@@ -588,3 +588,26 @@ def test_bending_changes_shape_and_main_color_only() -> None:
 )
 def test_the_setting_of_a_world(concept: dict[str, Any], setting: str) -> None:
     assert illustrator_mod._world_setting(concept, RDEF) == setting
+
+
+def test_a_book_never_borrows_a_picture_of_another_thing(tmp_path: Path) -> None:
+    state = _state(offline=True)
+    book = state.entities.create(
+        "item", "Fargoth's Secrets of Dexterity", "?", "magenta", tags={"consumable", "book"}
+    )
+    art = Illustrator(None, gallery_dir=tmp_path)
+    ring = {"group": "item", "type": "ring", "name": "Fargoth's Lost Signet", "key": "signet"}
+    art._library.add(_unique("r", "magenta"), ring)
+    scroll = {"group": "item", "type": "scroll", "name": "Secrets of Dexterity", "key": "scroll"}
+    art._library.add(_unique("s", "magenta"), scroll)
+    assert art.picture_for(state, RDEF, book) == (None, "No fitting picture yet")
+
+    # A book that was drawn in this game serves other books, whatever its title says.
+    art._rules_def = RDEF
+    drawn = {subject_key(book.name): _unique("b", "magenta")}
+    art._add_pictures(state, art._load_gallery(state), drawn, [])
+    other = state.entities.create(
+        "item", "Manual of the Iron Ring", "?", "yellow", tags={"consumable", "book"}
+    )
+    picture, note = art.picture_for(state, RDEF, other)
+    assert picture is not None and book.name in note

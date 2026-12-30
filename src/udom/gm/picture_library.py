@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from udom.config import saves_dir
+from udom.engine.entities import Entity
 from udom.gm.picture_files import (
     MAX_PER_NAME,
     MOMENTS,
@@ -64,6 +65,7 @@ _CREATURE_TYPES = (
 )
 _ARMOR_TYPES = {"head": "headgear", "feet": "footwear"}
 _EXACT, _NAME, _FOLDER, _TYPE, _SORT, _COLOR, _WORD, _TAG = 1000, 40, 30, 20, 15, 10, 5, 1
+BOOK_LOOK = "worn old book"
 _SETTING = 12  # Below the sort: a bow never beats a sword just because its world fits.
 
 
@@ -376,6 +378,8 @@ class PictureLibrary:
         solid = want["group"] in ("creature", "item")
         if solid and pic.group != want["group"]:
             return 0
+        if want["type"] == "book" and not _alike(pic, want):
+            return 0  # Nothing else comes close to a book.
         # "Caleb the Town Warden" is no town. Files added by hand have only their folder.
         person = pic.type == "person" or (not pic.type and sort_of(pic.folder) == "figure")
         if want["group"] == "person" and not person:
@@ -531,8 +535,23 @@ def _with_settings(files: dict[str, Any]) -> dict[str, Any]:
 def _alike(pic: Picture, want: dict[str, Any]) -> bool:
     if want["group"] != "item" or subject_key(pic.name) == subject_key(str(want["name"])):
         return True
+    if want["type"] == "book":  # Titles name people and things: "Fargoth's Secrets".
+        return pic.type == "book" or pic.kind == "books"
     kind = item_kind(want, by_name=True)
-    return not kind or pic.kind == kind
+    return pic.kind == kind if kind else bool(want["type"]) and pic.type == want["type"]
+
+
+def describe_item(item: Entity) -> dict[str, Any]:
+    """Describe an item that is not in the world's catalog, like a book."""
+    book = "book" in item.tags
+    return {
+        "name": item.name,
+        "group": "item",
+        "type": "book" if book else "",
+        "tags": sorted(item.tags),
+        "color": item.color,
+        "desc": BOOK_LOOK if book else "",
+    }
 
 
 def describe_person(subject: str) -> dict[str, Any]:
