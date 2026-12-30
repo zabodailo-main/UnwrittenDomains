@@ -575,6 +575,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Level-16 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv16_1",
+      "name": "Runed Seal",
+      "slot": "ring_r",
+      "stats": {
+        "dex_bonus": 1,
+        "skill_melee_bonus": 4,
+        "value": 274,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "Level-16 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv16_2",
+      "name": "Runed Signet II",
+      "slot": "ring_l",
+      "stats": {
+        "skill_small_guns_bonus": 2,
+        "str_bonus": 1,
+        "value": 274
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1405,6 +1440,65 @@
       },
       "tags": [
         "person"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 16,
+      "desc": "An uprooted mushroom room stomping furiously after misplaced rent scrolls.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv16_1",
+      "name": "Lost Telvanni Annex",
+      "stats": {
+        "armor": 7,
+        "atk": 25,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 16,
+        "speed": 108,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 17,
+      "desc": "A drifting green sigh of spoiled dream-ash humming off-key Sixth House lullabies.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv16_2",
+      "name": "Miasmic Nap-Specter",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 102,
+        "hp_max": 102,
+        "int": 11,
+        "level": 17,
+        "speed": 108,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "spirit",
+        "poison"
       ]
     }
   ],
