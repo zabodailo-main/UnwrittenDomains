@@ -688,6 +688,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Sturdy wax-rubbed shell armor that sheds ash-storms and stubborn curses.",
+      "glyph": "[",
+      "id": "relic_lv19_1",
+      "name": "Dreugh-Scale Raincoat",
+      "slot": "body",
+      "stats": {
+        "armor": 8,
+        "skill_survival_bonus": 2,
+        "value": 322,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky lucky ring that nudges your heels and turns trips into hops.",
+      "glyph": "=",
+      "id": "relic_lv19_2",
+      "name": "Guar-Sprint Brass Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "skill_athletics_bonus": 3,
+        "value": 322
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1693,6 +1728,68 @@
       },
       "tags": [
         "plant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "brown",
+      "danger": 19,
+      "desc": "A towering ash-colossus who skips jagged obsidian pebbles at your shins.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv19_1",
+      "name": "Red Mountain Pebble-Hurler",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 120,
+        "hp_max": 120,
+        "int": 12,
+        "level": 19,
+        "speed": 102,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "giant",
+        "ranged",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 20,
+      "desc": "A giggly robed fanatic who sings in harmony while tossing flaming hymnbooks.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv19_2",
+      "name": "Cinder-Choir Pyromancer",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 101,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "pack",
+        "fire"
       ]
     }
   ],
