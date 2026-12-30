@@ -217,7 +217,7 @@ def _item_goal_tile(
         if ex.get("kind") == "down" and ex.get("to_level") not in state.levels
     ]
     here_down = (
-        [row for row in unentered_down if here in _ways_in(state, (row[1], row[2], row[3]))]
+        [row for row in unentered_down if here in ways_in(state, (row[1], row[2], row[3]))]
         if state.current_level().kind == "dungeon"
         else []
     )
@@ -389,7 +389,7 @@ def _goal_tile(state: GameState, quest: dict[str, Any]) -> tuple[str, int, int] 
     return None
 
 
-def _ways_in(state: GameState, goal: tuple[str, int, int]) -> dict[str, Spot]:
+def ways_in(state: GameState, goal: tuple[str, int, int]) -> dict[str, Spot]:
     """Return, for the goal's level and all levels around it, the tile that leads there."""
     ways: dict[str, Spot] = {}
     level_id, x, y = goal
@@ -408,7 +408,7 @@ def goal_and_ways(state: GameState) -> tuple[tuple[str, int, int], dict[str, Spo
     """Return where the current quest leads, and the tile that leads there on each level."""
     quest = current_quest(state)
     goal_pos = _goal_tile(state, quest) if quest is not None else None
-    return (goal_pos, _ways_in(state, goal_pos)) if goal_pos is not None else None
+    return (goal_pos, ways_in(state, goal_pos)) if goal_pos is not None else None
 
 
 def pointer(state: GameState) -> tuple[Spot, bool] | None:
@@ -471,6 +471,22 @@ def _ensure_dungeon_entrances(state: GameState, rules_def: dict[str, Any]) -> No
 
 def _place_name(ex: dict[str, Any]) -> str:
     return str(ex.get("name", "")).split(" (D")[0]
+
+
+def place_entrance(state: GameState, name: str) -> tuple[str, str, tuple[str, int, int]] | None:
+    """Return the full name, the inner level and the entrance of a known town or dungeon."""
+    here, wanted = _hero_spot(state), name.lower().split(" (d")[0].strip()
+    found = [
+        (_place_name(ex).lower() != wanted, chebyshev(here, spot) if here else 0, level.id, ex)
+        for kind in ("town", "dungeon")
+        for level, ex, spot in _entrances(state, kind)
+        if wanted and wanted in _place_name(ex).lower()
+    ]
+    if not found:
+        return None
+    _, _, level_id, ex = min(found, key=lambda f: f[:3])
+    pos = (level_id, int(ex["pos"][0]), int(ex["pos"][1]))
+    return _place_name(ex), str(ex.get("to_level") or ""), pos
 
 
 def _giver_place_name(state: GameState, giver: Entity) -> str:

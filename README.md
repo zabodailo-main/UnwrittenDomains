@@ -153,6 +153,29 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - After a walk of several turns, the closing line adds what it took: `[12 turns, HP -8]`. The GM is told the result too, so it knows what really happened.
 - Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If its action can't work as written, such as one with a wrong name, the model gets the reason and one more try. If a local model still can't turn an order into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
 - Type `/autopilot` (or `/help autopilot`) in GM chat to see the list of zero-LLM commands and multiword examples.
+- When a walk breaks off, because of an enemy, a wound, a find or a key, the keys go to the map at once, so you can act right away. The chat stays open only after an order that was completed or couldn't start.
+
+#### Let the GM play
+
+`/autopilot go` hands the hero to the GM. It explores, fights, loots, talks, trades, does quests and spends level-up points, and it keeps the hero fed, rested and healed with what is at hand. Add a goal if you like:
+
+| Goal | Ends when |
+|---|---|
+| none, or `survive` | you stop it |
+| `level 10`, `level up` | the level is reached |
+| `quest` | the current quest is done; without one, the GM finds one first |
+| `quests` | no quest is open any more |
+| `gold 500` | the hero has that much |
+| `depth 3` | that dungeon floor is reached |
+| `explore` | this floor is explored |
+| `surface` | the hero is out of the dungeon |
+| `turns 200` | that many turns have passed |
+| your own words, such as `buy a better helmet` | the GM says it is done |
+
+- Any key stops it, also while the GM thinks, and the keys go to the map. That key does nothing else.
+- Enemies and wounds don't end it: the GM decides what to do about them. It ends by itself when the goal is reached or can't be reached any more, the hero dies, the model stops answering, or nothing comes of its decisions.
+- Death is as final as when you play. Save first (`S`) if you want to be able to go back.
+- It uses the model of the `gm` role. Each decision is one call, for one to five orders, and takes several seconds with an online model. It needs AI, so it doesn't work offline. Sales are not confirmed in this mode.
 
 ### Chat pane
 

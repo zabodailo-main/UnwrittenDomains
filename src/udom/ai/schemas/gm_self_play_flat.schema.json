@@ -1,0 +1,143 @@
+{
+  "type": "object",
+  "properties": {
+    "thought": {
+      "type": "string"
+    },
+    "steps": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "go",
+              "explore",
+              "pickup",
+              "equip",
+              "unequip",
+              "use",
+              "drop",
+              "buy",
+              "sacrifice",
+              "loot",
+              "sell_all",
+              "drink",
+              "sleep",
+              "descend",
+              "swear_patron",
+              "desecrate_altar",
+              "ascend",
+              "go_to_exit",
+              "climb_to_surface",
+              "wait",
+              "attack",
+              "shoot",
+              "ability",
+              "train_stat",
+              "train_skill",
+              "convert_altar",
+              "quest",
+              "travel",
+              "talk",
+              "fight",
+              "refill"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "ignore_enemies": {
+            "type": "boolean"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw"
+            ]
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "item": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "visible",
+              "floor",
+              "explore"
+            ]
+          },
+          "filter": {
+            "type": "string"
+          },
+          "only": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ability_id": {
+            "type": "string"
+          },
+          "stat": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string"
+          },
+          "god_id": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string",
+            "enum": [
+              "work",
+              "rumors",
+              "greeting"
+            ]
+          },
+          "with": {
+            "type": "string"
+          },
+          "stop_below": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 95
+          }
+        }
+      }
+    },
+    "goal_reached": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "thought",
+    "steps",
+    "goal_reached"
+  ],
+  "additionalProperties": false
+}

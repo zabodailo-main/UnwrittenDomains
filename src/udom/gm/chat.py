@@ -971,6 +971,7 @@ def handle_chat_command(
             "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"
             '  Autopilot: /autopilot for full list (zero-LLM & AI); '
             '"explore", "loot", "continue" (any key stops)\n'
+            "  /autopilot go [goal]: the GM plays (level 10, quest, survive...)\n"
             "God Mode only:\n"
             "  /reveal | /heal | /xp <N> | /tp <x> <y> | /tile <x> <y> <terrain>\n"
             "  /spawn <tpl> [x y] | /give <tpl> | /stat <id> <val>\n\n"

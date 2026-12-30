@@ -79,10 +79,10 @@ from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gen.level_growth import UniverseGrowth
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
 from udom.gm.autopilot import (
-    ASK,
     Autopilot,
     Order,
     approach_order,
+    log_words,
     order_for_item,
     quest_order,
     visit_order,
@@ -1645,19 +1645,13 @@ class GameEngine:
         words = self._run_autopilot(order, self._draw_walk)
         if self.autopilot.arrived or not self.state.alive:
             return self.state.alive
-        self._log_walk(words)
+        log_words(self.state, words)
         return False
 
     def _run_quest_walk(self, *, bold: bool) -> int:
         """Walk to the goal of the current quest. With ``bold``, enemies don't stop the walk."""
-        self._log_walk(self._run_autopilot(quest_order(bold=bold), self._draw_walk))
+        log_words(self.state, self._run_autopilot(quest_order(bold=bold), self._draw_walk))
         return 0
-
-    def _log_walk(self, words: str) -> None:
-        for question in (ASK, "What next?", "Shall we keep going?"):
-            words = words.removesuffix(question).strip()
-        if words and all(m.text != words for m in self.state.messages[-3:]):
-            self.state.add_message(words)
 
     def _draw_walk(self, status: str) -> None:
         self.render()

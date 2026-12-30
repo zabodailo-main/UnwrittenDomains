@@ -72,3 +72,7 @@ S saves and quits; the game goes on from there. Q quits without saving. Death is
 ## Talking and free actions
 words: talk, npc, speak, persuade, free-text, free text, anything, special action
 j is the key for everything here: it picks up, talks, trades, turns to an altar, takes stairs, opens, and drinks; it asks if there are several things and waits a turn if there are none. In look mode (x), j walks to the chosen spot, also an unexplored one, fetches an item, or goes for an enemy. The key & takes any action in plain words, such as "I push the statue over"; the Game Master sets a roll or refuses. In this chat (/), an order in plain words such as "loot this floor", "loot, don't stop" (which also explores the rest of the floor) or "sell the spare swords" is carried out for the player, and any key stops it.
+
+## Autopilot: the GM plays
+words: autopilot, autoplay, self-play, plays itself, play for me, play by itself, take over
+Type "/autopilot go" in this chat and the GM plays: explores, fights, does quests, trades, spends points, and keeps the hero fed, rested and healed. A goal may follow: level 10, level up, quest, quests, gold 500, depth 3, explore, surface, turns 200, or any wish in plain words. Without a goal it goes on until stopped. Any key stops it, and the keys then go to the map at once. Each decision is one AI call, and death is final, so save first. It ends by itself at the goal, at death, when the model stops answering, or when nothing comes of its decisions. "/autopilot" alone lists the single orders.

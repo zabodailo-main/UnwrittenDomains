@@ -51,11 +51,13 @@ from udom.gm.autopilot import (
     OrderError,
     WalkFn,
     in_sight,
+    log_words,
     looks_like_order,
     parse_item_order,
     parse_order_from_ai,
     refers_to_it,
     run_facts,
+    without_question,
 )
 from udom.gm.chat import (
     _append_chat,
@@ -69,6 +71,7 @@ from udom.gm.chat import (
 )
 from udom.gm.chat_subjects import ART_MARKER, is_picture, subject_of, timeline
 from udom.gm.illustrator import Illustrator, scene_subject
+from udom.gm.self_play import Decision, SelfPlay
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.ui.art import (
@@ -127,6 +130,8 @@ if TYPE_CHECKING:
     from udom.engine.game import GameMessage, GameState
 
 _SPINNER = "|/-\\"
+_THINKING = "GM thinking... [ESC cancel]"
+_PLAYING = "GM decides... [any key] stop"
 # Below this pane height an inline picture is too small to recognize.
 _MIN_INLINE_ART_ROWS = 14
 _MAX_INLINE_ART_ROWS = 20  # /view shows the whole size.
@@ -1011,6 +1016,7 @@ def render_page_chat(
     scroll_offset: int = 0,
     model: str = "offline",
     thinking: bool = False,
+    thinking_text: str = _THINKING,
     spinner_idx: int = 0,
     show_reasoning: bool = False,
     focused: bool = False,
@@ -1043,7 +1049,7 @@ def render_page_chat(
         screen.put(x, input_y, status[:width], "yellow", bold=True)
     elif thinking:
         spin = _SPINNER[spinner_idx % len(_SPINNER)]
-        screen.put(x, input_y, f"{spin} GM thinking... [ESC cancel]"[:width], "yellow", bold=True)
+        screen.put(x, input_y, f"{spin} {thinking_text}"[:width], "yellow", bold=True)
     elif focused:
         _draw_input(screen, state, x, input_y, width, input_buf, input_cursor)
     else:
@@ -1064,6 +1070,7 @@ def render_gm_chat(
     budget: BudgetManager | None = None,
     model: str = "offline",
     thinking: bool = False,
+    thinking_text: str = _THINKING,
     spinner_idx: int = 0,
     context_tokens: int | None = None,
     glyph_mode: str = "ascii",
@@ -1396,7 +1403,7 @@ def render_gm_chat(
     input_y = cy + ch - 2
     if thinking:
         spin = _SPINNER[spinner_idx % len(_SPINNER)]
-        screen.put(cx, input_y, f"{spin} GM thinking... [ESC cancel]"[:cw], "yellow", bold=True)
+        screen.put(cx, input_y, f"{spin} {thinking_text}"[:cw], "yellow", bold=True)
     elif focused:
         _draw_input(screen, state, cx, input_y, cw, input_buf, input_cursor, glitter_tick)
     elif input_buf:
@@ -1652,6 +1659,7 @@ def _send_with_spinner(
     job: Callable[[], dict[str, Any]] | None = None,
     open_item: dict[str, Any] | None = None,
     page: ChatPage | None = None,
+    any_key_cancels: bool = False,
 ) -> dict[str, Any]:
     """Send ``text`` to the GM, or run ``job``, while the chat shows that it thinks."""
     if (
@@ -1714,6 +1722,7 @@ def _send_with_spinner(
             budget=budget,
             model=model,
             thinking=True,
+            thinking_text=_PLAYING if any_key_cancels else _THINKING,
             spinner_idx=idx,
             context_tokens=context_tokens,
             glyph_mode=glyph_mode,
@@ -1730,8 +1739,10 @@ def _send_with_spinner(
         key = poll_key_or_art(poll_fn, 120)[0] if callable(poll_fn) else None
         if not callable(poll_fn):
             time.sleep(0.12)
-        if key is not None:
-            view.wheel(key)
+        wheeled = key is not None and view.wheel(key)
+        if any_key_cancels and key is not None and not wheeled:
+            key = "ESC"
+            done_box["cancelled"] = True
         if key == "ESC" and on_cancel is not None:
             on_cancel()
             done_box["cancelled"] = True
@@ -1844,7 +1855,15 @@ def run_gm_chat(
             page.closed = True
             page = None
 
-    def _walk(order: Order) -> None:
+    def _tell(words: str) -> None:
+        """Say why the hero stopped, where the player sees it: the chat may be about to close."""
+        _append_chat(state, "gm", words, kind="chat")
+        view.offset = 0
+        if not pinned:
+            log_words(state, words)
+
+    def _walk(order: Order) -> str:
+        """Carry out ``order``, and return the closing words."""
         assert walk is not None
         if not _runs_on_page(order):
             _close_page()
@@ -1884,13 +1903,102 @@ def run_gm_chat(
         illustrator.show_graves(state, rules.define(), show=auto_art, always=page is None)
         if page is not None and state.alive and _hostile_ids(state, rules) - known:
             _close_page()
-        if words and autopilot is not None:
+        if autopilot is not None:
             rdef = rules.define()
             life = stat_name(rdef, str(rdef.get("life_stat", "hp")))
             facts = run_facts(autopilot.report(state, rdef), life)
-            words += f" [{facts}]" if facts else ""
-        if words:
+            words += f" [{facts}]" if words and facts else ""
+        return words
+
+    def _obey(order: Order) -> bool:
+        """Carry out the player's order. Return whether it broke off, so that he takes over."""
+        words = _walk(order)
+        broke_off = autopilot is not None and autopilot.broke_off
+        if words and broke_off:
+            _tell(words)
+        elif words:
             _append_chat(state, "gm", words, kind="chat")
+        view.offset = 0
+        if broke_off:
+            _close_page()
+        return broke_off
+
+    def _play(goal: str) -> bool:
+        """Let the GM play the hero until the goal, a key or a problem ends it.
+
+        Returns whether the player has to take over on the map.
+        """
+        no_ai = provider is None or state.offline_mode
+        if no_ai or walk is None or autopilot is None:
+            words = "The GM needs an AI model to play for you, and none is available now."
+            _append_chat(state, "gm", words, kind="system")
+            return False
+        game = SelfPlay(state, rules, goal)
+        over = game.finished()
+        if over:
+            _append_chat(state, "gm", f"{over} There is nothing to do.", kind="system")
+            return False
+        _close_page()
+        start = f"Autopilot on: {game.goal.text}. Any key stops it."
+        _append_chat(state, "gm", start, kind="system")
+        while not over:
+            view.offset = 0
+            if budget is not None and not budget.can_spend("gm"):
+                over = "The GM's calls are used up."
+                break
+            buckets, models = (
+                status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
+            )
+            answer = _send_with_spinner(
+                screen,
+                state,
+                "",
+                rules,
+                provider=provider,
+                budget=budget,
+                model=active_model,
+                view=view,
+                on_cancel=on_cancel,
+                context_tokens=est_ctx,
+                glyph_mode=glyph_mode,
+                theme=theme,
+                usage_buckets=buckets,
+                models_catalog=models,
+                show_reasoning=show_reasoning,
+                can_illustrate=False,
+                pinned=pinned,
+                art_style=art_style,
+                job=partial(game.decide, provider, budget, active_model),
+                any_key_cancels=True,
+            )
+            if answer.get("cancelled"):
+                over = "You took over."
+                break
+            decision = answer.get("decision") or Decision(error="no answer")
+            if decision.error:
+                over = game.call_failed(decision.error)
+                continue
+            if decision.thought:
+                _append_chat(state, "gm", decision.thought, kind="chat")
+            if decision.goal_reached and game.goal.kind == "free":
+                over = f"Goal reached: {game.goal.text}."
+                break
+            order, problem = parse_order_from_ai(state, rules.define(), decision.steps)
+            outcome = ""
+            if order is not None:
+                outcome = without_question(_walk(order))
+                if not state.alive:
+                    return True
+                if autopilot.last_report.get("reason") == "user_interrupt":
+                    over = "You took over."
+            if problem is not None:
+                outcome = f"{outcome} Refused: {problem}".strip()
+            stuck = game.record(decision, outcome)
+            over = over or game.finished() or stuck
+        _tell(game.summary(over))
+        if status_cache is not None:
+            status_cache.refresh_async()
+        return True
 
     def _body_rows() -> int:
         if page is not None:
@@ -1962,8 +2070,8 @@ def run_gm_chat(
                 order, unconfirmed = unconfirmed, None
                 if typed in ("", "y", "yes"):
                     editor.clear()
-                    _walk(order)
-                    view.offset = 0
+                    if _obey(order):
+                        return None
                     continue
             elif key in ("ESC", "\t") or (not editor.buf and key in _NUMPAD_MOVE_KEYS):
                 merchant_id = next((o.entity_id for o in _sale_steps(unconfirmed)), None)
@@ -2244,6 +2352,13 @@ def run_gm_chat(
                 view.offset = 0
                 continue
 
+            if low_cmd == "/autopilot" and parts[1:2] and parts[1].lower() in ("go", "start"):
+                _append_chat(state, "user", msg, kind="chat")
+                if _play(" ".join(parts[2:])):
+                    return None
+                view.offset = 0
+                continue
+
             if low_cmd == "/library":
                 args = [p.lower() for p in parts[1:]]
                 sync = illustrator.sync
@@ -2274,8 +2389,8 @@ def run_gm_chat(
                     order = autopilot.parse(state, rules.define(), msg)
             if order is not None:
                 _append_chat(state, "user", msg, kind="chat")
-                _walk(order)
-                view.offset = 0
+                if _obey(order):
+                    return None
                 est_ctx = estimate_model_context_tokens(state, rules, active_model)
                 continue
             if walk is not None and state.offline_mode and looks_like_order(msg):
@@ -2385,8 +2500,8 @@ def run_gm_chat(
                 if question:
                     unconfirmed = order
                     _append_chat(state, "gm", question, kind="system")
-                elif order is not None:
-                    _walk(order)
+                elif order is not None and _obey(order):
+                    return None
             view.offset = 0
             est_ctx = estimate_model_context_tokens(state, rules, active_model)
         elif key == "\x0c":  # Ctrl+L: snap scroll to latest line

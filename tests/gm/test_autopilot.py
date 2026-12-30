@@ -15,7 +15,14 @@ from udom.engine.game import GameEngine, new_game, update_fov
 from udom.engine.items import is_ammo_item
 from udom.engine.loot import drop_gold
 from udom.gen.fallback._common import spawn_entity_from_template
-from udom.gm.autopilot import Order, in_sight, order_from_ai, parse_order, parse_order_from_ai
+from udom.gm.autopilot import (
+    Order,
+    in_sight,
+    order_context,
+    order_from_ai,
+    parse_order,
+    parse_order_from_ai,
+)
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 
@@ -1230,3 +1237,11 @@ def test_the_wheel_scrolls_during_a_walk_without_stopping_it() -> None:
     assert "press" not in engine._run_autopilot(order, lambda _status: None)
     assert _tile(engine) == (9, 5)
     assert engine.chat_view.offset == 3
+
+
+def test_the_gm_is_told_what_lies_under_the_hero() -> None:
+    engine = _engine(ROOM)
+    _add(engine, "item", RDEF["item_templates"][0]["id"], *_tile(engine))
+    floor = order_context(engine.state, RULES).splitlines()[0]
+    assert floor.startswith("On the floor: ")
+    assert floor.endswith("here)")
