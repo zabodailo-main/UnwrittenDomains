@@ -640,6 +640,13 @@ def _chat_place(box: FrameBox, x: int, width: int, details: int, focused: bool) 
     return box.left, box.top, box.width, box.height
 
 
+def _main_key(item: Entity, rdef: dict[str, Any]) -> str:
+    """Return the key of the obvious thing to do with ``item``, or ``""`` if there is none."""
+    if "consumable" in item.tags:
+        return "q"
+    return "e" if item_slot(item, rdef) else ""
+
+
 def render_item_detail(
     screen: Screen,
     state: GameState,
@@ -666,9 +673,10 @@ def render_item_detail(
     worn = bool(slot) and state.player().equipment.get(slot) == item.id
     hints = []
     if slot:
-        hints.append("[e] take off" if worn else "[e] put on")
+        keys = "[e/j]" if _main_key(item, rdef) == "e" else "[e]"
+        hints.append(f"{keys} take off" if worn else f"{keys} put on")
     if "consumable" in item.tags:
-        hints.append("[q] use")
+        hints.append("[q/j] use")
     hints.append("[ESC] back")
     if chat:
         hints.append("[/] ask GM")
@@ -803,7 +811,8 @@ def run_item_detail(
     """Show an item until the player leaves or picks an action.
 
     Returns ``(key, item_id, tick)``. The key is ``e``, ``q``, ``t`` or ``d``, or ``""`` to
-    go back. With ``draw_chat``, which draws the GM chat, it can also be ``/`` to type there.
+    go back. ENTER and ``j`` stand for the obvious one. With ``draw_chat``, which
+    draws the GM chat, it can also be ``/`` to type there.
     """
     ids = pack_ids(state, rules.define())
     moves = {"RIGHT": 1, "DOWN": 1, "LEFT": -1, "UP": -1, "SCROLL_DOWN": 1, "SCROLL_UP": -1}
@@ -833,7 +842,9 @@ def run_item_detail(
 
         key, tick = wait_animated_key(screen, _draw, tick_ms=160, start_tick=tick)
         key = menu_key(key)
-        if key in ("ESC", " ", "ENTER", "i"):
+        if key == "ENTER":
+            return _main_key(item, rules.define()), item_id, tick
+        if key in ("ESC", " ", "i"):
             return "", item_id, tick
         if key in ("/", "\t") and draw_chat is not None:
             return "/", item_id, tick

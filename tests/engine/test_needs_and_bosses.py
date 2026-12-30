@@ -233,7 +233,7 @@ def test_inventory_opens_an_item_page_that_can_equip_it(tmp_path: Path) -> None:
     with pytest.raises(EOFError):
         engine._run_inventory()
     page = screen.render_text()
-    assert state.entities.require(worn).name in page and "[e] take off" in page
+    assert state.entities.require(worn).name in page and "[e/j] take off" in page
 
     engine.screen = BufferScreen(80, 25, keys=["ENTER", "e"])
     assert engine._run_inventory() > 0

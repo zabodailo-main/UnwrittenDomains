@@ -35,6 +35,7 @@ _MAIN_SCREEN_HINTS: tuple[str, ...] = (
     "[w] swap",
     "[q] use",
     "[z] abil",
+    "[g] go quest",
     "[Z] sleep",
     "[X] look",
     "[J] quests",

@@ -145,5 +145,19 @@ def test_menu_letters_never_stand_for_a_row() -> None:
     assert [menu_key(k) for k in "umhkj5"] == ["UP", "DOWN", "LEFT", "RIGHT", "ENTER", "ENTER"]
     assert all(letter_row(k) is None for k in "umhkj")
     assert letter_row(row_letter(7)) == 7
-    gone = {"T", "P", "D", "f", "g", "<", ">"}
+    gone = {"T", "P", "D", "f", "<", ">"}
     assert not gone & {key for keys in DEFAULT_KEYMAP.values() for key in keys}
+
+
+def test_on_an_item_page_it_does_the_obvious_thing() -> None:
+    rules, rdef, state = _arena()
+    hero = state.player()
+    for tid, used in (("short_sword", False), ("healing_potion", True), ("iron_arrow", False)):
+        hero.inventory, hero.equipment = [], {}
+        item = _give(state, rdef, tid)
+        engine, screen = _play(state, rules, "ENTER", "j", "ESC", "ESC")
+        cost = engine.handle_player_key("b")
+        if tid == "iron_arrow" and not cost:
+            continue
+        assert cost > 0 and "/j]" in "".join(screen.seen)
+        assert (item.id not in hero.inventory) if used else (item.id in hero.equipment.values())

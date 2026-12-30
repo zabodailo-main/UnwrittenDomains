@@ -76,6 +76,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
 | `J` | Open [quests](#quests) and the way there, without AI |
+| `g` / `G` | [Walk to the quest goal](#walking-to-the-goal) / the same, ignoring enemies |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
@@ -129,7 +130,7 @@ In look mode (`x`), `j` acts on the tile under the cursor, however far away:
 
 An ability that reaches the enemy is offered too. A new enemy, a wound or any key stops the walk.
 
-The old keys `g` `T` `P` `D` `f` `<` `>` are free. To get one back, name its action in `keymap.json`: `pickup`, `talk`, `pray`, `drink`, `kick`, `ascend` or `descend`.
+The old keys `T` `P` `D` `f` `<` `>` are free, and `g` now walks to the quest goal. To get one back, name its action in `keymap.json`: `pickup`, `talk`, `pray`, `drink`, `kick`, `ascend` or `descend`.
 
 ### World themes
 
@@ -307,7 +308,25 @@ a time, one from each person. It all works offline too.
 
 **Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss, or a merchant who sells it. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a side quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it. The last three rumors are kept besides your three quests, and the one you follow is never forgotten.
 
+#### Walking to the goal
+
+`g` walks to what glitters. It takes gates, stairs and map borders by itself and finds its way through unexplored places. At the goal it stops and says what to do there: the fight, the talk or the pickup is yours. A person or a locked cell it stops beside, and an enemy as soon as it is in sight.
+
+| | `g` | `G` |
+|---|---|---|
+| New enemy in sight or next to you | Stops | Walks on, around it |
+| Any wound | Stops | Walks on |
+| Life down to a third, or a quarter lost in one turn | Stops | Stops |
+| Hungry, thirsty or tired | Stops | Stops |
+| Poison, bleeding or another harmful effect | Stops | Stops |
+| An enemy blocks the only way | Stops | Stops |
+| Items on the way | Walks on | Walks on |
+
+Any key stops both, and pressing `g` or `G` again goes on. They also work in the quest list (`J`).
+
 ### Item pages
+
+On an item's page, `j` or `ENTER` does the obvious thing: it eats, drinks or reads what can be used up, and puts on or takes off what can be worn. For anything else it goes back to the list.
 
 The inventory lists what you wear first, then your pack in colored sections: weapons, ammo and throwables, apparel, food and drink, potions and scrolls, and the rest. Identical items share a row with their number (`x2`), and an action takes one of them. Move with the arrows or the mouse wheel and press `ENTER`. If the list is longer than the screen, a scrollbar shows how long it is and where you are. From about 100 columns, a pane beside the list shows the selected item's picture, stats and what changes if you put it on; moving through the list never starts a drawing. The page shows the item's picture, its stats and what changes if you put it on. From there you can equip, use, throw or drop it. An item without a picture gets one drawn in the background, unless automatic pictures are off.
 

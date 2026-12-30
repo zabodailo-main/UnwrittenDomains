@@ -47,11 +47,12 @@ from udom.engine.items import (
     item_qty,
     item_slot,
 )
-from udom.engine.level import Level
+from udom.engine.level import Level, handle_overworld_edge, provide_location_level
 from udom.engine.locks import LOCKED
 from udom.engine.loot import is_container, take_from_floor
-from udom.engine.needs import _SLEEP_HEAL_EVERY, _TOO_AWAKE, CRITICAL, FULL, drink
+from udom.engine.needs import _SLEEP_HEAL_EVERY, _TOO_AWAKE, CRITICAL, FULL, NEEDS, drink
 from udom.engine.needs import levels as needs_levels
+from udom.engine.needs import tier as need_tier
 from udom.engine.ops import apply_ops
 from udom.engine.recognition import seen_as
 from udom.engine.skills import (
@@ -106,7 +107,7 @@ _LANDMARK_TAGS = frozenset({"stairs", "altar", "entrance"})
 _DOWN_TERRAIN = frozenset({"stairs_down", "dungeon_entrance", "town_gate"})
 _DOWN_EXIT_KINDS = frozenset({"down", "enter"})
 _UP_EXIT_KINDS = frozenset({"up", "leave"})
-_WALK_KINDS = frozenset({"go", "pickup", "explore", "climb", "loot", "approach"})
+_WALK_KINDS = frozenset({"go", "pickup", "explore", "climb", "loot", "approach", "quest"})
 _MAX_STEPS = 300
 _MAX_SEARCH_STEPS = 1500  # To loot and explore a whole floor.
 _LOCK_COST = 2000  # Locks come last: as far as 20 tiles.
@@ -335,6 +336,11 @@ def _route(prev: dict[Tile, Tile], goal: Tile) -> list[Tile]:
     while route[-1] in prev:
         route.append(prev[route[-1]])
     return route[-2::-1]
+
+
+def _border(level: Level) -> list[Tile]:
+    w, h = level.width, level.height
+    return [(x, y) for y in range(h) for x in range(w) if x in (0, w - 1) or y in (0, h - 1)]
 
 
 def _borders_dark(level: Level, tile: Tile) -> bool:
@@ -773,6 +779,11 @@ def walk_order(state: GameState, rules_def: dict[str, Any], tile: Tile) -> Order
 def visit_order(person: Entity) -> Order:
     """Return the order to walk up to ``person``."""
     return Order("go", f"walking to {person.name}", entity_id=person.id, direct=True)
+
+
+def quest_order(*, bold: bool = False) -> Order:
+    """Return the order to walk to the goal of the current quest, through stairs and gates."""
+    return Order("quest", "following the quest", direct=True, bold=bold)
 
 
 def approach_order(foe: Entity, reach: int = 1) -> Order:
@@ -1847,6 +1858,10 @@ class Autopilot:
         self._sleep_needs: dict[str, float] = {}
         self._intentional_transition = False
         self._floors = 0
+        # The quest being followed, and the levels crossed on the way.
+        self._quest_id: int | None = None
+        self._crossed: set[str] = set()
+        self._need_tiers: dict[str, int] = {}
         # Peaceful folk move about, so each one is announced only once per session.
         self._met: set[int] = set()
         self._origin: Tile = (0, 0)
@@ -1910,6 +1925,8 @@ class Autopilot:
         self._rules = None
         self._intentional_transition = False
         self._floors = 0
+        self._quest_id = None
+        self._crossed = {state.current_level_id}
         self._why = "completed"
         self._start = self._measure(state, rules_def)
         self._prepare_step(state)
@@ -2069,6 +2086,9 @@ class Autopilot:
 
         if kind == "approach":
             return self._act_approach(state, rules, rdef)
+
+        if kind == "quest":
+            return self._act_quest(state, rules, rdef)
 
         if kind in _WALK_KINDS:
             return self._act_walk(state, rules, rdef)
@@ -2353,6 +2373,131 @@ class Autopilot:
                 self.last = self._exploring
         return cost
 
+    def _act_quest(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        """Take one step to the goal of the current quest, or cross to the next level.
+
+        Goals move and change, so the way is looked up anew every turn.
+        """
+        from udom.gm import quests
+
+        quest = quests.current_quest(state)
+        if self._quest_id is not None and (quest is None or quest["id"] != self._quest_id):
+            return "That quest has moved on. What next?"
+        if quest is None:
+            words = "We have no open quest. Ask people for work: stand next to them, press j."
+            return self._abort(state, rules, words)
+        self._quest_id = quest["id"]
+        if self._steps >= _MAX_SEARCH_STEPS:
+            return self._abort(state, rules, "That was a long walk. Shall we keep going?")
+        lost = f"I don't know the way. {quests.next_step(state, quest)}"
+        found = quests.goal_and_ways(state)
+        if found is None:
+            return self._abort(state, rules, lost)
+        goal_pos, ways = found
+        level, here, tdefs = state.current_level(), _player_tile(state), terrain_map(rdef)
+        sides: dict[Tile, Tile] = {}
+        if level.id in ways:
+            goal = ways[level.id]
+            if level.id != goal_pos[0] or self._goal_leads_down(state, goal):
+                ends = [goal]
+            else:
+                who = state.entities.actor_at(level.id, *goal)
+                if who is not None and who.id != state.player_id:
+                    if _is_hostile(state.player(), who) and goal in level.visible:
+                        return f"{who.name} is in sight. What next?"
+                    beside = True
+                else:
+                    beside = level.tile_at(*goal) == LOCKED or (
+                        level.is_remembered(*goal) and not _walkable(level, *goal, tdefs)
+                    )
+                ends = [goal]
+                if beside:
+                    ends = [(goal[0] + dx, goal[1] + dy) for dx, dy in DIRECTIONS.values()]
+                if here in ends:
+                    spot = (level.id, *here)
+                    lying = [e.name for e in state.entities.items_on(level.id) if e.pos == spot]
+                    if lying:
+                        return f"Here we are. {', '.join(lying[:3])} here: press j to take it."
+                    return f"Here we are. {quests.next_step(state, quest)}"
+        elif level.kind == "overworld_chunk":
+            goal, sides = self._over_the_edge(state, ways)
+            ends = list(sides)
+        else:
+            outs = [e for e in level.exits if e.get("kind") in _UP_EXIT_KINDS]
+            ends = [(int(e["pos"][0]), int(e["pos"][1])) for e in outs]
+            goal = min(ends, key=lambda t: (chebyshev(here, t), t), default=here)
+            if level.kind == "town" and ends:
+                ends += _border(level)
+
+        if not ends:
+            return self._abort(state, rules, lost)
+        if here not in ends:
+            route = self._route_on(state, tdefs, goal, ends)
+            if isinstance(route, str):
+                return self._abort(state, rules, route)
+            return self._step_to(state, rules, route[0])
+
+        hero = state.player_id
+        if sides:
+            res = move_or_bump(
+                state, hero, *sides[here], rules, edge_transition=handle_overworld_edge
+            )
+        elif level.id in ways:
+            res = descend_or_enter(state, hero, rules, level_provider=provide_location_level)
+        else:
+            res = ascend_or_leave(state, hero, rules)
+        if not res.ok:
+            return self._abort(state, rules, f"The way is blocked. {ASK}")
+        self._intentional_transition = True
+        return res.cost
+
+    @staticmethod
+    def _goal_leads_down(state: GameState, goal: Tile) -> bool:
+        """Whether the goal is a way to a deeper place, and not a thing that lies on it."""
+        level = state.current_level()
+        ex = level.exit_at(*goal)
+        down = level.tile_at(*goal) in _DOWN_TERRAIN or (
+            ex is not None and ex.get("kind") in _DOWN_EXIT_KINDS
+        )
+        spot = (level.id, *goal)
+        return down and all(e.pos != spot for e in state.entities.items_on(level.id))
+
+    @staticmethod
+    def _over_the_edge(state: GameState, ways: dict[str, Tile]) -> tuple[Tile, dict[Tile, Tile]]:
+        """Return the goal in this map's coordinates, and the border tiles that face it.
+
+        Each border tile comes with the step that leaves the map there.
+        """
+        level = state.current_level()
+        sides: dict[Tile, Tile] = {}
+        for level_id, (x, y) in ways.items():
+            there = state.levels[level_id]
+            if there.chunk_coord is None or level.chunk_coord is None:
+                continue
+            east = there.chunk_coord[0] - level.chunk_coord[0]
+            south = there.chunk_coord[1] - level.chunk_coord[1]
+            for tile in _border(level):
+                if east and tile[0] == (level.width - 1 if east > 0 else 0):
+                    sides[tile] = (1 if east > 0 else -1, 0)
+                elif south and tile[1] == (level.height - 1 if south > 0 else 0):
+                    sides[tile] = (0, 1 if south > 0 else -1)
+            return (x + east * level.width, y + south * level.height), sides
+        return _player_tile(state), sides
+
+    def _route_on(
+        self, state: GameState, tdefs: dict[str, dict[str, Any]], goal: Tile, ends: list[Tile]
+    ) -> list[Tile] | str:
+        """Return the way to one of ``ends``, or else into the dark towards ``goal``."""
+        people = _actor_tiles(state)
+        for blocked in (people, []) if people else ([],):
+            cost, prev = _paths(state, tdefs, blocked)
+            near = [(cost[t] + 200 * chebyshev(t, goal), t) for t in ends if t in cost]
+            if near:
+                return _route(prev, min(near)[1])
+        return self._route_into_dark(state, tdefs, goal)
+
     def _step_to(self, state: GameState, rules: RulesInterface, nxt: Tile) -> int | str:
         """Step onto the neighboring tile ``nxt``, or wait for whoever stands there."""
         player = state.player()
@@ -2453,7 +2598,8 @@ class Autopilot:
         """Return the way to the edge of the known map that best leads to ``goal``.
 
         Places much farther from it than the start don't count, so that a spot inside solid
-        rock doesn't send the hero around the whole floor.
+        rock doesn't send the hero around the whole floor. The goal of a quest does exist, so
+        for it every place counts.
         """
         level, here = state.current_level(), _player_tile(state)
         limit = chebyshev(self._origin, goal) + _DETOUR
@@ -2464,7 +2610,7 @@ class Autopilot:
                 (spent + 200 * chebyshev(tile, goal), tile)
                 for tile, spent in cost.items()
                 if tile != here
-                and chebyshev(tile, goal) <= limit
+                and (self.order.kind == "quest" or chebyshev(tile, goal) <= limit)
                 and _borders_dark(level, tile)
             ]
             if edges:
@@ -2728,14 +2874,25 @@ class Autopilot:
         moved = state.current_level_id != self._level_id
         if moved and self._intentional_transition and self.order.kind == "climb":
             return self._notice_floor(state, rules_def)
+        if moved and self._intentional_transition and self.order.kind == "quest":
+            self._intentional_transition = moved = False
+            self._level_id = state.current_level_id
+            self._steps = 0
+            if self._level_id in self._crossed:
+                words = f"We were in {state.current_level().name} before. {ASK}"
+                self._remember(state, rules_def)
+                return self._abort(state, self._rules, words)
+            self._crossed.add(self._level_id)
         if self._intentional_transition:
             self._intentional_transition = False
             self._level_id = state.current_level_id
             found = ""
         else:
             found = "" if moved else self._news(state, rules_def)
-            if found and self.order.bold:
-                found = self._low_life(state, rules_def)
+            if self.order.bold:
+                found = self._low_life(state, rules_def) if found else ""
+                if not found and self.order.kind == "quest":
+                    found = self._needs_care(state, rules_def)
         self._remember(state, rules_def)
         if moved:
             reason = f"We are in {state.current_level().name} now. {ASK}"
@@ -2790,6 +2947,26 @@ class Autopilot:
         if life >= self._life or life * 3 > top:
             return ""
         return f"We are badly hurt ({int(life)}/{int(top)}). {ASK}"
+
+    def _needs_care(self, state: GameState, rules_def: dict[str, Any]) -> str:
+        """Return what a quest walk that ignores enemies must stop for, besides low life."""
+        hero = state.player()
+        stat = str(rules_def.get("life_stat", "hp"))
+        life = float(hero.stats.get(stat, 0))
+        top = float(hero.stats.get(f"{stat}_max", life))
+        if (self._life - life) * 4 >= top > 0:
+            return f"That was a heavy blow ({int(life)}/{int(top)}). {ASK}"
+        for need in NEEDS:
+            tier = need_tier(needs_levels(hero)[need.id])
+            if tier > self._need_tiers.get(need.id, 0):
+                return f"{(need.low, need.critical, need.empty)[tier - 1]} {ASK}"
+        gained = set(hero.statuses) - self._statuses
+        bad = [
+            str(s["name"])
+            for s in rules_def.get("statuses", ())
+            if s["id"] in gained and "harmful" in s.get("tags", ())
+        ]
+        return f"Something changed: {', '.join(bad)}. {ASK}" if bad else ""
 
     def _notice_sleep(self, state: GameState, rules_def: dict[str, Any]) -> str:
         self._sleep_turns += 1
@@ -2914,6 +3091,7 @@ class Autopilot:
         }
         self._life = float(player.stats.get(str(rules_def.get("life_stat", "hp")), 0))
         self._statuses = set(player.statuses)
+        self._need_tiers = {k: need_tier(v) for k, v in needs_levels(player).items()}
         self._last_message = state.messages[-1] if state.messages else None
         self._memory = set(state.current_level().memory)
 

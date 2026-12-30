@@ -19,7 +19,7 @@ Stand on an altar, press j, then p, and write the wish. The god needs favor of 0
 
 ## Quests
 words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip
-Ask for one with j next to a person. At most {{max_quests}} are open at once. J lists them; choose one there with the arrows or its number, and the map points to it. "/quests drop 1" in this chat gives one up.
+Ask for one with j next to a person. At most {{max_quests}} are open at once. J lists them; choose one there with the arrows or its number, and the map points to it. g walks to its goal, through gates and stairs, and stops for enemies and wounds; G walks on past enemies and stops only for low life, a heavy blow, hunger, thirst, tiredness or a harmful effect. "/quests drop 1" in this chat gives one up.
 Deliver: bring the item and press j next to the person. A bought or found copy counts too. A worn item must be taken off first.
 Sacrifice: offer the named item (j, then s) at the named altar, while that altar belongs to the named god. If it belongs to another god now, consecrate it to the named god first. The reward is a World Law.
 Consecrate: stand on the named altar and consecrate it (j, then c) to exactly the god the quest names. Another god does not count, but that can be put right at once: j, then c, and the right god. The altar menu marks the right choice with "quest". Reward: experience and +{{quest_favor}} favor with that god.

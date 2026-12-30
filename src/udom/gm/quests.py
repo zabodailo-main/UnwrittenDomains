@@ -404,18 +404,24 @@ def _ways_in(state: GameState, goal: tuple[str, int, int]) -> dict[str, Spot]:
     return ways
 
 
+def goal_and_ways(state: GameState) -> tuple[tuple[str, int, int], dict[str, Spot]] | None:
+    """Return where the current quest leads, and the tile that leads there on each level."""
+    quest = current_quest(state)
+    goal_pos = _goal_tile(state, quest) if quest is not None else None
+    return (goal_pos, _ways_in(state, goal_pos)) if goal_pos is not None else None
+
+
 def pointer(state: GameState) -> tuple[Spot, bool] | None:
     """Return the tile of this map that the current quest leads to.
 
     If the flag is set, the goal is on another map, and the tile only gives the direction.
     """
-    quest = current_quest(state)
+    found = goal_and_ways(state)
     hero = state.player().pos
-    goal_pos = _goal_tile(state, quest) if quest is not None else None
-    if goal_pos is None or hero is None:
+    if found is None or hero is None:
         return None
+    goal_pos, ways = found
     level = state.current_level()
-    ways = _ways_in(state, goal_pos)
     if level.id in ways:
         return ways[level.id], False
     if level.kind == "dungeon":

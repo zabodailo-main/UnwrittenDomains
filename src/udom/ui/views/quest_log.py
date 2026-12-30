@@ -21,6 +21,7 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
     mine = quests.open_quests(state)
     current = quests.current_quest(state)
     hints = (f"[UP/DOWN] or [1-{len(mine)}] show on the map",) if len(mine) > 1 else ()
+    walk = ("[g/G] walk there",) if mine else ()
     box = render_fairy_frame(
         screen,
         "Quests",
@@ -28,7 +29,7 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
         motif="tome",
         accent="yellow",
         show_crest=(screen.height >= 30),
-        footer=format_hint_bar((*hints, "[ESC/J] close"), screen.width),
+        footer=format_hint_bar((*hints, *walk, "[ESC/J] close"), screen.width),
     )
     width = min(_WIDTH, box.width)
     lines: list[tuple[str, str, bool]] = []

@@ -84,6 +84,7 @@ from udom.gm.autopilot import (
     Order,
     approach_order,
     order_for_item,
+    quest_order,
     visit_order,
     walk_order,
 )
@@ -490,6 +491,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn history)",
         "&                      : free-text GM action",
         "J                      : open quests, and which one glitters on the map",
+        "g / G                  : walk to the quest goal / ignoring enemies",
         "C                      : view Chronicle",
         "K                      : view Codex (laws, gods, races, classes)",
         "L                      : view Hall of Legends",
@@ -1308,7 +1310,7 @@ class GameEngine:
                     cx, cy = nx, ny
                     note = ""
 
-    def _run_quests(self) -> None:
+    def _run_quests(self) -> int:
         tick = 0
         while True:
             key, tick = wait_animated_key(
@@ -1319,9 +1321,11 @@ class GameEngine:
             key = menu_key(key, digits=False)
             mine = open_quests(self.state)
             if key in ("ESC", "ENTER", "q", " ") or self.keymap.resolve(key) == "quests":
-                return
+                return 0
             if not mine:
                 continue
+            if (action := self.keymap.resolve(key)) in ("quest_walk", "quest_run"):
+                return self._run_quest_walk(bold=action == "quest_run")
             at = next(i for i, q in enumerate(mine) if q is current_quest(self.state))
             if key.isdigit() and 1 <= int(key) <= len(mine):
                 choose(self.state, mine[int(key) - 1])
@@ -1641,11 +1645,19 @@ class GameEngine:
         words = self._run_autopilot(order, self._draw_walk)
         if self.autopilot.arrived or not self.state.alive:
             return self.state.alive
+        self._log_walk(words)
+        return False
+
+    def _run_quest_walk(self, *, bold: bool) -> int:
+        """Walk to the goal of the current quest. With ``bold``, enemies don't stop the walk."""
+        self._log_walk(self._run_autopilot(quest_order(bold=bold), self._draw_walk))
+        return 0
+
+    def _log_walk(self, words: str) -> None:
         for question in (ASK, "What next?", "Shall we keep going?"):
             words = words.removesuffix(question).strip()
         if words and all(m.text != words for m in self.state.messages[-3:]):
             self.state.add_message(words)
-        return False
 
     def _draw_walk(self, status: str) -> None:
         self.render()
@@ -2284,8 +2296,9 @@ class GameEngine:
         if action == "pray":
             return self._run_pray()
         if action == "quests":
-            self._run_quests()
-            return 0
+            return self._run_quests()
+        if action in ("quest_walk", "quest_run"):
+            return self._run_quest_walk(bold=action == "quest_run")
         if action == "chronicle":
             self._run_chronicle()
             return 0

@@ -35,6 +35,7 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         "World",
         (
             ("Quests", "J"),
+            ("Quest Walk", "g"),
             ("Chronicle", "C"),
             ("Codex", "K"),
             ("Legends", "L"),

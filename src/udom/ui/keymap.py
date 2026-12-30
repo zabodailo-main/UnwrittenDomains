@@ -45,6 +45,8 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "gm_action": ["&"],
     "talk": [],
     "quests": ["J"],
+    "quest_walk": ["g"],
+    "quest_run": ["G"],
     "pray": [],
     "chronicle": ["C"],
     "codex": ["K"],
@@ -71,7 +73,7 @@ DECK_KEYMAP: dict[str, list[str]] = {
     "move_sw": ["1"],
     "move_se": ["3"],
     "interact": ["ENTER", "5", "j"],
-    "pickup": [",", "g"],
+    "pickup": [","],
     "descend": [">"],
     "ascend": ["<"],
     "inventory": ["b", "I", "i"],
@@ -150,7 +152,9 @@ class Keymap:
             return cls()
         if not isinstance(data, dict):
             return cls()
-        merged = {k: list(v) for k, v in DEFAULT_KEYMAP.items()}
+        # A key that the file gives to one action is no longer the default of another.
+        taken = {str(k) for keys in data.values() if isinstance(keys, list) for k in keys}
+        merged = {a: [k for k in v if k not in taken] for a, v in DEFAULT_KEYMAP.items()}
         for action, keys in data.items():
             if isinstance(action, str) and isinstance(keys, list):
                 merged[action] = [str(k) for k in keys]
