@@ -1,8 +1,8 @@
 {
   "codex_history": [],
   "counts": {
-    "creatures": 33,
-    "items": 56,
+    "creatures": 35,
+    "items": 58,
     "laws": 8,
     "maps": 1,
     "pictures": 3
@@ -116,7 +116,7 @@
       "temperament": "patient"
     }
   ],
-  "saved_at": "2026-12-30T07:52:25+00:00",
+  "saved_at": "2026-12-30T07:55:43+00:00",
   "seed": 2709222528,
   "source_run_id": "run_2709222528",
   "universe_id": "morrowind_001",

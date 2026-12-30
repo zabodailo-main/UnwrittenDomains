@@ -196,6 +196,49 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A heavy two-handed brass crossbow humming softly as it fires cogs.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv6_1",
+      "name": "Whispering Cog-Arbalest",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "range": 6,
+        "skill_melee_bonus": 1,
+        "skill_stealth_bonus": 2,
+        "str_bonus": 1,
+        "to_hit": 2,
+        "value": 114
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:scatter_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A ridiculously tall striped helm that turns heads and spots trouble.",
+      "glyph": "[",
+      "id": "relic_lv6_2",
+      "name": "Dapper Colovian Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "cha_bonus": 3,
+        "skill_perception_bonus": 3,
+        "value": 114
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -432,6 +475,67 @@
       },
       "tags": [
         "insect",
+        "poison"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 6,
+      "desc": "A grumpy Telvanni spirit fluttering loose scrolls that nick you.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv6_1",
+      "name": "Paper-Cut Phantom",
+      "stats": {
+        "armor": 2,
+        "atk": 12,
+        "cha": 4,
+        "con": 11,
+        "danger": 6,
+        "dex": 12,
+        "hp": 39,
+        "hp_max": 39,
+        "int": 8,
+        "level": 6,
+        "speed": 105,
+        "str": 11,
+        "wil": 8,
+        "xp_value": 118
+      },
+      "tags": [
+        "spirit",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 7,
+      "desc": "Clattering bones traveling in gossiping packs that sneeze venom.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv6_2",
+      "name": "Blight-Huff Skeleton",
+      "stats": {
+        "armor": 3,
+        "atk": 13,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 45,
+        "hp_max": 45,
+        "int": 8,
+        "level": 7,
+        "speed": 106,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "undead",
+        "pack",
         "poison"
       ]
     }
