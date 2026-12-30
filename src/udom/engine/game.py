@@ -834,7 +834,7 @@ class GameEngine:
         self.screen.refresh()
 
     def _collect_pictures(self, pinned: bool) -> None:
-        if self.illustrator.collect(self.state) and not pinned:
+        if self.illustrator.collect(self.state, self.rules.define()) and not pinned:
             self.state.add_message("Your illustration is ready. Open the GM chat to see it.")
 
     def _item_picture(

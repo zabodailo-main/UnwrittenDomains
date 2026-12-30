@@ -146,6 +146,10 @@ class Picture:
 
     @classmethod
     def from_about(cls, path: str, about: dict[str, Any], setting: str = "") -> Picture:
+        if "group" not in about and str(about.get("name", "")).lower().startswith("book "):
+            # Drawn for "/web book <title>", before that was known to mean the item.
+            title, key = (str(about.get(k, ""))[5:] for k in ("name", "key"))
+            about = {**about, "name": title, "key": key, "group": "item", "type": "book"}
         name, tags = str(about.get("name", "")), [str(t) for t in about.get("tags") or ()]
         colors = [str(c) for c in about.get("colors") or ()]
         kind = str(about.get("type", ""))
@@ -289,6 +293,10 @@ class PictureLibrary:
     def count(self, subject: str) -> int:
         """Return how many pictures have exactly this name and suit this world."""
         return len(self.named(subject))
+
+    def names(self) -> set[str]:
+        """Return the keys of everything that has a picture of its own that suits this world."""
+        return {subject_key(p.name) for p in self.pictures() if self._suits(p)}
 
     def is_full(self, subject: str) -> bool:
         """Return whether ``subject`` has so many pictures that no more are drawn."""

@@ -156,7 +156,7 @@ def test_new_world_library_is_drawn_before_the_game_starts(tmp_path: Path) -> No
     keys = [subject_key(s) for s in subjects]
     names = [t["name"] for t in (*RDEF["monster_templates"], *RDEF["item_templates"])]
     assert keys[: len(names)] == [subject_key(n) for n in names]
-    assert len(set(keys)) == len(keys) <= SHEET_GRID**2
+    assert len(set(keys)) == len(keys)
     assert {"solen", "dwarf", "wizard", "town"} <= set(keys)
 
     provider, budget = _Provider(), BudgetManager()

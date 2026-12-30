@@ -25,6 +25,7 @@ from udom.gm.illustrator import (
     pick_subjects,
     plan_sheet,
 )
+from udom.gm.picture_files import subject_key
 from udom.gm.picture_library import PictureLibrary
 from udom.rules.client import InProcessRules
 from udom.ui.art import _pixels, is_moving, render_art, slice_sheet
@@ -207,3 +208,24 @@ def test_pinned_chat_and_viewer_keep_a_picture_moving(monkeypatch: pytest.Monkey
     monkeypatch.setattr(engine, "render", lambda: draws.append(1))
     assert engine._wait_for_key() == "y"
     assert len(draws) == 2
+
+
+def test_missing_pictures_come_before_other_designs_in_a_large_world() -> None:
+    state = new_game(RULES, seed=3)
+    items = [
+        {"id": f"relic_{n}", "name": f"Relic {n}", "category": "weapon", "desc": "an old blade"}
+        for n in range(150)
+    ]
+    rdef = {**RDEF, "item_templates": items}
+    names = [subject_key(s) for s in library_subjects(rdef)]
+    drawn = {n for n in names if n not in ("relic 148", "relic 149")}
+    subjects = pick_subjects(state, rdef, "", drawn)[1:]
+    known = pick_subjects(state, rdef, "", set())[1:]
+    cells = plan_sheet(subjects, rdef, known=known, requested=False)
+    assert [c.key for c in cells if not c.look] == ["relic 148", "relic 149"]
+    assert len(cells) == SHEET_GRID**2
+
+    # Of the drawn ones, those with the fewest pictures are first in line for another design.
+    counts = {"relic 7": 1}
+    first = pick_subjects(state, rdef, "", set(), lambda s: counts.get(subject_key(s), 2))[1]
+    assert first.startswith("Relic 7:")

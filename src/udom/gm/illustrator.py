@@ -78,6 +78,7 @@ _MAX_PAUSE_S = 8 * 86400.0
 _BUSY_PAUSE_S = 1800.0
 # How long the downloads folder is watched for the picture of a web prompt.
 _WATCH_S = 3600.0
+_MISSING_CHECK_S = 5.0
 # A new world with this share of creatures and items in the library needs no sheet of its own.
 _ENOUGH_IN_LIBRARY = 0.75
 
@@ -168,9 +169,26 @@ def hero_subject(state: GameState) -> str:
 
 
 def _named_subject(state: GameState, subject: str) -> str:
-    """Return the hero's portrait for "me" or the hero's name, and else ``subject``."""
+    """Return the hero's portrait for "me" or the hero's name, and else ``subject``.
+
+    "Book <title>" is the book of that title.
+    """
     own = {"me", "myself", "my hero", "my character", state.player().name.lower()}
-    return hero_subject(state) if subject.lower() in own else subject
+    if subject.lower() in own:
+        return hero_subject(state)
+    key = subject_key(subject).removeprefix("the ").removeprefix("book ")
+    title = next((b.name for b in _known_books(state) if subject_key(b.name) == key), "")
+    return f"{title}: {BOOK_LOOK}" if title else subject
+
+
+def _known_books(state: GameState) -> list[Entity]:
+    """Return the recognized books. They are made during the game, so no catalog lists them."""
+    books = {
+        subject_key(e.name): e
+        for e in state.entities.all()
+        if "book" in e.tags and not is_unknown(e)
+    }
+    return list(books.values())
 
 
 def grave_env_info(
@@ -362,7 +380,10 @@ def find_mentioned_subjects(
 def library_subjects(
     rules_def: dict[str, Any], pantheon: Sequence[dict[str, Any]] = ()
 ) -> list[str]:
-    """List one sheet of pictures for a new world: its own content, then common sights."""
+    """List what a world needs pictures of: its own content, then common sights.
+
+    This may be more than fits on one sheet.
+    """
     out = [
         _template_subject(t)
         for t in (*rules_def.get("monster_templates", ()), *rules_def.get("item_templates", ()))
@@ -380,7 +401,7 @@ def library_subjects(
     ]
     out += rules_def.get("places", {}).get("sights") or _COMMON_SUBJECTS
     unique = {subject_key(s): " ".join(s.split())[:MAX_SUBJECT_CHARS] for s in reversed(out)}
-    return list(reversed(unique.values()))[: SHEET_GRID**2]
+    return list(reversed(unique.values()))
 
 
 def pick_subjects(
@@ -388,14 +409,20 @@ def pick_subjects(
     rules_def: dict[str, Any],
     subject: str,
     drawn: set[str],
+    count: Callable[[str], int] = lambda _: 0,
 ) -> list[str]:
-    """Return the requested subject, then undrawn world content, nearest first."""
+    """Return the requested subject, then undrawn world content.
+
+    What has the fewest pictures by ``count`` comes first, and then what is nearest.
+    """
     here = {subject_key(e.name) for e in state.entities.on_level(state.current_level_id)}
     skip = drawn | {subject_key(subject)}
-    rest = [s for s in library_subjects(rules_def, state.pantheon) if subject_key(s) not in skip]
+    books = [f"{b.name}: {BOOK_LOOK}" for b in _known_books(state)]
+    everything = [*books, *library_subjects(rules_def, state.pantheon)]
+    rest = [s for s in everything if subject_key(s) not in skip]
     # The sort is stable, so monsters stay ahead of items within each group.
-    rest.sort(key=lambda s: subject_key(s) not in here)
-    return [subject, *rest][: SHEET_GRID**2]
+    rest.sort(key=lambda s: (count(s), subject_key(s) not in here))
+    return [subject, *rest]
 
 
 @dataclass(frozen=True)
@@ -636,6 +663,8 @@ class Illustrator:
         self.checks = PictureChecks(self._library, provider, budget)
         self.sync: PictureSync | None = None
         self._notice = ""
+        self._told_missing: set[str] = set()
+        self._next_missing_check = 0.0
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
         self._result: dict[str, Any] = {}
@@ -706,7 +735,8 @@ class Illustrator:
         drawn = self._load_gallery(state)
         counts: dict[str, Counter[str]] = {"creature": Counter(), "item": Counter()}
         missing = []
-        for key, want in catalog(rules_def).items():
+        books = {subject_key(b.name): describe_item(b) for b in _known_books(state)}
+        for key, want in {**books, **catalog(rules_def)}.items():
             if key in drawn or self._library.count(key):
                 kind = "own"
             else:
@@ -1094,10 +1124,10 @@ class Illustrator:
             s for s in library_subjects(rules_def, pantheon) if not self._library.is_full(s)
         ]
         self._subject = ""
-        self._library_keys = frozenset(map(subject_key, subjects))
         cells = plan_sheet(
             subjects, rules_def, known=subjects, requested=False, count=self._library.count
         )
+        self._library_keys = frozenset(c.key for c in cells)
         self._start(cells, str(world_concept.get("name", "")), world_concept)
         return True
 
@@ -1118,15 +1148,16 @@ class Illustrator:
     def _plan(self, state: GameState, rules_def: dict[str, Any], subject: str) -> list[Cell]:
         """Plan a sheet with ``subject`` first, or only with the world's content if it is empty."""
         drawn = set(self._load_gallery(state))
-        _, *others = pick_subjects(state, rules_def, subject, drawn)
+        count = self._library.count
+        _, *others = pick_subjects(state, rules_def, subject, drawn, count)
         others = [s for s in others if not self._library.is_full(s)]
-        known = pick_subjects(state, rules_def, subject, set())[1:]
+        known = pick_subjects(state, rules_def, subject, set(), count)[1:]
         return plan_sheet(
             [subject, *others] if subject else others,
             rules_def,
             known=known,
             requested=bool(subject),
-            count=self._library.count,
+            count=count,
         )
 
     def _web_sheets(self, state: GameState) -> WebSheets:
@@ -1359,6 +1390,7 @@ class Illustrator:
         self._add_pictures(state, gallery, thumbs, looks)
         self._save_gallery(state, gallery)
         self._mark_imported(state, plan, result)
+        self._told_missing.clear()
         if self.sync is not None and self.sync.share:
             self.sync.start()
         added = [*thumbs.values(), *(t for _, t in looks)]
@@ -1476,6 +1508,44 @@ class Illustrator:
         _append_chat(state, "gm", text, kind="system")
         heroes.mark_announced()
 
+    def _missing(self, state: GameState) -> set[str]:
+        """Return what has no picture of its own, whether or not it borrows a similar one."""
+        books = {subject_key(b.name) for b in _known_books(state)}
+        have = self._load_gallery(state).keys() | self._library.names()
+        return (books | catalog(self._rules_def or {}).keys()) - have
+
+    def _ask_for_missing(self, state: GameState) -> None:
+        """Let the GM ask for pictures from the web while the game itself cannot draw them.
+
+        It asks at the start, for things that are new, and after a sheet that left some out.
+        """
+        now = time.monotonic()
+        if self._rules_def is None or self._gallery is None or now < self._next_missing_check:
+            return
+        self._next_missing_check = now + _MISSING_CHECK_S
+        reason = self.unavailable_reason(state)
+        if not reason or reason == _OFFLINE_REASON or not pillow_available():
+            return
+        missing = self._missing(state)
+        if missing <= self._told_missing or self._waiting_plan(state) is not None:
+            return
+        self._told_missing |= missing
+        until = self._paused_until()
+        why = "drawing is off with the current AI models"
+        if until:
+            why = f"Google's picture quota is used up until {_clock(until)}"
+        elif not role_is_off(self._provider, "illustration"):
+            why = "the illustration budget for this run is used up"
+        things = "1 thing" if len(missing) == 1 else f"{len(missing)} things"
+        have = "has" if len(missing) == 1 else "have"
+        text = (
+            f"Hey, I need new pictures! {things} in this world {have} no picture of their own, "
+            f"and I can't draw now: {why}. Let's make them on the web. Type /web, paste the "
+            "prompt into gemini.google.com and download the picture. I'll add it by myself."
+        )
+        _append_chat(state, "gm", text)
+        state.add_message(f"The GM needs pictures of {things}. Type /web in the GM chat.")
+
     def _start(
         self, cells: list[Cell], world_name: str, concept: dict[str, Any], grid: int = SHEET_GRID
     ) -> None:
@@ -1511,8 +1581,9 @@ class Illustrator:
         except Exception as exc:
             self._result["error"] = str(exc) or type(exc).__name__
 
-    def collect(self, state: GameState) -> bool:
+    def collect(self, state: GameState, rules_def: dict[str, Any] | None = None) -> bool:
         """Store a finished sheet. Returns ``True`` if it put a requested picture in the chat."""
+        self._rules_def = rules_def or self._rules_def
         if self.sync is not None and self.sync.take_changed() and self.sync.library is not None:
             self.sync.library.keep_newer(self._library)
             self._library = self.sync.library
@@ -1521,6 +1592,7 @@ class Illustrator:
             self._notice = ""
         if self._thread is None:
             self._announce_hero(state)
+            self._ask_for_missing(state)
             self._check_downloads(state)
             return False
         if self._thread.is_alive():
@@ -1789,9 +1861,8 @@ class Illustrator:
 
     def _describe(self, state: GameState) -> dict[str, dict[str, Any]]:
         """Describe everything that gets a picture, also the books made during the game."""
-        books = (e for e in state.entities.all() if "book" in e.tags and not is_unknown(e))
         known = describe_world(self._rules_def or {}, state.pantheon)
-        return {**{subject_key(b.name): describe_item(b) for b in books}, **known}
+        return {**{subject_key(b.name): describe_item(b) for b in _known_books(state)}, **known}
 
     def _find_borrowed(
         self, state: GameState, subject: str, *, loose: bool = False

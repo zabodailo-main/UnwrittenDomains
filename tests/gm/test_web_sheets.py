@@ -290,3 +290,32 @@ def test_copy_text_supports_linux_xsel_and_kde_klipper_fallbacks(
     rc_by_bin.clear()
     assert pw.copy_text(prompt) is True
     assert calls == [(["xsel", "--clipboard", "--input"], prompt.encode())]
+
+
+def test_the_gm_asks_for_web_pictures_while_it_cannot_draw(
+    tmp_path: Path, downloads: Path
+) -> None:
+    state = new_game(RULES, seed=3, offline_mode=False)
+    art = Illustrator(_Refusing(), gallery_dir=tmp_path / "gallery")
+    art._load_gallery(state)
+
+    def _asked() -> list[str]:
+        art._next_missing_check = 0.0
+        art.collect(state, RDEF)
+        return [m["text"] for m in state.gm_chat_history if "I need new pictures" in m["text"]]
+
+    assert not _asked()
+    art._pause(9000)
+    text = _asked()[0]
+    assert "quota is used up until" in text and "Type /web" in text
+    assert len(_asked()) == 1, "it repeats itself"
+
+    # A book that was just found is something new.
+    state.entities.create("item", "Songs of Rust", "?", "yellow", tags={"consumable", "book"})
+    assert len(_asked()) == 2
+
+    art.make_web_prompt(state, RDEF, "book Songs of Rust")
+    plan = art._web_sheets(state).plan(state.seed)
+    assert plan is not None and plan["cells"][0]["key"] == "songs of rust"
+    state.entities.create("item", "Songs of Dust", "?", "yellow", tags={"consumable", "book"})
+    assert len(_asked()) == 2, "it asks while a prompt waits for its picture"
