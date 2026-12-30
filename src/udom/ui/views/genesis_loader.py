@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from udom.engine.rng import Rng
-from udom.ui.deco import resolve_world_deco
+from udom.ui.deco import VISUAL_DECO_THEMES, get_active_deco, resolve_world_deco
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.genesis import GenesisConfig
@@ -682,6 +682,9 @@ def render_genesis_screen(
         theme_text=title_name,
         seed=config.seed,
     )
+    chosen = get_active_deco()
+    if chosen is not None and chosen.theme in VISUAL_DECO_THEMES:
+        deco = chosen
     color, frames = select_ascii_art(title_name if wc else config.theme)
     art = frames[frame_idx % len(frames)]
     pages = build_genesis_story(config, progress)

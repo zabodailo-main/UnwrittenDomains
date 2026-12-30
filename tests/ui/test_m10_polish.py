@@ -88,7 +88,7 @@ def test_themes_and_ascii_unicode_glyph_toggle() -> None:
     assert col2 == "yellow" and bold2
     assert map_color_for_theme("white", "classic") == ("white", False)
 
-    # Fallout themes have distinct rusty-accented palettes, stay idempotent, and preserve
+    # Visual themes have distinct rusty-accented palettes, stay idempotent, and preserve
     # pixel art, urgent red alerts, and raw map world colors.
     from udom.ui.screen import BufferScreen
     from udom.ui.themes import (
@@ -101,8 +101,8 @@ def test_themes_and_ascii_unicode_glyph_toggle() -> None:
     )
 
     assert DEFAULT_THEME == "pipboy_green"
-    fallout = ("pipboy_green", "vegas_amber", "vault_tec")
-    for tid in fallout:
+    visual = ("pipboy_green", "vegas_amber", "vault_tec", "morrowind", "heroes_of_mm")
+    for tid in visual:
         assert tid in THEMES
         assert is_visual_theme(tid) is True
         assert theme_label(tid) != tid
@@ -127,10 +127,10 @@ def test_themes_and_ascii_unicode_glyph_toggle() -> None:
             assert theme_dim_color(cname, tid) is not None
     for tid in ("classic", "high_contrast", "monochrome"):
         assert is_visual_theme(tid) is False
-    # The three Fallout themes are visually distinct from one another.
+    # All visual themes are visually distinct from one another.
     palettes = {tuple(map_color_for_theme(c, tid)[0] for c in ("white", "grey", "green"))
-                for tid in fallout}
-    assert len(palettes) == 3
+                for tid in visual}
+    assert len(palettes) == 5
 
     rules = InProcessRules()
     state = new_game(rules, seed=12)
@@ -396,7 +396,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     monkeypatch.setattr(
         cli_mod,
         "run_genesis_wizard",
-        lambda _s, default_seed=1, **_kw: GenesisConfig(theme="Drowned"),
+        lambda _s, default_seed=1, **_kw: _see_deco() or GenesisConfig(theme="Drowned"),
     )
     monkeypatch.setattr(cli_mod, "run_genesis", _fake_run_genesis)
     monkeypatch.setattr(cli_mod, "generate_backstory", _fake_backstory)
@@ -430,7 +430,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     assert state.rules_dir is not None
     assert state.world_name == "Salt & Spire"
     assert captured["ai_provider"] is not None
-    assert decos == ["pipboy", "pipboy"]
+    assert decos == ["pipboy", "pipboy", "pipboy"]
     assert (
         deco.resolve_world_deco(
             {"tech_era": "scifi"}, setting="auto", color_theme="classic"

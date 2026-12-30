@@ -325,19 +325,41 @@ def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
     return (left + h * width)[:width]
 
 
-def _ruler_glyph(deco: WorldDeco | None) -> str:
+def ruler_glyph(deco: WorldDeco | None) -> str:
     theme = deco.theme if deco is not None else "glitter"
     return {
         "tech": "═",
         "vault": "═",
         "pipboy": "─",
         "mojave": "━",
+        "ashland": "┄",
+        "castle": "╍",
     }.get(theme, ".")
 
 
 def ruler(width: int, left_label: str, right_label: str = "", deco: WorldDeco | None = None) -> str:
     """Return a ruler with labels in the style of the world."""
-    return _rule(width, left_label, right_label, _ruler_glyph(deco))
+    return _rule(width, left_label, right_label, ruler_glyph(deco))
+
+
+def put_rule_motion(
+    screen: Screen, x: int, y: int, width: int, deco: WorldDeco, tick: int
+) -> None:
+    """Move an ash gust or a marching hero along a ruler of the ashland and castle themes."""
+    if width <= 0:
+        return
+    if deco.theme == "ashland":
+        gust = "·░▒▓▒░ ·"
+        head = tick * 2 % (width + len(gust))
+        for i, ch in enumerate(gust):
+            dx = head - i
+            if ch != " " and 0 <= dx < width:
+                screen.put(x + dx, y, ch, deco.outer_color, bold=ch == "▓", dim=ch == "·")
+    elif deco.theme == "castle":
+        steps = max(1, width // 3)
+        head = tick % (steps + 4)
+        for step in range(max(0, head - 3), min(steps, head + 1)):
+            screen.put(x + step * 3, y, "►", deco.outer_color, bold=step == head)
 
 
 def put_rule(
@@ -354,7 +376,7 @@ def put_rule(
     if not 0 <= y < screen.height:
         return
     theme = deco.theme if deco is not None else "glitter"
-    structured = theme in ("tech", "pipboy", "mojave", "vault")
+    structured = theme != "glitter"
     color = (
         "magenta"
         if god
@@ -365,6 +387,9 @@ def put_rule(
         return
     width = len(text)
     if width <= 0:
+        return
+    if theme in ("ashland", "castle"):
+        put_rule_motion(screen, x, y, width, deco, tick)
         return
     if theme == "pipboy":
         cycle = max(1, 2 * max(0, width - 1))
@@ -575,7 +600,7 @@ def render_console(
     inner_w = max(8, max_w - 2)
     god = bool(getattr(state, "god_mode", False))
     eff_deco = deco if deco is not None else get_active_deco()
-    h = _ruler_glyph(eff_deco)
+    h = ruler_glyph(eff_deco)
     _ = glyph_mode
 
     def _put_row(y: int, text: str, color: str, *, bold: bool = False, dim: bool = False) -> None:

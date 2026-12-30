@@ -123,6 +123,29 @@ _VAULT_BOT_RACKS: tuple[str, ...] = (
 _VAULT_SIDE_FRAMES: tuple[str, ...] = ("▌", "▐", "█", "║")
 _GEIGER_SPARKS: tuple[str, ...] = ("▪", "▫", "∶")
 
+# The Moon-and-Star of Nerevar between Dwemer pillars.
+_ASHLAND_CRESTS: tuple[tuple[str, str, str], ...] = tuple(
+    (
+        f"  ╓─╥──  {a}  .-~~-.  {b}  ──╥─╖  ",
+        f"  ║▒║  {b}  (  ({star})  )  {a}  ║▒║  ",
+        f"  ╙─╨──  {b}  `-..-´  {a}  ──╨─╜  ",
+    )
+    for star, a, b in (("*", "·", " "), ("+", " ", "·"), ("·", "·", " "), ("+", " ", "·"))
+)
+# A castle with a banner on both towers.
+_CASTLE_CRESTS: tuple[tuple[str, str, str], ...] = tuple(
+    (
+        f"  ╒═══   │{flag}     │{flag}   ═══╕  ",
+        "  │     ▙█▟▄▟▀▙▄▙█▟     │  ",
+        "  ╘═══  ███▌▐█▌▐███  ═══╛  ",
+    )
+    for flag in ("▀▄", "▄▀", "▄▄", "▀▀")
+)
+_ASH_GUST = "·    ░▒▓▓▒░  ·  .    ░▒░   · .   "
+_ASH_DRIFT = " .   ·  ░░▒░   .     ·   ░  "
+_ASH_FALL = "· . ░   ·   "
+_ASH_SPECKS = frozenset("·.")
+
 # 3-row x 4-frame subtle geometric/circuit crests for Tech worlds.
 _TECH_CRESTS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "tome": (
@@ -764,6 +787,148 @@ def _render_vault_frame(
     return box
 
 
+def _frame_layout(
+    screen: Screen,
+    title: str,
+    *,
+    glyphs: str,
+    tick_every: tuple[int, int],
+    caps: tuple[str, str],
+    crest: tuple[str, str, str],
+    inner_color: str,
+    show_crest: bool,
+    footer: str,
+    footer_color: str,
+    bottom_y: int,
+) -> FrameBox:
+    """Draw the still inner border, title, crest and footer; return the space for the text.
+
+    ``glyphs`` are the top left, horizontal, top right, vertical, bottom left and bottom right
+    glyphs, then the marks on the top, bottom, left and right side, one per ``tick_every``.
+    """
+    w, h = screen.width, screen.height
+    tl, hz, tr, vt, bl, br, mark_t, mark_b, mark_l, mark_r = glyphs
+    every_x, every_y = tick_every
+    if w >= 4:
+        for y, left, mark, right in ((1, tl, mark_t, tr), (bottom_y - 1, bl, mark_b, br)):
+            row = "".join(mark if i % every_x == 0 else hz for i in range(1, w - 3))
+            screen.put(1, y, left + row + right, inner_color, bold=True)
+        for y in range(2, bottom_y - 1):
+            marked = y % every_y == 0
+            screen.put(1, y, mark_l if marked else vt, inner_color, bold=True)
+            screen.put(w - 2, y, mark_r if marked else vt, inner_color, bold=True)
+        clean_title = " ".join(title.split())
+        if clean_title:
+            max_inner = max(4, w - 12)
+            if len(clean_title) > max_inner:
+                clean_title = clean_title[: max(1, max_inner - 3)].rstrip() + "..."
+            banner = f"{caps[0]} {clean_title} {caps[1]}"
+            tx = max(2, (w - len(banner)) // 2)
+            screen.put(tx, 1, banner[: max(0, w - tx - 2)], inner_color, bold=True)
+
+    top = 3
+    if show_crest and h >= 25 and w >= 36:
+        for dy, line in enumerate(crest):
+            screen.put((w - len(line)) // 2, 3 + dy, line, inner_color, bold=(dy == 1))
+        top = 7
+    if footer and h >= 2:
+        screen.put(max(0, (w - len(footer)) // 2), h - 1, footer[:w], footer_color)
+    return FrameBox(
+        left=3, top=top, width=max(20, w - 6), height=max(4, bottom_y - top - 1)
+    )
+
+
+def _render_ashland_frame(
+    screen: Screen,
+    title: str,
+    *,
+    tick: int = 0,
+    inner_color: str = "yellow",
+    outer_color: str = "grey",
+    show_crest: bool = False,
+    footer: str = "",
+    footer_color: str = "yellow",
+    bottom_margin: int = 1,
+) -> FrameBox:
+    """Morrowind: Dwemer brass border in an ash storm that blows to the right and settles."""
+    w, h = screen.width, screen.height
+    bottom_y = max(3, h - 1 - bottom_margin)
+    screen.clear()
+
+    def ash(x: int, y: int, ch: str) -> None:
+        if ch != " ":
+            screen.put(x, y, ch, outer_color, bold=(ch == "▓"), dim=(ch in _ASH_SPECKS))
+
+    for x in range(w):
+        ash(x, 0, _ASH_GUST[(x - tick * 2) % len(_ASH_GUST)])
+        if bottom_y < h:
+            ash(x, bottom_y, _ASH_DRIFT[(x - tick) % len(_ASH_DRIFT)])
+    for y in range(1, bottom_y):
+        ash(0, y, _ASH_FALL[(y - tick) % len(_ASH_FALL)])
+        if w > 1:
+            ash(w - 1, y, _ASH_FALL[(y - tick + 5) % len(_ASH_FALL)])
+
+    return _frame_layout(
+        screen,
+        title,
+        glyphs="╓─╖║╙╜╥╨╟╢",
+        tick_every=(14, 7),
+        caps=("╢░", "░╟"),
+        crest=_ASHLAND_CRESTS[tick % len(_ASHLAND_CRESTS)],
+        inner_color=inner_color,
+        show_crest=show_crest,
+        footer=footer,
+        footer_color=footer_color,
+        bottom_y=bottom_y,
+    )
+
+
+def _render_castle_frame(
+    screen: Screen,
+    title: str,
+    *,
+    tick: int = 0,
+    inner_color: str = "yellow",
+    outer_color: str = "blue",
+    show_crest: bool = False,
+    footer: str = "",
+    footer_color: str = "yellow",
+    bottom_margin: int = 1,
+) -> FrameBox:
+    """Heroes of M&M: gilded border inside battlements that a hero's path arrows circle."""
+    w, h = screen.width, screen.height
+    bottom_y = max(3, h - 1 - bottom_margin)
+    screen.clear()
+
+    path = [(x, 0, "►", "▄") for x in range(w)]
+    path += [(w - 1, y, "▼", "▐") for y in range(1, bottom_y)]
+    path += [(x, bottom_y, "◄", "▀") for x in range(w - 1, -1, -1)]
+    path += [(0, y, "▲", "▌") for y in range(bottom_y - 1, 0, -1)]
+    for i, (x, y, arrow, stone) in enumerate(path):
+        if y >= h:
+            continue
+        # Three steps in a row, then a pause, like the path of a hero on the adventure map.
+        step = (i - tick) % 18
+        if step in (0, 3, 6):
+            screen.put(x, y, arrow, outer_color, bold=True)
+        elif (x + y) % 4 < 2:
+            screen.put(x, y, stone, outer_color, dim=True)
+
+    return _frame_layout(
+        screen,
+        title,
+        glyphs="╒═╕│╘╛╤╧╞╡",
+        tick_every=(8, 3),
+        caps=("╡▌", "▐╞"),
+        crest=_CASTLE_CRESTS[tick % len(_CASTLE_CRESTS)],
+        inner_color=inner_color,
+        show_crest=show_crest,
+        footer=footer,
+        footer_color=footer_color,
+        bottom_y=bottom_y,
+    )
+
+
 def render_fairy_frame(
     screen: Screen,
     title: str,
@@ -779,7 +944,7 @@ def render_fairy_frame(
     outer_color: str | None = None,
     bottom_margin: int = 1,
 ) -> FrameBox:
-    """Clear ``screen`` and draw an animated Fairy, Tech, or Fallout layered frame.
+    """Clear ``screen`` and draw an animated frame in the active decoration theme.
 
     Returns the safe interior ``FrameBox`` for content rendering. Row
     ``screen.height - 1`` is reserved for ``footer``.
@@ -798,6 +963,21 @@ def render_fairy_frame(
             motif=motif,
             inner_color=eff_inner,
             outer_color=eff_outer,
+            show_crest=show_crest,
+            footer=footer,
+            footer_color=footer_color,
+            bottom_margin=bottom_margin,
+        )
+    if eff_theme in ("ashland", "castle"):
+        render = _render_ashland_frame if eff_theme == "ashland" else _render_castle_frame
+        default_outer = "grey" if eff_theme == "ashland" else "blue"
+        return render(
+            screen,
+            title,
+            tick=tick,
+            inner_color=inner_color or (active.inner_color if active is not None else "yellow"),
+            outer_color=outer_color
+            or (active.outer_color if active is not None else default_outer),
             show_crest=show_crest,
             footer=footer,
             footer_color=footer_color,

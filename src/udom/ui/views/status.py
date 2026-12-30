@@ -197,6 +197,23 @@ _HUD_VAULT_COG: tuple[str, ...] = (
     "[═█▀═]",
     "[═▀█═]",
 )
+# The moons Masser (large) and Secunda (small) pass each other.
+_HUD_ASHLAND_MOONS: tuple[str, ...] = (
+    "(  )   o",
+    "(  )  o ",
+    "(  ) o  ",
+    "(  )o   ",
+    "( o)    ",
+    "(o )    ",
+    "(  )    ",
+    "(  )    ",
+)
+_HUD_CASTLE_BANNER: tuple[str, ...] = (
+    "▙█▟ │▀▀▄",
+    "▙█▟ │▀▄▄",
+    "▙█▟ │▄▄▀",
+    "▙█▟ │▄▀▀",
+)
 
 
 def _vital_color(kind: str, frac: float) -> str:
@@ -446,6 +463,21 @@ def render_status(
             for i, ch in enumerate(pattern):
                 col = deco.outer_color if ch in "▀▄█" else deco.inner_color
                 screen.put(gx + i, y0 + 1, ch, col, bold=(ch in "▀▄█"))
+        elif dtheme == "ashland":
+            pattern = _HUD_ASHLAND_MOONS[tick % len(_HUD_ASHLAND_MOONS)]
+            gx = max_w - len(pattern)
+            for i, ch in enumerate(pattern):
+                if ch != " ":
+                    # Masser is red, Secunda is pale.
+                    col = "white" if ch == "o" else "brown"
+                    screen.put(gx + i, y0 + 1, ch, col, bold=True)
+        elif dtheme == "castle":
+            pattern = _HUD_CASTLE_BANNER[tick % len(_HUD_CASTLE_BANNER)]
+            gx = max_w - len(pattern)
+            for i, ch in enumerate(pattern):
+                if ch != " ":
+                    col = deco.outer_color if i > 4 else deco.inner_color
+                    screen.put(gx + i, y0 + 1, ch, col, bold=i > 4)
         else:
             pattern = _HUD_GLITTER[tick % len(_HUD_GLITTER)]
             gx = max_w - len(pattern)

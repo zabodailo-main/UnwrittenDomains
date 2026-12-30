@@ -83,7 +83,15 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |
 
-Settings (`=`) includes three weathered Fallout-style visual themes — **Pip-Boy Green** (default), **New Vegas Amber**, and **Vault-Tec Blue** — paired with distinct animated borders (`pipboy`, `mojave`, `vault`, overridable via `v`). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
+Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors, animated border, rulers and status bar animation. The start screens use the chosen theme too.
+
+- **Pip-Boy Green** (default), **New Vegas Amber** and **Vault-Tec Blue**: weathered Fallout styles.
+- **Morrowind**: parchment, Dwemer bronze and ash. An ash storm blows around the screen and the moon Secunda passes Masser in the status bar.
+- **Heroes of M&M**: royal blue and gold. Path arrows march along the battlements around the screen and a banner waves over the castle.
+
+`v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
+
+The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
 

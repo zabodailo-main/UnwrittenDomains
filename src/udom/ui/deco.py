@@ -7,25 +7,42 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-DECO_THEMES: tuple[str, ...] = ("auto", "glitter", "tech", "pipboy", "mojave", "vault")
-RESOLVED_DECO_THEMES: tuple[str, ...] = ("glitter", "tech", "pipboy", "mojave", "vault")
-FALLOUT_DECO_THEMES: frozenset[str] = frozenset({"pipboy", "mojave", "vault"})
+RESOLVED_DECO_THEMES: tuple[str, ...] = (
+    "glitter",
+    "tech",
+    "pipboy",
+    "mojave",
+    "vault",
+    "ashland",
+    "castle",
+)
+DECO_THEMES: tuple[str, ...] = ("auto", *RESOLVED_DECO_THEMES)
 COLOR_TO_DECO_THEME: dict[str, str] = {
     "pipboy_green": "pipboy",
     "vegas_amber": "mojave",
     "vault_tec": "vault",
+    "morrowind": "ashland",
+    "heroes_of_mm": "castle",
 }
+VISUAL_DECO_THEMES: frozenset[str] = frozenset(COLOR_TO_DECO_THEME.values())
 DECO_TICK_MS: dict[str, int] = {
     "pipboy": 110,
     "mojave": 175,
+    "castle": 200,
     "tech": 220,
     "glitter": 260,
+    "ashland": 300,
     "vault": 340,
 }
 _FALLOUT_DECO_COLORS: dict[str, tuple[str, str]] = {
     "pipboy": ("green", "yellow"),
     "mojave": ("yellow", "red"),
     "vault": ("cyan", "yellow"),
+}
+# These depict one named universe, so the palette of a generated world never recolors them.
+_FIXED_DECO_COLORS: dict[str, tuple[str, str]] = {
+    "ashland": ("yellow", "grey"),
+    "castle": ("yellow", "blue"),
 }
 
 _VALID_DECO_COLORS: frozenset[str] = frozenset(
@@ -92,6 +109,8 @@ _SOLID_INNER_GLYPHS: dict[str, frozenset[str]] = {
     "pipboy": frozenset("─│┌┐└┘┬┴├┤"),
     "mojave": frozenset("━┃▛▜▙▟┣┫"),
     "vault": frozenset("═║╔╗╚╝╦╩╠╣╟╢"),
+    "ashland": frozenset("─║╓╖╙╜╥╨╟╢"),
+    "castle": frozenset("═│╒╕╘╛╤╧╞╡"),
 }
 _STRUCTURED_DECO_THEMES: frozenset[str] = frozenset(_SOLID_INNER_GLYPHS)
 _DELIMITER_PAIRS: tuple[tuple[str, str], ...] = (("[", "]"), ("(", ")"), ("<", ">"))
@@ -243,6 +262,10 @@ def resolve_world_deco(
         theme = COLOR_TO_DECO_THEME[color_theme]
     else:
         theme = infer_deco_theme(wc, theme_text=s_name, tech_era=era)
+
+    if theme in _FIXED_DECO_COLORS:
+        inner, outer = _FIXED_DECO_COLORS[theme]
+        return WorldDeco(theme=theme, inner_color=inner, outer_color=outer)
 
     raw_colors = wc.get("deco_colors")
     if isinstance(raw_colors, (list, tuple)) and len(raw_colors) == 2:

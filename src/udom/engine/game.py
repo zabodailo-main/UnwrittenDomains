@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from string import ascii_lowercase
 from typing import Any
 
 from udom.ai.agy_info import AgyStatusCache
@@ -106,7 +107,7 @@ from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
 from udom.ui.deco import (
-    FALLOUT_DECO_THEMES,
+    VISUAL_DECO_THEMES,
     deco_tick_ms,
     get_active_deco,
     resolve_world_deco,
@@ -150,6 +151,7 @@ from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
 from udom.ui.views.look import format_look_header, look_subject, look_targets, render_look
 from udom.ui.views.map import render_map
+from udom.ui.views.menu import pick_option
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import run_radial_menu
@@ -507,39 +509,21 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
     classes = list(rules_def.get("classes", ()))
     tick = 0
 
-    def _pick(title: str, options: list[dict[str, Any]]) -> str:
+    def _pick(title: str, heading: str, options: list[dict[str, Any]]) -> str:
         nonlocal tick
-        while True:
-            def _draw(t: int) -> None:
-                box = render_fairy_frame(
-                    screen,
-                    title,
-                    tick=t,
-                    motif="portal",
-                    accent="yellow",
-                    show_crest=(screen.height >= 25),
-                    footer="Choose a letter (ENTER for first):",
-                )
-                pad = max(len(opt["name"]) for opt in options)
-                lines = [
-                    f"{chr(ord('a') + idx)}) {opt['name']:<{pad}} — {opt.get('desc', '')}"
-                    for idx, opt in enumerate(options)
-                ]
-                box = box.centered(max(map(len, lines)), len(lines))
-                for idx, line in enumerate(lines[: box.height]):
-                    screen.put(box.left, box.top + idx, line[: box.width], "white")
-                screen.refresh()
+        pad = max(len(opt["name"]) for opt in options)
+        picked, tick = pick_option(
+            screen,
+            title,
+            [f"{opt['name']:<{pad}} — {opt.get('desc', '')}" for opt in options[:26]],
+            shortcuts=ascii_lowercase,
+            heading=heading,
+            tick=tick,
+        )
+        return str(options[picked]["id"])
 
-            key, tick = wait_animated_key(screen, _draw, start_tick=tick)
-            if key in ("ENTER", " "):
-                return str(options[0]["id"])
-            if len(key) == 1 and "a" <= key <= "z":
-                idx = ord(key) - ord("a")
-                if 0 <= idx < len(options):
-                    return str(options[idx]["id"])
-
-    race_id = _pick("Choose your Race", races)
-    class_id = _pick("Choose your Class", classes)
+    race_id = _pick("Choose your Race", "Races", races)
+    class_id = _pick("Choose your Class", "Classes", classes)
     name = "Wanderer"
     return race_id, class_id, name
 
@@ -2141,7 +2125,7 @@ class GameEngine:
             damage_pulse = live and has_active_damage_alert(self.state)
             active_deco = get_active_deco()
             deco_anim = (
-                live and active_deco is not None and active_deco.theme in FALLOUT_DECO_THEMES
+                live and active_deco is not None and active_deco.theme in VISUAL_DECO_THEMES
             )
             waiting = self.illustrator.pending or self.illustrator.watching
             painting = pinned and art_pending()

@@ -896,7 +896,7 @@ def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
         set_active_deco(None)
 
 
-def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
+def test_visual_deco_themes_distinct_shapes_motion_and_speeds() -> None:
     from udom.ui.deco import (
         WorldDeco,
         deco_tick_ms,
@@ -909,12 +909,14 @@ def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
     from udom.ui.views.status import render_status
 
     sizes = ((80, 25), (130, 35))
-    fallout_decos = (
+    visual_decos = (
         WorldDeco(theme="pipboy", inner_color="green", outer_color="cyan"),
         WorldDeco(theme="mojave", inner_color="yellow", outer_color="red"),
         WorldDeco(theme="vault", inner_color="cyan", outer_color="yellow"),
+        resolve_world_deco(color_theme="morrowind"),
+        resolve_world_deco(color_theme="heroes_of_mm"),
     )
-    for d in fallout_decos:
+    for d in visual_decos:
         report = validate_deco_aesthetics(d, title="Vault Status", sizes=sizes)
         assert report.ok, f"{d.theme} failed deco aesthetics: {report.issues}"
 
@@ -926,6 +928,7 @@ def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
         < deco_tick_ms("glitter")
         < deco_tick_ms("vault")
     )
+    assert len({deco_tick_ms(d.theme) for d in visual_decos}) == len(visual_decos)
 
     # Auto-pairing with Fallout color themes, overridable by explicit deco setting.
     assert resolve_world_deco(setting="auto", color_theme="pipboy_green").theme == "pipboy"
@@ -934,7 +937,13 @@ def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
     assert resolve_world_deco(setting="tech", color_theme="pipboy_green").theme == "tech"
     assert resolve_world_deco(setting="glitter", color_theme="vault_tec").theme == "glitter"
 
-    # Distinct inner shapes, outer motion frames, ruler glyphs, and HUD animations across all 5.
+    # These two keep their own colors in a world that has a palette.
+    red_world = {"deco_colors": ["red", "green"], "aesthetic": {"palette": ["red", "green"]}}
+    for deco in visual_decos[3:]:
+        assert deco.theme in ("ashland", "castle")
+        assert resolve_world_deco(red_world, setting=deco.theme) == deco
+
+    # Distinct inner shapes, outer motion frames, ruler glyphs, and HUD animations across all 7.
     rules, state, _ = sample_world()
     inner_rows: set[str] = set()
     outer_rows: set[str] = set()
@@ -943,7 +952,7 @@ def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
     all_decos = (
         WorldDeco(theme="glitter", inner_color="yellow", outer_color="cyan"),
         WorldDeco(theme="tech", inner_color="cyan", outer_color="yellow"),
-        *fallout_decos,
+        *visual_decos,
     )
     try:
         for d in all_decos:
@@ -963,10 +972,10 @@ def test_fallout_deco_themes_distinct_shapes_motion_and_speeds() -> None:
     finally:
         set_active_deco(None)
 
-    assert len(outer_rows) == 5
-    assert len(inner_rows) == 5
-    assert len(hud_rows_seen) == 4  # glitter & tech share _HUD_GLITTER
-    assert len(ruler_texts) == 4  # tech & vault share '═'
+    assert len(outer_rows) == 7
+    assert len(inner_rows) == 7
+    assert len(hud_rows_seen) == 6  # glitter & tech share _HUD_GLITTER
+    assert len(ruler_texts) == 6  # tech & vault share '═'
 
 
 def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -> None:

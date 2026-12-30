@@ -251,6 +251,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             )
         )
 
+    _match_world(None)
+
     if (
         not args.offline
         and bool(settings["local_ai"].get("enabled", True))

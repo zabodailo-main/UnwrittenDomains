@@ -4,19 +4,24 @@ from __future__ import annotations
 
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
+from udom.engine.game import run_character_creation
 from udom.engine.rng import Rng
 from udom.gen.pipeline import default_world_concept
 from udom.rules.content import TECH_ERAS, infer_tech_era
+from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.screen import BufferScreen
 from udom.ui.views.genesis import (
     LEGENDARY_THEMES,
     SURPRISE_THEME,
+    TONES,
     GenesisConfig,
     check_content_ceiling,
     lookup_legendary_theme,
+    pick_universe,
     roll_seed_themes,
     run_genesis_wizard,
 )
+from udom.ui.views.genesis_loader import GenesisProgress, render_genesis_screen
 from udom.ui.views.story import show_story
 
 
@@ -224,3 +229,55 @@ def test_lookup_and_default_world_concept_use_legendary_lore() -> None:
     civ_wc = default_world_concept(GenesisConfig(theme="Civilisation", seed=4))
     assert civ_wc["name"] == "Civilization"
     assert civ_wc["tech_era"] == "mixed"
+
+
+def test_start_menus_have_the_controls_of_the_inventory() -> None:
+    themes = roll_seed_themes(Rng(42), 8)
+    # The third world, one tone below the default, one length above the default.
+    keys = ["DOWN", "SCROLL_DOWN", "ENTER", "DOWN", "ENTER", "UP", "ENTER"]
+    cfg = run_genesis_wizard(BufferScreen(80, 25, keys=keys), default_seed=42)
+    tone = min(TONES.index("grim") + 1, len(TONES) - 1)
+    assert (cfg.theme, cfg.tone) == (themes[2][0], TONES[tone])
+    assert cfg.run_length == "short"
+
+    # Rows below the worlds work too, and the cursor stops at the last one.
+    keys = [*["DOWN"] * 30, "UP", "ENTER", "ESC", "ESC"]
+    cfg = run_genesis_wizard(BufferScreen(80, 25, keys=keys), default_seed=42)
+    assert cfg.surprise
+    assert (cfg.tone, cfg.run_length) == ("grim", "standard")
+
+
+def test_race_and_class_are_chosen_with_the_cursor_or_a_letter() -> None:
+    rdef = {
+        key: [{"id": f"{key}{i}", "name": f"Name {i}"} for i in range(3)]
+        for key in ("races", "classes")
+    }
+    scr = BufferScreen(80, 25, keys=["UP", "DOWN", "x", "ESC", "ENTER", "c"])
+    assert run_character_creation(scr, rdef)[:2] == ("races1", "classes2")
+    text = scr.render_text()
+    assert "Classes" in text and ">a) Name 0" in text.replace("*a)", ">a)")
+
+
+def test_new_world_row_of_the_saved_universes_can_be_reached() -> None:
+    saved = [{"universe_id": f"u{i}", "name": f"World {i}"} for i in range(11)]
+
+    def _pick(*keys: str) -> str | None:
+        return pick_universe(BufferScreen(80, 25, keys=list(keys)), saved, allow_stock=True)[0]
+
+    assert _pick("DOWN", "ENTER") == "u1"
+    assert _pick("j") == "u9"
+    assert _pick(*["DOWN"] * 11, "ENTER") is None
+
+
+def test_loading_screen_keeps_the_chosen_visual_theme() -> None:
+    cfg = GenesisConfig(theme="Drowned")
+    rows = []
+    try:
+        for theme in ("morrowind", "classic"):
+            set_active_deco(resolve_world_deco(color_theme=theme))
+            scr = BufferScreen(100, 30)
+            render_genesis_screen(scr, cfg, GenesisProgress(), 0.0)
+            rows.append(scr.row_text(1))
+    finally:
+        set_active_deco(None)
+    assert "╓" in rows[0] and "╓" not in rows[1]

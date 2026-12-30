@@ -88,6 +88,7 @@ from udom.ui.cursor_glitter import (
 )
 from udom.ui.deco import (
     DECO_THEMES,
+    VISUAL_DECO_THEMES,
     get_active_deco,
     normalize_deco_name,
     resolve_world_deco,
@@ -100,7 +101,9 @@ from udom.ui.views.console import (
     LogLine,
     log_style,
     put_log_line,
+    put_rule_motion,
     roll_places,
+    ruler_glyph,
     styled_rows,
 )
 from udom.ui.views.frame import wait_animated_key
@@ -1146,6 +1149,9 @@ def render_gm_chat(
         elif deco is not None and deco.theme == "vault":
             div_col = deco.inner_color if focused else "grey"
             div_ch = "║"
+        elif deco is not None and deco.theme in ("ashland", "castle"):
+            div_col = deco.inner_color if focused else "grey"
+            div_ch = "║" if deco.theme == "ashland" else "│"
         else:
             div_col = "cyan" if focused else "grey"
             div_ch = "|"
@@ -1173,6 +1179,18 @@ def render_gm_chat(
                 elif (row + hud_tick) % 5 == 0:
                     gch = "▌" if (row + hud_tick) % 2 == 0 else "▐"
                     col, bold, dim = deco.outer_color, True, False
+            elif deco is not None and deco.theme == "ashland":
+                ash = "▒░·"
+                fall = (hud_tick - row) % 12
+                if fall < len(ash):
+                    gch, col, bold, dim = ash[fall], deco.outer_color, False, fall == 2
+                elif row % 7 == 0:
+                    gch = "╟"
+            elif deco is not None and deco.theme == "castle":
+                if (row - hud_tick) % 9 == 0:
+                    gch, col, bold, dim = "▼", deco.outer_color, True, False
+                elif row % 3 == 0:
+                    gch = "╞"
             screen.put(mw, row, gch, col, bold=bold, dim=dim)
     else:
         if map_header is not None:
@@ -1246,12 +1264,14 @@ def render_gm_chat(
                 ch_r = edge[(dx + hud_tick) % len(edge)]
                 if ch_r != " ":
                     screen.put(dx, div_y, ch_r, deco.outer_color, dim=(ch_r == "░"))
-        elif deco is not None and deco.theme in ("pipboy", "mojave", "vault"):
-            fill = {"pipboy": "─", "mojave": "━", "vault": "═"}[deco.theme]
+        elif deco is not None and deco.theme in VISUAL_DECO_THEMES:
+            fill = ruler_glyph(deco)
             tag = {
                 "pipboy": "┤ [ GM CHAT ] ├",
                 "mojave": "◀━ GM CHAT ━▶",
                 "vault": "╟═╣ GM CHAT ╠═╢",
+                "ashland": "╢░ GM CHAT ░╟",
+                "castle": "╡▌ GM CHAT ▐╞",
             }[deco.theme]
             pad = max(0, (screen.width - len(tag)) // 2)
             bar = (fill * pad + tag + fill * screen.width)[: screen.width]
@@ -1263,7 +1283,9 @@ def render_gm_chat(
                 bold=focused,
                 dim=not focused,
             )
-            if deco.theme == "pipboy":
+            if deco.theme in ("ashland", "castle"):
+                put_rule_motion(screen, 0, div_y, screen.width, deco, hud_tick)
+            elif deco.theme == "pipboy":
                 cycle = max(1, 2 * max(0, screen.width - 1))
                 pos = (hud_tick * 2) % cycle
                 head = pos if pos < screen.width else cycle - pos

@@ -16,6 +16,7 @@ from udom.ai.provider import AIRequest
 from udom.engine.rng import Rng
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.menu import INDENT, move_cursor, pick_option, put_choice
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -1221,6 +1222,29 @@ def roll_seed_themes(
     return picked[:count]
 
 
+def _theme_rows(
+    themes: Sequence[tuple[str, str]], *, has_ai: bool, saved_universes: int, sync_label: str
+) -> list[tuple[str, str, str]]:
+    """Return ``(key, text, color)`` for every row of the first menu, worlds first."""
+    rows = [
+        (chr(ord("a") + i), f"{name:<22} — {desc}", "white")
+        for i, (name, desc) in enumerate(themes[:8])
+    ]
+    rows += [
+        ("t", "Type your own theme", "cyan"),
+        ("r", "Surprise me — invent an unwritten world", "magenta"),
+        ("n", "Reroll 8 fresh themes", "yellow"),
+    ]
+    if has_ai:
+        rows.append(("i", "Imagine 8 new themes with AI", "green"))
+    if saved_universes > 0:
+        syncing = " [syncing]" if sync_label == "syncing" else ""
+        rows.append(("u", f"Load a saved universe ({saved_universes} saved){syncing}", "cyan"))
+    elif sync_label:
+        rows.append(("u", f"Load a saved universe ({sync_label})", "cyan"))
+    return rows
+
+
 def render_genesis_theme_screen(
     screen: Screen,
     themes: list[tuple[str, str]],
@@ -1231,15 +1255,22 @@ def render_genesis_theme_screen(
     status_note: str = "",
     saved_universes: int = 0,
     sync_label: str = "",
+    cursor: int = 0,
 ) -> None:
     """Render the Genesis seed-theme selector inside an animated fairy frame."""
     show_u = saved_universes > 0 or bool(sync_label)
-    hints = ["[a-h] pick", "[t] custom", "[r] surprise", "[n] reroll"]
+    hints = [
+        "[ENTER] select",
+        "[UP/DOWN] move",
+        "[a-h] pick",
+        "[t] custom",
+        "[r] surprise",
+        "[n] reroll",
+    ]
     if has_ai:
         hints.append("[i] AI ideas")
     if show_u:
         hints.append("[u] universe")
-    hints.append("[ENTER] a")
 
     box = render_fairy_frame(
         screen,
@@ -1251,54 +1282,30 @@ def render_genesis_theme_screen(
         footer=format_hint_bar(tuple(hints), screen.width),
     )
     prompt = "Choose a legendary world (games & cinema) or invent one:"
-    lines = [f"{chr(ord('a') + i)}) {name:<22} — {d}" for i, (name, d) in enumerate(themes[:8])]
+    rows = _theme_rows(
+        themes, has_ai=has_ai, saved_universes=saved_universes, sync_label=sync_label
+    )
+    lines = [f"{key}) {text}" for key, text, _ in rows]
+    worlds = min(8, len(themes))
     room = box.left + box.width
-    box = box.centered(max(len(prompt) + 6, *(len(line) + 1 for line in lines)))
+    box = box.centered(max(len(prompt) + 6, *(len(line) + INDENT for line in lines[:worlds])))
     screen.put(box.left, box.top, prompt[: box.width], "grey")
     if ai_generated and len(prompt) + 5 <= box.width:
         screen.put(box.left + len(prompt) + 1, box.top, "[AI]", "green", bold=True)
 
-    option_rows = 3 + int(has_ai) + int(show_u)
-    content_rows = 1 + len(lines) + option_rows
-    slack = box.height - content_rows
-    gap_after_prompt = 1 if slack >= 2 else 0
-    gap_before_extra = 1 if slack >= 1 else 0
-    theme_y = box.top + 1 + gap_after_prompt
+    slack = box.height - 1 - len(rows)
+    headings = {0: ("Worlds", "yellow"), worlds: ("Other ways to begin", "yellow")}
+    next_y = box.top + 1 + int(slack in (2, 3) or slack >= 6)
     for idx, line in enumerate(lines):
-        screen.put(box.left + 1, theme_y + idx, line[: box.width - 1], "white")
-
-    extra_y = theme_y + len(lines) + gap_before_extra
-    screen.put(box.left + 1, extra_y, "t) Type your own theme"[: box.width - 1], "cyan")
-    screen.put(
-        box.left + 1,
-        extra_y + 1,
-        "r) Surprise me — invent an unwritten world"[: box.width - 1],
-        "magenta",
-    )
-    screen.put(box.left + 1, extra_y + 2, "n) Reroll 8 fresh themes"[: box.width - 1], "yellow")
-    next_y = extra_y + 3
-    if has_ai and next_y < box.top + box.height:
-        screen.put(
-            box.left + 1,
-            next_y,
-            "i) Imagine 8 new themes with AI"[: box.width - 1],
-            "green",
-        )
-        next_y += 1
-    if show_u and next_y < box.top + box.height:
-        if saved_universes > 0:
-            u_line = f"u) Load a saved universe ({saved_universes} saved)"
-            if sync_label == "syncing" and len(u_line) + 10 <= box.width - 1:
-                u_line += " [syncing]"
-        else:
-            u_line = f"u) Load a saved universe ({sync_label})"
-        screen.put(
-            box.left + 1,
-            next_y,
-            u_line[: box.width - 1],
-            "cyan",
-            bold=True,
-        )
+        if idx in headings and slack >= 4:
+            next_y += int(idx > 0 and slack >= 5)
+            screen.put(box.left, next_y, *headings[idx], bold=True)
+            next_y += 1
+        elif idx == worlds and slack >= 1:
+            next_y += 1
+        if next_y >= box.top + box.height:
+            break
+        put_choice(screen, box, next_y, line, rows[idx][2], idx == cursor, tick)
         next_y += 1
 
     if status_note:
@@ -1319,7 +1326,7 @@ def render_universe_picker(
     tick: int = 0,
 ) -> None:
     """Render the saved-universe selector inside an animated fairy frame."""
-    hints = ["[a-z/ENTER] load", "[UP/DOWN] move"]
+    hints = ["[ENTER] select", "[UP/DOWN] move", "[a-z] load"]
     if has_sync:
         hints.append("[s] sync git")
     if allow_stock:
@@ -1353,7 +1360,7 @@ def render_universe_picker(
     sync_text = f"Git: {sync_label}" if sync_label else ""
     head_cols = len(head) + (len(sync_text) + 3 if sync_text else 0)
     # The premise wraps, so a long one doesn't push the list to the side.
-    box = box.centered(max(head_cols, *(len(line) + 1 for line in (*lines, new_line))))
+    box = box.centered(max(head_cols, *(len(line) + INDENT for line in (*lines, new_line))))
     screen.put(box.left, box.top, head[: box.width], "grey")
     if sync_text and head_cols <= box.width:
         color = "green" if sync_label == "up to date" else "cyan"
@@ -1370,36 +1377,29 @@ def render_universe_picker(
         )
         screen.put(box.left + 1, list_top, msg[: box.width - 1], "grey")
         if allow_stock:
-            screen.put(box.left + 1, list_top + 2, new_line[: box.width - 1], "green")
+            put_choice(screen, box, list_top + 2, new_line, "green", True, tick)
         screen.refresh()
         return
 
-    cursor = max(0, min(cursor, len(universes) - 1))
+    cursor = max(0, min(cursor, len(universes) - int(not allow_stock)))
+    on_new = cursor == len(universes)
+    at = min(cursor, len(universes) - 1)
     wrapped = [textwrap.wrap(text, box.width - 1)[:3] for text in premises]
     # Room for the longest premise, so that nothing jumps when the cursor moves.
     info_h = max(map(len, wrapped))
     below = (info_h + 1 if info_h else 0) + (2 if allow_stock else 0)
     list_h = max(1, min(len(lines), box.height - 2 - below))
-    first = max(0, cursor - list_h + 1)
+    first = max(0, at - list_h + 1)
     for row_i, line in enumerate(lines[first : first + list_h]):
         here = first + row_i == cursor
-        y = list_top + row_i
-        screen.put(
-            box.left + 1,
-            y,
-            line[: box.width - 1],
-            "yellow" if here else "white",
-            bold=here,
-        )
-        if here:
-            screen.put(box.left, y, ">*"[tick % 2], "yellow", bold=True)
+        put_choice(screen, box, list_top + row_i, line, "white", here, tick)
 
     y = list_top + list_h + 1
-    for i, text in enumerate(wrapped[cursor]):
-        screen.put(box.left + 1, y + i, text, "grey")
+    for i, text in enumerate([] if on_new else wrapped[at]):
+        screen.put(box.left + INDENT, y + i, text, "grey")
     if allow_stock:
         y += info_h + 1 if info_h else 0
-        screen.put(box.left + 1, y, new_line[: box.width - 1], "green")
+        put_choice(screen, box, y, new_line, "green", on_new, tick)
     screen.refresh()
 
 
@@ -1422,10 +1422,9 @@ def pick_universe(
         if refresh is not None:
             cur_list = refresh()
         s_lbl = sync_status() if sync_status is not None else ""
-        if cur_list:
-            cursor = max(0, min(cursor, len(cur_list) - 1))
-        else:
-            cursor = 0
+        # The row for a new world comes after the saved ones.
+        count = len(cur_list) + int(allow_stock)
+        cursor = max(0, min(cursor, count - 1))
 
         def _draw(
             t: int,
@@ -1449,13 +1448,12 @@ def pick_universe(
         if key == "s" and on_sync is not None:
             on_sync()
             continue
-        if not cur_list:
-            continue
-        if key in ("DOWN", "j", "SCROLL_DOWN"):
-            cursor = (cursor + 1) % len(cur_list)
-        elif key in ("UP", "k", "SCROLL_UP"):
-            cursor = (cursor - 1) % len(cur_list)
-        elif key == "ENTER":
+        moved = move_cursor(key, cursor, count)
+        if moved is not None:
+            cursor = max(0, moved)
+        elif key in ("ENTER", " ") and count:
+            if cursor == len(cur_list):
+                return None, tick
             return str(cur_list[cursor]["universe_id"]), tick
         elif len(key) == 1 and "a" <= key <= "z":
             idx = ord(key) - ord("a")
@@ -1634,6 +1632,7 @@ def run_genesis_wizard(
     theme = themes[0][0]
     surprise = False
     tick = 0
+    cursor = 0
 
     def _draw_status(t: int, note: str) -> None:
         cur_u = refresh_universes() if refresh_universes is not None else list(universes)
@@ -1647,6 +1646,7 @@ def run_genesis_wizard(
             status_note=note,
             saved_universes=len(cur_u),
             sync_label=s_lbl,
+            cursor=cursor,
         )
 
     while True:
@@ -1654,13 +1654,16 @@ def run_genesis_wizard(
             _draw_status(t, _note)
 
         key, tick = wait_animated_key(screen, _draw_theme, start_tick=tick)
-        if key in ("SCROLL_UP", "SCROLL_DOWN"):
-            continue
-        if key in ("ENTER", " "):
-            theme = themes[0][0]
-            break
         cur_u = refresh_universes() if refresh_universes is not None else list(universes)
         s_lbl = sync_status() if sync_status is not None else ""
+        rows = _theme_rows(themes, has_ai=has_ai, saved_universes=len(cur_u), sync_label=s_lbl)
+        cursor = min(cursor, len(rows) - 1)
+        moved = move_cursor(key, cursor, len(rows))
+        if moved is not None:
+            cursor = moved
+            continue
+        if key in ("ENTER", " "):
+            key = rows[cursor][0]
         if key == "u" and (cur_u or s_lbl):
             chosen_id, tick = pick_universe(
                 screen,
@@ -1749,50 +1752,30 @@ def run_genesis_wizard(
                 break
 
     # Tone selection (D-20).
-    def _draw_tone(t: int) -> None:
-        box = render_fairy_frame(
-            screen,
-            "Tone (16+ content ceiling)",
-            tick=t,
-            motif="portal",
-            accent="yellow",
-            show_crest=(screen.height >= 25),
-            footer="Choose 1-3 (ENTER for Grim):",
-        )
-        box = box.centered(max(map(len, TONES)) + 3, len(TONES))
-        for idx, tone_name in enumerate(TONES):
-            screen.put(box.left, box.top + idx, f"{idx + 1}) {tone_name.title()}", "white")
-        screen.refresh()
-
-    while True:
-        tkey, tick = wait_animated_key(screen, _draw_tone, start_tick=tick)
-        if tkey not in ("SCROLL_UP", "SCROLL_DOWN"):
-            break
-    tone = TONES[int(tkey) - 1] if tkey in ("1", "2", "3") else "grim"
+    picked, tick = pick_option(
+        screen,
+        "Tone (16+ content ceiling)",
+        [name.title() for name in TONES],
+        shortcuts="123",
+        heading="How dark is the world?",
+        cursor=TONES.index("grim"),
+        escape=TONES.index("grim"),
+        tick=tick,
+    )
+    tone = TONES[picked]
 
     # Run length selection (D-21).
-    labels = ("Short (3-5 h)", "Standard (6-10 h)", "Long (12+ h)")
-
-    def _draw_len(t: int) -> None:
-        box = render_fairy_frame(
-            screen,
-            "Target Run Length",
-            tick=t,
-            motif="portal",
-            accent="yellow",
-            show_crest=(screen.height >= 25),
-            footer="Choose 1-3 (ENTER for Standard):",
-        )
-        box = box.centered(max(map(len, labels)) + 3, len(labels))
-        for idx, label in enumerate(labels):
-            screen.put(box.left, box.top + idx, f"{idx + 1}) {label}", "white")
-        screen.refresh()
-
-    while True:
-        lkey, _ = wait_animated_key(screen, _draw_len, start_tick=tick)
-        if lkey not in ("SCROLL_UP", "SCROLL_DOWN"):
-            break
-    run_length = RUN_LENGTHS[int(lkey) - 1] if lkey in ("1", "2", "3") else "standard"
+    picked, tick = pick_option(
+        screen,
+        "Target Run Length",
+        ("Short (3-5 h)", "Standard (6-10 h)", "Long (12+ h)"),
+        shortcuts="123",
+        heading="How long is the adventure?",
+        cursor=RUN_LENGTHS.index("standard"),
+        escape=RUN_LENGTHS.index("standard"),
+        tick=tick,
+    )
+    run_length = RUN_LENGTHS[picked]
 
     return GenesisConfig(
         theme=theme,
