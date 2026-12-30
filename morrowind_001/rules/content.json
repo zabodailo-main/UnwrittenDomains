@@ -915,6 +915,42 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "brown",
+      "desc": "A lacquered kwama-shell shield that steadies nerves and serves bitter sujamma.",
+      "glyph": ")",
+      "id": "relic_lv26_1",
+      "name": "Chitin Tea-Tray Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 10,
+        "skill_melee_bonus": 1,
+        "value": 434,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Gilded dunmer plate etched with suspiciously favorable tax deductions.",
+      "glyph": "[",
+      "id": "relic_lv26_2",
+      "name": "Velothian Ledger-Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 10,
+        "int_bonus": 4,
+        "skill_persuasion_bonus": 4,
+        "value": 434
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2277,6 +2313,65 @@
       },
       "tags": [
         "insect"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A hulking Sixth House mutant flailing rubbery dream-ash limbs with glee.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv26_1",
+      "name": "Corprus Noodle-Brute",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 119,
+        "hp_max": 119,
+        "int": 12,
+        "level": 20,
+        "speed": 89,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 20,
+      "desc": "A runaway wizard shrub that politely pelts trespassers with prickly spores.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv26_2",
+      "name": "Telvanni Thorn-Launcher",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 87,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "ranged"
       ]
     }
   ],
