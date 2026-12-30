@@ -1144,6 +1144,12 @@ def test_later_messages_fill_the_space_beside_a_picture() -> None:
     assert lines[0].art and lines[0].text and not lines[-1].art
     assert max(len(line.text) for line in lines if not line.art) > lines[0].art_x
 
+    # A short message is not cut in two by the name of the picture.
+    fill = [_gm(f"Line {i}.") for i in range(len(before) - 3)]
+    lines = _wrap(_gm("It enters."), _art_message(), *fill, _gm("tea " * 30 + "end"))
+    first = _row(lines, "tea")
+    assert first == len(before) and "end" in lines[first + 1].text
+
     # A message with its own picture, and a system notice, start below the previous picture.
     for tail in ((_gm("Next one."), _art_message()), (_gm("Next one.", "system"),)):
         lines = _wrap(_gm("First one."), _art_message(), *tail)

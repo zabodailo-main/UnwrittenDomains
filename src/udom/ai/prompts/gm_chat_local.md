@@ -45,6 +45,9 @@ JSON: {"reply": "Walking over to pick up the dagger.", "autopilot": {"action": "
 Player: "pick up everything here"
 JSON: {"reply": "Gathering it all up.", "autopilot": {"action": "loot", "scope": "visible"}}
 
+Player: "keep looting until all is explored"
+JSON: {"reply": "Searching the whole floor.", "autopilot": {"action": "loot", "scope": "explore"}}
+
 Player: "grab the potions lying around"
 JSON: {"reply": "Collecting the potions.", "autopilot": {"action": "loot", "filter": "potion"}}
 

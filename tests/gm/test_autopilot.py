@@ -924,6 +924,58 @@ def test_sweep_phrases() -> None:
         assert parse(text) is None, text
 
 
+@pytest.mark.parametrize(
+    ("text", "understood"),
+    [
+        ("loot don't stop", True),
+        ("loot, don't stop until whole level is explored", True),
+        ("loot and explore", True),
+        ("explore the floor and pick up everything", True),
+        ("don't loot, explore", False),
+        ("explore without looting", False),
+        ("stop looting and explore", False),
+        ("should I loot and explore?", False),
+        ("loot the crate and explore", False),
+    ],
+)
+def test_phrases_to_loot_and_explore(text: str, understood: bool) -> None:
+    order = parse_order(_engine(ROOM).state, RDEF, text)
+    assert (order is not None and order.explore) == understood
+
+
+def test_loot_without_stopping_searches_the_unexplored_floor() -> None:
+    provider = _Provider({"reply": "No."})
+    engine = _engine(TWO_ROOMS, ai_provider=provider)
+    axe = _add(engine, "item", "battle_axe", 1, 1)
+    assert (1, 1) not in engine.state.current_level().visible
+    assert 'Say "loot and explore"' in _say(engine, "loot")
+    assert axe.id not in engine.state.player().inventory
+
+    words = _say(engine, "loot don't stop")
+    assert provider.requests == []
+    assert axe.id in engine.state.player().inventory
+    assert "Battle Axe" in words and "no more dark places" in words
+
+
+def test_the_model_can_order_to_loot_and_explore_for_one_kind() -> None:
+    engine = _engine(TWO_ROOMS)
+    axe = _add(engine, "item", "battle_axe", 1, 1)
+    drop_gold(engine.state, 5, (engine.state.current_level_id, 3, 1), RDEF)
+    _answer(engine, {"action": "loot", "scope": "explore", "filter": "weapon"})
+    assert axe.id in engine.state.player().inventory
+    assert len(_floor(engine)) == 1
+
+
+def test_loot_and_explore_stops_for_an_enemy_and_continues() -> None:
+    engine = _engine(TWO_ROOMS)
+    axe = _add(engine, "item", "battle_axe", 1, 1)
+    foe = _add(engine, "actor", "cave_rat", 9, 1)
+    assert "Danger!" in _say(engine, "loot and explore")
+    engine.state.entities.remove(foe.id)
+    _say(engine, "continue")
+    assert axe.id in engine.state.player().inventory
+
+
 def test_sweep_can_be_limited_and_says_when_nothing_fits() -> None:
     engine = _engine(ROOM)
     state = engine.state

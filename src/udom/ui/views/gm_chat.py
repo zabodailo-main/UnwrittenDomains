@@ -645,6 +645,10 @@ def _beside_art_rows(body_h: int) -> int:
 WrapFn = Callable[[int, int, int], list[ChatLine]]
 
 
+#: A message is only divided by the name of a picture if this many rows of it come before.
+_MIN_ROWS_BEFORE_NAME = 4
+
+
 class _ChatFlow:
     """Chat rows with pictures at the right edge and the messages flowing around them.
 
@@ -667,7 +671,11 @@ class _ChatFlow:
     def add(self, wrap: WrapFn) -> None:
         """Add text. ``wrap`` takes the columns beside a picture, those below it, and the rows."""
         room = max(0, self._caption_y - self._next)
-        for line in wrap(self._art_x - _ART_GAP, self.wrap_w, room):
+        lines = wrap(self._art_x - _ART_GAP, self.wrap_w, room)
+        if room < min(len(lines), _MIN_ROWS_BEFORE_NAME):
+            self.clear()
+            lines = wrap(self._art_x - _ART_GAP, self.wrap_w, 0)
+        for line in lines:
             if self._next >= self._caption_y:
                 self._next = max(self._next, len(self.lines))
             if self._next < len(self.lines):

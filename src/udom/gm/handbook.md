@@ -71,4 +71,4 @@ S saves and quits; the game goes on from there. Q quits without saving. Death is
 
 ## Talking and free actions
 words: talk, npc, speak, persuade, free-text, free text, anything, special action
-T talks to a person next to the hero. The key & takes any action in plain words, such as "I push the statue over"; the Game Master sets a roll or refuses. In this chat (/), an order in plain words such as "loot this floor" or "sell the spare swords" is carried out for the player, and any key stops it.
+T talks to a person next to the hero. The key & takes any action in plain words, such as "I push the statue over"; the Game Master sets a roll or refuses. In this chat (/), an order in plain words such as "loot this floor", "loot, don't stop" (which also explores the rest of the floor) or "sell the spare swords" is carried out for the player, and any key stops it.

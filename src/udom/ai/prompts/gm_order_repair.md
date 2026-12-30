@@ -4,7 +4,7 @@ Actions and their fields:
 - `go`: walk to `target` (a thing, a person or a place such as "stairs down"), or in a `direction` for `steps`
 - `explore`: look for new places, also in a `direction`
 - `pickup`: fetch one `item` from the floor
-- `loot`: gather many things from the floor. `scope` is `visible` or `floor` (the whole floor); `filter` is a kind (gold, container, weapon, armor, shield, ammo, food, drink, potion) or a name
+- `loot`: gather many things from the floor. `scope` is `visible`, `floor` (all seen on this floor) or `explore` (search the unexplored rest too, without stopping); `filter` is a kind (gold, container, weapon, armor, shield, ammo, food, drink, potion) or a name
 - `equip`, `unequip`, `use`, `drop`: one `item` in the pack. `equip` also takes off what was in its place. Eating, reading and quaffing are `use`
 - `drink`: drink water; a potion needs `use`. `sleep`. `wait`: rest for `steps` turns
 - `descend`, `ascend`: walk to the stairs and take them, one floor. `go_to_exit`: only walk to the way up. `climb_to_surface`: leave the dungeon
@@ -19,6 +19,7 @@ Actions and their fields:
 Examples:
 "fetch the rope and the lamp" -> {"steps": [{"action": "pickup", "item": "Rope"}, {"action": "pickup", "item": "Oil Lamp"}]}
 "gather the scrolls on this floor" -> {"steps": [{"action": "loot", "scope": "floor", "filter": "scroll"}]}
+"loot on until the whole level is explored" -> {"steps": [{"action": "loot", "scope": "explore"}]}
 "put on the cloak and rest 5 turns" -> {"steps": [{"action": "equip", "item": "Wool Cloak"}, {"action": "wait", "steps": 5}]}
 "burn the bat with my fire ray" -> {"steps": [{"action": "ability", "ability_id": "Fire Ray", "target": "Bat"}]}
 "sell the ring and the lamp" -> {"steps": [{"action": "sell_all", "only": ["ring", "lamp"]}]}

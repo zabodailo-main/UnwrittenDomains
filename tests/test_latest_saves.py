@@ -17,6 +17,7 @@ from udom.engine.game import GameEngine, GameState, update_fov
 from udom.engine.save import list_saves, load_game, save_game, state_hash
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm import quests, rumors
+from udom.gm.autopilot import parse_order
 from udom.rules.client import RulesInterface, load_rules
 from udom.ui.screen import BufferScreen
 
@@ -147,3 +148,21 @@ def test_people_know_rumors_that_can_be_followed(save: Path, tmp_path: Path) -> 
     again = load_game(save_game(state, tmp_path / "again"), graveyard_root=tmp_path / "graveyard")
     assert state_hash(again) == state_hash(state)
     GameEngine(state, rules, BufferScreen(80, 25, keys=["J", "ESC", "ESC"]), settings={}).run()
+
+
+def test_its_floor_can_be_looted_and_explored(save: Path, tmp_path: Path) -> None:
+    state, rules = _open(save, tmp_path)
+    level = state.current_level()
+    for actor in state.entities.actors_on(level.id):
+        if actor.id != state.player_id:
+            state.entities.remove(actor.id)
+    engine = GameEngine(state, rules, BufferScreen(), settings={})
+    order = parse_order(state, rules.define(), "loot, don't stop until whole level is explored")
+    assert order is not None and order.explore
+    words = ""
+    for _ in range(30):  # An injury, hunger or a new status stops it, as it should.
+        _strengthen(state)
+        words = engine._run_autopilot(order, lambda _status: None)
+        if "no more dark places" in words:
+            break
+    assert "no more dark places" in words and state.current_level_id == level.id

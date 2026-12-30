@@ -72,7 +72,8 @@
             "type": "string",
             "enum": [
               "visible",
-              "floor"
+              "floor",
+              "explore"
             ]
           },
           "filter": {

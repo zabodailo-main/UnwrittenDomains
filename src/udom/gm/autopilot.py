@@ -47,7 +47,7 @@ from udom.engine.items import (
     item_slot,
 )
 from udom.engine.level import Level
-from udom.engine.locks import LOCKED, is_locked
+from udom.engine.locks import LOCKED
 from udom.engine.loot import is_container, take_from_floor
 from udom.engine.needs import _SLEEP_HEAL_EVERY, _TOO_AWAKE, CRITICAL, FULL, drink
 from udom.engine.needs import levels as needs_levels
@@ -107,6 +107,7 @@ _DOWN_EXIT_KINDS = frozenset({"down", "enter"})
 _UP_EXIT_KINDS = frozenset({"up", "leave"})
 _WALK_KINDS = frozenset({"go", "pickup", "explore", "climb", "loot"})
 _MAX_STEPS = 300
+_MAX_SEARCH_STEPS = 1500  # To loot and explore a whole floor.
 _LOCK_COST = 2000  # Locks come last: as far as 20 tiles.
 _MAX_SEQUENCE = 20
 _MAX_BLOCKED_TURNS = 5
@@ -126,7 +127,9 @@ AUTOPILOT_INSTRUCTION = (
     "`only`: [\"everything\"], or `only`/`except` with kinds (weapon, armor, shield, ammo, food, "
     "drink, potion) or item names; "
     "`loot` walks to many floor items, gold and containers, opens these and takes what is inside: "
-    "`scope` is `visible` (default) or `floor` (all seen on this floor), and `filter` limits it to "
+    "`scope` is `visible` (default), `floor` (all seen on this floor) or `explore` (also search "
+    "the unexplored rest of the floor, for 'don't stop' or 'until all is explored'), "
+    "and `filter` limits it to "
     "one kind (also gold, container) or name. Never list many `pickup` steps instead. "
     "Add `ignore_enemies`: true to these walks only if the player says to ignore enemies. "
     "For multiple steps set `{\"action\": \"sequence\", \"actions\": [...]}` (up to 20 steps). "
@@ -213,6 +216,7 @@ class Order:
     bold: bool = False  # The player said to ignore enemies: only low life stops the walk.
     names: tuple[str, ...] = ()  # Kinds or names to loot; empty means everything.
     whole_floor: bool = False  # Loot what was seen anywhere on this floor, not only in view.
+    explore: bool = False  # Loot, and look for more in the dark places of this floor.
 
 
 def bearing(dx: int, dy: int) -> str:
@@ -292,6 +296,8 @@ def _paths(
     level = state.current_level()
     start = _player_tile(state)
     closed = set(blocked)
+    chests = (e for e in state.entities.items_on(level.id) if e.state.get("lock"))
+    locked = {(e.pos[1], e.pos[2]) for e in chests if e.pos is not None}
     hero = state.player()
     can_kick = 2 * hero.stats.get("hp", 0) >= hero.stats.get("max_hp", 0)
     cost: dict[Tile, int] = {start: 0}
@@ -309,7 +315,7 @@ def _paths(
             # Diagonal steps cost a little more, so straight walks look straight.
             step = max(50, int(tdefs.get(tid, {}).get("move_cost", 100)) or 100)
             step += (1 if dx and dy else 0) + (100 if tid == "door_closed" else 0)
-            if is_locked(state, level, nxt):
+            if tid == LOCKED or nxt in locked:
                 if not can_kick:
                     continue
                 step += _LOCK_COST
@@ -655,6 +661,12 @@ _SWEEP_WORDS = _ALL_WORDS | frozenset(
     "things stuff loot".split()
 )
 _WHOLE_FLOOR_RE = re.compile(r"\b(?:(?:this|whole|entire) floor|level|loot (?:the )?floor)\b")
+_DONT_STOP_RE = re.compile(
+    r"\b(?:(?:don'?t|do not|never) stop|without (?:stopping|a stop)|non-?stop)\b"
+)
+_EXPLORE_TOO_RE = re.compile(
+    r"\bexplor(?:e|ing)\b|\bunexplored\b|\b(?:until|till)\b.*\bexplored\b"
+)
 _ANY_ITEM_WORDS = frozenset({"it", "item", "thing", "loot"})
 _WATER_WORDS = frozenset({"water", "waterskin", "skin", "flask", "sip"})
 
@@ -690,6 +702,7 @@ def format_autopilot_help() -> str:
         '  Resume: "continue", "keep exploring", "carry on"\n'
         '  Explore: "explore", "explore north", "scout the remaining rooms"\n'
         '  Loot: "loot", "pick up everything here", "loot the whole floor",\n'
+        '    "loot, don\'t stop" (also explores the rest of the floor),\n'
         '    "grab <item>", "take <item> to the east"\n'
         '  Move: "walk north 5 steps", "go to <npc/item>", "approach the altar",\n'
         '    "walk to the stairs"\n'
@@ -798,9 +811,26 @@ def _has_non_direct_phrasing(text: str) -> bool:
     return bool(raw_words & _NON_DIRECT_WORDS)
 
 
+def _means_loot_and_explore(text: str) -> bool:
+    """Whether the player wants to loot on and on, as in "loot, don't stop"."""
+    low = text.lower().replace("’", "'")
+    rest = _DONT_STOP_RE.sub(" ", low)
+    if "?" in low or (rest == low and not _EXPLORE_TOO_RE.search(low)):
+        return False
+    words = _words(rest) - _FILLER
+    loots = "loot" in words or "looting" in words or (words & _PICKUP_VERBS and words & _ALL_WORDS)
+    extra = {"and", "then", "while", "until", "till", "is", "looting", "keep"}
+    explores = {"explore", "exploring", "explored"}
+    return bool(loots) and words <= (
+        _PICKUP_VERBS | _SWEEP_WORDS | _EXPLORE_WORDS | explores | extra
+    )
+
+
 def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
     """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
     verb, rest, direction = _read(text)
+    if not direction and _means_loot_and_explore(text):
+        return Order("loot", "looting and exploring", whole_floor=True, explore=True)
     if verb in _EXPLORE_VERBS and set(rest) <= _EXPLORE_WORDS:
         return Order("explore", "exploring", direction=direction)
     if verb in _PICKUP_VERBS and not direction and set(rest) <= _SWEEP_WORDS:
@@ -1157,7 +1187,9 @@ def _loot_order(
             "bad_filter", "I can't leave things out of a sweep.", "Name what to pick up instead."
         )
     names = _loot_names(raw)
-    whole = str(raw.get("scope") or "").lower() in ("floor", "level", "map")
+    scope = str(raw.get("scope") or "").lower()
+    explore = scope in ("explore", "unexplored")
+    whole = explore or scope in ("floor", "level", "map")
     refs = {
         k: v
         for k in ("item_id", "target", "id", "pos")
@@ -1174,7 +1206,9 @@ def _loot_order(
     sim.pending_items.update(items or wanted)
     sim.will_move = True
     label = f"picking up {', '.join(names) or 'everything'}"
-    return Order("loot", label, items=items, names=names, whole_floor=whole, bold=bold)
+    return Order(
+        "loot", label, items=items, names=names, whole_floor=whole, explore=explore, bold=bold
+    )
 
 
 #: The compact commands with an ``op``, and the action each one stands for.
@@ -2298,16 +2332,21 @@ class Autopilot:
     def _act_loot(
         self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
     ) -> int | str:
-        """Walk to the nearest wanted thing and take it, until none is left."""
+        """Walk to the nearest wanted thing and take it, until none is left.
+
+        With ``explore``, then look for more in the nearest dark place.
+        """
         order, level = self.order, state.current_level()
         if not order.items:
             known = _floor_items(state, remembered=self._whole_floor)
             self._wanted.update(e.id for e in known if _fits(e, order.names))
         left = [e for e in state.entities.items_on(level.id) if e.id in self._wanted]
         route = self._route_to_loot(state, rdef, left)
+        if route is None and order.explore:
+            route = self._route_to_dark(state, terrain_map(rdef))
         if route is None:
             return self._finish_loot(state, rules, left)
-        if self._steps >= _MAX_STEPS:
+        if self._steps >= (_MAX_SEARCH_STEPS if order.explore else _MAX_STEPS):
             return self._abort(state, rules, "That was a long walk. Shall we keep going?")
 
         here = _player_tile(state)
@@ -2343,6 +2382,8 @@ class Autopilot:
         state: GameState, rdef: dict[str, Any], things: list[Entity]
     ) -> list[Tile] | None:
         """Return the shortest safe way to any of ``things``; empty if one lies right here."""
+        if not things:
+            return None
         tdefs = terrain_map(rdef)
         tiles = {(e.pos[1], e.pos[2]) for e in things if e.pos is not None}
         people = _actor_tiles(state)
@@ -2352,6 +2393,18 @@ class Autopilot:
             ends = [t for t in tiles if t in cost]
             if ends:
                 return _route(prev, min(ends, key=lambda t: (cost[t], t)))
+        return None
+
+    def _route_to_dark(
+        self, state: GameState, tdefs: dict[str, dict[str, Any]], direction: str = ""
+    ) -> list[Tile] | None:
+        """Return the shortest safe way to an unexplored place."""
+        people = _actor_tiles(state)
+        for blocked in (people, []) if people else ([],):
+            cost, prev = _paths(state, tdefs, blocked)
+            goal = _frontier(state, cost, direction, self._origin)
+            if goal is not None:
+                return _route(prev, goal)
         return None
 
     def _finish_loot(
@@ -2368,9 +2421,16 @@ class Autopilot:
             words = f"I see no {names} to pick up" if names else "I see nothing to pick up"
         else:
             words = ""
+        if self.order.explore:
+            words += f"{'. ' if words else ''}I see no more dark places we can reach"
+            self._exploring = None
         if not self._queue and not self._is_sequence:
             self.last = self._exploring
             if not took:
+                if not (far or self.order.explore) and self._route_to_dark(
+                    state, terrain_map(rules.define())
+                ):
+                    words += '. Say "loot and explore" to search the dark places too'
                 return self._abort(state, rules, f"{words}. What next?")
         self._finish_step(words, note=bool(words))
         return 0
@@ -2695,21 +2755,18 @@ class Autopilot:
         order = self.order
         level = state.current_level()
         here = _player_tile(state)
-        people = _actor_tiles(state)
-        cost, prev = _paths(state, tdefs, people)
         if self._steps >= _MAX_STEPS:
             return "That was a long walk. Shall we keep going?"
         if order.kind == "explore":
-            goal = _frontier(state, cost, order.direction, self._origin)
-            if goal is None and people:
-                cost, prev = _paths(state, tdefs, ())
-                goal = _frontier(state, cost, order.direction, self._origin)
-            if goal is not None:
-                return _route(prev, goal)
+            route = self._route_to_dark(state, tdefs, order.direction)
+            if route is not None:
+                return route
             where = f" to the {_DIRECTION_NAMES[order.direction]}" if order.direction else ""
             self.last = self._exploring = None
             return f"I see no more dark places we can reach{where}. What next?"
 
+        people = _actor_tiles(state)
+        cost, prev = _paths(state, tdefs, people)
         goal = order.pos
         beside = False
         if order.entity_id is not None:
