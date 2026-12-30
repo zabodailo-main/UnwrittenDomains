@@ -308,6 +308,8 @@ def _gear_bonuses(e: Snapshot) -> dict[str, float]:
 
 
 # Hitting someone with a bow or a rifle is clumsy, and so is shooting at arm's length.
+BLESSED_ARMOR = 5.0
+BLESSED_TO_HIT = 2.0
 _BUTT_TO_HIT = -2.0
 _POINT_BLANK_TO_HIT = -4.0
 # What a rank adds to hit rolls with the weapons that the skill is for.
@@ -416,7 +418,7 @@ def derive(e: Snapshot) -> dict:
 
     base_armor = e.stat("armor", 0) + gear["armor"] + eff["endurance"] * 0.5
     if e.has_status("blessed"):
-        base_armor += 2.0
+        base_armor += BLESSED_ARMOR
     if e.has_status("cursed"):
         base_armor = max(0.0, base_armor - 2.0)
     base_armor = max(0.0, base_armor + float(div.get("armor", 0.0) or 0.0))
@@ -430,7 +432,7 @@ def derive(e: Snapshot) -> dict:
         + float(div.get("to_hit", 0.0) or 0.0)
     )
     if e.has_status("blessed"):
-        to_hit += 2.0
+        to_hit += BLESSED_TO_HIT
     if e.has_status("weakened"):
         to_hit -= 2.0
 
@@ -955,8 +957,14 @@ def use_item(ctx: Ctx, data: dict | None = None) -> list[dict]:
         out.append(ops.add_status(actor.id, "hasted", int(st["grant_status_hasted"])))
         out.append(ops.message(f"The world slows around {actor.name}!"))
     if "grant_status_blessed" in st:
-        out.append(ops.add_status(actor.id, "blessed", int(st["grant_status_blessed"])))
-        out.append(ops.message(f"{actor.name} feels protected."))
+        turns = int(st["grant_status_blessed"])
+        out.append(ops.add_status(actor.id, "blessed", turns))
+        out.append(
+            ops.message(
+                f"{actor.name} feels protected: +{BLESSED_ARMOR:g} armor, "
+                f"+{BLESSED_TO_HIT:g} to hit for {turns} turns."
+            )
+        )
     if "gold_amount" in st:
         amt = int(st["gold_amount"])
         out.append(ops.mod_stat(actor.id, "gold", amt))

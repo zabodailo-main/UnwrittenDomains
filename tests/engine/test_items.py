@@ -41,7 +41,7 @@ def test_format_item_stats_covers_all_categories() -> None:
     assert "+12 PP" in format_item_stats(by_id["spirit_potion"], rules_def=rdef)
     assert "Cures poison/bleed" in format_item_stats(by_id["antidote"], rules_def=rdef)
     assert "+40% Speed for 12t" in format_item_stats(by_id["haste_potion"], rules_def=rdef)
-    assert "+2 Arm & +2 Hit for 15t" in format_item_stats(by_id["bless_potion"], rules_def=rdef)
+    assert "+5 Arm & +2 Hit for 15t" in format_item_stats(by_id["bless_potion"], rules_def=rdef)
     assert "12 AoE Fire" in format_item_stats(by_id["scroll_flame"], rules_def=rdef)
     assert "Reveal r12" in format_item_stats(by_id["scroll_reveal"], rules_def=rdef)
     assert "+25 Au" in format_item_stats(by_id["gold_pouch"], rules_def=rdef)
@@ -56,7 +56,7 @@ def test_the_shown_effects_of_potions_match_the_rules() -> None:
     plain = Snapshot(id=1, kind="actor", name="H", stats={"speed": 100.0})
     was = rules.derive(plain)
     blessed = rules.derive(replace(plain, statuses={"blessed": {"turns": 3}}))
-    assert (blessed["armor"] - was["armor"], blessed["to_hit"] - was["to_hit"]) == (2, 2)
+    assert (blessed["armor"] - was["armor"], blessed["to_hit"] - was["to_hit"]) == (5, 2)
     assert rules.derive(replace(plain, statuses={"hasted": {"turns": 3}}))["speed"] == 140
 
 

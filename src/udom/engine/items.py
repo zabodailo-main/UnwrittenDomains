@@ -630,7 +630,12 @@ def format_item_stats(
 
     bless = float(stats.get("grant_status_blessed", 0) or 0)
     if bless > 0:
-        parts.append(f"+2 Arm & +2 Hit for {_fmt_num(bless)}t")
+        from udom.rules.stock.core import BLESSED_ARMOR, BLESSED_TO_HIT
+
+        parts.append(
+            f"+{_fmt_num(BLESSED_ARMOR)} Arm & +{_fmt_num(BLESSED_TO_HIT)} Hit "
+            f"for {_fmt_num(bless)}t"
+        )
 
     aoe = float(stats.get("aoe_dmg", 0) or 0)
     if aoe > 0:
