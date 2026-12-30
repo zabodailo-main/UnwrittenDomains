@@ -1057,6 +1057,43 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "A heavy ash-glass ring that sharpens both a merchant's tongue and a fist.",
+      "glyph": "=",
+      "id": "relic_lv31_1",
+      "name": "Dagoth Signet",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 7,
+        "dex_bonus": 1,
+        "skill_persuasion_bonus": 2,
+        "str_bonus": 2,
+        "value": 514
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Scorched ebony-iron boots forged to tread slag fields without flinching.",
+      "glyph": "[",
+      "id": "relic_lv31_2",
+      "name": "Red Mountain Greaves",
+      "slot": "feet",
+      "stats": {
+        "armor": 11,
+        "skill_big_guns_bonus": 1,
+        "skill_endurance_bonus": 5,
+        "value": 514
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2657,6 +2694,65 @@
       "tags": [
         "plant",
         "bleed"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 20,
+      "desc": "A towering corprus-scarred colossus oozing hot ash-blood from cracked skin.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv31_1",
+      "name": "Ash-Vein Giant",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 95,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 20,
+      "desc": "A creeping fungal stalker dragging rotten Telvanni vines through dream-ash.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv31_2",
+      "name": "Blight-Root Strangler",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 108,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant"
       ]
     }
   ],
