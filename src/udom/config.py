@@ -10,6 +10,7 @@ from typing import Any
 
 from udom.ui.deco import DECO_THEMES
 from udom.ui.themes import DEFAULT_THEME, THEMES
+from udom.ui.world_theme import is_world_theme_id
 
 APP_NAME = "udom"
 MIN_MAP_PANE_WIDTH = 70
@@ -167,14 +168,14 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                     out["mists_timeout_s"] = float(raw["mists_timeout_s"])
                 except (TypeError, ValueError):
                     pass
-            if raw.get("theme") in THEMES:
+            if raw.get("theme") in THEMES or is_world_theme_id(raw.get("theme")):
                 out["theme"] = str(raw["theme"])
             elif raw.get("theme") == "default":
                 out["theme"] = DEFAULT_THEME
             raw_deco = str(raw.get("deco_theme", "")).strip().lower()
             if raw_deco == "fairy":
                 raw_deco = "glitter"
-            if raw_deco in DECO_THEMES:
+            if raw_deco in DECO_THEMES or is_world_theme_id(raw_deco):
                 out["deco_theme"] = raw_deco
             if raw.get("glyph_mode") in ("ascii", "unicode"):
                 out["glyph_mode"] = str(raw["glyph_mode"])

@@ -1,0 +1,142 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "colors": {
+      "type": "object",
+      "properties": {
+        "white": {
+          "type": "string"
+        },
+        "grey": {
+          "type": "string"
+        },
+        "green": {
+          "type": "string"
+        },
+        "yellow": {
+          "type": "string"
+        },
+        "brown": {
+          "type": "string"
+        },
+        "cyan": {
+          "type": "string"
+        },
+        "blue": {
+          "type": "string"
+        },
+        "magenta": {
+          "type": "string"
+        },
+        "red": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "white",
+        "grey",
+        "green",
+        "yellow",
+        "brown",
+        "cyan",
+        "blue",
+        "magenta",
+        "red"
+      ],
+      "additionalProperties": false
+    },
+    "inner_color": {
+      "type": "string",
+      "enum": [
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "magenta",
+        "cyan",
+        "white",
+        "grey"
+      ]
+    },
+    "outer_color": {
+      "type": "string",
+      "enum": [
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "magenta",
+        "cyan",
+        "white",
+        "grey"
+      ]
+    },
+    "frame": {
+      "type": "string",
+      "enum": [
+        "light",
+        "heavy",
+        "double",
+        "pillared",
+        "gilded",
+        "round"
+      ]
+    },
+    "motion": {
+      "type": "string",
+      "enum": [
+        "drift",
+        "rise",
+        "circle",
+        "pulse",
+        "twinkle"
+      ]
+    },
+    "speed": {
+      "type": "string",
+      "enum": [
+        "slow",
+        "normal",
+        "fast"
+      ]
+    },
+    "band": {
+      "type": "string"
+    },
+    "side": {
+      "type": "string"
+    },
+    "crest": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "hud": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "colors",
+    "inner_color",
+    "outer_color",
+    "frame",
+    "motion",
+    "speed",
+    "band",
+    "side",
+    "crest",
+    "hud"
+  ],
+  "additionalProperties": false
+}

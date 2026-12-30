@@ -7,6 +7,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from udom.ui.themes import known_theme
+from udom.ui.world_theme import world_theme, world_theme_ids
+
 RESOLVED_DECO_THEMES: tuple[str, ...] = (
     "glitter",
     "tech",
@@ -158,11 +161,28 @@ def set_active_deco(deco: WorldDeco | None) -> None:
     _ACTIVE_DECO = deco
 
 
+def all_deco_themes() -> tuple[str, ...]:
+    """Return the built-in borders, then those of the saved universes."""
+    return (*DECO_THEMES, *world_theme_ids())
+
+
+def deco_label(name: str) -> str:
+    """Return the name to show for a border setting."""
+    world = world_theme(name)
+    return world.name if world is not None else name
+
+
+def is_visual_deco(theme: str) -> bool:
+    """Return ``True`` for borders that belong to a visual theme and keep moving."""
+    return theme in VISUAL_DECO_THEMES or world_theme(theme) is not None
+
+
 def deco_tick_ms(deco_theme: str | None = None) -> int:
     """Return the native animation frame interval (ms) for ``deco_theme``."""
     active = get_active_deco() if deco_theme is None else None
     theme = normalize_deco_name(deco_theme or (active.theme if active is not None else ""))
-    return DECO_TICK_MS.get(theme, 240)
+    world = world_theme(theme)
+    return world.tick_ms if world is not None else DECO_TICK_MS.get(theme, 240)
 
 
 def infer_deco_theme(
@@ -256,6 +276,12 @@ def resolve_world_deco(
 
     era = str(tech_era or wc.get("tech_era") or "").strip().lower()
     req_setting = normalize_deco_name(setting or "auto")
+    color_theme = known_theme(color_theme)
+    own_look = world_theme(req_setting)
+    if own_look is None and req_setting not in RESOLVED_DECO_THEMES:
+        own_look = world_theme(color_theme)
+    if own_look is not None:
+        return WorldDeco(own_look.id, own_look.inner_color, own_look.outer_color)
     if req_setting in RESOLVED_DECO_THEMES:
         theme = req_setting
     elif color_theme in COLOR_TO_DECO_THEME:
@@ -323,7 +349,8 @@ def validate_deco_aesthetics(
 
     theme_norm = normalize_deco_name(deco.theme)
     issues: list[str] = []
-    if theme_norm not in RESOLVED_DECO_THEMES:
+    world = world_theme(theme_norm)
+    if theme_norm not in RESOLVED_DECO_THEMES and world is None:
         issues.append(f"invalid deco theme: {deco.theme!r}")
     if deco.inner_color not in _VALID_DECO_COLORS:
         issues.append(f"invalid inner_color: {deco.inner_color!r}")
@@ -343,7 +370,7 @@ def validate_deco_aesthetics(
 
     for w, h in sizes:
         tag = f"{w}x{h}"
-        structured = theme_norm in _STRUCTURED_DECO_THEMES
+        structured = theme_norm in _STRUCTURED_DECO_THEMES or world is not None
         bottom_y = max(3, h - 2) if structured else max(1, h - 2)
         screens: list[BufferScreen] = []
         boxes = []
@@ -389,7 +416,11 @@ def validate_deco_aesthetics(
             break
 
         if structured:
-            solid_glyphs = _SOLID_INNER_GLYPHS[theme_norm]
+            solid_glyphs = (
+                frozenset(world.frame.glyphs)
+                if world is not None
+                else _SOLID_INNER_GLYPHS[theme_norm]
+            )
             # Inner border must stay 100% solid and stationary across ticks 0, 1, 2.
             inner_ref: list[tuple[int, int, str, str]] = []
             for x in range(1, w - 1):

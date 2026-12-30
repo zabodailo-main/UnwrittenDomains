@@ -16,6 +16,7 @@ from udom.engine.needs import NEEDS, levels, tier
 from udom.ui.deco import get_active_deco
 from udom.ui.screen import Screen
 from udom.ui.views.console import alert_style, classify_affliction_tag, health_color
+from udom.ui.world_theme import world_theme
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -441,7 +442,15 @@ def render_status(
     deco = get_active_deco()
     dtheme = deco.theme if deco is not None else "glitter"
     if len(meta_line) + 12 <= max_w:
-        if dtheme == "pipboy":
+        world = world_theme(dtheme)
+        if world is not None and deco is not None:
+            pattern = world.hud[tick % len(world.hud)]
+            for i, ch in enumerate(pattern):
+                accent = ch in world.band
+                col = deco.outer_color if accent else deco.inner_color
+                if ch != " ":
+                    screen.put(max_w - len(pattern) + i, y0 + 1, ch, col, bold=accent)
+        elif dtheme == "pipboy":
             pattern = _HUD_PIPBOY_ECG[tick % len(_HUD_PIPBOY_ECG)]
             gx = max_w - len(pattern)
             for i, ch in enumerate(pattern):

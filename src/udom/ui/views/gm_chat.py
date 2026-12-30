@@ -91,9 +91,10 @@ from udom.ui.cursor_glitter import (
     resolve_cursor_glitter,
 )
 from udom.ui.deco import (
-    DECO_THEMES,
-    VISUAL_DECO_THEMES,
+    all_deco_themes,
+    deco_label,
     get_active_deco,
+    is_visual_deco,
     normalize_deco_name,
     resolve_world_deco,
     set_active_deco,
@@ -125,6 +126,7 @@ from udom.ui.views.status import (
     render_vitals,
 )
 from udom.ui.views.surroundings import MIN_PANEL_ROWS, render_surroundings
+from udom.ui.world_theme import comet_cells, world_theme
 
 if TYPE_CHECKING:
     from udom.engine.game import GameMessage, GameState
@@ -1157,7 +1159,12 @@ def render_gm_chat(
         if map_footer is not None:
             screen.put(mx, screen.height - 1, " " * mw, "cyan")
             screen.put(mx, screen.height - 1, map_footer[:mw], "cyan")
-        if is_tech_deco and deco is not None:
+        world = world_theme(deco.theme) if deco is not None else None
+        comet = dict(comet_cells(world, screen.height, hud_tick)) if world is not None else {}
+        if world is not None and deco is not None:
+            div_col = deco.inner_color if focused else "grey"
+            div_ch = world.frame.glyphs[3]
+        elif is_tech_deco and deco is not None:
             div_col = deco.inner_color if focused else "grey"
             div_ch = "║"
         elif deco is not None and deco.theme == "pipboy":
@@ -1180,7 +1187,12 @@ def render_gm_chat(
             col = div_col
             bold = focused
             dim = not focused
-            if deco is not None and deco.theme == "pipboy":
+            if world is not None and deco is not None:
+                if row in comet:
+                    gch, col, bold, dim = comet[row], deco.outer_color, True, False
+                elif row % world.frame.marks_every[1] == 0:
+                    gch = world.frame.glyphs[8]
+            elif deco is not None and deco.theme == "pipboy":
                 if row == (hud_tick % max(1, screen.height)):
                     gch, col, bold, dim = "┃", deco.outer_color, True, False
                 elif row % 5 == 0:
@@ -1286,9 +1298,10 @@ def render_gm_chat(
                 ch_r = edge[(dx + hud_tick) % len(edge)]
                 if ch_r != " ":
                     screen.put(dx, div_y, ch_r, deco.outer_color, dim=(ch_r == "░"))
-        elif deco is not None and deco.theme in VISUAL_DECO_THEMES:
+        elif deco is not None and is_visual_deco(deco.theme):
             fill = ruler_glyph(deco)
-            tag = {
+            world = world_theme(deco.theme)
+            tag = " GM CHAT ".join(world.frame.caps) if world is not None else {
                 "pipboy": "┤ [ GM CHAT ] ├",
                 "mojave": "◀━ GM CHAT ━▶",
                 "vault": "╟═╣ GM CHAT ╠═╢",
@@ -1305,7 +1318,7 @@ def render_gm_chat(
                 bold=focused,
                 dim=not focused,
             )
-            if deco.theme in ("ashland", "castle"):
+            if world is not None or deco.theme in ("ashland", "castle"):
                 put_rule_motion(screen, 0, div_y, screen.width, deco, hud_tick)
             elif deco.theme == "pipboy":
                 cycle = max(1, 2 * max(0, screen.width - 1))
@@ -2233,16 +2246,13 @@ def run_gm_chat(
             if low_cmd == "/deco":
                 _append_chat(state, "user", msg, kind="chat")
                 arg = normalize_deco_name(parts[1]) if len(parts) >= 2 else ""
-                if arg in DECO_THEMES:
+                borders = all_deco_themes()
+                if arg in borders:
                     chosen = arg
                 else:
                     cur = normalize_deco_name((settings or {}).get("deco_theme", "auto"))
-                    idx = (
-                        (DECO_THEMES.index(cur) + 1) % len(DECO_THEMES)
-                        if cur in DECO_THEMES
-                        else 0
-                    )
-                    chosen = DECO_THEMES[idx]
+                    idx = (borders.index(cur) + 1) % len(borders) if cur in borders else 0
+                    chosen = borders[idx]
                 if settings is not None:
                     settings["deco_theme"] = chosen
                     save_settings(settings)
@@ -2255,8 +2265,8 @@ def run_gm_chat(
                 _append_chat(
                     state,
                     "gm",
-                    f"Decoration theme set to {chosen} "
-                    f"(active: {active_deco.theme}, "
+                    f"Decoration theme set to {deco_label(chosen)} "
+                    f"(active: {deco_label(active_deco.theme)}, "
                     f"{active_deco.inner_color}/{active_deco.outer_color}).",
                     kind="system",
                 )

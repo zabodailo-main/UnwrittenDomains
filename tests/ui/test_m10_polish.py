@@ -345,6 +345,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
 ) -> None:
     from udom import cli as cli_mod
     from udom.ai.provider import AIRequest, AIResponse
+    from udom.engine.universe import list_universes
     from udom.gen.pipeline import DEFAULT_PANTHEON, GenesisResult
     from udom.gen.validators.ruleset import fallback_reskinned_stock
     from udom.rules.client import InProcessRules
@@ -424,6 +425,8 @@ def test_cli_live_ai_uses_layered_declarative_laws(
 
     def _fake_creation(_screen, _rules):
         _see_deco()
+        # Saved already, so quitting here doesn't lose the world.
+        captured["saved"] = [u["world_name"] for u in list_universes()]
         return "human", "fighter", "Kay"
 
     monkeypatch.setattr(cli_mod, "run_character_creation", _fake_creation)
@@ -443,6 +446,8 @@ def test_cli_live_ai_uses_layered_declarative_laws(
     assert state.offline_mode is False
     assert state.rules_dir is not None
     assert state.world_name == "Salt & Spire"
+    assert captured["saved"] == ["Salt & Spire"]
+    assert state.world_concept["source_universe_id"] == "salt_spire"
     assert captured["ai_provider"] is not None
     assert decos == ["pipboy", "pipboy", "pipboy"]
     assert (

@@ -27,6 +27,7 @@ from udom.config import MIN_TERM_HEIGHT
 from udom.gm.narrator import sanitize_ai_prose
 from udom.ui.deco import WorldDeco, get_active_deco
 from udom.ui.screen import Screen
+from udom.ui.world_theme import comet_cells, world_theme
 
 _TECH_RAIL_ACCENT = "░▒▓▒░   "
 
@@ -327,6 +328,9 @@ def _rule(width: int, left_label: str, right_label: str, h: str) -> str:
 
 def ruler_glyph(deco: WorldDeco | None) -> str:
     theme = deco.theme if deco is not None else "glitter"
+    world = world_theme(theme)
+    if world is not None:
+        return world.frame.ruler
     return {
         "tech": "═",
         "vault": "═",
@@ -345,8 +349,13 @@ def ruler(width: int, left_label: str, right_label: str = "", deco: WorldDeco | 
 def put_rule_motion(
     screen: Screen, x: int, y: int, width: int, deco: WorldDeco, tick: int
 ) -> None:
-    """Move an ash gust or a marching hero along a ruler of the ashland and castle themes."""
+    """Move the accent of the ashland, castle and universe themes along a ruler."""
     if width <= 0:
+        return
+    world = world_theme(deco.theme)
+    if world is not None:
+        for dx, ch in comet_cells(world, width, tick):
+            screen.put(x + dx, y, ch, deco.outer_color, bold=True)
         return
     if deco.theme == "ashland":
         gust = "·░▒▓▒░ ·"
@@ -388,7 +397,7 @@ def put_rule(
     width = len(text)
     if width <= 0:
         return
-    if theme in ("ashland", "castle"):
+    if theme in ("ashland", "castle") or world_theme(theme) is not None:
         put_rule_motion(screen, x, y, width, deco, tick)
         return
     if theme == "pipboy":

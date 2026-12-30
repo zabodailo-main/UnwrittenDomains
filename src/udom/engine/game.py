@@ -123,9 +123,9 @@ from udom.story.chronicle import append_event
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
 from udom.ui.deco import (
-    VISUAL_DECO_THEMES,
     deco_tick_ms,
     get_active_deco,
+    is_visual_deco,
     resolve_world_deco,
     set_active_deco,
 )
@@ -2397,7 +2397,7 @@ class GameEngine:
             damage_pulse = live and has_active_damage_alert(self.state)
             active_deco = get_active_deco()
             deco_anim = (
-                live and active_deco is not None and active_deco.theme in VISUAL_DECO_THEMES
+                live and active_deco is not None and is_visual_deco(active_deco.theme)
             )
             waiting = self.illustrator.pending or self.illustrator.watching
             painting = pinned and art_pending()

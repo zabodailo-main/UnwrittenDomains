@@ -211,3 +211,26 @@ def test_game_map_prayer_and_codex_use_the_pack(tmp_path: Path, base: dict[str, 
     assert res.new_rules_dir is not None and verify_manifest(res.new_rules_dir).ok
     with InProcessRules(res.new_rules_dir) as patched:
         assert patched.define()["races"] == rdef["races"]
+
+
+def test_genesis_makes_a_visual_theme_even_from_a_bad_answer(
+    tmp_path: Path, base: dict[str, Any]
+) -> None:
+    class _Painter(_PartProvider):
+        answer: Any = None
+
+        async def generate(self, req: AIRequest) -> AIResponse:
+            if req.kind == "visual_theme":
+                return AIResponse(data=self.answer, raw="", model="m", latency_s=0.0)
+            return await super().generate(req)
+
+    painter = _Painter(base)
+    painter.answer = {"name": "Rust Glow", "motion": "pulse", "band": 5, "colors": {}}
+    res = _genesis(painter, tmp_path / "v0")
+    assert res.visual_theme is not None and not res.is_stock
+    assert (res.visual_theme["name"], res.visual_theme["motion"]) == ("Rust Glow", "pulse")
+    assert res.visual_theme["band"].strip()
+
+    painter.answer = {"gods": []}
+    spare = _genesis(painter, tmp_path / "v1").visual_theme
+    assert spare is not None and set(spare) == set(res.visual_theme)

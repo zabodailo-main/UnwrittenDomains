@@ -154,6 +154,8 @@ class UniverseSync:
                 self._changed.set()
             if not self.share:
                 break
+            # The merge may have moved a universe to another folder.
+            self._write_exclude()
             self._git("add", "-A")
             porcelain = self._git("status", "--porcelain").strip()
             if not porcelain:
@@ -175,9 +177,7 @@ class UniverseSync:
         if not (self._root / ".git" / "HEAD").exists():
             self._root.mkdir(parents=True, exist_ok=True)
             self._git("init", "-q")
-        exclude = self._root / ".git" / "info" / "exclude"
-        exclude.parent.mkdir(exist_ok=True)
-        exclude.write_text(_EXCLUDE, encoding="utf-8")
+        self._write_exclude()
         try:
             self._git("fetch", "-q", "--depth", "1", self._url, BRANCH)
         except UniverseSyncError as exc:
@@ -188,6 +188,17 @@ class UniverseSync:
             return False
         self._merge()
         return True
+
+    def _write_exclude(self) -> None:
+        """Hide the universes that the game saved by itself from git."""
+        private = sorted(
+            u_dir.name
+            for u_dir in self._root.iterdir()
+            if not u_dir.name.startswith(".") and _read_meta(u_dir).get("local_only")
+        )
+        exclude = self._root / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.write_text(_EXCLUDE + "".join(f"/{u}/\n" for u in private), encoding="utf-8")
 
     def _merge(self) -> None:
         # Never "reset --hard": unsynced local universes exist nowhere else.

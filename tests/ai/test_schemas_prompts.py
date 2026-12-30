@@ -18,6 +18,7 @@ from udom.ai.schemas import load_schema, schema_path
         "character_backstory",
         "content_items",
         "weapon_hands",
+        "visual_theme",
     ],
 )
 def test_schema_loads_validly(schema_id: str) -> None:

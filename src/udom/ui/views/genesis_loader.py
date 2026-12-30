@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from udom.engine.rng import Rng
-from udom.ui.deco import VISUAL_DECO_THEMES, get_active_deco, resolve_world_deco
+from udom.ui.deco import get_active_deco, is_visual_deco, resolve_world_deco
 from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame
@@ -312,6 +312,9 @@ def describe_genesis_event(event: str, payload: dict[str, Any]) -> tuple[str, st
             f"{'verified' if ok else 'repaired'}",
             "done" if ok else "problem",
         )
+    if event == "visual_theme_done":
+        made = "designed" if payload.get("designed") else "mixed from the world's palette"
+        return f"Visual theme {made}: {payload.get('name', '?')}", "done"
     if event == "scene_done":
         how = "taken from an earlier game" if payload.get("reused") else "drawn"
         return f"Loading picture {how}", "done"
@@ -684,7 +687,7 @@ def render_genesis_screen(
         seed=config.seed,
     )
     chosen = get_active_deco()
-    if chosen is not None and chosen.theme in VISUAL_DECO_THEMES:
+    if chosen is not None and is_visual_deco(chosen.theme):
         deco = chosen
     color, frames = select_ascii_art(title_name if wc else config.theme)
     art = frames[frame_idx % len(frames)]

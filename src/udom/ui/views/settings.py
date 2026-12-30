@@ -36,10 +36,11 @@ from udom.config import (
     compute_smart_role_models,
     save_settings,
 )
-from udom.ui.deco import DECO_THEMES, resolve_world_deco, set_active_deco
+from udom.engine.universe import refresh_world_themes
+from udom.ui.deco import all_deco_themes, deco_label, resolve_world_deco, set_active_deco
 from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
-from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, THEMES, theme_label
+from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, all_themes, theme_label
 from udom.ui.views.gm_chat import run_model_picker
 from udom.ui.views.status import format_hint_bar
 
@@ -217,7 +218,7 @@ def render_settings(
         if len(local_line) > max_col2:
             local_line = f"[l/L] Local Ollama: {state_lbl} ({local_model})"
         screen.put(col2, 5, local_line[:max_col2], "white")
-        screen.put(col2, 6, f"[v] Deco Theme    : {deco_theme}", "white")
+        screen.put(col2, 6, f"[v] Deco Theme    : {deco_label(deco_theme)}", "white")
         dash_y = 8
         summary_shown = screen.height >= 28
         if summary_shown:
@@ -244,7 +245,7 @@ def render_settings(
             f"({local_model} @ {local_host})"
         )
         screen.put(2, 10, local_line[: max(20, screen.width - 4)], "white")
-        screen.put(2, 11, f"[v] Deco Theme    : {deco_theme}", "white")
+        screen.put(2, 11, f"[v] Deco Theme    : {deco_label(deco_theme)}", "white")
         dash_y = 12
         summary_shown = screen.height >= 32
         if summary_shown:
@@ -395,6 +396,8 @@ def run_settings_view(
         if settings["model_preset"] == CUSTOM:
             own_roles = copy.deepcopy(settings["roles"])
 
+    # Universes that arrived since the start of the game bring their themes along.
+    refresh_world_themes()
     local_enabled = bool((settings.get("local_ai") or {}).get("enabled", True))
     _relabel(pulled_local if local_enabled else [])
 
@@ -468,8 +471,9 @@ def run_settings_view(
                 note = "No active AI budget counters to clear."
         elif key == "t":
             cur = str(settings.get("theme", DEFAULT_THEME))
-            idx = (THEMES.index(cur) + 1) % len(THEMES) if cur in THEMES else 0
-            settings["theme"] = THEMES[idx]
+            themes = all_themes()
+            idx = (themes.index(cur) + 1) % len(themes) if cur in themes else 0
+            settings["theme"] = themes[idx]
             set_active_deco(
                 resolve_world_deco(
                     setting=str(settings.get("deco_theme", "auto")),
@@ -478,8 +482,9 @@ def run_settings_view(
             )
         elif key == "v":
             cur = str(settings.get("deco_theme", "auto"))
-            idx = (DECO_THEMES.index(cur) + 1) % len(DECO_THEMES) if cur in DECO_THEMES else 0
-            settings["deco_theme"] = DECO_THEMES[idx]
+            borders = all_deco_themes()
+            idx = (borders.index(cur) + 1) % len(borders) if cur in borders else 0
+            settings["deco_theme"] = borders[idx]
             set_active_deco(
                 resolve_world_deco(
                     setting=str(settings.get("deco_theme", "auto")),

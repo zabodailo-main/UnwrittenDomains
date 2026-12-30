@@ -90,6 +90,8 @@ Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors,
 - **Morrowind**: parchment, Dwemer bronze and ash. An ash storm blows around the screen and the moon Secunda passes Masser in the status bar.
 - **Heroes of M&M**: royal blue and gold. Path arrows march along the battlements around the screen and a banner waves over the castle.
 
+Every new universe adds a theme of its own to this list: colors, animated border, crest, rulers and status bar strip, designed by the AI for that world (or mixed from its palette when the AI doesn't answer). It is never switched on by itself; pick it with `t`, or only its border with `v`. It leaves the list when you delete the universe. Universes made before this existed have none.
+
 `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
 
 ### Difficulty
@@ -101,6 +103,8 @@ The tone you pick at the start also sets how hard the fights are:
 | Whimsical | normally | normally |
 | Heroic (default for new worlds) | 50% harder | 25% weaker |
 | Grim | twice as hard | 40% weaker |
+
+A new universe is saved as soon as it is created, before you make your hero, so quitting or dying doesn't lose it. It stays on this machine until you press `U` in the game. `U` also saves its maps and pictures, and from then on universe sharing (Settings) includes it.
 
 A saved universe asks too, so you can play the same world again on another difficulty; the universe itself doesn't change. During a game, type `/difficulty heroic` in the GM chat or just "set the difficulty to heroic". It counts from the next hit and needs no AI and no God Mode. Games saved before this existed stay on Whimsical.
 

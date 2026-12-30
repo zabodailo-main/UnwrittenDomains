@@ -18,6 +18,7 @@ from udom.gm.picture_library import PictureLibrary, read_json, subject_key, writ
 from udom.rules.client import RulesInterface, load_rules
 from udom.rules.content import CONTENT_NAME, write_content
 from udom.rules.manifest import MANIFEST_NAME, build_manifest, write_manifest
+from udom.ui.world_theme import register_world_themes
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -135,6 +136,47 @@ def _snapshot_gallery(
     }
 
 
+def _free_universe_id(base: Path, uid: str, state: GameState) -> str:
+    """Return ``uid``, or a variant of it if another run's universe already has that name."""
+    candidate, n = uid, 1
+    while (base / candidate).exists():
+        meta = read_json(base / candidate / "universe.json")
+        if isinstance(meta, dict) and meta.get("source_run_id") == state.run_id:
+            break
+        candidate = f"{uid}_{state.seed}" + (f"_{n}" if n > 1 else "")
+        n += 1
+    return candidate
+
+
+def refresh_world_themes(universes_dir: Path | None = None) -> None:
+    """Offer the visual theme of every saved universe."""
+    register_world_themes(list_universes(universes_dir))
+
+
+def autosave_universe(
+    state: GameState,
+    rules_def: dict[str, Any],
+    visual_theme: dict[str, Any] | None,
+    *,
+    universes_dir: Path | None = None,
+    gallery_dir: Path | None = None,
+) -> dict[str, Any] | None:
+    """Save a universe that was just generated. A full disk must not stop the game."""
+    try:
+        meta = save_universe(
+            state,
+            rules_def,
+            universes_dir=universes_dir,
+            gallery_dir=gallery_dir,
+            autosave=True,
+            visual_theme=visual_theme,
+        )
+    except OSError:
+        return None
+    refresh_world_themes(universes_dir)
+    return meta
+
+
 def save_universe(
     state: GameState,
     rules_def: dict[str, Any],
@@ -142,14 +184,27 @@ def save_universe(
     name: str | None = None,
     universes_dir: Path | None = None,
     gallery_dir: Path | None = None,
+    autosave: bool = False,
+    visual_theme: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Save the active world setup as a reusable self-contained universe."""
+    """Save the active world setup as a reusable self-contained universe.
+
+    An ``autosave`` never replaces a universe of another run, and stays on this machine until
+    the player saves the universe.
+    """
     from udom.engine.save import _atomic_write
 
     base = _universe_base(universes_dir)
     base.mkdir(parents=True, exist_ok=True)
     u_name = (name or state.world_name or "Unwritten Universe").strip()
     uid = slugify_universe_id(u_name)
+    source_uid = str(state.world_concept.get("source_universe_id") or "")
+    source = find_universe(source_uid, universes_dir=base) if source_uid else None
+    if autosave:
+        uid = _free_universe_id(base, uid, state)
+    elif source is not None and str(source.get("name", "")).strip().lower() == u_name.lower():
+        uid = str(source["universe_id"])
+    visual_theme = visual_theme or (source or {}).get("visual_theme")
 
     # The difficulty belongs to a game. The universe keeps the tone it was made with.
     concept = {k: v for k, v in state.world_concept.items() if k != "difficulty"}
@@ -159,6 +214,8 @@ def save_universe(
             prev = json.loads(existing_meta_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             prev = {}
+        if isinstance(prev, dict):
+            visual_theme = visual_theme or prev.get("visual_theme")
         if (
             isinstance(prev, dict)
             and prev.get("source_run_id") != state.run_id
@@ -229,6 +286,10 @@ def save_universe(
         "codex_history": list(state.codex_history),
         "counts": counts,
     }
+    if visual_theme:
+        meta["visual_theme"] = visual_theme
+    if autosave:
+        meta["local_only"] = True
     _atomic_write(
         u_dir / "universe.json",
         json.dumps(meta, indent=2, sort_keys=True, ensure_ascii=False) + "\n",

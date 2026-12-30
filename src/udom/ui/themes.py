@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from udom.ui.world_theme import is_world_theme_id, world_theme, world_theme_ids
+
 DEFAULT_THEME = "pipboy_green"
 THEMES: tuple[str, ...] = (
     "pipboy_green",
@@ -284,14 +286,36 @@ def resolve_terrain_glyph(terrain_id: str, default_glyph: str, glyph_mode: str =
     return default_glyph
 
 
+def all_themes() -> tuple[str, ...]:
+    """Return the built-in themes, then those of the saved universes."""
+    return (*THEMES, *world_theme_ids())
+
+
+def known_theme(theme: str) -> str:
+    """Return ``theme``, or the default one if it belonged to a universe that is gone."""
+    if is_world_theme_id(theme) and world_theme(theme) is None:
+        return DEFAULT_THEME
+    return theme
+
+
+def _theme_maps(theme: str) -> tuple[dict[str, str] | None, dict[str, str] | None]:
+    theme = known_theme(theme)
+    world = world_theme(theme)
+    if world is not None:
+        return world.color_map, world.dim_map
+    return _THEME_COLOR_MAPS.get(theme), _THEME_DIM_MAPS.get(theme)
+
+
 def theme_label(theme: str) -> str:
     """Return the human-readable name for ``theme``."""
-    return THEME_LABELS.get(theme, theme)
+    theme = known_theme(theme)
+    world = world_theme(theme)
+    return world.name if world is not None else THEME_LABELS.get(theme, theme)
 
 
 def is_visual_theme(theme: str) -> bool:
     """Return ``True`` for decorative UI themes that leave map world colors untouched."""
-    return theme in VISUAL_THEMES
+    return known_theme(theme) in VISUAL_THEMES or world_theme(theme) is not None
 
 
 @contextmanager
@@ -317,7 +341,7 @@ def map_color_for_theme(color: str, theme: str = "default") -> tuple[str, bool]:
         return mapped, (color in ("white", "yellow", "red", "cyan"))
     if ":" in color:
         return color, False
-    theme_map = _THEME_COLOR_MAPS.get(theme)
+    theme_map = _theme_maps(theme)[0]
     if theme_map is not None:
         return theme_map.get(color, color), False
     return color, False
@@ -325,7 +349,7 @@ def map_color_for_theme(color: str, theme: str = "default") -> tuple[str, bool]:
 
 def theme_dim_color(color: str, theme: str = "default") -> str | None:
     """Return the 256-color dim shade for ``color`` under ``theme``, if defined."""
-    dim_map = _THEME_DIM_MAPS.get(theme)
+    dim_map = _theme_maps(theme)[1]
     if dim_map is None:
         return None
     return dim_map.get(color)
@@ -333,8 +357,7 @@ def theme_dim_color(color: str, theme: str = "default") -> str | None:
 
 def theme_pinned_256(theme: str) -> tuple[str, ...]:
     """Return deduplicated ``x<fg>`` specs used by ``theme`` for pinning outside art LRU."""
-    normal = _THEME_COLOR_MAPS.get(theme)
-    dim = _THEME_DIM_MAPS.get(theme)
+    normal, dim = _theme_maps(theme)
     if normal is None and dim is None:
         return ()
     specs: list[str] = []

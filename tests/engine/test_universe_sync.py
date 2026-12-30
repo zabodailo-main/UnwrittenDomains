@@ -185,3 +185,57 @@ def test_genesis_wizard_shows_syncing_and_picks_live_universe() -> None:
         assert "[s] sync git" in s_pick.row_text(h - 1)
         for y in range(1, h - 2):
             assert s_pick._cells[y][w - 1].ch in ".:*+"
+
+
+def test_autosaved_universes_are_shared_only_after_a_manual_save(tmp_path: Path) -> None:
+    remote = _bare_remote(tmp_path)
+    rules = InProcessRules()
+
+    def save(machine: str, run: int, autosave: bool) -> dict[str, object]:
+        state = new_game(rules, seed=run, run_id=f"run_{run}", world_concept={"name": "Reef"})
+        root = tmp_path / machine
+        return save_universe(
+            state,
+            rules.define(),
+            universes_dir=root / "universes",
+            gallery_dir=root / "gallery",
+            autosave=autosave,
+        )
+
+    def shared() -> set[str]:
+        proc = subprocess.run(
+            ["git", f"--git-dir={remote}", "ls-tree", "--name-only", "universes"],
+            capture_output=True,
+            text=True,
+        )
+        return set(proc.stdout.split())
+
+    sync_a = UniverseSync(tmp_path / "a" / "universes", remote)
+    sync_b = UniverseSync(tmp_path / "b" / "universes", remote)
+    save("a", 1, autosave=True)
+    sync_a.run()
+    assert shared() == set()
+
+    # B's universe takes the name, so A's private one moves aside and stays private.
+    save("b", 2, autosave=False)
+    sync_b.run()
+    assert sync_b.status == "up to date", sync_b.status
+    sync_a.run()
+    assert shared() == {"reef"}
+    local = {u["universe_id"]: u for u in list_universes(tmp_path / "a" / "universes")}
+    assert set(local) == {"reef", "reef_1"} and local["reef_1"]["local_only"] is True
+
+    state = new_game(
+        rules,
+        seed=1,
+        run_id="run_1",
+        world_concept={"name": "Reef", "source_universe_id": "reef_1"},
+    )
+    save_universe(
+        state,
+        rules.define(),
+        universes_dir=tmp_path / "a" / "universes",
+        gallery_dir=tmp_path / "a" / "gallery",
+    )
+    sync_a.run()
+    assert shared() == {"reef", "reef_1"}

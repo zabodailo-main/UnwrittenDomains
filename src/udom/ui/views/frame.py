@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from udom.ui.art import poll_key_or_art
 from udom.ui.deco import deco_tick_ms, get_active_deco, normalize_deco_name
 from udom.ui.screen import Screen
+from udom.ui.world_theme import WorldTheme, border_cells, world_theme
 
 _CORNER_CYCLE: tuple[str, ...] = ("*", "+", ".", "+")
 _SPARKLE_CYCLE: tuple[str, ...] = ("*", ".", "+", ".", "~", ".")
@@ -929,6 +930,40 @@ def _render_castle_frame(
     )
 
 
+def _render_world_frame(
+    screen: Screen,
+    title: str,
+    theme: WorldTheme,
+    *,
+    tick: int,
+    inner_color: str,
+    outer_color: str,
+    show_crest: bool,
+    footer: str,
+    footer_color: str,
+    bottom_margin: int,
+) -> FrameBox:
+    """Draw the frame a generated universe brought along."""
+    bottom_y = max(3, screen.height - 1 - bottom_margin)
+    screen.clear()
+    for x, y, ch in border_cells(theme, screen.width, bottom_y, tick):
+        if ch != " " and y < screen.height:
+            screen.put(x, y, ch, outer_color, dim=ch in "·.░,'`")
+    return _frame_layout(
+        screen,
+        title,
+        glyphs=theme.frame.glyphs,
+        tick_every=theme.frame.marks_every,
+        caps=theme.frame.caps,
+        crest=theme.crest[tick % len(theme.crest)],
+        inner_color=inner_color,
+        show_crest=show_crest,
+        footer=footer,
+        footer_color=footer_color,
+        bottom_y=bottom_y,
+    )
+
+
 def render_fairy_frame(
     screen: Screen,
     title: str,
@@ -953,6 +988,20 @@ def render_fairy_frame(
     eff_theme = normalize_deco_name(
         deco_theme or (active.theme if active is not None else "glitter")
     )
+    world = world_theme(eff_theme)
+    if world is not None:
+        return _render_world_frame(
+            screen,
+            title,
+            world,
+            tick=tick,
+            inner_color=inner_color or world.inner_color,
+            outer_color=outer_color or world.outer_color,
+            show_crest=show_crest,
+            footer=footer,
+            footer_color=footer_color,
+            bottom_margin=bottom_margin,
+        )
     if eff_theme == "tech":
         eff_inner = inner_color or (active.inner_color if active is not None else "cyan")
         eff_outer = outer_color or (active.outer_color if active is not None else "yellow")

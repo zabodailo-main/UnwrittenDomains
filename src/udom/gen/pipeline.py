@@ -51,6 +51,7 @@ from udom.ui.views.genesis import (
     roll_seed_themes,
 )
 from udom.ui.views.loading_scene import parse_scene
+from udom.ui.world_theme import fallback_visual_theme, normalize_visual_theme
 
 DEFAULT_PANTHEON: list[dict[str, Any]] = [
     {
@@ -137,6 +138,12 @@ class GenesisResult:
     repair_attempts: int
     errors: list[str] = field(default_factory=list)
     stock_parts: list[str] = field(default_factory=list)
+    visual_theme: dict[str, Any] | None = None
+
+    @property
+    def is_stock(self) -> bool:
+        """Whether nothing in the rules or the content was made for this world."""
+        return self.used_fallback and set(CONTENT_PARTS) <= set(self.stock_parts)
 
 
 def default_world_concept(config: GenesisConfig) -> dict[str, Any]:
@@ -339,6 +346,41 @@ class _ErrorLog(list[str]):
             self.append(item)
 
 
+async def _generate_visual_theme(
+    provider: AIProvider,
+    budget: BudgetManager,
+    world_concept: dict[str, Any],
+    wc_json: str,
+    seed: int,
+    emit: Callable[..., None],
+) -> dict[str, Any]:
+    """Design the look of this world. Without a usable answer its palette decides."""
+    theme = fallback_visual_theme(world_concept, seed)
+    designed = False
+    if budget.can_spend("genesis"):
+        req = AIRequest(
+            role="genesis",
+            kind="visual_theme",
+            schema_id="visual_theme",
+            prompt=render_prompt("visual_theme", world_concept_json=wc_json),
+            context={"world_name": world_concept.get("name", "")},
+            max_latency_s=90.0,
+        )
+        resp = await provider.generate(req)
+        budget.record("genesis", resp.usage)
+        if (
+            resp.error is None
+            and isinstance(resp.data, dict)
+            and isinstance(resp.data.get("colors"), dict)
+            and check_content_ceiling(json.dumps(resp.data))[0]
+        ):
+            theme = resp.data
+            designed = True
+    checked = normalize_visual_theme(theme, world_concept, seed) or {}
+    emit("visual_theme_done", name=checked.get("name", ""), designed=designed)
+    return checked
+
+
 async def run_genesis(
     provider: AIProvider,
     budget: BudgetManager,
@@ -447,6 +489,7 @@ async def run_genesis(
     base: dict[str, Any] = {}
     content_tasks: list[asyncio.Task[dict[str, Any]]] = []
     parts_done: list[str] = []
+    look_task: asyncio.Task[dict[str, Any]] | None = None
 
     tech_era = infer_tech_era(world_concept, effective_theme)
     world_concept["tech_era"] = tech_era
@@ -520,6 +563,9 @@ async def run_genesis(
         with InProcessRules() as stock:
             base = {**stock.define(), "laws": stock.laws}
         content_tasks = [asyncio.create_task(_content_part(part)) for part in CONTENT_PARTS]
+        look_task = asyncio.create_task(
+            _generate_visual_theme(provider, budget, world_concept, wc_json, config.seed, _emit)
+        )
 
     # 2. Ruleset code (layered split-law mode OR monolithic mode).
     accepted = False
@@ -742,6 +788,13 @@ async def run_genesis(
                 out_dir, content, base, "stock_fallback" if used_fallback else "genesis"
             )
         _emit("content_done", stock_parts=stock_parts)
+    visual_theme = (
+        await look_task
+        if look_task is not None
+        else normalize_visual_theme(
+            fallback_visual_theme(world_concept, config.seed), world_concept, config.seed
+        )
+    )
 
     if scene_task is not None and not scene_task.done():
         scene_task.cancel()
@@ -753,6 +806,7 @@ async def run_genesis(
         repair_attempts=repair_attempts,
         errors=list(errors),
         stock_parts=stock_parts,
+        visual_theme=visual_theme,
     )
 
 

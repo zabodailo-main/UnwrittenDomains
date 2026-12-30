@@ -40,10 +40,12 @@ from udom.engine.save import (
 )
 from udom.engine.universe import (
     apply_universe_maps,
+    autosave_universe,
     find_universe,
     format_universes_text,
     list_universes,
     prepare_universe_run,
+    refresh_world_themes,
 )
 from udom.engine.universe_sync import UniverseSync
 from udom.gen.pipeline import DEFAULT_PANTHEON, generate_backstory, run_genesis
@@ -243,6 +245,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     if args.local_gm is not None:
         settings["local_ai"]["enabled"] = True
         settings["local_ai"]["model"] = args.local_gm
+    refresh_world_themes()
     set_theme = getattr(screen, "set_theme", None)
     if callable(set_theme):
         set_theme(str(settings.get("theme", DEFAULT_THEME)))
@@ -498,6 +501,21 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     )
                     rules, warning = load_rules(gen.rules_dir, require_manifest=True)
                     state_rules_dir = str(gen.rules_dir)
+                    # Saved before the hero exists, so neither quitting nor dying loses the world.
+                    new_universe = None
+                    if not gen.is_stock:
+                        world_def = rules.define()
+                        untouched = new_game(
+                            rules,
+                            seed=seed,
+                            race_id=str(world_def["races"][0]["id"]),
+                            class_id=str(world_def["classes"][0]["id"]),
+                            run_id=run_id,
+                            world_concept=concept_with(gen.world_concept, gcfg.tone),
+                            pantheon=gen.pantheon,
+                            rules_dir=state_rules_dir,
+                        )
+                        new_universe = autosave_universe(untouched, world_def, gen.visual_theme)
                     # Drawn in the background while the player creates a character.
                     illustrator = Illustrator(backend, budget)
                     illustrator.start_library(rules.define(), gen.world_concept, gen.pantheon)
@@ -551,6 +569,16 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         budget=budget.to_dict(),
                         rules_dir=state_rules_dir,
                     )
+                    if new_universe is not None:
+                        state.world_concept["source_universe_id"] = new_universe["universe_id"]
+                        look = (new_universe.get("visual_theme") or {}).get("name", "")
+                        state.add_message(
+                            "This universe is saved, so you can play it again."
+                            + (f" Its visual theme '{look}' is new in Settings." if look else ""),
+                            "important",
+                        )
+                    elif not gen.is_stock:
+                        state.add_message("This universe couldn't be saved.", "important")
                     if gen.stock_parts:
                         state.add_message(
                             "Not everything could be themed. Some stock names remain in: "

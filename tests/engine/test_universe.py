@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 
 from udom.cli import main as cli_main
-from udom.engine.game import GameEngine, new_game
+from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.universe import (
     apply_universe_maps,
+    autosave_universe,
     delete_universe,
     find_universe,
     list_universes,
@@ -24,12 +25,14 @@ from udom.rules.client import InProcessRules, load_rules
 from udom.rules.laws import write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
 from udom.ui.screen import BufferScreen
+from udom.ui.themes import all_themes
 from udom.ui.views.genesis import (
     render_genesis_theme_screen,
     render_universe_picker,
     roll_seed_themes,
     run_genesis_wizard,
 )
+from udom.ui.world_theme import register_world_themes
 
 
 def _make_rules_dir(root: Path) -> Path:
@@ -306,3 +309,44 @@ def test_genesis_picker_ingame_hotkey_and_cli_universes(
     assert gcfg.universe_id == "glass_spires"
     assert gcfg.theme == "Glass Spires"
     assert gcfg.seed == 123
+
+
+def test_autosave_keeps_other_runs_and_the_theme_survives_a_manual_save(tmp_path: Path) -> None:
+    dirs = {"universes_dir": tmp_path / "universes", "gallery_dir": tmp_path / "gallery"}
+    rules = InProcessRules()
+
+    def world(run: int) -> GameState:
+        return new_game(rules, seed=run, run_id=f"run_{run}", world_concept={"name": "Reef"})
+
+    looks = [{"name": f"Look {i}", "colors": {"red": "#ff3030"}} for i in range(3)]
+    states = [world(1), world(2), world(3)]
+    ids = []
+    try:
+        for state, look in zip(states, looks, strict=True):
+            meta = autosave_universe(state, rules.define(), look, **dirs)
+            assert meta is not None and meta["local_only"] is True
+            state.world_concept["source_universe_id"] = meta["universe_id"]
+            ids.append(meta["universe_id"])
+        assert ids == ["reef", "reef_2", "reef_3"]
+        assert {f"world:{uid}" for uid in ids} <= set(all_themes())
+        again = autosave_universe(states[1], rules.define(), looks[1], **dirs)
+        assert again is not None and again["universe_id"] == ids[1]
+
+        # The player's own save goes to the universe of this run and may be shared.
+        saved = save_universe(states[1], rules.define(), **dirs)
+        assert saved["universe_id"] == "reef_2" and "local_only" not in saved
+        assert saved["visual_theme"] == looks[1]
+        renamed = save_universe(states[1], rules.define(), name="Deep Reef", **dirs)
+        assert renamed["universe_id"] == "deep_reef" and renamed["visual_theme"] == looks[1]
+        first = find_universe("reef", dirs["universes_dir"])
+        assert first is not None and first["source_run_id"] == "run_1"
+    finally:
+        register_world_themes([])
+
+
+def test_autosave_failure_does_not_stop_the_game(tmp_path: Path) -> None:
+    blocked = tmp_path / "file"
+    blocked.write_text("", encoding="utf-8")
+    rules = InProcessRules()
+    state = new_game(rules, seed=1, run_id="run_1", world_concept={"name": "Reef"})
+    assert autosave_universe(state, rules.define(), None, universes_dir=blocked) is None
