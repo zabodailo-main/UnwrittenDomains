@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import difficulty
 from udom.engine.entities import Entity
 from udom.engine.level import Level
 
@@ -206,6 +208,14 @@ def _status_display_name(rules_def: Mapping[str, Any], status_id: str) -> str:
     return ""
 
 
+def _tell_scaled(state: GameState, message: Any, before: float, after: float) -> None:
+    """Correct the damage that the message of a hit names."""
+    old = message.text
+    message.text = re.sub(rf"\bfor {before:g}(?![\d.]*\d)", f"for {after:g}", old, count=1)
+    if state.unread_messages and state.unread_messages[-1] == old:
+        state.unread_messages[-1] = message.text
+
+
 def apply_ops(
     state: GameState,
     ops_list: Sequence[Any],
@@ -236,6 +246,11 @@ def apply_ops(
 
         op_name: str = raw_op["op"]
         msg_count_before = len(state.messages)
+        if op_name == "damage":
+            hit = difficulty.scale_hit(state, raw_op)
+            if hit is not raw_op and last_batch_msg is not None:
+                _tell_scaled(state, last_batch_msg, raw_op["amount"], hit["amount"])
+            raw_op = hit
         try:
             err = _apply_one(
                 state=state,

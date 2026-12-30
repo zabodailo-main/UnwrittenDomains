@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIRequest
+from udom.engine.difficulty import DIFFICULTIES
 from udom.engine.rng import Rng
 from udom.ui.keymap import ROW_LETTERS, menu_key
 from udom.ui.screen import Screen
@@ -1064,7 +1065,8 @@ _THEME_HOOKS: tuple[str, ...] = (
     "where ink bleeds power",
 )
 
-TONES: tuple[str, ...] = ("whimsical", "heroic", "grim")
+TONES: tuple[str, ...] = tuple(d.id for d in DIFFICULTIES)
+DEFAULT_TONE = "heroic"
 RUN_LENGTHS: tuple[str, ...] = ("short", "standard", "long")
 
 _FLAGGED_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -1614,6 +1616,23 @@ def _prompt_line(screen: Screen, title: str, prompt: str) -> str:
             buf += key
 
 
+def pick_tone(screen: Screen, tone: str = DEFAULT_TONE, *, tick: int = 0) -> tuple[str, int]:
+    """Ask for the tone, which also sets how hard the fights are. ESC takes ``tone``."""
+    start = TONES.index(tone if tone in TONES else DEFAULT_TONE)
+    picked, tick = pick_option(
+        screen,
+        "Tone and difficulty (16+)",
+        [f"{d.name}: {d.summary}" for d in DIFFICULTIES],
+        shortcuts="123",
+        heading="How dark and hard is the world?",
+        cursor=start,
+        escape=start,
+        escape_label=TONES[start].title(),
+        tick=tick,
+    )
+    return TONES[picked], tick
+
+
 def run_genesis_wizard(
     screen: Screen,
     default_seed: int = 1,
@@ -1760,17 +1779,7 @@ def run_genesis_wizard(
                 break
 
     # Tone selection (D-20).
-    picked, tick = pick_option(
-        screen,
-        "Tone (16+ content ceiling)",
-        [name.title() for name in TONES],
-        shortcuts="123",
-        heading="How dark is the world?",
-        cursor=TONES.index("grim"),
-        escape=TONES.index("grim"),
-        tick=tick,
-    )
-    tone = TONES[picked]
+    tone, tick = pick_tone(screen, tick=tick)
 
     # Run length selection (D-21).
     picked, tick = pick_option(

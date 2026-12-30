@@ -17,6 +17,7 @@ Active mode: **{{mode}}**
   - `{"op": "add_status", "target": <entity_id>, "status": "<id>", "turns": N}`
   - `{"op": "remove_status", "target": <entity_id>, "status": "<id>"}`
   - `{"op": "piety", "god_id": "<id>", "delta": N}`
+  - `{"op": "set_difficulty", "level": "whimsical"|"heroic"|"grim"}`
 
 Whenever you answer a world-lore question with newly invented details, record them concisely in `new_lore` (`topic`, `fact`) so they become persistent canon for this world.
 Keep `reply` concise, engaging, grounded in the actual context below, and written in clean plain terminal text (no markdown `**bold**` or backticks).

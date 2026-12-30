@@ -151,6 +151,8 @@ def save_universe(
     u_name = (name or state.world_name or "Unwritten Universe").strip()
     uid = slugify_universe_id(u_name)
 
+    # The difficulty belongs to a game. The universe keeps the tone it was made with.
+    concept = {k: v for k, v in state.world_concept.items() if k != "difficulty"}
     existing_meta_path = base / uid / "universe.json"
     if existing_meta_path.is_file():
         try:
@@ -163,6 +165,8 @@ def save_universe(
             and str(prev.get("name", "")).strip().lower() != u_name.lower()
         ):
             uid = f"{uid}_{state.seed}"
+        elif isinstance(prev, dict) and isinstance(prev.get("world_concept"), dict):
+            concept["tone"] = prev["world_concept"].get("tone", concept.get("tone", "grim"))
 
     u_dir = base / uid
     u_dir.mkdir(parents=True, exist_ok=True)
@@ -219,7 +223,7 @@ def save_universe(
         "source_run_id": state.run_id,
         "saved_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "has_rules": has_rules,
-        "world_concept": dict(state.world_concept),
+        "world_concept": concept,
         "pantheon": list(state.pantheon),
         "gm_lore": list(state.gm_lore),
         "codex_history": list(state.codex_history),

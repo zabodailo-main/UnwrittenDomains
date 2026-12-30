@@ -90,6 +90,18 @@ Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors,
 
 `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
 
+### Difficulty
+
+The tone you pick at the start also sets how hard the fights are:
+
+| Tone | Enemies hit you | You hit enemies |
+|---|---|---|
+| Whimsical | normally | normally |
+| Heroic (default for new worlds) | 50% harder | 25% weaker |
+| Grim | twice as hard | 40% weaker |
+
+A saved universe asks too, so you can play the same world again on another difficulty; the universe itself doesn't change. During a game, type `/difficulty heroic` in the GM chat or just "set the difficulty to heroic". It counts from the next hit and needs no AI and no God Mode. Games saved before this existed stay on Whimsical.
+
 The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once. In every menu, `u` `m` `h` `k` also work as the arrows and `j` as ENTER, so those five letters never name a row.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.

@@ -47,6 +47,12 @@ Ranged abilities (bolts, bursts, special shots) roll their aim too, with {{skill
 Look (x) describes an enemy, and j there attacks it: with a melee weapon in hand the hero walks up and strikes once, with a ranged one he comes within reach and aims. M shows every roll.
 If a fight goes badly: walk away, use stairs, drink a potion (q), or stand in a doorway so that fewer can reach the hero.
 
+## Difficulty
+words: difficult, difficulty, whimsical, heroic, grim, too easy, too hard, harder, easier
+"/difficulty heroic" in this chat changes it at any time, in every mode; the choices are whimsical, heroic and grim. "Set the difficulty to heroic" works too. It counts from the next hit and also sets the tone of the stories.
+Whimsical: normal fights. Heroic: enemies hit 50% harder and the hero hits 25% weaker. Grim: enemies hit twice as hard and the hero hits 40% weaker. Traps, hunger and burns stay the same, and so do experience and loot.
+A saved universe asks for it at the start of each new game, so the same world can be played again on another difficulty.
+
 ## Food, water and sleep
 words: hungry, hunger, food, eat, thirst, water, drink, sleep, tired, rest, starv, waterskin, heal, recover
 From full to empty: {{needs}}. Below {{need_low}} it is low; below {{need_critical}} the hero is weaker. Without any food or water the hero loses life.

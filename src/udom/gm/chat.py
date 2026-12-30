@@ -18,6 +18,7 @@ from udom.ai.ollama_backend import (
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import MODEL_OFF, AIProvider, AIRequest
 from udom.config import DEFAULT_LOCAL_MODEL
+from udom.engine import difficulty
 from udom.engine.interact import interactions
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
@@ -93,6 +94,7 @@ GOD_ALLOWED_OPS: frozenset[str] = frozenset(
         "piety",
         "message",
         "chronicle",
+        "set_difficulty",
     }
 )
 
@@ -110,7 +112,8 @@ _LOCAL_GAMER_MODE_RULES = (
 _LOCAL_GOD_MODE_RULES = (
     "GOD mode: you are omniscient over the current map and may edit it via god_ops "
     "(reveal_all, transform_terrain, fill_rect, spawn, destroy, move, heal, damage, "
-    "mod_stat, set_stat, give_item, take_item, grant_xp, add_status, remove_status, piety)."
+    "mod_stat, set_stat, give_item, take_item, grant_xp, add_status, remove_status, piety, "
+    "set_difficulty with level whimsical|heroic|grim)."
 )
 
 ILLUSTRATION_INSTRUCTION: str = (
@@ -303,6 +306,7 @@ def _compact_context_for_local(
         "last_autopilot_run",
         "patron_god_id",
         "quests",
+        "difficulty",
     ):
         if key in ctx and ctx[key] is not None:
             compact[key] = ctx[key]
@@ -477,6 +481,8 @@ def pack_chat_context(
         for m in state.story_messages()[-12:]
     ]
     ctx["world_concept"] = dict(state.world_concept)
+    fights = difficulty.current(state)
+    ctx["difficulty"] = f"{fights.name}: {fights.summary}. /difficulty changes it."
     ctx["pantheon"] = [
         {
             "id": str(g.get("id", "")),
@@ -852,6 +858,14 @@ def apply_god_ops(
             notes.append(f"Rejected unknown god op: {name!r}.")
             continue
 
+        if name == "set_difficulty":
+            if difficulty.find(str(raw_op.get("level", ""))) is None:
+                notes.append("set_difficulty requires level whimsical, heroic or grim.")
+                continue
+            notes.append(difficulty.change(state, str(raw_op["level"])))
+            applied += 1
+            continue
+
         if name == "reveal_all":
             cnt = reveal_entire_level(state)
             notes.append(f"Revealed entire map ({cnt} tiles).")
@@ -946,7 +960,10 @@ def handle_chat_command(
     """Handle instant slash commands. Returns response dict, or ``None`` for normal chat."""
     stripped = text.strip()
     if not stripped.startswith("/"):
-        return None
+        wanted = difficulty.asked_for(stripped)
+        if not wanted:
+            return None
+        stripped = f"/difficulty {wanted}"
     parts = stripped.split()
     cmd = parts[0].lower()
     args = parts[1:]
@@ -967,7 +984,7 @@ def handle_chat_command(
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
             "  /web hero does the same for your turning picture on the character screen (@)\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
-            "  /quests [drop N] lists your quests and the way\n"
+            "  /quests [drop N] | /difficulty [level]\n"
             "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"
             '  Autopilot: /autopilot for full list (zero-LLM & AI); '
             '"explore", "loot", "continue" (any key stops)\n'
@@ -996,6 +1013,7 @@ def handle_chat_command(
         _, grp_name = model_quota_group(model)
         reply = (
             f"Mode: {'GOD' if state.god_mode else 'GAMER'} | "
+            f"Difficulty: {difficulty.current(state).name} | "
             f"Model: {model_display_name(model)} ({grp_name})\n"
             f"Session ID: {conv}\n"
             f"Context: {_fmt_k(max(est, int(usage.get('input_tokens', 0) or 0)))} / "
@@ -1038,6 +1056,10 @@ def handle_chat_command(
     if cmd in ("/quests", "/quest"):
         dropping = len(args) >= 2 and args[0].lower() == "drop"
         reply = drop(state, args[1]) if dropping else describe(state)
+        return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
+
+    if cmd == "/difficulty":
+        reply = difficulty.change(state, args[0] if args else "")
         return {"reply": reply, "kind": "system", "applied": 0, "notes": []}
 
     if cmd == "/god":

@@ -29,6 +29,7 @@ from udom.config import (
     load_user_pinned_roles,
     saves_dir,
 )
+from udom.engine.difficulty import concept_with
 from udom.engine.game import GameEngine, GameState, new_game, run_character_creation
 from udom.engine.save import (
     archive_dead_run,
@@ -56,7 +57,7 @@ from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.terminal_check import check_terminal_size, format_terminal_too_small_error
 from udom.ui.themes import DEFAULT_THEME
-from udom.ui.views.genesis import pick_universe, run_genesis_wizard
+from udom.ui.views.genesis import pick_tone, pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
 from udom.ui.views.local_setup import run_local_setup_wizard
@@ -378,8 +379,10 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                     )
                     illustrator = Illustrator(backend, budget)
                     _match_world(u_meta.get("world_concept"), int(u_meta.get("seed", seed)))
-                    race_id, class_id, name = run_character_creation(screen, rules.define())
                     u_wc = dict(u_meta.get("world_concept") or {})
+                    tone, _ = pick_tone(screen, str(u_wc.get("tone", "")))
+                    u_wc = concept_with(u_wc, tone)
+                    race_id, class_id, name = run_character_creation(screen, rules.define())
                     if u_meta.get("universe_id"):
                         u_wc["source_universe_id"] = str(u_meta["universe_id"])
                     state = new_game(
@@ -532,7 +535,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         class_id=class_id,
                         player_name=name,
                         run_id=run_id,
-                        world_concept=gen.world_concept,
+                        world_concept=concept_with(gen.world_concept, gcfg.tone),
                         pantheon=gen.pantheon,
                         backstory_data=backstory_data,
                         offline_mode=False,
@@ -574,8 +577,10 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
                         run_id=run_id,
                     )
                     _match_world(u_meta.get("world_concept"), int(u_meta.get("seed", seed)))
-                    race_id, class_id, name = run_character_creation(screen, rules.define())
                     u_wc = dict(u_meta.get("world_concept") or {})
+                    tone, _ = pick_tone(screen, str(u_wc.get("tone", "")))
+                    u_wc = concept_with(u_wc, tone)
+                    race_id, class_id, name = run_character_creation(screen, rules.define())
                     if u_meta.get("universe_id"):
                         u_wc["source_universe_id"] = str(u_meta["universe_id"])
                     state = new_game(

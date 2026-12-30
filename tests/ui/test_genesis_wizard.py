@@ -11,6 +11,7 @@ from udom.rules.content import TECH_ERAS, infer_tech_era
 from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.screen import BufferScreen
 from udom.ui.views.genesis import (
+    DEFAULT_TONE,
     LEGENDARY_THEMES,
     SURPRISE_THEME,
     TONES,
@@ -236,7 +237,7 @@ def test_start_menus_have_the_controls_of_the_inventory() -> None:
     # The third world, one tone below the default, one length above the default.
     keys = ["DOWN", "SCROLL_DOWN", "ENTER", "DOWN", "ENTER", "UP", "ENTER"]
     cfg = run_genesis_wizard(BufferScreen(80, 25, keys=keys), default_seed=42)
-    tone = min(TONES.index("grim") + 1, len(TONES) - 1)
+    tone = min(TONES.index(DEFAULT_TONE) + 1, len(TONES) - 1)
     assert (cfg.theme, cfg.tone) == (themes[2][0], TONES[tone])
     assert cfg.run_length == "short"
 
@@ -244,7 +245,7 @@ def test_start_menus_have_the_controls_of_the_inventory() -> None:
     keys = [*["DOWN"] * 30, "UP", "ENTER", "ESC", "ESC"]
     cfg = run_genesis_wizard(BufferScreen(80, 25, keys=keys), default_seed=42)
     assert cfg.surprise
-    assert (cfg.tone, cfg.run_length) == ("grim", "standard")
+    assert (cfg.tone, cfg.run_length) == (DEFAULT_TONE, "standard")
 
 
 def test_race_and_class_are_chosen_with_the_cursor_or_a_letter() -> None:
