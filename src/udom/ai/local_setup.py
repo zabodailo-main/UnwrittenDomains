@@ -1233,6 +1233,7 @@ def verify_local_inference(
             "model": model,
             "messages": [{"role": "user", "content": 'Reply with JSON: {"ok": true}'}],
             "stream": False,
+            "think": False,  # As in play. Qwen would think and leave no answer.
             "format": "json",
             "options": {
                 "num_ctx": DEFAULT_LOCAL_CTX,

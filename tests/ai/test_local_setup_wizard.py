@@ -363,9 +363,11 @@ def test_inspect_igpu_and_verify_local_inference(monkeypatch, tmp_path: Path) ->
 
     def _fake_urlopen(req, timeout=25.0):
         if req.full_url.endswith("/api/chat"):
+            # A thinking model such as Qwen answers nothing unless thinking is off.
+            thinks = json.loads(req.data).get("think", True)
             return _FakeResp(
                 {
-                    "message": {"content": '{"ok": true}'},
+                    "message": {"content": "" if thinks else '{"ok": true}'},
                     "eval_count": 20,
                     "eval_duration": 500_000_000,
                 }
