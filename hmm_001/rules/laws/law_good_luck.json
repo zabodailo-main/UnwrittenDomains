@@ -1,0 +1,41 @@
+{
+  "gifts": {
+    "loot_luck": 15
+  },
+  "god": null,
+  "great": false,
+  "id": "good_luck",
+  "mechanics": "Damaging melee and ranged attacks have a 15% chance to deal +3 bonus physical damage. The hero also gains +15% loot luck.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 3,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 55,
+      "when": {
+        "chance_pct": 15,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 3,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "ranged",
+      "priority": 55,
+      "when": {
+        "chance_pct": 15,
+        "result_has_op": "damage"
+      }
+    }
+  ],
+  "text": "Fortune's rainbow blesses bold champions of Erathia with sudden, decisive strikes.",
+  "title": "The Law of Good Luck"
+}

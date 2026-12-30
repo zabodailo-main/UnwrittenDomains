@@ -1,0 +1,698 @@
+{
+  "codex_history": [],
+  "counts": {
+    "creatures": 33,
+    "items": 56,
+    "laws": 8,
+    "maps": 5,
+    "pictures": 153
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "HMM_001",
+  "pantheon": [
+    {
+      "alignment": "Lawful Good",
+      "altar_color": "white",
+      "altar_glyph": "+",
+      "dislikes": [
+        "Bargaining with necromancers or demons",
+        "Abandoning sworn allies in battle",
+        "Desecrating cathedrals and ancestral tombs"
+      ],
+      "domain": "Light, Resurrection, and Righteous War",
+      "id": "celestial_host",
+      "law_affinities": [
+        "blessed_vigor",
+        "high_morale"
+      ],
+      "likes": [
+        "undead",
+        "pray",
+        "Defending Steadwick and Erathian banners",
+        "Banishing Kreegan demons back to Eofol",
+        "Recovering relics of the hidden Grail"
+      ],
+      "name": "The Celestial Host",
+      "temperament": "Stern and Radiant"
+    },
+    {
+      "alignment": "Lawful Neutral",
+      "altar_color": "cyan",
+      "altar_glyph": "*",
+      "dislikes": [
+        "machine",
+        "Burning spellbooks or arcane workshops",
+        "Reckless brawling without a strategy",
+        "Letting the Grail fall to unlearned warlords"
+      ],
+      "domain": "Arcane Knowledge, Obelisks, and Elemental Mastery",
+      "id": "circle_of_bracada",
+      "law_affinities": [
+        "arcane_echo",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "discovery",
+        "level_up",
+        "Deciphering glowing obelisk runes",
+        "Mastering all four elemental schools of magic",
+        "Preserving ancient mage guilds and libraries"
+      ],
+      "name": "The Archmages of Bracada",
+      "temperament": "Cool and Calculating"
+    },
+    {
+      "alignment": "Neutral Good",
+      "altar_color": "green",
+      "altar_glyph": "&",
+      "dislikes": [
+        "beast",
+        "Scorching woodlands with Eofol's fire",
+        "Poaching sacred beasts for trophies",
+        "Claiming obelisk sites by brute force"
+      ],
+      "domain": "Ancient Forests, Fortune, and Living Harmony",
+      "id": "elderwood_of_avlee",
+      "law_affinities": [
+        "good_luck",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "talk",
+        "discovery",
+        "Protecting emerald forests and elven glades",
+        "Uniting rival realms through diplomacy",
+        "Honoring unicorns and gold dragons"
+      ],
+      "name": "The Elderwood of AvLee",
+      "temperament": "Serene yet Fierce"
+    },
+    {
+      "alignment": "Lawful Evil",
+      "altar_color": "magenta",
+      "altar_glyph": "%",
+      "dislikes": [
+        "undead",
+        "Granting honored burial and peaceful rest",
+        "Shattering necromantic phylacteries",
+        "Serving the Angels of Steadwick"
+      ],
+      "domain": "Necromancy, Undeath, and Broken Oaths",
+      "id": "lich_lords_of_deyja",
+      "law_affinities": [
+        "blood_tithe",
+        "arcane_echo"
+      ],
+      "likes": [
+        "kill",
+        "law_change",
+        "Turning fallen Erathian lords into bone soldiers",
+        "Spreading dread across border graveyards",
+        "Stealing royal bloodlines and death artifacts"
+      ],
+      "name": "The Lich Lords of Deyja",
+      "temperament": "Cold and Relentless"
+    },
+    {
+      "alignment": "Chaotic Evil",
+      "altar_color": "red",
+      "altar_glyph": "^",
+      "dislikes": [
+        "talk",
+        "Showing mercy to defeated garrisons",
+        "Signing truces with humans or elves",
+        "Bowing to the Celestial Host"
+      ],
+      "domain": "Hellfire, Ruin, and Conquering Fury",
+      "id": "kreegan_hive_of_eofol",
+      "law_affinities": [
+        "ember_ash",
+        "blood_tithe"
+      ],
+      "likes": [
+        "kill",
+        "Putting border citadels to the torch",
+        "Crushing Erathian knights in open slaughter",
+        "Corrupting obelisks with brimstone"
+      ],
+      "name": "The Kreegan Hive of Eofol",
+      "temperament": "Wrathful and Insatiable"
+    },
+    {
+      "alignment": "Neutral Evil",
+      "altar_color": "blue",
+      "altar_glyph": "#",
+      "dislikes": [
+        "pray",
+        "Sharing spoils or Grail clues with allies",
+        "Fighting by chivalric tournament rules",
+        "Submitting to Steadwick's laws"
+      ],
+      "domain": "Subterranean Ambition, Black Dragons, and Forbidden Power",
+      "id": "overlords_of_nighon",
+      "law_affinities": [
+        "iron_momentum",
+        "arcane_echo",
+        "ember_ash"
+      ],
+      "likes": [
+        "gm_action",
+        "level_up",
+        "Outsmarting rivals with subterranean ambushes",
+        "Binding black dragons and dungeon monsters",
+        "Seizing Erathian strongholds for Nighon"
+      ],
+      "name": "The Overlords of Nighon",
+      "temperament": "Ruthless and Cunning"
+    },
+    {
+      "alignment": "Chaotic Neutral",
+      "altar_color": "yellow",
+      "altar_glyph": "!",
+      "dislikes": [
+        "law_change",
+        "Hiding behind castle walls and treaties",
+        "Relying on undead thralls to fight",
+        "Fleeing from a worthy duel"
+      ],
+      "domain": "Battle Glory, Wild Might, and Survival",
+      "id": "war_totems_of_krewlod",
+      "law_affinities": [
+        "pack_fury",
+        "iron_momentum",
+        "high_morale"
+      ],
+      "likes": [
+        "beast",
+        "near_death",
+        "Challenging behemoths and dragons head-on",
+        "Leading outnumbered charges against empires",
+        "Carving glory without relying on wizardry"
+      ],
+      "name": "The War-Totems of Krewlod",
+      "temperament": "Boisterous and Ferocious"
+    }
+  ],
+  "saved_at": "2026-12-30T21:29:23+00:00",
+  "seed": 690724804,
+  "source_run_id": "run_1280037657",
+  "universe_id": "hmm_001",
+  "visual_theme": {
+    "band": "▄▀▄ · ◈ · ▄▀▄   ·   ",
+    "colors": {
+      "blue": "#5894f0",
+      "brown": "#c98850",
+      "cyan": "#57d9d4",
+      "green": "#4cc96c",
+      "grey": "#9d9484",
+      "magenta": "#c86ee6",
+      "red": "#e84c45",
+      "white": "#f4ead5",
+      "yellow": "#f2c64b"
+    },
+    "crest": [
+      [
+        "  ◢▀▄  ▀▄ · ▄▀  ▄▀◣  ",
+        "«═█▓█═╣  ‹◇›  ╠═█▓█═»",
+        "  ◥▄▀  ╚══╩══╝  ▀▄◤  "
+      ],
+      [
+        "  ◢▀▄  ▀▄ * ▄▀  ▄▀◣  ",
+        "«═█▓█═╣ ·‹◈›· ╠═█▓█═»",
+        "  ◥▄▀  ╚══╩══╝  ▀▄◤  "
+      ],
+      [
+        "  ◢▀▄  ▀▄°+°▄▀  ▄▀◣  ",
+        "«═█▓█═╣ ·«◆»· ╠═█▓█═»",
+        "  ◥▄▀  ╚══╩══╝  ▀▄◤  "
+      ]
+    ],
+    "frame": "gilded",
+    "hud": [
+      "║· ◇ ·║",
+      "║ ·◈· ║",
+      "║·*◆*·║",
+      "║ ·◈· ║"
+    ],
+    "inner_color": "yellow",
+    "motion": "twinkle",
+    "name": "Erathian Heraldry",
+    "outer_color": "red",
+    "side": "▪ · ◈ · ",
+    "speed": "slow"
+  },
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Gilded castle battlements, heraldic banners, emerald forests, and glowing obelisk runes",
+      "palette": [
+        "yellow",
+        "red",
+        "blue",
+        "green",
+        "white"
+      ]
+    },
+    "cosmology": "Four elemental schools of magic flow through mage guilds and obelisks, letting heroes command angels and dragons. Mortals look to the heavenly Angels and righteous crowns, while death brings either honored rest or cursed service in Deyja's undead legions.",
+    "cursor_glitter": {
+      "colors": [
+        "yellow",
+        "white",
+        "cyan",
+        "blue"
+      ],
+      "glyphs": [
+        "*",
+        "+",
+        ".",
+        ":",
+        "^",
+        "'"
+      ],
+      "name": "Grail Starlight"
+    },
+    "deco_colors": [
+      "yellow",
+      "red"
+    ],
+    "deco_theme": "glitter",
+    "extra_items": [
+      {
+        "category": "armor",
+        "color": "blue",
+        "desc": "A polished pot-helm lined with velvet that keeps your chin up under fire.",
+        "glyph": "[",
+        "id": "relic_lv2_1",
+        "name": "Helm of Gumption",
+        "slot": "head",
+        "stats": {
+          "armor": 1,
+          "value": 50,
+          "wil_bonus": 1
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "Part trench shovel, part poking stick; great for prying loot from pockets.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv2_2",
+        "name": "Goblin-Hook Spade",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 6,
+          "dmg_min": 3,
+          "skill_scavenging_bonus": 2,
+          "to_hit": 1,
+          "value": 50
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "brown",
+        "desc": "Carved brass tusk-band that makes you stubborn enough to shrug off bruises.",
+        "glyph": "=",
+        "id": "relic_lv3_1",
+        "name": "Ring of the Boar",
+        "slot": "ring_l",
+        "stats": {
+          "skill_endurance_bonus": 2,
+          "value": 66,
+          "wil_bonus": 1
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "grey",
+        "desc": "Tin signet stuffed with tiny gears and a magnet for dropped copper coins.",
+        "glyph": "=",
+        "id": "relic_lv3_2",
+        "name": "Gremlin's Lucky Band",
+        "slot": "ring_r",
+        "stats": {
+          "armor": 1,
+          "skill_scavenging_bonus": 2,
+          "value": 66
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A gilt-trimmed crossbow that tootles a fanfare with every reload.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv4_1",
+        "name": "Herald's Arbalest",
+        "slot": "ranged",
+        "stats": {
+          "cha_bonus": 3,
+          "dmg_max": 5,
+          "dmg_min": 3,
+          "range": 7,
+          "to_hit": 2,
+          "value": 82
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:bolt_ammo"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "blue",
+        "desc": "Comfy iron boots that gently squeak whenever you spot a bargain.",
+        "glyph": "[",
+        "id": "relic_lv4_2",
+        "name": "Appraiser's Sabatons",
+        "slot": "feet",
+        "stats": {
+          "armor": 2,
+          "int_bonus": 1,
+          "skill_appraisal_bonus": 2,
+          "value": 82
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A brass-tipped cane that haggles prices down and pokes pockets open.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv5_1",
+        "name": "Peddler's Poking Wand",
+        "slot": "main_hand",
+        "stats": {
+          "dex_bonus": 1,
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "skill_persuasion_bonus": 3,
+          "skill_scavenging_bonus": 1,
+          "to_hit": 2,
+          "value": 98,
+          "wil_bonus": 3
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "cyan",
+        "desc": "A quilted velvet coat sewn with runes that shimmer when you dodge.",
+        "glyph": "[",
+        "id": "relic_lv5_2",
+        "name": "Starstitch Doublet",
+        "slot": "body",
+        "stats": {
+          "armor": 3,
+          "dex_bonus": 3,
+          "skill_lore_bonus": 3,
+          "value": 98
+        },
+        "tags": [
+          "armor"
+        ]
+      }
+    ],
+    "extra_monsters": [
+      {
+        "ai": "ranged_kite",
+        "color": "yellow",
+        "danger": 2,
+        "desc": "A squinting one-eyed brute who lobs boulders and forgets to keep his distance.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv2_1",
+        "name": "Cyclops Rocklobber",
+        "stats": {
+          "armor": 1,
+          "atk": 6,
+          "cha": 4,
+          "con": 7,
+          "danger": 2,
+          "dex": 9,
+          "hp": 17,
+          "hp_max": 17,
+          "int": 6,
+          "level": 2,
+          "speed": 102,
+          "str": 7,
+          "wil": 6,
+          "xp_value": 42
+        },
+        "tags": [
+          "giant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 3,
+        "desc": "Her snakes hiss wildly whenever she misses, which makes her aim even worse.",
+        "faction": "hostile",
+        "glyph": "M",
+        "id": "foe_lv2_2",
+        "name": "Medusa Archer",
+        "stats": {
+          "armor": 2,
+          "atk": 6,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 25,
+          "hp_max": 25,
+          "int": 7,
+          "level": 3,
+          "speed": 103,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "mutant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "yellow",
+        "danger": 3,
+        "desc": "Plump royal chick that snaps fiercely until its tail feathers get ruffled.",
+        "faction": "hostile",
+        "glyph": "g",
+        "id": "foe_lv3_1",
+        "name": "Gryphon Fledgling",
+        "stats": {
+          "armor": 1,
+          "atk": 7,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 22,
+          "hp_max": 22,
+          "int": 7,
+          "level": 3,
+          "speed": 113,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "cyan",
+        "danger": 4,
+        "desc": "Shivering frost spirit that lobs snowballs and drifts just out of reach.",
+        "faction": "hostile",
+        "glyph": "i",
+        "id": "foe_lv3_2",
+        "name": "Ice Elemental",
+        "stats": {
+          "armor": 1,
+          "atk": 9,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 31,
+          "hp_max": 31,
+          "int": 7,
+          "level": 4,
+          "speed": 99,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "other",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "cyan",
+        "danger": 4,
+        "desc": "A cheeky meadow spirit darting back while flicking prickly wind-barbs.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv4_1",
+        "name": "Thistle Sprite",
+        "stats": {
+          "armor": 2,
+          "atk": 8,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 28,
+          "hp_max": 28,
+          "int": 7,
+          "level": 4,
+          "speed": 114,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "spirit",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "grey",
+        "danger": 5,
+        "desc": "A clattering Deyjan attendant who forgot which lord it was sworn to.",
+        "faction": "hostile",
+        "glyph": "w",
+        "id": "foe_lv4_2",
+        "name": "Boneyard Squire",
+        "stats": {
+          "armor": 3,
+          "atk": 10,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 32,
+          "hp_max": 32,
+          "int": 7,
+          "level": 5,
+          "speed": 97,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "undead"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "brown",
+        "danger": 5,
+        "desc": "Plump, tusked piglets in tiny tin helms that charge in squealing rows.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv5_1",
+        "name": "Boarlet Brigadier",
+        "stats": {
+          "armor": 2,
+          "atk": 9,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 33,
+          "hp_max": 33,
+          "int": 7,
+          "level": 5,
+          "speed": 102,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "beast",
+          "pack"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "green",
+        "danger": 6,
+        "desc": "Giggling thorn-bulbs that roll in clusters and snip ankles with shears.",
+        "faction": "hostile",
+        "glyph": "p",
+        "id": "foe_lv5_2",
+        "name": "Bramble Pipkin",
+        "stats": {
+          "armor": 3,
+          "atk": 12,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 37,
+          "hp_max": 37,
+          "int": 8,
+          "level": 6,
+          "speed": 108,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "plant",
+          "pack",
+          "bleed"
+        ]
+      }
+    ],
+    "grown_levels": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "name": "Antagarich: Erathia's Reckoning",
+    "premise": "King Gryphonheart is slain, and Steadwick trembles as Eofol's Kreegans, Deyja's necromancers, and Nighon's overlords carve up Erathia. Only a champion who unearths the hidden Grail and rallies the fractured realms can turn the tide before Antagarich falls.",
+    "seed_conflicts": [
+      "Eofol's Kreegan demons burn border citadels while Erathia's knights march to defend Steadwick.",
+      "Deyja's necromancers raise fallen Erathian lords, turning ancestral graveyards into marching bone armies.",
+      "AvLee's elves and Bracada's wizards vie over obelisk clues leading to the Grail."
+    ],
+    "source_universe_id": "antagarich_erathia_s_reckoning",
+    "tech_era": "medieval",
+    "tone": "whimsical",
+    "weapon_hands": {
+      "relic_lv2_2": 1,
+      "relic_lv4_1": 2,
+      "relic_lv5_1": 1
+    }
+  },
+  "world_name": "Antagarich: Erathia's Reckoning"
+}

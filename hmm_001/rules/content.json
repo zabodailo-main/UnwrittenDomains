@@ -1,0 +1,1210 @@
+{
+  "abilities": {
+    "arcane_bolt": {
+      "desc": "A crackling bolt of Air Magic called onto a single foe.",
+      "name": "Lightning Bolt"
+    },
+    "cinder_burst": {
+      "desc": "A roaring sphere of Fire Magic that engulfs nearby foes.",
+      "name": "Fireball"
+    },
+    "first_aid": {
+      "desc": "Hasty battlefield bandaging that may slip under pressure.",
+      "name": "First Aid"
+    },
+    "mend_wounds": {
+      "desc": "Soothing Water Magic that closes wounds and halts blood.",
+      "name": "Cure"
+    },
+    "piercing_shot": {
+      "desc": "A piercing arrow loosed straight through a line of foes.",
+      "name": "Sharpshooter Shot"
+    },
+    "power_strike": {
+      "desc": "A mighty gilded blade blow empowered by righteous fury.",
+      "name": "Crusader Strike"
+    },
+    "second_wind": {
+      "desc": "Warm golden grace that mends wounds in the heat of war.",
+      "name": "Angelic Balm"
+    },
+    "smite": {
+      "desc": "A lance of heavenly light searing undead and Kreegans.",
+      "name": "Archangel Smite"
+    }
+  },
+  "classes": {
+    "archer": {
+      "desc": "Fleet-footed warden of AvLee armed with a longbow.",
+      "name": "Ranger"
+    },
+    "fighter": {
+      "desc": "Armored champion of Erathia wielding sword and shield.",
+      "name": "Knight"
+    },
+    "priest": {
+      "desc": "Devoted Castle healer bearing a blessed war mace.",
+      "name": "Cleric"
+    },
+    "wizard": {
+      "desc": "Robed scholar of Bracada channeling elemental spells.",
+      "name": "Wizard"
+    }
+  },
+  "extra_items": [
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "A polished pot-helm lined with velvet that keeps your chin up under fire.",
+      "glyph": "[",
+      "id": "relic_lv2_1",
+      "name": "Helm of Gumption",
+      "slot": "head",
+      "stats": {
+        "armor": 1,
+        "value": 50,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "Part trench shovel, part poking stick; great for prying loot from pockets.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv2_2",
+      "name": "Goblin-Hook Spade",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 6,
+        "dmg_min": 3,
+        "skill_scavenging_bonus": 2,
+        "to_hit": 1,
+        "value": 50
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "brown",
+      "desc": "Carved brass tusk-band that makes you stubborn enough to shrug off bruises.",
+      "glyph": "=",
+      "id": "relic_lv3_1",
+      "name": "Ring of the Boar",
+      "slot": "ring_l",
+      "stats": {
+        "skill_endurance_bonus": 2,
+        "value": 66,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "grey",
+      "desc": "Tin signet stuffed with tiny gears and a magnet for dropped copper coins.",
+      "glyph": "=",
+      "id": "relic_lv3_2",
+      "name": "Gremlin's Lucky Band",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 1,
+        "skill_scavenging_bonus": 2,
+        "value": 66
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A gilt-trimmed crossbow that tootles a fanfare with every reload.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv4_1",
+      "name": "Herald's Arbalest",
+      "slot": "ranged",
+      "stats": {
+        "cha_bonus": 3,
+        "dmg_max": 5,
+        "dmg_min": 3,
+        "range": 7,
+        "to_hit": 2,
+        "value": 82
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:bolt_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "Comfy iron boots that gently squeak whenever you spot a bargain.",
+      "glyph": "[",
+      "id": "relic_lv4_2",
+      "name": "Appraiser's Sabatons",
+      "slot": "feet",
+      "stats": {
+        "armor": 2,
+        "int_bonus": 1,
+        "skill_appraisal_bonus": 2,
+        "value": 82
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A brass-tipped cane that haggles prices down and pokes pockets open.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv5_1",
+      "name": "Peddler's Poking Wand",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 1,
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "skill_persuasion_bonus": 3,
+        "skill_scavenging_bonus": 1,
+        "to_hit": 2,
+        "value": 98,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A quilted velvet coat sewn with runes that shimmer when you dodge.",
+      "glyph": "[",
+      "id": "relic_lv5_2",
+      "name": "Starstitch Doublet",
+      "slot": "body",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 3,
+        "skill_lore_bonus": 3,
+        "value": 98
+      },
+      "tags": [
+        "armor"
+      ]
+    }
+  ],
+  "extra_monsters": [
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 2,
+      "desc": "A squinting one-eyed brute who lobs boulders and forgets to keep his distance.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv2_1",
+      "name": "Cyclops Rocklobber",
+      "stats": {
+        "armor": 1,
+        "atk": 6,
+        "cha": 4,
+        "con": 7,
+        "danger": 2,
+        "dex": 9,
+        "hp": 17,
+        "hp_max": 17,
+        "int": 6,
+        "level": 2,
+        "speed": 102,
+        "str": 7,
+        "wil": 6,
+        "xp_value": 42
+      },
+      "tags": [
+        "giant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 3,
+      "desc": "Her snakes hiss wildly whenever she misses, which makes her aim even worse.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv2_2",
+      "name": "Medusa Archer",
+      "stats": {
+        "armor": 2,
+        "atk": 6,
+        "cha": 4,
+        "con": 8,
+        "danger": 3,
+        "dex": 10,
+        "hp": 25,
+        "hp_max": 25,
+        "int": 7,
+        "level": 3,
+        "speed": 103,
+        "str": 8,
+        "wil": 7,
+        "xp_value": 59
+      },
+      "tags": [
+        "mutant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 3,
+      "desc": "Plump royal chick that snaps fiercely until its tail feathers get ruffled.",
+      "faction": "hostile",
+      "glyph": "g",
+      "id": "foe_lv3_1",
+      "name": "Gryphon Fledgling",
+      "stats": {
+        "armor": 1,
+        "atk": 7,
+        "cha": 4,
+        "con": 8,
+        "danger": 3,
+        "dex": 10,
+        "hp": 22,
+        "hp_max": 22,
+        "int": 7,
+        "level": 3,
+        "speed": 113,
+        "str": 8,
+        "wil": 7,
+        "xp_value": 59
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 4,
+      "desc": "Shivering frost spirit that lobs snowballs and drifts just out of reach.",
+      "faction": "hostile",
+      "glyph": "i",
+      "id": "foe_lv3_2",
+      "name": "Ice Elemental",
+      "stats": {
+        "armor": 1,
+        "atk": 9,
+        "cha": 4,
+        "con": 9,
+        "danger": 4,
+        "dex": 10,
+        "hp": 31,
+        "hp_max": 31,
+        "int": 7,
+        "level": 4,
+        "speed": 99,
+        "str": 9,
+        "wil": 7,
+        "xp_value": 78
+      },
+      "tags": [
+        "other",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 4,
+      "desc": "A cheeky meadow spirit darting back while flicking prickly wind-barbs.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv4_1",
+      "name": "Thistle Sprite",
+      "stats": {
+        "armor": 2,
+        "atk": 8,
+        "cha": 4,
+        "con": 9,
+        "danger": 4,
+        "dex": 10,
+        "hp": 28,
+        "hp_max": 28,
+        "int": 7,
+        "level": 4,
+        "speed": 114,
+        "str": 9,
+        "wil": 7,
+        "xp_value": 78
+      },
+      "tags": [
+        "spirit",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "grey",
+      "danger": 5,
+      "desc": "A clattering Deyjan attendant who forgot which lord it was sworn to.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv4_2",
+      "name": "Boneyard Squire",
+      "stats": {
+        "armor": 3,
+        "atk": 10,
+        "cha": 4,
+        "con": 10,
+        "danger": 5,
+        "dex": 11,
+        "hp": 32,
+        "hp_max": 32,
+        "int": 7,
+        "level": 5,
+        "speed": 97,
+        "str": 10,
+        "wil": 7,
+        "xp_value": 97
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 5,
+      "desc": "Plump, tusked piglets in tiny tin helms that charge in squealing rows.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv5_1",
+      "name": "Boarlet Brigadier",
+      "stats": {
+        "armor": 2,
+        "atk": 9,
+        "cha": 4,
+        "con": 10,
+        "danger": 5,
+        "dex": 11,
+        "hp": 33,
+        "hp_max": 33,
+        "int": 7,
+        "level": 5,
+        "speed": 102,
+        "str": 10,
+        "wil": 7,
+        "xp_value": 97
+      },
+      "tags": [
+        "beast",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 6,
+      "desc": "Giggling thorn-bulbs that roll in clusters and snip ankles with shears.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv5_2",
+      "name": "Bramble Pipkin",
+      "stats": {
+        "armor": 3,
+        "atk": 12,
+        "cha": 4,
+        "con": 11,
+        "danger": 6,
+        "dex": 12,
+        "hp": 37,
+        "hp_max": 37,
+        "int": 8,
+        "level": 6,
+        "speed": 108,
+        "str": 11,
+        "wil": 8,
+        "xp_value": 118
+      },
+      "tags": [
+        "plant",
+        "pack",
+        "bleed"
+      ]
+    }
+  ],
+  "items": {
+    "amulet_focus": {
+      "color": "magenta",
+      "desc": "A braided silver torque glowing with arcane runes",
+      "name": "Collar of Conjuring"
+    },
+    "amulet_health": {
+      "color": "green",
+      "desc": "An emerald-set gold pendant hung on a fine chain",
+      "name": "Pendant of Life"
+    },
+    "antidote": {
+      "color": "white",
+      "desc": "A pearlescent vial of soothing silver-white nectar",
+      "name": "Unicorn Glade Balm"
+    },
+    "battle_axe": {
+      "color": "cyan",
+      "desc": "A massive storm-forged greatsword gleaming pale blue",
+      "hands": 2,
+      "name": "Titan's Gladius"
+    },
+    "bless_potion": {
+      "color": "grey",
+      "desc": "A thick grey-tinted tonic flecked with mineral dust",
+      "name": "Stone Skin Draught"
+    },
+    "bread_loaf": {
+      "color": "brown",
+      "desc": "A dense spiced travel cake glazed with wild honey",
+      "name": "AvLee Honeycake"
+    },
+    "chain_mail": {
+      "color": "yellow",
+      "desc": "Overlapping steel scales trimmed in royal gold",
+      "name": "Erathian Scale Hauberk"
+    },
+    "cloth_robe": {
+      "color": "blue",
+      "desc": "Deep blue wool robes stitched with silver runes",
+      "name": "Bracada Mage Robes"
+    },
+    "dagger": {
+      "color": "grey",
+      "desc": "A slender steel blade wrapped in worn leather",
+      "hands": 1,
+      "name": "Rogue's Dirk"
+    },
+    "ember_blade": {
+      "color": "red",
+      "desc": "A jagged Eofol blade wreathed in crimson flames",
+      "hands": 1,
+      "name": "Sword of Hellfire"
+    },
+    "gold_pouch": {
+      "color": "yellow",
+      "desc": "A crimson velvet purse clinking with crowned gold coins",
+      "name": "Pouch of Erathian Gold"
+    },
+    "greater_healing": {
+      "color": "yellow",
+      "desc": "A faceted crystal flask brimming with radiant gold liquid",
+      "name": "Elixir of Life"
+    },
+    "hand_axe": {
+      "color": "green",
+      "desc": "A broad iron cleaver bound in AvLee ashwood",
+      "hands": 1,
+      "name": "Centaur's Axe"
+    },
+    "hand_cannon": {
+      "color": "grey",
+      "desc": "A thick cast-iron barrel lashed to an oak tiller",
+      "hands": 2,
+      "name": "Dwarven Handgonne"
+    },
+    "haste_potion": {
+      "color": "cyan",
+      "desc": "A fizzy amber flask crackling with brisk wind motes",
+      "name": "Potion of Haste"
+    },
+    "healing_potion": {
+      "color": "red",
+      "desc": "A stoppered glass vial of warm crimson herbal draught",
+      "name": "First Aid Tonic"
+    },
+    "heavy_crossbow": {
+      "color": "yellow",
+      "desc": "A heavy steel-prodded crossbow inlaid with gold",
+      "hands": 2,
+      "name": "Marksman's Crossbow"
+    },
+    "heavy_shot": {
+      "color": "grey",
+      "desc": "A linen pouch packed with rough iron pellets",
+      "name": "Forge-Iron Grapeshot"
+    },
+    "iron_arrow": {
+      "color": "green",
+      "desc": "A slender ash shaft fletched with emerald feathers",
+      "name": "AvLee Bodkin Arrow"
+    },
+    "iron_greaves": {
+      "color": "white",
+      "desc": "Articulated shin guards carved from pale dragon bone",
+      "name": "Dragonbone Greaves"
+    },
+    "iron_helm": {
+      "color": "cyan",
+      "desc": "A winged silver greathelm pulsing with static",
+      "name": "Thunder Helmet"
+    },
+    "iron_shield": {
+      "color": "yellow",
+      "desc": "A gilded kite shield bearing an embossed golden lion",
+      "name": "Lion's Shield of Courage"
+    },
+    "leather_armor": {
+      "color": "green",
+      "desc": "Boiled forest-green leather reinforced with bronze",
+      "name": "AvLee Ranger Jerkin"
+    },
+    "leather_cap": {
+      "color": "grey",
+      "desc": "A simple steel kettle helm with a leather chinstrap",
+      "name": "Pikeman's Iron Cap"
+    },
+    "lockpick": {
+      "color": "grey",
+      "desc": "A thin hooked iron wire notched for tumbling locks",
+      "name": "Thieves' Guild Pick"
+    },
+    "long_sword": {
+      "color": "blue",
+      "desc": "A gleaming poleaxe crowned with a blue pennant",
+      "hands": 2,
+      "name": "Royal Halberd"
+    },
+    "mace": {
+      "color": "brown",
+      "desc": "A heavy iron-studded cudgel scarred by Krewlod battles",
+      "hands": 1,
+      "name": "Ogre's Club of Havoc"
+    },
+    "oak_staff": {
+      "color": "blue",
+      "desc": "An ivory staff topped with a glowing blue crystal",
+      "hands": 2,
+      "name": "Bracada Mage Staff"
+    },
+    "plate_armor": {
+      "color": "white",
+      "desc": "Gleaming celestial plate etched with lightning runes",
+      "name": "Titan's Cuirass"
+    },
+    "ration": {
+      "color": "yellow",
+      "desc": "A crusty golden wheat loaf wrapped in linen cloth",
+      "name": "Steadwick Hearth Loaf"
+    },
+    "ring_grace": {
+      "color": "cyan",
+      "desc": "A slender silver band engraved with twin wings",
+      "name": "Ring of the Wayfarer"
+    },
+    "ring_might": {
+      "color": "red",
+      "desc": "A golden band set with a fiery amber dragon gem",
+      "name": "Still Eye of the Dragon"
+    },
+    "ring_ward": {
+      "color": "yellow",
+      "desc": "A polished bronze clasp stamped with Erathia's crest",
+      "name": "Glyph of Gallantry"
+    },
+    "scroll_flame": {
+      "color": "red",
+      "desc": "A scorched parchment sealed with crimson Eofol wax",
+      "name": "Scroll of Inferno"
+    },
+    "scroll_reveal": {
+      "color": "cyan",
+      "desc": "A vellum scroll inscribed with glowing obelisk runes",
+      "name": "Scroll of View Air"
+    },
+    "scroll_ward": {
+      "color": "yellow",
+      "desc": "A gilded parchment stamped with an angelic ward sigil",
+      "name": "Scroll of Shield"
+    },
+    "short_bow": {
+      "color": "green",
+      "desc": "A recurved crimson-grained bow strung with sinew",
+      "hands": 2,
+      "name": "Elven Cherrywood Bow"
+    },
+    "short_sword": {
+      "color": "white",
+      "desc": "A gilded steel blade etched with a winged griffin",
+      "hands": 1,
+      "name": "Steadwick Longsword"
+    },
+    "sling": {
+      "color": "brown",
+      "desc": "A braided hemp strap with a worn leather pouch",
+      "hands": 1,
+      "name": "Halfling's Sling"
+    },
+    "sling_stone": {
+      "color": "grey",
+      "desc": "A smooth grey pebble shaped by Erathian streams",
+      "name": "Riverbed Sling Stone"
+    },
+    "spear": {
+      "color": "red",
+      "desc": "A notched bearded axe balanced for hurling",
+      "hands": 1,
+      "name": "Orcish Throwing Axe"
+    },
+    "spiced_cider": {
+      "color": "cyan",
+      "desc": "A tin canteen filled with cool clear mountain water",
+      "name": "Erathian Spring Water"
+    },
+    "spirit_potion": {
+      "color": "blue",
+      "desc": "A cobalt glass phial swirling with starlight essence",
+      "name": "Bracada Mana Vial"
+    },
+    "steel_bolt": {
+      "color": "white",
+      "desc": "A heavy iron-headed quarrel with white vanes",
+      "name": "Erathian Steel Bolt"
+    },
+    "throwing_knife": {
+      "color": "grey",
+      "desc": "A blackened leaf-shaped blade weighted at the tip",
+      "name": "Nighon Throwing Knife"
+    },
+    "travel_boots": {
+      "color": "green",
+      "desc": "Supple winged leather boots dusted with road grit",
+      "name": "Boots of Speed"
+    },
+    "water_flask": {
+      "color": "brown",
+      "desc": "A waxed leather flask of malty Erathian tavern ale",
+      "name": "Tavern Spiced Ale"
+    },
+    "wooden_shield": {
+      "color": "brown",
+      "desc": "A stout round buckler rimmed in hammered brass",
+      "name": "Shield of the Dwarven Lords"
+    }
+  },
+  "monsters": {
+    "ashen_wyrm": {
+      "color": "grey",
+      "desc": "Colossal obsidian-scaled wyrm breathing scorching flames",
+      "glyph": "D",
+      "kind": "beast",
+      "name": "Black Dragon"
+    },
+    "bandit_cutthroat": {
+      "color": "magenta",
+      "desc": "Winged crone with violet feathers and razor-sharp talons",
+      "glyph": "H",
+      "kind": "mutant",
+      "name": "Harpy Hag"
+    },
+    "bone_knight": {
+      "color": "blue",
+      "desc": "Armored skeletal champion riding a barded phantom steed",
+      "glyph": "K",
+      "kind": "undead",
+      "name": "Dread Knight"
+    },
+    "cave_rat": {
+      "color": "white",
+      "desc": "Rattling bone warrior gripping a rusted sword and shield",
+      "glyph": "s",
+      "kind": "undead",
+      "name": "Skeleton"
+    },
+    "cave_troll": {
+      "color": "green",
+      "desc": "Hulking moss-skinned brute whose torn flesh knits back fast",
+      "glyph": "T",
+      "kind": "giant",
+      "name": "Troll"
+    },
+    "cave_wolf": {
+      "color": "red",
+      "desc": "Blazing dark-furred hound with glowing embers in its jaws",
+      "glyph": "h",
+      "kind": "beast",
+      "name": "Hell Hound"
+    },
+    "cultist_mage": {
+      "color": "cyan",
+      "desc": "Rotting skeletal sorcerer wrapped in glowing green shrouds",
+      "glyph": "L",
+      "kind": "undead",
+      "name": "Power Lich"
+    },
+    "dark_archer": {
+      "color": "magenta",
+      "desc": "Floating fanged orb ringed by writhing spell-casting stalks",
+      "glyph": "e",
+      "kind": "other",
+      "name": "Evil Eye"
+    },
+    "fire_imp": {
+      "color": "red",
+      "desc": "Cackling fiery fiend hurling exploding orbs of brimstone",
+      "glyph": "m",
+      "kind": "other",
+      "name": "Magog"
+    },
+    "flame_drake": {
+      "color": "red",
+      "desc": "Crimson-scaled winged wyrm exhaling searing blasts of flame",
+      "glyph": "D",
+      "kind": "beast",
+      "name": "Red Dragon"
+    },
+    "fungus_crawler": {
+      "color": "green",
+      "desc": "Heavy-bodied swamp lizard oozing toxic bile from its fangs",
+      "glyph": "b",
+      "kind": "beast",
+      "name": "Basilisk"
+    },
+    "ghoul": {
+      "color": "green",
+      "desc": "Buzzing emerald-scaled insectoid with a venomous stinger",
+      "glyph": "f",
+      "kind": "insect",
+      "name": "Serpent Fly"
+    },
+    "giant_beetle": {
+      "color": "green",
+      "desc": "Shambling grey corpse trailing green rot and tattered rags",
+      "glyph": "z",
+      "kind": "undead",
+      "name": "Zombie"
+    },
+    "goblin_archer": {
+      "color": "green",
+      "desc": "Scaled Tatalian bowman with a crest and bone longbow",
+      "glyph": "l",
+      "kind": "person",
+      "name": "Lizardman"
+    },
+    "goblin_scout": {
+      "color": "red",
+      "desc": "Scrawny crimson demon with bat wings and a barbed tail",
+      "glyph": "i",
+      "kind": "other",
+      "name": "Imp"
+    },
+    "iron_golem": {
+      "color": "grey",
+      "desc": "Clanking armored automaton forged from riveted grey plates",
+      "glyph": "G",
+      "kind": "machine",
+      "name": "Iron Golem"
+    },
+    "kobold_slinger": {
+      "color": "cyan",
+      "desc": "Blue-skinned tinkerer hurling heavy iron balls on chains",
+      "glyph": "g",
+      "kind": "person",
+      "name": "Master Gremlin"
+    },
+    "orc_champion": {
+      "color": "red",
+      "desc": "Towering horned demon cracking a barbed iron whip",
+      "glyph": "P",
+      "kind": "other",
+      "name": "Pit Lord"
+    },
+    "orc_raider": {
+      "color": "red",
+      "desc": "Muscular red fiend with curved horns and spiked bracers",
+      "glyph": "d",
+      "kind": "other",
+      "name": "Horned Demon"
+    },
+    "shadow_hound": {
+      "color": "magenta",
+      "desc": "Pale crimson-cloaked noble with fangs and swirling mist",
+      "glyph": "V",
+      "kind": "undead",
+      "name": "Vampire Lord"
+    },
+    "skeleton": {
+      "color": "brown",
+      "desc": "Blind hunched cave dweller wielding a jagged iron spear",
+      "glyph": "t",
+      "kind": "mutant",
+      "name": "Troglodyte"
+    },
+    "void_stalker": {
+      "color": "yellow",
+      "desc": "Massive tusked beast with thick hide and scythe-like claws",
+      "glyph": "B",
+      "kind": "beast",
+      "name": "Ancient Behemoth"
+    },
+    "wight": {
+      "color": "brown",
+      "desc": "Towering bull-headed warrior swinging a massive battleaxe",
+      "glyph": "M",
+      "kind": "giant",
+      "name": "Minotaur"
+    },
+    "wild_dog": {
+      "color": "brown",
+      "desc": "Snarling goblin astride a jagged-fanged war wolf",
+      "glyph": "w",
+      "kind": "person",
+      "name": "Wolf Rider"
+    },
+    "wraith": {
+      "color": "yellow",
+      "desc": "Blazing golden genie wreathed in roaring tongues of flame",
+      "glyph": "E",
+      "kind": "spirit",
+      "name": "Efreet Sultan"
+    }
+  },
+  "places": {
+    "dungeon_feelings": [
+      "Torchlight flickers over carved obelisk glyphs while unseen claws scrape deep in the dark.",
+      "Cold subterranean drafts carry sulfur and grave dust from Nighon's winding stone vaults.",
+      "Ancient treasure chests glint behind iron grates, guarded by silent rows of bone and steel.",
+      "Distant chanting pulses through the masonry, heavy with forgotten spells and older blood."
+    ],
+    "dungeons": [
+      "Dragon Utopia",
+      "Griffin Conservatory",
+      "Crypt of Deyja",
+      "Imp Cache",
+      "Dwarven Treasury",
+      "Naga Bank",
+      "Medusa Stores",
+      "Cyclops Stockpile",
+      "Dragon Fly Hive",
+      "Demon Gate Vault",
+      "Barrow Downs",
+      "Pit of Eofol",
+      "Lich's Ossuary",
+      "Troglodyte Warren",
+      "Golem Foundry",
+      "Gryphonheart Tomb"
+    ],
+    "first_names": [
+      "Catherine",
+      "Roland",
+      "Christian",
+      "Orrin",
+      "Valeska",
+      "Adela",
+      "Caitlin",
+      "Gelu",
+      "Ivor",
+      "Solmyr",
+      "Astral",
+      "Sandro",
+      "Vidomina",
+      "Crag",
+      "Mutare",
+      "Tazar"
+    ],
+    "regions": [
+      "Erathian Heartlands",
+      "Emerald Woods of AvLee",
+      "Snowfields of Bracada",
+      "Scorched Wastes of Eofol",
+      "Blighted Moors of Deyja",
+      "Swamps of Tatalia",
+      "Badlands of Krewlod",
+      "Tunnels of Nighon",
+      "Contested Lands",
+      "Tularean Forest",
+      "Deyjan Marshes",
+      "Bracada Desert",
+      "Gryphonheart Coast",
+      "AvLee Highlands",
+      "Evenmorn Isles",
+      "Shoals of Regna"
+    ],
+    "senses": {
+      "dungeon": [
+        "water dripping on slate and chains shifting in the dark",
+        "damp limestone, brimstone ash, and centuries-old dust",
+        "you sense ancient guardians stirring beyond the archway"
+      ],
+      "foe": [
+        "iron armor clanking and a harsh, guttural battle cry",
+        "acrid sulfur, scorched steel, and the chill of grave dirt",
+        "your hand tightens on your hilt as danger closes in"
+      ],
+      "person": [
+        "steady footsteps and the soft jingle of a travel pouch",
+        "road dust, pine resin, and ink from rolled scout maps",
+        "you sense a fellow traveler bearing news from the front"
+      ],
+      "town": [
+        "hammers ringing at the blacksmith and hooves on stone",
+        "hearth smoke, saddle leather, and warm tavern bread",
+        "you feel these high walls still hold the realm together"
+      ],
+      "wild": [
+        "wind rushing through avlee pines and distant war horns",
+        "crushed clover, wet moss, and faint ozone from an obelisk",
+        "you feel the hidden grail calling somewhere past the hills"
+      ]
+    },
+    "sights": [
+      "Steadwick Citadel: white stone towers flying crimson and gold lion banners",
+      "Mage Guild Tower: slender alabaster spire crowned with four elemental lanterns",
+      "Blacksmith Forge: soot-streaked stone workshop stacking ballistas and steel helms",
+      "Tavern of the Griffin: timber inn glowing with amber windows and painted shields",
+      "Portal of Glory: gilded marble archway radiating warm angelic sunbeams",
+      "Obelisk of Antagarich: weathered stone pillar etched with glowing blue Grail runes",
+      "Grail Monument: dazzling golden chalice shrine flooding the plaza with starlight",
+      "Erathian War Galleon: high-masted timber warship with lion-crested white sails",
+      "Siege Ballista: heavy oak war engine cocked with iron-tipped bolts on spoked wheels",
+      "Supply Wagon: canvas-topped cart hauled by oxen laden with gems, mercury, and ore",
+      "First Aid Tent: white field pavilion marked with a crimson cross beside the road",
+      "Royal Griffin: winged lion-eagle perched atop a sunlit castle battlement",
+      "Erathian Crusader: plate-armored knight holding a gilded kite shield and broadsword",
+      "AvLee Sharpshooter: hooded elven archer sighting down a carved yew longbow",
+      "Bracada Archmage: robed wizard floating inches above snow with a crystal staff",
+      "Deyjan Necromancer: gaunt hooded figure gripping a skull-topped iron rod",
+      "Kreegan Efreet: flame-wreathed demon hovering above cracked volcanic rock",
+      "Nighon Minotaur: horned underground warrior hoisting a double-bladed bronze axe",
+      "Angel's Feather Helm: polished steel helm plumed with luminous white wings",
+      "Spellbook of the Four Schools: leather-bound tome clasped in brass and glowing sapphire",
+      "Resource Crystal Cavern: glittering red crystal clusters jutting from a hillside mine",
+      "Tularean Canopy: towering emerald oaks sheltering woven elven treehouse bridges",
+      "Tatalian Cypress Fen: mist-draped swamp where armored lizardfolk patrol sunken paths",
+      "Eofol Lava Gorge: jagged obsidian cliffs glowing red above rivers of molten brimstone"
+    ],
+    "town_feelings": [
+      "Gold banners snap over white battlements as pikemen drill beside the town tavern.",
+      "Bells ring from the mage guild tower while couriers spur fresh horses toward Steadwick.",
+      "Lantern light warms the cobblestone square where merchants trade gems, ore, and rumors.",
+      "Angelic statues watch the drawbridge, steady even as war horns echo from the borders."
+    ],
+    "town_roles": [
+      "Lord Marshal",
+      "Cleric",
+      "Blacksmith"
+    ],
+    "towns": [
+      "Steadwick",
+      "Pierpont",
+      "Celeste",
+      "Kreelah",
+      "Harmondale",
+      "Stone City",
+      "Welnin",
+      "Highcastle",
+      "Fairfeather",
+      "Sorrow's End",
+      "Darkmoor",
+      "Shadowspire",
+      "Nighon Spire",
+      "Marshwall",
+      "Gundrak",
+      "Cloverfield"
+    ],
+    "wild_feelings": [
+      "Emerald pines part around a glowing obelisk whose runes hint at the buried Grail.",
+      "A golden griffin wheels across the clouds above cobblestone roads and border watchtowers.",
+      "Sulfur smoke stains the eastern horizon where Eofol's scouts probe the Erathian frontier.",
+      "Cool forest air carries birdsong and the faint chime of a distant elemental shrine."
+    ]
+  },
+  "races": {
+    "dwarf": {
+      "desc": "Stout bearded folk of mountain halls and heavy hammers.",
+      "kind": "person",
+      "name": "Dwarf"
+    },
+    "elf": {
+      "desc": "Keen-eyed woodland archers clad in emerald cloaks.",
+      "kind": "person",
+      "name": "AvLee Elf"
+    },
+    "human": {
+      "desc": "Steadfast humans of castle towns and gilded banners.",
+      "kind": "person",
+      "name": "Erathian"
+    },
+    "orc": {
+      "desc": "Towering tusked brutes from Krewlod's rugged crags.",
+      "kind": "monster",
+      "name": "Krewlod Ogre"
+    }
+  },
+  "resources": {
+    "gold": {
+      "desc": "Gleaming royal coins stamped with Erathia's griffin.",
+      "name": "Gold"
+    },
+    "pp": {
+      "desc": "Glowing azure arcane reserves drawn from Mage Guilds.",
+      "name": "Spell Points"
+    }
+  },
+  "statuses": {
+    "bleeding": {
+      "desc": "Crimson blood streaming from a ragged gash.",
+      "name": "Bleeding"
+    },
+    "blessed": {
+      "desc": "Haloed in warm golden light that steadies every strike.",
+      "name": "Blessed"
+    },
+    "burning": {
+      "desc": "Wreathed in roaring orange flames and black smoke.",
+      "name": "Ablaze"
+    },
+    "cursed": {
+      "desc": "Shattered ward rings exposing armor to incoming blows.",
+      "name": "Disrupted"
+    },
+    "hasted": {
+      "desc": "Trailing bright silver wind-streaks with every stride.",
+      "name": "Hasted"
+    },
+    "poisoned": {
+      "desc": "Sickly green toxin pulsing through the veins.",
+      "name": "Wyvern Venom"
+    },
+    "stunned": {
+      "desc": "Frozen rigid in golden arcane bindings, unable to act.",
+      "name": "Paralyzed"
+    },
+    "weakened": {
+      "desc": "Shrouded in dark violet mist that skews every blow.",
+      "name": "Cursed"
+    }
+  },
+  "tech_era": "medieval",
+  "terrain": {
+    "altar": {
+      "color": "yellow",
+      "desc": "carved marble altar pulsing with runic light",
+      "name": "Shrine of Magic"
+    },
+    "cave_floor": {
+      "color": "brown",
+      "desc": "cracked cavern rock dusted with Nighon ash",
+      "name": "Subterranean Slate"
+    },
+    "cave_wall": {
+      "color": "grey",
+      "desc": "jagged dark stone veined with glowing crystal",
+      "name": "Cavern Basalt"
+    },
+    "door_closed": {
+      "color": "brown",
+      "desc": "heavy timber gate reinforced with iron bands",
+      "name": "Oak Portcullis"
+    },
+    "door_locked": {
+      "color": "yellow",
+      "desc": "sealed fortress gate barred by a glowing keymaster lock",
+      "name": "Border Gate"
+    },
+    "door_open": {
+      "color": "yellow",
+      "desc": "iron-bound archway standing wide open to passage",
+      "name": "Raised Portcullis"
+    },
+    "dungeon_entrance": {
+      "color": "red",
+      "desc": "gilded ruin archway humming with ancient guardian magic",
+      "name": "Dragon Utopia Gate"
+    },
+    "floor": {
+      "color": "grey",
+      "desc": "worn castle flagstones inlaid with Erathian stone",
+      "name": "Keep Flagstone"
+    },
+    "forest": {
+      "color": "green",
+      "desc": "tall evergreen boughs woven into dense forest shade",
+      "glyph": "T",
+      "name": "AvLee Pines"
+    },
+    "grass": {
+      "color": "green",
+      "desc": "lush emerald grass swaying beneath sunlit skies",
+      "name": "Erathian Meadow"
+    },
+    "hills": {
+      "color": "brown",
+      "desc": "stony highland scrub and jagged scree slowing hooves",
+      "glyph": ";",
+      "name": "Krewlod Crags"
+    },
+    "lava": {
+      "color": "red",
+      "desc": "cracked volcanic crust oozing searing Kreegan lava",
+      "name": "Eofol Brimstone"
+    },
+    "mountain": {
+      "color": "grey",
+      "desc": "towering snow-capped granite ridges blocking all passes",
+      "glyph": "^",
+      "name": "Gryphon Peaks"
+    },
+    "road": {
+      "color": "white",
+      "desc": "fitted grey pavers built for swift royal marches",
+      "name": "Cobblestone Road"
+    },
+    "sand": {
+      "color": "yellow",
+      "desc": "shifting pale dunes glittering with quartz dust",
+      "glyph": ":",
+      "name": "Bracada Wastes"
+    },
+    "stairs_down": {
+      "color": "cyan",
+      "desc": "spiral stone stairs descending into Nighon's tunnels",
+      "name": "Subterranean Gate"
+    },
+    "stairs_up": {
+      "color": "white",
+      "desc": "torchlit stone steps climbing back to daylight",
+      "name": "Surface Ascent"
+    },
+    "swamp": {
+      "color": "cyan",
+      "desc": "murky bog water tangled with cypress roots and peat",
+      "name": "Tatalian Mire"
+    },
+    "town_gate": {
+      "color": "yellow",
+      "desc": "heraldic banners framing a walled town's timber bridge",
+      "name": "Castle Drawbridge"
+    },
+    "wall": {
+      "color": "white",
+      "desc": "cut pale stone blocks crowned with gilded trim",
+      "name": "Citadel Battlement"
+    },
+    "water": {
+      "color": "blue",
+      "desc": "clear blue spring water sparkling with fresh mana",
+      "name": "Magic Spring"
+    }
+  }
+}
