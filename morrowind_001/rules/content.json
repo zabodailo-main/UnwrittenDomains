@@ -503,6 +503,42 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Gleams persuasively while quoting prices and dabbing minor scrapes.",
+      "glyph": "=",
+      "id": "relic_lv14_1",
+      "name": "Hlaalu Appraiser Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 3,
+        "cha_bonus": 4,
+        "skill_appraisal_bonus": 3,
+        "skill_first_aid_bonus": 5,
+        "value": 242
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "grey",
+      "desc": "Dampens footsteps with dream-ash fluff and deflects clumsy blows.",
+      "glyph": "\"",
+      "id": "relic_lv14_2",
+      "name": "Amulet of Muffled Ash",
+      "slot": "neck",
+      "stats": {
+        "armor": 3,
+        "skill_stealth_bonus": 2,
+        "value": 242
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1215,6 +1251,66 @@
       "tags": [
         "spirit",
         "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 14,
+      "desc": "A floating golden mask that giggles in harmony and bites ankles.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv14_1",
+      "name": "Rowdy Dream-Mask",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 86,
+        "hp_max": 86,
+        "int": 10,
+        "level": 14,
+        "speed": 86,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 15,
+      "desc": "An exasperated ghost that flees while flicking hexed incense ash.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv14_2",
+      "name": "Tutting Ancestor Shade",
+      "stats": {
+        "armor": 7,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 92,
+        "hp_max": 92,
+        "int": 11,
+        "level": 15,
+        "speed": 94,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "spirit",
+        "ranged"
       ]
     }
   ],
