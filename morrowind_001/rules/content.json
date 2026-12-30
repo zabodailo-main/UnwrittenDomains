@@ -539,6 +539,42 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "Hushed silk over sturdy bone that flatters every noble eyebrow.",
+      "glyph": "[",
+      "id": "relic_lv15_1",
+      "name": "Velvety Bonemold Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 7,
+        "cha_bonus": 2,
+        "con_bonus": 3,
+        "skill_stealth_bonus": 3,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Bug-eyed shell helm with ground lenses for spotting stray ash.",
+      "glyph": "[",
+      "id": "relic_lv15_2",
+      "name": "Brass-Lensed Chitin Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "skill_perception_bonus": 2,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1311,6 +1347,64 @@
       "tags": [
         "spirit",
         "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 15,
+      "desc": "Guards dusty urns with cold fury until its kneecap rattles loose.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv15_1",
+      "name": "Peevish Barrow-Wight",
+      "stats": {
+        "armor": 8,
+        "atk": 25,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 89,
+        "hp_max": 89,
+        "int": 11,
+        "level": 15,
+        "speed": 100,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 16,
+      "desc": "Recites Viva Vivec bravado loudly, then bolts when armor scuffs.",
+      "faction": "hostile",
+      "glyph": "A",
+      "id": "foe_lv15_2",
+      "name": "Flustered Buoyant Armiger",
+      "stats": {
+        "armor": 8,
+        "atk": 25,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 96,
+        "hp_max": 96,
+        "int": 11,
+        "level": 16,
+        "speed": 107,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "person"
       ]
     }
   ],
