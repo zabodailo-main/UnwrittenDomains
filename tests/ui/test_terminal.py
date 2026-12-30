@@ -144,7 +144,7 @@ def test_new_run_saves_and_continues(launch: Launch, tmp_path: Path) -> None:
 def test_escape_closes_overlay_without_lag(launch: Launch) -> None:
     term = launch(*NEW_GAME)
     term.start_run()
-    term.send("i")
+    term.send("b")
     term.expect("Inventory")
     term.send("\x1b")
     assert term.expect("Welcome") < 0.6

@@ -117,14 +117,14 @@ def test_a_kick_never_kills() -> None:
     assert hero.stats["hp"] == 1.0
 
 
-def test_k_kicks_without_using_lockpicks() -> None:
+def test_f_kicks_without_using_lockpicks() -> None:
     state, _ = _room(chest=True)
     engine = GameEngine(state, RULES, BufferScreen(80, 25))
     before = lockpicks(state)
-    assert engine.handle_player_key("k") == 100
+    assert engine.handle_player_key("f") == 100
     assert lockpicks(state) == before
     state.player().pos = ("room", 1, 1)
-    assert engine.handle_player_key("k") == 0
+    assert engine.handle_player_key("f") == 0
 
 
 def test_locks_get_stronger_with_the_hero_and_look_tells_the_odds() -> None:

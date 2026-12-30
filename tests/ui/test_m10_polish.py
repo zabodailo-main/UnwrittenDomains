@@ -16,7 +16,7 @@ from udom.ui.keymap import DECK_KEYMAP, DEFAULT_KEYMAP, Keymap
 from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
 from udom.ui.views.log import render_message_history
 from udom.ui.views.map import render_map
-from udom.ui.views.radial import render_radial_menu, run_radial_menu
+from udom.ui.views.radial import RADIAL_CATEGORIES, render_radial_menu, run_radial_menu
 from udom.ui.views.settings import render_settings, run_settings_view
 
 
@@ -52,6 +52,7 @@ def test_deck_keymap_and_cli_flags() -> None:
     km = Keymap(DECK_KEYMAP)
     assert km.resolve("UP") == "move_n"
     assert km.resolve("m") == "menu"
+    assert km.resolve(",") == "pickup"
     assert km.resolve("\t") == "menu"
     assert km.resolve("M") == "msg_log"
     assert km.resolve("=") == "settings"
@@ -62,6 +63,19 @@ def test_deck_keymap_and_cli_flags() -> None:
     assert args.deck and args.offline and args.seed == 7
 
 
+@pytest.mark.parametrize("keys", [DEFAULT_KEYMAP, DECK_KEYMAP], ids=["default", "deck"])
+def test_each_key_has_one_action_and_the_menu_uses_these_keys(keys: dict[str, list[str]]) -> None:
+    bound = [key for action in keys.values() for key in action]
+    assert len(bound) == len(set(bound))
+    assert {key for _, items in RADIAL_CATEGORIES for _, key in items} <= set(bound)
+
+
+def test_letters_around_j_move_like_a_numpad() -> None:
+    km = Keymap(DEFAULT_KEYMAP)
+    for letters, digits in (("yui", "789"), ("hjk", "456"), ("nm,", "123")):
+        assert [km.resolve(k) for k in letters] == [km.resolve(k) for k in digits]
+
+
 def test_radial_menu_render_and_selection() -> None:
     screen = _FakeScreen(["l", "2", "ESC"])
     render_radial_menu(screen, category_idx=0, item_idx=0)
@@ -69,8 +83,8 @@ def test_radial_menu_render_and_selection() -> None:
     assert any("Actions" in c for c in screen.cells)
 
     chosen = run_radial_menu(screen)
-    # Moving right switches to Items; item 2 is Inventory ('i').
-    assert chosen == "i"
+    # Moving right switches to Items; item 2 is Inventory ('b').
+    assert chosen == "b"
 
     # Cancel returns None.
     assert run_radial_menu(_FakeScreen(["ESC"])) is None

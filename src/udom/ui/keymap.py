@@ -7,24 +7,25 @@ from pathlib import Path
 
 from udom.config import keymap_path
 
+# The letters y u i / h j k / n m , are a second numpad around j.
 DEFAULT_KEYMAP: dict[str, list[str]] = {
-    "move_n": ["UP", "8"],
-    "move_s": ["DOWN", "2"],
-    "move_w": ["LEFT", "4"],
-    "move_e": ["RIGHT", "6"],
-    "move_nw": ["7"],
-    "move_ne": ["9"],
-    "move_sw": ["1"],
-    "move_se": ["3"],
-    "wait": [".", "5"],
-    "pickup": [",", "g"],
+    "move_n": ["UP", "8", "u"],
+    "move_s": ["DOWN", "2", "m"],
+    "move_w": ["LEFT", "4", "h"],
+    "move_e": ["RIGHT", "6", "k"],
+    "move_nw": ["7", "y"],
+    "move_ne": ["9", "i"],
+    "move_sw": ["1", "n"],
+    "move_se": ["3", ","],
+    "wait": [".", "5", "j"],
+    "pickup": ["g"],
     "drop": ["d"],
-    "inventory": ["i"],
+    "inventory": ["b", "I"],
     "equip": ["e"],
     "swap_weapon": ["w"],
     "use": ["q"],
     "throw": ["t"],
-    "kick": ["k"],
+    "kick": ["f"],
     "ability": ["z", "a"],
     "drink": ["D"],
     "sleep": ["Z"],
@@ -42,7 +43,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "codex": ["K"],
     "legends": ["L"],
     "msg_log": ["M"],
-    "menu": ["m", "\t"],
+    "menu": ["\t"],
     "settings": ["="],
     "help": ["?"],
     "save_quit": ["S"],
@@ -51,12 +52,21 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
 }
 
 # Steam Deck preset mirroring docs/STEAM_DECK.md (arrows + radial menu + quick overlays).
+# It has no letters for movement, so that controller layouts with "m" and "," keep working.
 DECK_KEYMAP: dict[str, list[str]] = {
     **{k: list(v) for k, v in DEFAULT_KEYMAP.items()},
     "move_n": ["UP", "8"],
     "move_s": ["DOWN", "2"],
     "move_w": ["LEFT", "4"],
     "move_e": ["RIGHT", "6"],
+    "move_nw": ["7"],
+    "move_ne": ["9"],
+    "move_sw": ["1"],
+    "move_se": ["3"],
+    "wait": [".", "5"],
+    "pickup": [",", "g"],
+    "inventory": ["b", "I", "i"],
+    "kick": ["f", "k"],
     "menu": ["m", "\t"],
     "gm_action": ["&"],
     "settings": ["="],

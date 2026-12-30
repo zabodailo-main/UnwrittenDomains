@@ -24,7 +24,7 @@ export XDG_DATA_HOME=/tmp/udom-test/data XDG_CONFIG_HOME=/tmp/udom-test/config
 - [ ] The game starts in Desktop Mode (Konsole) and in Gaming Mode.
 - [ ] The map and side panels fit the screen without wrapping.
 - [ ] D-pad movement works with the template in [STEAM_DECK.md](STEAM_DECK.md).
-- [ ] `i` opens the inventory, and `ESC` (B) closes it without a visible delay.
+- [ ] `b` opens the inventory, and `ESC` (B) closes it without a visible delay.
 - [ ] `&` accepts text from the on-screen keyboard, including `é`. F1 and Shift-Tab insert nothing.
 - [ ] `S` saves and exits, then `.venv/bin/udom --deck --offline --continue` resumes that run.
 - [ ] Ctrl-C exits with a short message, not a Python traceback.

@@ -22,8 +22,8 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
         "Items",
         (
-            ("Pick Up", ","),
-            ("Inventory", "i"),
+            ("Pick Up", "g"),
+            ("Inventory", "b"),
             ("Equip", "e"),
             ("Swap Weapon", "w"),
             ("Use", "q"),

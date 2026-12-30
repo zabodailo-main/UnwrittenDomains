@@ -24,8 +24,8 @@ COUNT = 5
 # Read at import, because the shared fixture points the game's folders elsewhere during a test.
 LATEST = [Path(meta["path"]) for meta in list_saves(saves_dir())[:COUNT]]
 AIMED = {"arcane_bolt", "smite", "cinder_burst", "piercing_shot"}
-SCREENS = ["i", "@", "K", "J", "M", "C", "z", "X", "/", "?"]
-WALK = ["UP", "RIGHT", "DOWN", "LEFT", "7", "3", "9", "1", ".", ".", ","]
+SCREENS = ["b", "@", "K", "J", "M", "C", "z", "X", "/", "?"]
+WALK = ["UP", "RIGHT", "DOWN", "LEFT", "7", "3", "9", "1", *"yuihjknm,", ".", ".", "g"]
 
 pytestmark = pytest.mark.parametrize("save", LATEST, ids=lambda path: path.name)
 

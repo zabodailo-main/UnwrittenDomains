@@ -50,7 +50,7 @@ def test_more_paging_and_modal_flows() -> None:
         "Something shifts inside the shadow of the old tower.",
         "You feel a sudden chill along the iron hilt of your blade.",
     ]
-    scr = BufferScreen(80, 25, keys=[" ", "i", " ", "X", "ESC", "C", "ESC", "?", " ", "6", "Q"])
+    scr = BufferScreen(80, 25, keys=[" ", "b", " ", "X", "ESC", "C", "ESC", "?", " ", "6", "Q"])
     eng = GameEngine(state, rules, scr, keymap=Keymap())
     eng.run()
     assert scr.refresh_count >= 5

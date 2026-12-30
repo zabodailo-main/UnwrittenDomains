@@ -183,7 +183,7 @@ def render_surroundings(
     if lower >= _MIN_LOWER_ROWS:
         _part(
             top + rows - lower - 1,
-            ("Supplies", "", "Gear", "[i] pack"),
+            ("Supplies", "", "Gear", "[b] pack"),
             _fit(supplies, lower),
             _fit(gear, lower),
         )

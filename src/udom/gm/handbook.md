@@ -23,7 +23,7 @@ Ask for one with T next to a person. At most {{max_quests}} are open at once. J 
 Deliver: bring the item and press T next to the person. A bought or found copy counts too. A worn item must be taken off first.
 Sacrifice: offer the named item (P, then s) at the named altar, while that altar belongs to the named god. If it belongs to another god now, consecrate it to the named god first. The reward is a World Law.
 Consecrate: stand on the named altar and consecrate it (P, then c) to exactly the god the quest names. Another god does not count, but that can be put right at once: P, then c, and the right god. The altar menu marks the right choice with "quest". Reward: experience and +{{quest_favor}} favor with that god.
-Rescue: find the locked cell, open the door with a lockpick or a kick (k), and press T next to the prisoner.
+Rescue: find the locked cell, open the door with a lockpick or a kick (f), and press T next to the prisoner.
 Bounty: kill the boss on the lowest floor, then go back to the giver and press T.
 Hunt: kill the named number of creatures, then go back and press T.
 A delivery fails if the person it is for dies.
@@ -44,7 +44,7 @@ words: fight, combat, attack, hit, miss, shoot, bow, gun, ranged, ammo, arrow, a
 Walk into an enemy to strike. t aims a ranged weapon, ENTER fires, Tab picks the next target, w swaps between the last melee and ranged weapon. z uses an ability, which costs {{energy}} and aims the same way. The aim starts on the closest enemy in range; a red cross means out of range or no clear line. If no enemy is in range, the aim does not open and the log tells the distance and the reach.
 A hit needs d20 + Hit to reach the enemy's Defense + 6 (+ 7 for a ranged weapon). A 1 always misses, a 20 always hits. Armor takes off part of the damage. A ranged weapon in melee has -2 to hit; shooting at an adjacent enemy has -4. Ammunition is used from the pack and never equipped.
 Ranged abilities (bolts, bursts, special shots) roll their aim too, with {{skill_perception}} as the aiming skill. They miss {{spell_miss}} times less often than a ranged weapon would, but at least 1% of the time, and the {{energy}} is spent anyway. Each rank of {{skill_perception}} means fewer misses, +{{spell_crit}}% chance of a critical hit and more critical damage; higher hero levels raise critical damage too. Now a critical hit does x{{spell_crit_now}} damage. {{skill_lore}} raises the normal damage. Armor does not stop abilities. Scrolls need no aim.
-Look (;) describes an enemy. M shows every roll.
+Look (x) describes an enemy. M shows every roll.
 If a fight goes badly: walk away, use stairs, drink a potion (q), or stand in a doorway so that fewer can reach the hero.
 
 ## Food, water and sleep
@@ -55,7 +55,7 @@ Z sleeps, which also heals; not with an enemy in view. Life also comes back slow
 
 ## Locks and chests
 words: lock, door, chest, pick, kick, cell, vault, container
-Walk into a locked door or chest to try a lockpick; a failure breaks it. k kicks it open instead: strength and {{skill_athletics}} help, and it can hurt, but never kills. Look (;) shows the odds. The main chest is on the lowest floor. Containers open by walking onto them.
+Walk into a locked door or chest to try a lockpick; a failure breaks it. f kicks it open instead: strength and {{skill_athletics}} help, and it can hurt, but never kills. Look (x) shows the odds. The main chest is on the lowest floor. Containers open by walking onto them.
 
 ## Trade
 words: trade, merchant, buy, sell, shop, price, gold, money, caps, coin, expensive, bargain

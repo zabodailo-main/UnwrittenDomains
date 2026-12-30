@@ -62,16 +62,17 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | Key | Action |
 |---|---|
 | arrows / `1`-`9` | Move / bump-attack / open door / pick a lock (`7` `9` `1` `3` diagonal) |
-| `k` | Kick a [locked](#skills-and-locks) door or chest next to you |
-| `.` / `5` | Wait one turn |
-| `,` / `g` / `d` | Pick up / drop item |
-| `i` / `e` / `q` | Inventory (pick an item for its page) / equip / use |
+| `y` `u` `i` / `h` `k` / `n` `m` `,` | The same [without a numpad](#moving-without-a-numpad), around `j` |
+| `f` | Kick a [locked](#skills-and-locks) door or chest next to you |
+| `.` / `5` / `j` | Wait one turn |
+| `g` / `d` | Pick up / drop item |
+| `b` / `e` / `q` | Bag: your inventory, also `I` (pick an item for its page) / equip / use |
 | `t` | Shoot: aims at the closest enemy in range, `ENTER` fires, `Tab` picks the next enemy |
 | `w` | Swap between melee and ranged weapon |
 | `D` / `Z` | Drink / sleep |
 | `z` / `a` | Class ability: aims at the closest enemy in range, `ENTER` uses it |
 | `>` / `<` | Descend / ascend stairs or enter/leave location |
-| `;` / `x` | Look mode |
+| `x` / `X` | Look mode |
 | `@` | Character & skills sheet (spend level-up stat/skill points), with a [turning picture](#your-hero) of you |
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
@@ -80,7 +81,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `J` | Open [quests](#quests) and the way there, without AI |
 | `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
-| `m` / `Tab` | Categorized Quick Action Menu |
+| `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |
 
@@ -95,6 +96,18 @@ Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors,
 The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
+
+### Moving without a numpad
+
+The letters around `J`, the key with the bump, work like a numpad:
+
+```
+y u i      ↖ ↑ ↗
+h j k      ← · →      j waits one turn
+n m ,      ↙ ↓ ↘
+```
+
+They also move the aim and the look cursor. In the GM chat, letters are text, so press `Tab` or `ESC` first. The Steam Deck preset (`--deck`) doesn't use them.
 
 ### World themes
 
@@ -219,7 +232,7 @@ Every world has the same 15 skills. Trained ranks stop at 10, while equipped gea
 Dungeon floors have locked doors (a red `+`), small locked vaults, and locked chests. The main chest beside a boss is normally locked. Locks get stronger with your level when a floor is made. They never cut off the stairs or the water.
 
 - **Pick:** walk into the lock. A d100 roll, multiplied for Lockpicking and dexterity, has to reach the lock's strength. A failure breaks the lockpick. You start with three, and find or buy more.
-- **Kick:** press `k`, or walk into the lock without lockpicks. Strength and Athletics raise the chance and lower the risk of an injury. A kick never kills you.
+- **Kick:** press `f`, or walk into the lock without lockpicks. Strength and Athletics raise the chance and lower the risk of an injury. A kick never kills you.
 - **Odds:** look mode (`x`) shows them.
 
 Heroes from older saves get their old skill ranks back as points. Floors you have already visited stay without locks.
