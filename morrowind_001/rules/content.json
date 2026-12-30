@@ -987,6 +987,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "A polished shield etched with proud Tribunal seals.",
+      "glyph": ")",
+      "id": "relic_lv28_1",
+      "name": "Indoril Crest Aegis",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 11,
+        "cha_bonus": 2,
+        "value": 466
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A carved charm guiding sharp eyes and deft fingers.",
+      "glyph": "\"",
+      "id": "relic_lv28_2",
+      "name": "Ashlander Bone Talisman",
+      "slot": "neck",
+      "stats": {
+        "armor": 7,
+        "skill_lockpicking_bonus": 3,
+        "skill_scavenging_bonus": 3,
+        "value": 466
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2468,6 +2503,65 @@
         "plant",
         "pack",
         "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A swift outlander-hunter who retreats once bloodied.",
+      "faction": "hostile",
+      "glyph": "d",
+      "id": "foe_lv28_1",
+      "name": "Ashland Spear-Dancer",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 101,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "A wandering mushroom-shoot that hunts in tangled packs.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv28_2",
+      "name": "Emperor Parasol Sprout",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 120,
+        "hp_max": 120,
+        "int": 12,
+        "level": 20,
+        "speed": 111,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "pack"
       ]
     }
   ],
