@@ -610,6 +610,48 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "brown",
+      "desc": "Carved from a stubborn mudcrab's claw; makes your left hook feel oddly armored.",
+      "glyph": "=",
+      "id": "relic_lv17_1",
+      "name": "Signet of Crabby Grit",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "str_bonus": 1,
+        "value": 290
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A bouncy two-handed bow that hums Tribunal hymns as Cliff-Plume Arrows fly.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv17_2",
+      "name": "Singing Ashwood Longbow",
+      "slot": "ranged",
+      "stats": {
+        "cha_bonus": 1,
+        "con_bonus": 2,
+        "dmg_max": 15,
+        "dmg_min": 9,
+        "range": 7,
+        "skill_lore_bonus": 3,
+        "to_hit": 5,
+        "value": 290
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:arrow_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1499,6 +1541,64 @@
       "tags": [
         "spirit",
         "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 17,
+      "desc": "A crown-sized beetle with a royal grudge, charging anyone who disturbs her nap.",
+      "faction": "hostile",
+      "glyph": "K",
+      "id": "foe_lv17_1",
+      "name": "Sulky Kwama Matron",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 105,
+        "hp_max": 105,
+        "int": 11,
+        "level": 17,
+        "speed": 104,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 18,
+      "desc": "A lost wizard tower shuffling on tangled roots, humming off-key arcane wards.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv17_2",
+      "name": "Misplaced Telvanni Spire",
+      "stats": {
+        "armor": 8,
+        "atk": 29,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 115,
+        "hp_max": 115,
+        "int": 12,
+        "level": 18,
+        "speed": 103,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "other"
       ]
     }
   ],
