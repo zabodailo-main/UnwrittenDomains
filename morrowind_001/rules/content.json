@@ -761,6 +761,52 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "Stretchy two-handed sling that whips basalt stones with startlingly smug accuracy.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv21_1",
+      "name": "Kagouti-Sinew Staff-Sling",
+      "slot": "ranged",
+      "stats": {
+        "dex_bonus": 5,
+        "dmg_max": 19,
+        "dmg_min": 11,
+        "range": 6,
+        "skill_endurance_bonus": 2,
+        "to_hit": 5,
+        "value": 354
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:light_ammo"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "white",
+      "desc": "Nimble bonemold sidearm favored by clever archers who prefer poking up close too.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv21_2",
+      "name": "Bonemold Fletcher's Dirk",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 4,
+        "dmg_max": 21,
+        "dmg_min": 12,
+        "int_bonus": 2,
+        "skill_small_guns_bonus": 1,
+        "to_hit": 5,
+        "value": 354
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1888,6 +1934,66 @@
         "spirit",
         "pack",
         "poison"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A rogue Sixth House bell grown teeth, bounding with its off-key choir to bonk foes.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv21_1",
+      "name": "Chattering Ash-Chime",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 95,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A squeaky Dwemer turret on tiny wheels that backpedals fast while lobbing sharp bolts.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv21_2",
+      "name": "Prissy Brass Ballista",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 130,
+        "hp_max": 130,
+        "int": 12,
+        "level": 20,
+        "speed": 88,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "ranged"
       ]
     }
   ],
