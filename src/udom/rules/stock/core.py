@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import math as maths
+
 from udom_api import Ctx, Rng, Snapshot, clamp, ops
 
 from udom.engine.skills import (
+    SPELL_CRIT_PCT_PER_RANK,
+    SPELL_MISS_SHARE,
     ability_cost,
     crit_threshold,
     find_skill,
     first_aid_chance,
     ranged_skill,
     skill_ranks,
+    spell_crit_factor,
     stock_skills,
 )
 
@@ -738,6 +743,38 @@ def ranged(ctx: Ctx) -> list[dict]:
     return [ops.message(msg), ops.damage(target.id, dmg, "physical", actor.id, math)]
 
 
+def _aim_ability(ctx: Ctx, actor: Snapshot, target: Snapshot) -> tuple[bool, float, str]:
+    """Roll the aim of a ranged ability: whether it hits, its damage factor, and the math.
+
+    It misses `SPELL_MISS_SHARE` times less often than a ranged weapon would, with Perception
+    in place of the weapon skill.
+    """
+    eff = skill_ranks(actor.state, equipment=actor.equipment)
+    aim, ad = eff["perception"], derive(actor)
+    to_hit = ad["to_hit"] - eff["melee"] * _MELEE_HIT + aim * _GUNS_HIT
+    needed = derive(target)["defense"] + 7.0 - to_hit
+    failing_rolls = clamp(maths.ceil(needed) - 1, 1, 19)
+    miss = max(1, round(failing_rolls * 5 / SPELL_MISS_SHARE))
+    crit = (21 - int(ad["crit_threshold"])) * 5 + aim * SPELL_CRIT_PCT_PER_RANK
+    roll = ctx.rng.roll(1, 100)
+    note = f"d100 {roll} (miss 1-{miss}, crit {101 - crit}+)"
+    if roll <= miss:
+        return False, 0.0, note
+    factor = spell_crit_factor(aim, int(actor.stat("level", 1))) if roll > 100 - crit else 1.0
+    return True, factor, note
+
+
+def _ability_damage(dmg: int, factor: float) -> tuple[int, str]:
+    if factor == 1.0:
+        return dmg, f"={dmg}, no armor"
+    more = int(dmg * factor)
+    return more, f"={dmg} x{factor:.2f} crit ={more}, no armor"
+
+
+def _crit_tag(factor: float) -> str:
+    return ", a critical hit!" if factor > 1.0 else "!"
+
+
 def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
     """Resolve an active class ability, worded with the names in ``data`` (default: stock)."""
     actor = ctx.actor
@@ -787,29 +824,44 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
+        hit, factor, aim = _aim_ability(ctx, actor, t)
+        if not hit:
+            out.append(ops.message(f"{actor.name}'s {label} misses {t.name}."))
+            return [*out, ops.message(aim, "math")]
         base = 4 + (actor.stat("dex", 10) + gear["dex_b"]) * 0.4 + actor.stat("level", 1) * 0.3
         rolled = ctx.rng.randint(0, 4)
-        dmg = max(2, int(base + rolled))
-        math = f"always hits | {rolled} dmg (0-4) +{base:.1f} ={dmg}, no armor"
-        out.append(ops.message(f"{actor.name}'s {label} hits {t.name} for {dmg}!"))
+        dmg, total = _ability_damage(max(2, int(base + rolled)), factor)
+        math = f"{aim} | {rolled} dmg (0-4) +{base:.1f} {total}"
+        out.append(ops.message(f"{actor.name}'s {label} hits {t.name} for {dmg}{_crit_tag(factor)}"))
         out.append(ops.damage(t.id, dmg, "physical", actor.id, math))
     elif aid == "arcane_bolt":
         if not targets:
             return [ops.message("No target in sight.")]
         t = targets[0]
+        hit, factor, aim = _aim_ability(ctx, actor, t)
+        if not hit:
+            out.append(ops.message(f"{actor.name}'s {label} misses {t.name}."))
+            return [*out, ops.message(aim, "math")]
         base = 8 + sp * 0.3
         rolled = ctx.rng.randint(1, 5)
-        dmg = max(3, int(base + rolled))
-        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spl{sp_note} ={dmg}, no armor"
-        out.append(ops.message(f"{actor.name}'s {label} sears {t.name} for {dmg}!"))
+        dmg, total = _ability_damage(max(3, int(base + rolled)), factor)
+        math = f"{aim} | {rolled} dmg (1-5) +{base:.1f} spl{sp_note} {total}"
+        out.append(ops.message(f"{actor.name}'s {label} sears {t.name} for {dmg}{_crit_tag(factor)}"))
         out.append(ops.damage(t.id, dmg, "arcane", actor.id, math))
     elif aid == "cinder_burst":
         base = 5 + sp * 0.3
         out.append(ops.message(f"{actor.name} unleashes {label}!"))
         for t in targets:
+            hit, factor, aim = _aim_ability(ctx, actor, t)
+            if not hit:
+                out.append(ops.message(f"{label} misses {t.name}."))
+                out.append(ops.message(aim, "math"))
+                continue
             rolled = ctx.rng.randint(1, 6)
-            dmg = max(3, int(base + rolled))
-            math = f"{t.name}: {rolled} dmg (1-6) +{base:.1f} spl{sp_note} ={dmg}, no armor"
+            dmg, total = _ability_damage(max(3, int(base + rolled)), factor)
+            if factor > 1.0:
+                out.append(ops.message(f"{label} hits {t.name} for {dmg}{_crit_tag(factor)}"))
+            math = f"{t.name}: {aim} | {rolled} dmg (1-6) +{base:.1f} spl{sp_note} {total}"
             out.append(ops.damage(t.id, dmg, "fire", actor.id, math))
             out.append(ops.add_status(t.id, "burning", 3, {"dmg": 2}))
     elif aid == "mend_wounds":
@@ -844,12 +896,16 @@ def ability(ctx: Ctx, data: dict | None = None) -> list[dict]:
             return [ops.message("No target in sight.")]
         t = targets[0]
         mult = 1.4 if any(t.has_tag(x) for x in ("undead", "demon", "smite_weak")) else 1.0
+        hit, factor, aim = _aim_ability(ctx, actor, t)
+        if not hit:
+            out.append(ops.message(f"{actor.name}'s {label} misses {t.name}."))
+            return [*out, ops.message(aim, "math")]
         base = 7 + sp * 0.28
         rolled = ctx.rng.randint(1, 5)
-        dmg = max(3, int((base + rolled) * mult))
+        dmg, total = _ability_damage(max(3, int((base + rolled) * mult)), factor)
         weak = f" x{mult:g} weakness" if mult > 1 else ""
-        math = f"always hits | {rolled} dmg (1-5) +{base:.1f} spl{sp_note}{weak} ={dmg}, no armor"
-        out.append(ops.message(f"{actor.name}'s {label} strikes {t.name} for {dmg}!"))
+        math = f"{aim} | {rolled} dmg (1-5) +{base:.1f} spl{sp_note}{weak} {total}"
+        out.append(ops.message(f"{actor.name}'s {label} strikes {t.name} for {dmg}{_crit_tag(factor)}"))
         out.append(ops.damage(t.id, dmg, "holy", actor.id, math))
     return out
 

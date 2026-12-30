@@ -39,9 +39,11 @@ A manual teaches an ability. A scripture gives +{{scripture_favor}} favor with i
 Where: chests in places of danger {{book_danger}} or more; unique ones in the main chest on the lowest floor from danger {{rare_danger}}. Merchants there sell them too, and other merchants from hero level {{book_level}} (unique: {{rare_level}}). A unique book costs {{rare_low}} to {{rare_high}}.
 
 ## Fighting
-words: fight, combat, attack, hit, miss, shoot, bow, gun, ranged, ammo, arrow, armor, armour, damage, defen, crit, kill, dodge
+words: fight, combat, attack, hit, miss, shoot, bow, gun, ranged, ammo, arrow, armor, armour, damage, defen, crit, kill, dodge, aim, spell, abilit, bolt, cast, percept
 Walk into an enemy to strike. t aims a ranged weapon, ENTER fires, Tab picks the next target, w swaps between the last melee and ranged weapon. z uses an ability, which costs {{energy}}.
-A hit needs d20 + Hit to reach the enemy's Defense + 6. A 1 always misses, a 20 always hits. Armor takes off part of the damage. A ranged weapon in melee has -2 to hit; shooting at an adjacent enemy has -4. Ammunition is used from the pack and never equipped. Look (;) describes an enemy. M shows every roll.
+A hit needs d20 + Hit to reach the enemy's Defense + 6 (+ 7 for a ranged weapon). A 1 always misses, a 20 always hits. Armor takes off part of the damage. A ranged weapon in melee has -2 to hit; shooting at an adjacent enemy has -4. Ammunition is used from the pack and never equipped.
+Ranged abilities (bolts, bursts, special shots) roll their aim too, with {{skill_perception}} as the aiming skill. They miss {{spell_miss}} times less often than a ranged weapon would, but at least 1% of the time, and the {{energy}} is spent anyway. Each rank of {{skill_perception}} means fewer misses, +{{spell_crit}}% chance of a critical hit and more critical damage; higher hero levels raise critical damage too. Now a critical hit does x{{spell_crit_now}} damage. {{skill_lore}} raises the normal damage. Armor does not stop abilities. Scrolls need no aim.
+Look (;) describes an enemy. M shows every roll.
 If a fight goes badly: walk away, use stairs, drink a potion (q), or stand in a doorway so that fewer can reach the hero.
 
 ## Food, water and sleep

@@ -146,6 +146,7 @@ Numbers in the log have a color of their own, so they are easy to find. Dice rol
 - **Gods:** `[+2 Atom -1 Codex]` after a number means that Atom's favor adds 2 and the wrath of The Codex of Steel takes 1 away.
 - **Damage:** the rolled amount, then its range: the weapon's own dice plus the bonus from strength and the Melee skill. A critical hit adds `x1.5+1 crit`.
 - **Blocked:** what armor takes off, then its range: the dice plus a sure bonus, such as `(0-4 +2)`. Better armor raises both. A hit always does at least 1 damage, and class abilities ignore armor.
+- **Ranged abilities:** `d100 62 (miss 1-9, crit 85+)`. Bolts, bursts and special shots roll their aim, once for each target. Perception is the aiming skill. They miss five times less often than a ranged weapon would, from 1% to 19%, and a miss still costs the energy. The critical chance is the same as with weapons, plus 2% per rank of Perception. A critical hit does x1.5 damage, plus 0.05 per rank of Perception and 0.02 per hero level. Power Strike always hits, and scrolls need no aim.
 - **Health:** before, after, and maximum.
 
 Some monsters poison you or make you bleed when they hit: a 30% chance per hit, for 8 turns of poison or 5 of bleeding, at 1 damage per turn (2 from monsters of level 6 and up). The status row shows it in red after the place name. An antidote ends both. A world with its own theme has its own names for them.

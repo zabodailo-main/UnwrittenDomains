@@ -89,6 +89,17 @@ def crit_threshold(stealth: int) -> int:
     return max(12, 20 - stealth // 3)
 
 
+# A ranged ability misses this many times less often than a ranged weapon would.
+SPELL_MISS_SHARE = 5
+SPELL_CRIT_PCT_PER_RANK = 2
+_SPELL_CRIT_PER_RANK, _SPELL_CRIT_PER_LEVEL = 0.05, 0.02
+
+
+def spell_crit_factor(aim: int, level: int) -> float:
+    """Return what a critical hit multiplies the damage of a ranged ability by."""
+    return 1.5 + aim * _SPELL_CRIT_PER_RANK + level * _SPELL_CRIT_PER_LEVEL
+
+
 SKILLS: tuple[Skill, ...] = (
     Skill(
         "melee", "Melee", "Melee", "str", "Dmg",
@@ -151,8 +162,11 @@ SKILLS: tuple[Skill, ...] = (
     ),
     Skill(
         "perception", "Perception", "Perception", "wil", "Eye",
-        "You see farther and aim better, whatever the weapon.",
-        lambda r: f"sight +{r // 3} tiles, Hit +{r * 0.4:.1f}",
+        "You see farther and aim better, with any weapon and with ranged abilities.",
+        lambda r: (
+            f"sight +{r // 3} tiles, Hit +{r * 0.4:.1f}, ranged abilities: fewer misses, "
+            f"critical +{r * SPELL_CRIT_PCT_PER_RANK}%, its damage +{r * _SPELL_CRIT_PER_RANK:.0%}"
+        ),
     ),
     Skill(
         "lore", "Arcana", "Science", "int", "Spl",

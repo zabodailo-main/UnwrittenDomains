@@ -49,6 +49,7 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
     rdef = rules.define()
     hero = state.player()
     ranks = skills.skill_ranks(hero.state, equipment=hero.equipment, store=state.entities)
+    level = int(hero.stats.get("level", 1))
     scripture = books.book_kind(rdef, "scripture")
     buy, sell = trade.rates(state, rules)
     if hero.state.get("literate", True) or ranks["reading"]:
@@ -96,6 +97,9 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "rare_level": books.RARE_BOOK_LEVEL,
         "rare_low": books.RARE_PRICE[0],
         "rare_high": books.RARE_PRICE[1],
+        "spell_miss": skills.SPELL_MISS_SHARE,
+        "spell_crit": skills.SPELL_CRIT_PCT_PER_RANK,
+        "spell_crit_now": f"{skills.spell_crit_factor(ranks['perception'], level):.2f}",
         "energy": stat_name(rdef, "pp"),
         "needs": ", ".join(f"{n.label} lasts {n.lasts} turns" for n in needs.NEEDS),
         "need_low": f"{needs.LOW:.0f}",
