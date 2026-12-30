@@ -807,6 +807,43 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "Level-23 relic imbued with honed prowess.",
+      "glyph": "\"",
+      "id": "relic_lv23_1",
+      "name": "Blessed Talisman",
+      "slot": "neck",
+      "stats": {
+        "armor": 5,
+        "con_bonus": 1,
+        "skill_survival_bonus": 3,
+        "value": 386
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "red",
+      "desc": "Level-23 relic imbued with honed prowess.",
+      "glyph": "[",
+      "id": "relic_lv23_2",
+      "name": "Blessed Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 8,
+        "cha_bonus": 5,
+        "skill_big_guns_bonus": 2,
+        "skill_first_aid_bonus": 5,
+        "value": 386
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1994,6 +2031,64 @@
       "tags": [
         "machine",
         "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A stubborn slice of mushroom tower that kicks intruders and hops away hurt.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv23_1",
+      "name": "Misplaced Tower-Mimic",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 106,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A lanky, tongue-lolling Daedra that claws furiously before darting off shyly.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv23_2",
+      "name": "Tip-Toeing Hunger",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 114,
+        "hp_max": 114,
+        "int": 12,
+        "level": 20,
+        "speed": 91,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
       ]
     }
   ],
