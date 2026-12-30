@@ -4,7 +4,7 @@
     "creatures": 33,
     "items": 56,
     "laws": 8,
-    "maps": 5,
+    "maps": 1,
     "pictures": 153
   },
   "gm_lore": [],
@@ -194,8 +194,8 @@
       "temperament": "Boisterous and Ferocious"
     }
   ],
-  "saved_at": "2026-12-30T21:29:23+00:00",
-  "seed": 690724804,
+  "saved_at": "2026-12-30T22:08:31+00:00",
+  "seed": 1563810605,
   "source_run_id": "run_1280037657",
   "universe_id": "hmm_001",
   "visual_theme": {
@@ -678,6 +678,11 @@
       4,
       5
     ],
+    "land": {
+      "climate": "mild",
+      "mountains": "much",
+      "water": "some"
+    },
     "name": "Antagarich: Erathia's Reckoning",
     "premise": "King Gryphonheart is slain, and Steadwick trembles as Eofol's Kreegans, Deyja's necromancers, and Nighon's overlords carve up Erathia. Only a champion who unearths the hidden Grail and rallies the fractured realms can turn the tide before Antagarich falls.",
     "seed_conflicts": [

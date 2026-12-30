@@ -4,7 +4,7 @@
     "creatures": 25,
     "items": 48,
     "laws": 8,
-    "maps": 21,
+    "maps": 1,
     "pictures": 361
   },
   "gm_lore": [],
@@ -116,8 +116,8 @@
       "temperament": "patient"
     }
   ],
-  "saved_at": "2026-12-29T15:10:01+00:00",
-  "seed": 2020244783,
+  "saved_at": "2026-12-30T22:08:31+00:00",
+  "seed": 3002571903,
   "source_run_id": "run_2020244783",
   "universe_id": "fallout",
   "world_concept": {
@@ -146,6 +146,11 @@
         "x"
       ],
       "name": "Frost Shiver"
+    },
+    "land": {
+      "climate": "dry",
+      "mountains": "little",
+      "water": "much"
     },
     "name": "The Phosphor Coast",
     "premise": "Two centuries after atomic fire glassed an industrial seaboard, shelter survivors emerge to rebuild the glowing ruins. As toxic storms swell and rival factions race for a waking fusion spire, one frontier hero can forge a brighter tomorrow.",

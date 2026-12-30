@@ -4,7 +4,7 @@
     "creatures": 35,
     "items": 58,
     "laws": 8,
-    "maps": 4,
+    "maps": 1,
     "pictures": 89
   },
   "gm_lore": [],
@@ -220,8 +220,8 @@
       "temperament": "Laconic and effortlessly cool, appearing in a flash of slow-motion gunfire and vanishing before anyone says thanks"
     }
   ],
-  "saved_at": "2026-12-29T21:30:26+00:00",
-  "seed": 2001017284,
+  "saved_at": "2026-12-30T22:08:31+00:00",
+  "seed": 2827707869,
   "source_run_id": "run_2001017284",
   "universe_id": "fallout_2001017284",
   "world_concept": {
@@ -258,6 +258,11 @@
       "yellow"
     ],
     "deco_theme": "tech",
+    "land": {
+      "climate": "dry",
+      "mountains": "some",
+      "water": "little"
+    },
     "name": "The Vault-Tec Wastes",
     "premise": "Vault 47's water chip died after a festive Mister Handy tried to brew Nuka-Cola inside the purifier. Armed with a Pip-Boy and spare bottlecaps, you must scour the sun-baked wasteland for a replacement before your quirky subterranean neighbors dehydrate.",
     "seed_conflicts": [

@@ -4,7 +4,7 @@
     "creatures": 83,
     "items": 106,
     "laws": 8,
-    "maps": 3,
+    "maps": 1,
     "pictures": 221
   },
   "gm_lore": [],
@@ -116,8 +116,8 @@
       "temperament": "patient"
     }
   ],
-  "saved_at": "2026-12-30T21:03:30+00:00",
-  "seed": 2709222528,
+  "saved_at": "2026-12-30T22:08:31+00:00",
+  "seed": 3047155445,
   "source_run_id": "run_2709222528",
   "universe_id": "morrowind_001",
   "world_concept": {
@@ -752,6 +752,11 @@
       6,
       7
     ],
+    "land": {
+      "climate": "mild",
+      "mountains": "much",
+      "water": "much"
+    },
     "name": "Wayward Vvardenfell",
     "premise": "An unlikely outlander disembarks at Seyda Neen as Red Mountain sneezes dream-ash and Telvanni wizards misplace mushroom towers. With Cliff Racers swarming, Tribunal miracles misfiring, and Dagoth Ur's surreal Sixth House recruiting sleepers, Vvardenfell needs one wonderfully odd Nerevarine.",
     "seed_conflicts": [

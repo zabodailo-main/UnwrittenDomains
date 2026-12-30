@@ -16,7 +16,7 @@
     "creatures": 25,
     "items": 42,
     "laws": 9,
-    "maps": 8,
+    "maps": 1,
     "pictures": 333
   },
   "gm_lore": [],
@@ -128,8 +128,8 @@
       "temperament": "patient"
     }
   ],
-  "saved_at": "2026-12-28T11:40:53+00:00",
-  "seed": 4136911287,
+  "saved_at": "2026-12-30T22:08:31+00:00",
+  "seed": 4283166984,
   "source_run_id": "run_4136911287",
   "universe_id": "the_radium_frontier",
   "world_concept": {
@@ -143,6 +143,11 @@
       ]
     },
     "cosmology": "Atomic relics and radium storms mutate wildlife and power salvaged marvels, while settlers look up to the orbiting Dawnstar beacon for hope. Death is final ash, so heroes live on through brass tags riveted to town memorial pylons.",
+    "land": {
+      "climate": "dry",
+      "mountains": "little",
+      "water": "little"
+    },
     "name": "The Radium Frontier",
     "premise": "Centuries after the Skyfire Exchange, failing subterranean Arks force their heirs onto the scorched frontier. As clean aquifers dwindle, brave pioneers must reactivate the buried Sunspire purifiers before toxic storms swallow every surviving town.",
     "seed_conflicts": [
