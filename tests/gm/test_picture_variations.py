@@ -20,7 +20,9 @@ from udom.gm.illustrator import (
     FRAMES,
     LOOKS,
     SHEET_GRID,
+    Cell,
     Illustrator,
+    _cut,
     library_subjects,
     pick_subjects,
     plan_sheet,
@@ -131,6 +133,42 @@ def test_every_sheet_is_full_even_when_everything_is_drawn() -> None:
     first = plan_sheet(everything, RDEF, known=everything, requested=False)
     assert len(first) == SHEET_GRID**2
     assert max(Counter(c.key for c in first if not c.look).values()) == 1
+
+
+def test_a_few_missing_things_all_move_on_web_sheets() -> None:
+    names = [f"Relic {n}: old" for n in range(51)]
+    for count, main, frames in ((30, 25, FRAMES), (51, 51, 1)):
+        cells = plan_sheet(names[:count], RDEF, requested=False, moving=True)
+        assert sum(not c.look for c in cells) == main
+        assert sum(c.key == "relic 1" for c in cells) == frames
+
+
+def _figures(kinds: str) -> bytes:
+    """Draw a sheet of poses. Letters are figures, and each cell shows the next pose."""
+    colors = {"a": (200, 40, 40), "b": (70, 90, 230), "c": (60, 220, 60)}
+
+    def _cell(draw: Any, i: int, x: int, y: int) -> None:
+        # The poses share almost no pixels, only the color.
+        boxes = ((8, 8, 20, 56), (8, 44, 56, 56), (44, 8, 56, 56), (8, 8, 56, 20), (24, 8, 40, 56))
+        a, b, c, d = boxes[i % 5]
+        draw.rectangle((x + a, y + b, x + c, y + d), fill=colors[kinds[i]])
+        draw.rectangle((x + 28, y + 28, x + 34, y + 34), fill=colors[kinds[i]])
+
+    return _png(_cell, 4)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "steps"),
+    [
+        ("aaaabbbbccccaaaa", [4, 4, 4, 4]),
+        ("aaabbbbbccccaaaa", [3, 5, 4, 4]),  # The second figure began one cell too early.
+    ],
+)
+def test_wide_moves_stay_one_animation(kinds: str, steps: list[int]) -> None:
+    cells = [Cell(str(i // 4), "", i % 4 > 0, i // 4 * 4 if i % 4 else None) for i in range(16)]
+    pictures = _cut(_figures(kinds), 4, cells, regroup=True)
+    assert [p and p["steps"] for p in pictures[::4]] == steps
+    assert sum(p is not None for p in pictures) == 4
 
 
 def test_asking_again_shows_the_next_design(tmp_path: Path) -> None:

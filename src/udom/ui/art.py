@@ -41,8 +41,10 @@ _MAX_PAINTED = 96
 _MAX_WAITING = 64
 # Animation frames are drawn separately, so they are shifted by up to this many pixels to line up.
 _ALIGN_PX = 4
-# 0 is the same picture and 1 shares nothing. Less is no motion, more is another design.
+# 0 is the same picture and 1 shares nothing. Less is no motion, more may be another design.
 _FRAME_CHANGE = (0.02, 0.45)
+# A new pose changes much, but keeps this share of the colors.
+_SAME_COLORS = 0.72
 _EXIF_DESCRIPTION = 0x010E
 _CUBE_LEVELS = (0, 95, 135, 175, 215, 255)
 _BASIC_COLORS: dict[str, tuple[int, int, int]] = {
@@ -234,30 +236,34 @@ def _animate(base: Any, others: list[Any]) -> tuple[dict[str, Any] | None, list[
         canvas.paste(cell, ((width - cell.width) // 2 + dx, height - pad - cell.height + dy))
         return canvas
 
-    still = _place(base.convert("L"))
-
-    def _change(grey: Any, dx: int, dy: int) -> float:
+    def _change(old: Any, grey: Any, dx: int, dy: int) -> float:
         placed = _place(grey, dx, dy)
-        total = ImageStat.Stat(ImageChops.lighter(still, placed)).sum[0]
-        return float(ImageStat.Stat(ImageChops.difference(still, placed)).sum[0] / (total or 1))
+        total = ImageStat.Stat(ImageChops.lighter(old, placed)).sum[0]
+        return float(ImageStat.Stat(ImageChops.difference(old, placed)).sum[0] / (total or 1))
 
-    def _best_shift(grey: Any) -> tuple[float, int, int]:
+    def _best_shift(old: Any, grey: Any) -> tuple[float, int, int]:
         """Search coarsely, then around the best place, which is less work."""
         coarse = range(-pad, pad + 1, 2)
-        _, cx, cy = min((_change(grey, x, y), x, y) for x in coarse for y in coarse)
+        _, cx, cy = min((_change(old, grey, x, y), x, y) for x in coarse for y in coarse)
         near = [
             (x, y)
             for x in range(max(-pad, cx - 1), min(pad, cx + 1) + 1)
             for y in range(max(-pad, cy - 1), min(pad, cy + 1) + 1)
         ]
-        return min((_change(grey, x, y), x, y) for x, y in near)
+        return min((_change(old, grey, x, y), x, y) for x, y in near)
 
+    # A frame may follow from any earlier one, because a pose can move far from the first.
     frames, different = [_place(base)], []
+    greys, colors = [frames[0].convert("L")], [_color_shares(base)]
     for cell in others:
-        change, dx, dy = _best_shift(cell.convert("L"))
-        different.append(change > _FRAME_CHANGE[1])
-        if _FRAME_CHANGE[0] <= change <= _FRAME_CHANGE[1]:
+        grey, shares = cell.convert("L"), _color_shares(cell)
+        change, dx, dy = min(_best_shift(old, grey) for old in greys)
+        alike = max(sum(min(n, c.get(k, 0)) for k, n in shares.items()) for c in colors)
+        different.append(change > _FRAME_CHANGE[1] and alike < _SAME_COLORS)
+        if change >= _FRAME_CHANGE[0] and not different[-1]:
             frames.append(_place(cell, dx, dy))
+            greys.append(frames[-1].convert("L"))
+            colors.append(shares)
     if len(frames) == 1:
         return None, different
     everything = frames[0]
@@ -268,6 +274,14 @@ def _animate(base: Any, others: list[Any]) -> tuple[dict[str, Any] | None, list[
     gamma = _gamma(frames[0])
     first, *rest = (_thumbnail(f.crop(box), gamma) for f in frames)
     return {**first, "frames": [f["rgb"] for f in rest]}, different
+
+
+def _color_shares(image: Any) -> dict[int, float]:
+    """Return which part of the lit pixels has each of 125 rough colors."""
+    small = image.convert("RGB").resize((48, 48)).tobytes()
+    lit = [p for p in zip(*[iter(small)] * 3, strict=True) if max(p) > 40]
+    counts = Counter(r // 52 * 25 + g // 52 * 5 + b // 52 for r, g, b in lit)
+    return {color: n / len(lit) for color, n in counts.items()}
 
 
 def _gamma(image: Any) -> float:

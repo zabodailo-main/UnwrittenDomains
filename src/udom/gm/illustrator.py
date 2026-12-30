@@ -13,7 +13,7 @@ import zlib
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
-from itertools import cycle
+from itertools import cycle, pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -441,6 +441,7 @@ def plan_sheet(
     *,
     known: Sequence[str] = (),
     requested: bool = True,
+    moving: bool = False,
     count: Callable[[str], int] = lambda _: 0,
 ) -> list[Cell]:
     """Use every cell of a sheet, because a full one costs the same as a single picture.
@@ -449,6 +450,9 @@ def plan_sheet(
     picture. Creatures move if there is room. Whatever is left becomes more moving designs of
     ``known``, which lists the world's content by importance. ``count`` tells how many pictures
     a subject has. No subject gets more than ``MAX_PER_NAME``, so cells may be left empty.
+
+    ``moving`` lets every subject move if two sheets hold them all. The second sheet is for those
+    that this one leaves out.
     """
     kinds = catalog(rules_def)
     # Each entry is [subject, is another design, number of cells].
@@ -458,10 +462,12 @@ def plan_sheet(
         plan = [[subjects[0], n > 0, FRAMES] for n in range(looks)]
         subjects = subjects[1:]
     room = SHEET_GRID**2 - sum(p[2] for p in plan)
-    rest: list[list[Any]] = [[s, False, 1] for s in subjects[:room]]
-    room -= len(rest)
+    size = FRAMES if moving and len(subjects) * FRAMES <= 2 * SHEET_GRID**2 else 1
+    rest: list[list[Any]] = [[s, False, size] for s in subjects[: room // size]]
+    room -= len(rest) * size
     for entry in rest:
-        if room >= FRAMES - 1 and kinds.get(subject_key(entry[0]), {}).get("group") == "creature":
+        creature = kinds.get(subject_key(entry[0]), {}).get("group") == "creature"
+        if creature and size == 1 and room >= FRAMES - 1:
             entry[2] = FRAMES
             room -= FRAMES - 1
     plan += rest
@@ -529,20 +535,31 @@ def _money_designs(gallery: dict[str, Any], key: str) -> list[str]:
 
 
 def _cut(data: bytes, grid: int, cells: Sequence[Cell], *, regroup: bool = False) -> list[Any]:
-    """Slice a sheet. ``regroup`` lets frames that don't fit their first cell move together."""
-    animations: dict[int, list[int]] = {}
+    """Slice a sheet. ``regroup`` finds the right place for frames that don't fit their sprite.
+
+    They belong to the next sprite if its frames began too early, or else move together.
+    """
+    groups: dict[int, list[int]] = {}
     for i, cell in enumerate(cells):
-        if cell.first is not None:
-            animations.setdefault(cell.first, [cell.first]).append(i)
-    groups = list(animations.values())
-    pictures = slice_sheet(data, grid, groups)
+        groups.setdefault(i if cell.first is None else cell.first, []).append(i)
+    pictures = slice_sheet(data, grid, list(groups.values()))
     if not regroup:
         return pictures
-    rest = [[i for i in group[1:] if pictures[i] is not None] for group in groups]
-    if all(len(r) < 2 for r in rest):
+    rest = {f: [i for i in g[1:] if pictures[i] is not None] for f, g in groups.items()}
+    if not any(rest.values()):
         return pictures
-    fitting = [[i for i in g if i not in r] for g, r in zip(groups, rest, strict=True)]
-    return slice_sheet(data, grid, [*fitting, *(r for r in rest if r)])
+    fitting = {f: [i for i in g if i not in rest[f]] for f, g in groups.items()}
+    for first, following in pairwise(groups):
+        # Only the last cells of a group can be early frames of the next one.
+        if rest[first] and rest[first][-1] == groups[first][-1]:
+            fitting[following] += rest[first]
+    pictures = slice_sheet(data, grid, list(fitting.values()))
+    for first, following in pairwise(groups):
+        rest[first] = [i for i in rest[first] if pictures[i] is not None]
+        fitting[following] = [i for i in fitting[following] if i not in rest[first]]
+    if all(len(r) < 2 for r in rest.values()):
+        return pictures
+    return slice_sheet(data, grid, [*fitting.values(), *(r for r in rest.values() if r)])
 
 
 def _main_and_looks(
@@ -1145,7 +1162,9 @@ class Illustrator:
         self._start(cells, state.world_name, state.world_concept)
         return [c.key for c in cells if not c.look]
 
-    def _plan(self, state: GameState, rules_def: dict[str, Any], subject: str) -> list[Cell]:
+    def _plan(
+        self, state: GameState, rules_def: dict[str, Any], subject: str, *, moving: bool = False
+    ) -> list[Cell]:
         """Plan a sheet with ``subject`` first, or only with the world's content if it is empty."""
         drawn = set(self._load_gallery(state))
         count = self._library.count
@@ -1157,6 +1176,7 @@ class Illustrator:
             rules_def,
             known=known,
             requested=bool(subject),
+            moving=moving,
             count=count,
         )
 
@@ -1210,7 +1230,7 @@ class Illustrator:
         if hero:
             cells = [Cell(stance, stance) for stance in STANCES]
         elif not subject or not self._library.is_full(subject):
-            cells = self._plan(state, rules_def, subject)
+            cells = self._plan(state, rules_def, subject, moving=True)
         if not cells:
             if failed:
                 return
