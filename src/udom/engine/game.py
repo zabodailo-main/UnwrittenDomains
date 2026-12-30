@@ -308,10 +308,14 @@ class GameState:
         return self.levels[self.current_level_id]
 
 
-def _exit_name(level: Any, loc_kind: str) -> str:
-    return next(
-        (str(ex["name"]) for ex in level.exits if ex.get("loc_kind") == loc_kind), f"A {loc_kind}"
-    )
+def _exit_way(level: Any, loc_kind: str) -> str:
+    """Tell which way the first town or dungeon lies from the crossroads."""
+    from udom.gm.autopilot import _DIRECTION_NAMES, bearing
+
+    ex = next(ex for ex in level.exits if ex.get("loc_kind") == loc_kind)
+    x, y = level.crossroads
+    way = _DIRECTION_NAMES[bearing(ex["pos"][0] - x, ex["pos"][1] - y)]
+    return f"{ex['name']} lies {way}"
 
 
 def new_game(
@@ -387,7 +391,7 @@ def new_game(
             setattr(state, attr, str(entry.get("name", pid)))
     chunk = ensure_overworld_chunk(state, 0, 0, rdef)
     state.current_level_id = chunk.id
-    start_x, start_y = chunk.width // 2, chunk.height // 2
+    start_x, start_y = chunk.crossroads
     hero = store.create(
         "actor",
         player_name,
@@ -438,7 +442,7 @@ def new_game(
     update_fov(state, rdef)
     state.add_message(
         f"Welcome to {wname}, {player_name}. "
-        f"{_exit_name(chunk, 'town')} lies west, {_exit_name(chunk, 'dungeon')} lies east."
+        f"{_exit_way(chunk, 'town')}, {_exit_way(chunk, 'dungeon')}."
     )
     append_event(
         state,

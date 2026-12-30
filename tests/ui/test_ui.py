@@ -61,7 +61,14 @@ def test_more_paging_and_modal_flows() -> None:
 def test_scripted_movement_and_town_entry() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=202)
-    # Starting player sits at (32, 16); town gate is at (24, 16).
+    level = state.current_level()
+    gate = next(e for e in level.exits if e["loc_kind"] == "town")["pos"]
+    for x in range(gate[0] + 1, gate[0] + 9):
+        level.set_tile(x, gate[1], "road")
+    for other in state.entities.actors_on(level.id):
+        if other.id != state.player_id:
+            state.entities.remove(other.id)
+    state.player().pos = (level.id, gate[0] + 8, gate[1])
     # 8 steps west, then j goes in and 5 comes out again.
     keys = ["4"] * 8 + ["j", "5", "Q"]
     scr = BufferScreen(80, 25, keys=keys)

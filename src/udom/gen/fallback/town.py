@@ -10,16 +10,66 @@ from udom.engine.rng import Rng
 from udom.gen.fallback.names import _NPC_FIRST, npc_name
 from udom.gen.fallback.text import level_feeling
 
+_Tile = tuple[int, int]
 
-def _build_house(level: Level, x: int, y: int, w: int, h: int, door_side: str) -> None:
+
+def _build_house(level: Level, x: int, y: int, w: int, h: int, door: _Tile) -> None:
     for yy in range(y, y + h):
         for xx in range(x, x + w):
             is_edge = xx == x or xx == x + w - 1 or yy == y or yy == y + h - 1
             level.set_tile(xx, yy, "wall" if is_edge else "floor")
-    if door_side == "south":
-        level.set_tile(x + w // 2, y + h - 1, "door_closed")
-    else:
-        level.set_tile(x + w // 2, y, "door_closed")
+    level.set_tile(*door, "door_closed")
+
+
+def _add_house(level: Level, rng: Rng) -> bool:
+    """Try to build a house on free grass, with its door towards the nearest street."""
+    w, h = rng.randint(6, 13), rng.randint(4, 6)
+    if level.width < w + 6 or level.height < h + 4:
+        return False
+    x, y = rng.randint(3, level.width - w - 3), rng.randint(2, level.height - h - 2)
+    # One free tile all around, so that every door can be reached.
+    for yy in range(y - 1, y + h + 1):
+        for xx in range(x - 1, x + w + 1):
+            if level.tile_at(xx, yy) != "grass":
+                return False
+    doors = [(x + w // 2, y), (x + w // 2, y + h - 1), (x, y + h // 2), (x + w - 1, y + h // 2)]
+    streets = [
+        (i % level.width, i // level.width) for i, t in enumerate(level.terrain) if t == "road"
+    ]
+    door = min(doors, key=lambda d: min(abs(d[0] - sx) + abs(d[1] - sy) for sx, sy in streets))
+    _build_house(level, x, y, w, h, door)
+    return True
+
+
+def _pave(level: Level, x0: int, y0: int, x1: int, y1: int) -> None:
+    for y in range(max(1, min(y0, y1)), min(level.height - 2, max(y0, y1)) + 1):
+        for x in range(max(1, min(x0, x1)), min(level.width - 2, max(x0, x1)) + 1):
+            level.set_tile(x, y, "road")
+
+
+def _lay_streets(level: Level, rng: Rng) -> tuple[_Tile, _Tile]:
+    """Lay out the streets and a square. Returns the gate and the middle of the square."""
+    w, h = level.width, level.height
+    sx, sy = rng.randint(w * 3 // 10, w - w * 3 // 10), rng.randint(h * 2 // 5, h - h * 2 // 5)
+    gate = {
+        "west": (2, sy),
+        "east": (w - 3, sy),
+        "north": (sx, 1),
+        "south": (sx, h - 2),
+    }[rng.choice(("west", "west", "east", "east", "north", "south"))]
+    _pave(level, *gate, sx, sy)
+    _pave(level, sx - 5, sy - 1, sx + 5, sy + 1)
+    ends = [(1, sy), (w - 2, sy), (sx, 1), (sx, h - 2)]
+    rng.shuffle(ends)
+    for end in ends[: rng.randint(2, 4)]:
+        _pave(level, *end, sx, sy)
+    if rng.randint(1, 2) == 1:
+        # A side street, parallel to one of the main ones.
+        off = rng.choice((-1, 1)) * rng.randint(12, 20)
+        side = min(max(sx + off, 6), w - 7)
+        _pave(level, side, sy, sx, sy)
+        _pave(level, side, sy, side, rng.choice((1, h - 2)))
+    return gate, (sx, sy)
 
 
 def generate_town(
@@ -45,32 +95,22 @@ def generate_town(
         origin="fallback",
         feeling=level_feeling("town", rng, rules_def),
     )
-    # Stone road cross through town center.
-    mid_y = height // 2
-    mid_x = width // 2
-    for x in range(1, width - 1):
-        level.set_tile(x, mid_y, "road")
-        if mid_y + 1 < height - 1:
-            level.set_tile(x, mid_y + 1, "road")
-    for y in range(1, height - 1):
-        level.set_tile(mid_x, y, "road")
+    entry_pos, (mid_x, mid_y) = _lay_streets(level, rng)
 
-    # Simple cottages around the plaza.
-    if width >= 50 and height >= 19:
-        _build_house(level, 10, 3, 12, 6, "south")
-        _build_house(level, 28, 3, 10, 6, "south")
-        _build_house(level, 48, 3, 12, 6, "south")
-        _build_house(level, 14, 13, 12, 6, "north")
-        _build_house(level, 50, 13, 12, 6, "north")
+    # The altar and the well stand at the square, on either side.
+    sides = [(mid_x - 2, mid_y - 2), (mid_x + 2, mid_y - 2)]
+    sides += [(mid_x - 2, mid_y + 2), (mid_x + 2, mid_y + 2)]
+    rng.shuffle(sides)
+    level.set_tile(*sides[0], "altar")
+    level.set_tile(*sides[1], "water")
 
-    # Sacred town altar on plaza.
-    level.set_tile(mid_x + 2, mid_y - 2, "altar")
+    wanted = rng.randint(5, 9)
+    for _ in range(400):
+        wanted -= _add_house(level, rng)
+        if wanted <= 0:
+            break
 
-    # The town well.
-    level.set_tile(mid_x - 2, mid_y - 2, "water")
-
-    # West gate returns to overworld.
-    entry_pos = (2, mid_y)
+    # The gate returns to the overworld.
     level.set_tile(entry_pos[0], entry_pos[1], "stairs_up")
     level.exits.append({"pos": list(entry_pos), "kind": "leave", "name": "overworld"})
 
@@ -80,7 +120,7 @@ def generate_town(
         spots = (
             ("cyan", (mid_x - 3, mid_y)),
             ("green", (mid_x + 4, mid_y + 1)),
-            ("yellow", (mid_x - 6, mid_y + 1)),
+            ("yellow", (mid_x - 5, mid_y + 1)),
         )
         # Two people called Caleb in the same region would be easy to confuse.
         used = {e.name.split()[0] for e in store.all() if "npc" in e.tags and e.name}

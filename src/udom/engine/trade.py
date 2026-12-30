@@ -70,6 +70,8 @@ def _post_merchant(
     terrain = {t["id"]: t for t in rules_def.get("terrain", ())}
     beside = ((0, -1), (0, 1), (1, -1), (-1, -1), (1, 1), (-1, 1))
     around = [(x + dx, y + dy) for dx, dy in beside]
+    # The road can be the only way in, and nobody can pass a merchant.
+    around = [p for p in around if not level.in_bounds(*p) or level.tile_at(*p) != "road"] or around
 
     def _fits(tx: int, ty: int) -> bool:
         tdef = terrain.get(level.tile_at(tx, ty), {})

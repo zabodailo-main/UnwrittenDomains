@@ -307,6 +307,9 @@ def test_a_note_in_chat_and_log_is_shown_once() -> None:
 
 def test_an_older_save_gets_order_and_subjects() -> None:
     state = _state()
+    for other in state.entities.actors_on(state.current_level_id):
+        if other.id != state.player_id:
+            state.entities.remove(other.id)
     rat = _add(state, "Cave Rat")
     state.messages.clear()
     state.gm_chat_history.clear()

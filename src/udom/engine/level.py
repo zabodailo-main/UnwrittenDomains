@@ -58,7 +58,13 @@ class Level:
     depth: int = 0
     locks: dict[str, int] = field(default_factory=dict)  # "x,y" of a locked door: strength.
     settled: bool = False  # Overworld maps: `wilds.settle_chunk` has filled it.
+    hub: tuple[int, int] | None = None  # Where the roads meet. Older maps: in the middle.
     visible: set[tuple[int, int]] = field(default_factory=set, repr=False, compare=False)
+
+    @property
+    def crossroads(self) -> tuple[int, int]:
+        """Return the tile where the roads of an overworld map meet."""
+        return self.hub or (self.width // 2, self.height // 2)
 
     def in_bounds(self, x: int, y: int) -> bool:
         """Return ``True`` if ``(x, y)`` is inside this level."""
@@ -136,12 +142,14 @@ class Level:
             "depth": self.depth,
             "settled": self.settled,
             "locks": dict(self.locks),
+            "hub": list(self.hub) if self.hub is not None else None,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Level:
         """Deserialize a ``Level`` from ``to_dict()`` output."""
         raw_chunk = data.get("chunk_coord")
+        hub = data.get("hub")
         chunk_coord = (int(raw_chunk[0]), int(raw_chunk[1])) if raw_chunk is not None else None
         return cls(
             id=str(data["id"]),
@@ -160,6 +168,7 @@ class Level:
             depth=int(data.get("depth", 0)),
             settled=bool(data.get("settled", False)),
             locks={str(k): int(v) for k, v in data.get("locks", {}).items()},
+            hub=(int(hub[0]), int(hub[1])) if hub else None,
         )
 
 
@@ -170,6 +179,8 @@ class Overworld:
     chunk_size: tuple[int, int] = (64, 32)
     chunks: dict[tuple[int, int], str] = field(default_factory=dict)
     frontier: set[tuple[int, int]] = field(default_factory=set)
+    # 1: a straight cross of roads on every map. A world keeps its layout, so borders match.
+    layout: int = 2
 
     def register_chunk(self, cx: int, cy: int, level_id: str) -> None:
         """Record a generated chunk and expand the adjacent unvisited frontier."""
@@ -187,6 +198,7 @@ class Overworld:
             "chunk_size": list(self.chunk_size),
             "chunks": {f"{cx},{cy}": lid for (cx, cy), lid in sorted(self.chunks.items())},
             "frontier": [[cx, cy] for cx, cy in sorted(self.frontier)],
+            "layout": self.layout,
         }
 
     @classmethod
@@ -202,6 +214,7 @@ class Overworld:
             chunk_size=(int(raw_size[0]), int(raw_size[1])),
             chunks=chunks,
             frontier=frontier,
+            layout=int(data.get("layout", 1)),
         )
 
 
@@ -247,13 +260,21 @@ def ensure_overworld_chunk(
     from udom.gen.fallback.overworld import generate_overworld_chunk
 
     if state.overworld is None:
-        state.overworld = Overworld(chunk_size=(64, 32))
+        state.overworld = Overworld(chunk_size=(64, 32), layout=1)
     existing_id = state.overworld.chunks.get((cx, cy))
     if existing_id is not None and existing_id in state.levels:
         return state.levels[existing_id]
     cw, ch = state.overworld.chunk_size
     lvl = generate_overworld_chunk(
-        state.seed, cx, cy, rules_def, width=cw, height=ch, taken=place_names(state)
+        state.seed,
+        cx,
+        cy,
+        rules_def,
+        width=cw,
+        height=ch,
+        taken=place_names(state),
+        layout=state.overworld.layout,
+        land=state.world_concept.get("land"),
     )
     state.levels[lvl.id] = lvl
     state.overworld.register_chunk(cx, cy, lvl.id)

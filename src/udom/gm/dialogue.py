@@ -183,7 +183,7 @@ def fallback_dialogue_turn(
         )
     elif "danger" in low or "dungeon" in low or "monster" in low:
         reply = (
-            f"{npc_name} lowers their voice. 'Something stirs in the depths to the east. "
+            f"{npc_name} lowers their voice. 'Something stirs in the depths nearby. "
             "Watch your footing.'"
         )
     elif "rumor" in low or "news" in low or "story" in low:

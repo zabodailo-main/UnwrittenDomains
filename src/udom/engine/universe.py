@@ -487,7 +487,7 @@ def apply_universe_maps(
 
     start_lid = "ow:0,0" if "ow:0,0" in state.levels else sorted(state.levels)[0]
     start_lvl = state.levels[start_lid]
-    sx, sy = start_lvl.width // 2, start_lvl.height // 2
+    sx, sy = start_lvl.crossroads
     state.current_level_id = start_lid
     player.pos = (start_lid, sx, sy)
     # Ensure no restored actor stands on the player's starting tile.

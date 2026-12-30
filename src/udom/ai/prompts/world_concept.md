@@ -14,6 +14,7 @@ Return JSON matching the `world_concept` schema with:
 - `tone`: echoed tone descriptor
 - `tech_era`: choose the closest weapons/technology era from `ancient` (bronze age, Odyssey, Gilgamesh: slings, stones, recurve bows, javelins, bronze spears/blades), `medieval` (bows, crossbows, swords, axes, maces), `blackpowder` (flintlock pistols, muskets, blunderbusses, sabers), `modern` (1920s, noir, wasteland: handguns, rifles, shotguns, bullets/shells), `scifi` (energy pistols, rail carbines, scatterguns, cells/slugs), or `mixed`
 - `deco_theme`: screen border decoration style: `tech` (layered parallel pixel-art borders with moving parallax rail) for scifi/modern/industrial/clockwork/cyber/wasteland worlds, or `glitter` (fantasy starlight filigree borders matched to world colors) for mythic/medieval/ancient/arcane worlds
+- `land`: what the outdoor maps look like, as the setting demands: `water` and `mountains` (`little`, `some` or `much`) and `climate` (`dry` for sand and bare plains, `mild` for meadows and woods, `wet` for deep forest and swamp). A desert wasteland is `little` water and `dry`; an archipelago has `much` water
 - `cosmology`: 2 concise sentences (<= 45 words) explaining what is extraordinary here (technology, magic, mutation, faith, or something else that fits the theme), what people look up to, and what death means
 - `seed_conflicts`: exactly 3 short concrete tensions (<= 14 words each)
 - `aesthetic`: color palette names (from curses colors: red, green, yellow, blue, magenta, cyan, white, grey) and a concise visual motif.

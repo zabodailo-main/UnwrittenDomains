@@ -12,6 +12,16 @@
       "type": "string",
       "enum": ["glitter", "tech"]
     },
+    "land": {
+      "type": "object",
+      "properties": {
+        "water": {"type": "string", "enum": ["little", "some", "much"]},
+        "mountains": {"type": "string", "enum": ["little", "some", "much"]},
+        "climate": {"type": "string", "enum": ["dry", "mild", "wet"]}
+      },
+      "required": ["water", "mountains", "climate"],
+      "additionalProperties": false
+    },
     "cosmology": {"type": "string"},
     "seed_conflicts": {
       "type": "array",

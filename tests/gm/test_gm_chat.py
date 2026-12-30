@@ -557,7 +557,7 @@ def test_gm_chat_numpad_handoff_to_map_and_typing_digits() -> None:
     player = state.player()
     assert player.pos is not None
     lid, px, py = player.pos
-    for dx, dy in ((1, 0), (1, -1), (0, -1)):
+    for dx, dy in ((1, 0), (1, -1), (0, -1), (2, -1)):
         tx, ty = px + dx, py + dy
         if lvl.in_bounds(tx, ty):
             lvl.terrain[lvl.index(tx, ty)] = "floor"

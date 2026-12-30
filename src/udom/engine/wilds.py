@@ -114,11 +114,27 @@ def _pick_site(state: GameState, level: Level, rng: Rng) -> Tile | None:
     ]
     mid_x, mid_y = level.width // 2, level.height // 2
     used = {(e.pos[1], e.pos[2]) for e in state.entities.on_level(level.id) if e.pos}
+    if level.hub is None:
+        near_road = {
+            (x, y)
+            for y in range(level.height)
+            for x in range(level.width)
+            if min(abs(x - mid_x), abs(y - mid_y)) < _ROAD_GAP
+        }
+    else:
+        reach = range(1 - _ROAD_GAP, _ROAD_GAP)
+        near_road = {
+            (i % level.width + dx, i // level.width + dy)
+            for i, tile in enumerate(level.terrain)
+            if tile == "road"
+            for dx in reach
+            for dy in reach
+        }
     sites = [
         (x, y)
         for y in range(3, level.height - 3)
         for x in range(4, level.width - 4)
-        if min(abs(x - mid_x), abs(y - mid_y)) >= _ROAD_GAP
+        if (x, y) not in near_road
         and (x, y) not in used
         and (x, y) != hero
         and all(chebyshev((x, y), k) >= _SITE_GAP for k in kept)
@@ -128,6 +144,11 @@ def _pick_site(state: GameState, level: Level, rng: Rng) -> Tile | None:
 
 def _lay_trail(level: Level, site: Tile, rng: Rng) -> None:
     """Lead a winding path from a place to the nearer main road, through any terrain."""
+    if level.hub is not None:
+        from udom.gen.fallback._common import lay_road
+
+        lay_road(level, site, rng)
+        return
     x, y = site
     mid_x, mid_y = level.width // 2, level.height // 2
     to_column = abs(x - mid_x) < abs(y - mid_y)
@@ -158,7 +179,7 @@ def _open_tiles(state: GameState, level: Level, rules_def: dict[str, Any]) -> li
     from udom.engine.needs import free_tiles
 
     terrain = {t["id"]: t for t in rules_def.get("terrain", ())}
-    start = (level.width // 2, level.height // 2)
+    start = level.crossroads
     seen, todo = {start}, [start]
     while todo:
         x, y = todo.pop()
@@ -192,7 +213,7 @@ def _add_group(
     hero = _hero_tile(state, level)
     quiet = [hero] if hero is not None else []
     if not hunting:
-        quiet.append((level.width // 2, level.height // 2))
+        quiet.append(level.crossroads)
     tiles = _open_tiles(state, level, rules_def)
     far = [
         t

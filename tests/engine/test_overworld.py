@@ -42,25 +42,36 @@ def _make_world() -> tuple[GameState, InProcessRules]:
     return state, rules
 
 
+def _road_at(
+    state: GameState, level_id: str, *, x: int | None = None, y: int | None = None
+) -> int:
+    """Return where the road crosses the column ``x`` or the row ``y``."""
+    level = state.levels[level_id]
+    if x is not None:
+        return next(yy for yy in range(level.height) if level.tile_at(x, yy) == "road")
+    assert y is not None
+    return next(xx for xx in range(level.width) if level.tile_at(xx, y) == "road")
+
+
 def test_walk_across_four_chunks_and_cache() -> None:
     state, rules = _make_world()
     hero = state.player()
     # Walk east along the road off chunk (0,0) into (1,0).
-    hero.pos = ("ow:0,0", 63, 16)
+    hero.pos = ("ow:0,0", 63, _road_at(state, "ow:0,0", x=63))
     res = move_or_bump(state, hero.id, 1, 0, rules, edge_transition=handle_overworld_edge)
     assert res.transitioned
     assert state.current_level_id == "ow:1,0"
     assert (2, 0) in state.overworld.frontier
 
     # Walk south from (1,0) into (1,1).
-    hero.pos = ("ow:1,0", 32, 31)
+    hero.pos = ("ow:1,0", _road_at(state, "ow:1,0", y=31), 31)
     assert move_or_bump(
         state, hero.id, 0, 1, rules, edge_transition=handle_overworld_edge
     ).transitioned
     assert state.current_level_id == "ow:1,1"
 
     # Walk west into (0,1).
-    hero.pos = ("ow:1,1", 0, 16)
+    hero.pos = ("ow:1,1", 0, _road_at(state, "ow:1,1", x=0))
     assert move_or_bump(
         state, hero.id, -1, 0, rules, edge_transition=handle_overworld_edge
     ).transitioned
@@ -68,7 +79,7 @@ def test_walk_across_four_chunks_and_cache() -> None:
 
     # Walk north back into cached (0,0).
     orig_id = state.overworld.chunks[(0, 0)]
-    hero.pos = ("ow:0,1", 32, 0)
+    hero.pos = ("ow:0,1", _road_at(state, "ow:0,1", y=0), 0)
     assert move_or_bump(
         state, hero.id, 0, -1, rules, edge_transition=handle_overworld_edge
     ).transitioned

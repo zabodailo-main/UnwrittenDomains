@@ -123,7 +123,7 @@ def world_spot(state: GameState, level_id: str, pos: Spot | None = None) -> Spot
         level = state.levels.get(str(out["to_level"]))
     if level is None or level.chunk_coord is None:
         return None
-    x, y = pos or (level.width // 2, level.height // 2)
+    x, y = pos or level.crossroads
     return level.chunk_coord[0] * level.width + x, level.chunk_coord[1] * level.height + y
 
 

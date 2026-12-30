@@ -69,6 +69,8 @@ def generate_bsp(
     leaves: list[_Rect] = []
     _split_bsp(_Rect(1, 1, width - 2, height - 2), rng, depth=4, leaves=leaves)
 
+    # The first leaf is always at the top left, and the stairs up are in it: turn the map.
+    flip_x, flip_y = rng.randint(0, 1) == 1, rng.randint(0, 1) == 1
     rooms: list[_Rect] = []
     for leaf in leaves:
         max_rw = max(4, leaf.w - 2)
@@ -77,6 +79,10 @@ def generate_bsp(
         rh = rng.randint(min(3, max_rh), min(max_rh, 7))
         rx = rng.randint(leaf.x + 1, max(leaf.x + 1, leaf.x + leaf.w - rw - 1))
         ry = rng.randint(leaf.y + 1, max(leaf.y + 1, leaf.y + leaf.h - rh - 1))
+        if flip_x:
+            rx = max(1, width - rx - rw)
+        if flip_y:
+            ry = max(1, height - ry - rh)
         room = _Rect(rx, ry, rw, rh)
         rooms.append(room)
         for y in range(room.y, min(height - 1, room.y + room.h)):

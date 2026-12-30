@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 from typing import Any
 
 from udom.engine.entities import Entity, EntityStore
@@ -37,6 +38,40 @@ def _v_line(level: Level, y0: int, y1: int, x: int, floor_id: str) -> None:
     for y in range(min(y0, y1), max(y0, y1) + 1):
         if 1 <= x < level.width - 1 and 1 <= y < level.height - 1:
             level.set_tile(x, y, floor_id)
+
+
+_ROAD_COST = {"water": 7.0, "mountain": 5.0, "hills": 2.5, "swamp": 2.5, "forest": 1.5}
+_KEPT = ("altar", "town_gate", "dungeon_entrance")
+
+
+def lay_road(level: Level, start: tuple[int, int], rng: Rng) -> None:
+    """Lead a winding road from ``start`` to the nearest road, around water and mountains."""
+    queue = [(0.0, start)]
+    came: dict[tuple[int, int], tuple[int, int]] = {}
+    best = {start: 0.0}
+    while queue:
+        cost, tile = heapq.heappop(queue)
+        if cost > best[tile]:
+            continue
+        if tile != start and level.tile_at(*tile) == "road":
+            while tile != start:
+                level.set_tile(*tile, "road")
+                tile = came[tile]
+            if level.tile_at(*start) not in _KEPT:
+                level.set_tile(*start, "road")
+            return
+        x, y = tile
+        for near in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if not (0 < near[0] < level.width - 1 and 0 < near[1] < level.height - 1):
+                continue
+            terrain = level.tile_at(*near)
+            if terrain in _KEPT:
+                continue
+            step = cost + _ROAD_COST.get(terrain, 1.0) + 2.0 * rng.random()
+            if step < best.get(near, float("inf")):
+                best[near] = step
+                came[near] = tile
+                heapq.heappush(queue, (step, near))
 
 
 def spawn_entity_from_template(

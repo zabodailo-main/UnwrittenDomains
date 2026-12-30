@@ -106,6 +106,8 @@ The tone you pick at the start also sets how hard the fights are:
 
 A new universe is saved as soon as it is created, before you make your hero, so quitting or dying doesn't lose it. It stays on this machine until you press `U` in the game. `U` also saves its maps and pictures, and from then on universe sharing (Settings) includes it.
 
+Every new universe also gets its own map: other roads, another starting place, the first town and dungeon in other directions, and towns with their own streets. The land suits the world, so a desert world is dry and an island world has a lot of water. Replaying a saved universe that already has maps shows those same maps again.
+
 A saved universe asks too, so you can play the same world again on another difficulty; the universe itself doesn't change. During a game, type `/difficulty heroic` in the GM chat or just "set the difficulty to heroic". It counts from the next hit and needs no AI and no God Mode. Games saved before this existed stay on Whimsical.
 
 The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once. In every menu, `u` `m` `h` `k` also work as the arrows and `j` as ENTER, so those five letters never name a row.

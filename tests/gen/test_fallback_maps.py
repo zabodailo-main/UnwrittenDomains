@@ -68,3 +68,34 @@ def test_validator_rejects_broken_maps() -> None:
         id="big", kind="dungeon", name="Big", danger=1, width=200, height=10, terrain=["floor"]
     )
     assert not validate_level(oversized, tdefs).ok
+
+
+def test_towns_differ_and_every_door_can_be_reached() -> None:
+    rdef = InProcessRules().define()
+    tdefs = terrain_map(rdef)
+    gates, plans = set(), set()
+    for seed in range(1, 25):
+        town, gate = generate_town("town:1", "Town", rdef, EntityStore(), Rng(seed))
+        gates.add(gate)
+        plans.add(tuple(town.terrain))
+        seen, todo = {gate}, [gate]
+        while todo:
+            x, y = todo.pop()
+            for tile in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if tile not in seen and town.is_passable(*tile, tdefs):
+                    seen.add(tile)
+                    todo.append(tile)
+        doors = [i for i, t in enumerate(town.terrain) if t == "door_closed"]
+        assert len(doors) >= 4, seed
+        near = [divmod(i, town.width)[::-1] for i in doors]
+        assert all({(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} & seen for x, y in near)
+    assert len(gates) > 12 and len(plans) == 24
+
+
+def test_the_way_down_is_not_always_at_the_bottom_right() -> None:
+    rdef = InProcessRules().define()
+    sides = set()
+    for seed in range(1, 25):
+        _, up, down = generate_bsp("d", "D", 1, rdef, EntityStore(), Rng(seed))
+        sides.add((down[0] > up[0], down[1] > up[1]))
+    assert len(sides) == 4
