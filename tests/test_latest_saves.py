@@ -156,15 +156,16 @@ def test_people_know_rumors_that_can_be_followed(save: Path, tmp_path: Path) -> 
 def test_its_floor_can_be_looted_and_explored(save: Path, tmp_path: Path) -> None:
     state, rules = _open(save, tmp_path)
     level = state.current_level()
-    for actor in state.entities.actors_on(level.id):
-        if actor.id != state.player_id:
-            state.entities.remove(actor.id)
     engine = GameEngine(state, rules, BufferScreen(), settings={})
     order = parse_order(state, rules.define(), "loot, don't stop until whole level is explored")
     assert order is not None and order.explore
     words = ""
     for _ in range(30):  # An injury, hunger or a new status stops it, as it should.
         _strengthen(state)
+        # Others arrive during the walk, and one in the way rightly stops it.
+        for actor in state.entities.actors_on(level.id):
+            if actor.id != state.player_id:
+                state.entities.remove(actor.id)
         words = engine._run_autopilot(order, lambda _status: None)
         if "no more dark places" in words:
             break
