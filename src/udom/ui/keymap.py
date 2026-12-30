@@ -1,4 +1,4 @@
-"""Data-driven JSON keymap with ADOM-like default bindings."""
+"""Data-driven JSON keymap, and the keys that all menus share."""
 
 from __future__ import annotations
 
@@ -7,7 +7,13 @@ from pathlib import Path
 
 from udom.config import keymap_path
 
-# The letters y u i / h j k / n m , are a second numpad around j.
+# The letters of the rows in a menu. The keys around j move and choose there instead.
+ROW_LETTERS = "abcdefgilnopqrstvwxyz"
+_MENU_LETTERS = {"u": "UP", "m": "DOWN", "h": "LEFT", "k": "RIGHT", "j": "ENTER"}
+_MENU_DIGITS = {"8": "UP", "2": "DOWN", "4": "LEFT", "6": "RIGHT", "5": "ENTER"}
+
+# The letters y u i / h j k / n m , are a second numpad around j. Actions without a key are
+# part of "interact", and keymap.json can still give them one.
 DEFAULT_KEYMAP: dict[str, list[str]] = {
     "move_n": ["UP", "8", "u"],
     "move_s": ["DOWN", "2", "m"],
@@ -17,28 +23,29 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "move_ne": ["9", "i"],
     "move_sw": ["1", "n"],
     "move_se": ["3", ","],
-    "wait": [".", "5", "j"],
-    "pickup": ["g"],
+    "interact": ["j", "5"],
+    "wait": ["."],
+    "pickup": [],
     "drop": ["d"],
     "inventory": ["b", "I"],
     "equip": ["e"],
     "swap_weapon": ["w"],
     "use": ["q"],
     "throw": ["t"],
-    "kick": ["f"],
+    "kick": [],
     "ability": ["z", "a"],
-    "drink": ["D"],
+    "drink": [],
     "sleep": ["Z"],
-    "descend": [">"],
-    "ascend": ["<"],
+    "descend": [],
+    "ascend": [],
     "look": ["X", "x"],
     "character": ["@"],
     "gm_chat": ["/"],
     "toggle_gm_chat": ["\\"],
     "gm_action": ["&"],
-    "talk": ["T"],
+    "talk": [],
     "quests": ["J"],
-    "pray": ["P"],
+    "pray": [],
     "chronicle": ["C"],
     "codex": ["K"],
     "legends": ["L"],
@@ -63,14 +70,35 @@ DECK_KEYMAP: dict[str, list[str]] = {
     "move_ne": ["9"],
     "move_sw": ["1"],
     "move_se": ["3"],
-    "wait": [".", "5"],
+    "interact": ["ENTER", "5", "j"],
     "pickup": [",", "g"],
+    "descend": [">"],
+    "ascend": ["<"],
     "inventory": ["b", "I", "i"],
     "kick": ["f", "k"],
     "menu": ["m", "\t"],
     "gm_action": ["&"],
     "settings": ["="],
 }
+
+
+def menu_key(key: str, *, digits: bool = True) -> str:
+    """Return the arrow or ENTER that a key around j stands for in a menu, or the key itself.
+
+    Without ``digits``, for menus that number their rows, only the letters count.
+    """
+    return _MENU_LETTERS.get(key) or (_MENU_DIGITS.get(key) if digits else None) or key
+
+
+def row_letter(idx: int) -> str:
+    """Return the letter that chooses the row ``idx`` of a menu, or a space past the last one."""
+    return ROW_LETTERS[idx] if idx < len(ROW_LETTERS) else " "
+
+
+def letter_row(key: str) -> int | None:
+    """Return the row that a letter chooses, or ``None`` for any other key."""
+    return ROW_LETTERS.index(key) if len(key) == 1 and key in ROW_LETTERS else None
+
 
 MOVE_DELTAS: dict[str, tuple[int, int]] = {
     "move_n": (0, -1),

@@ -63,23 +63,19 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 |---|---|
 | arrows / `1`-`9` | Move / bump-attack / open door / pick a lock (`7` `9` `1` `3` diagonal) |
 | `y` `u` `i` / `h` `k` / `n` `m` `,` | The same [without a numpad](#moving-without-a-numpad), around `j` |
-| `f` | Kick a [locked](#skills-and-locks) door or chest next to you |
-| `.` / `5` / `j` | Wait one turn |
-| `g` / `d` | Pick up / drop item |
+| `j` / `5` | [Interact](#one-key-for-everything): pick up, talk, trade, pray, stairs, locks, water |
+| `.` | Wait one turn |
+| `d` | Drop item |
 | `b` / `e` / `q` | Bag: your inventory, also `I` (pick an item for its page) / equip / use |
-| `t` | Shoot: aims at the closest enemy in range, `ENTER` fires, `Tab` picks the next enemy |
+| `t` | Shoot: aims at the closest enemy in range, `ENTER` or `j` fires, `Tab` picks the next enemy |
 | `w` | Swap between melee and ranged weapon |
-| `D` / `Z` | Drink / sleep |
-| `z` / `a` | Class ability: aims at the closest enemy in range, `ENTER` uses it |
-| `>` / `<` | Descend / ascend stairs or enter/leave location |
-| `x` / `X` | Look mode |
+| `Z` | Sleep |
+| `z` / `a` | Class ability: aims at the closest enemy in range, `ENTER` or `j` uses it |
+| `x` / `X` | Look mode, where `j` also [walks, fetches and attacks](#one-key-for-everything) |
 | `@` | Character & skills sheet (spend level-up stat/skill points), with a [turning picture](#your-hero) of you |
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |
-| walk into a merchant | Trade |
-| `T` | [Talk](#talking-to-people) to the person next to you, ask for a [quest](#quests) |
 | `J` | Open [quests](#quests) and the way there, without AI |
-| `P` | Pray at an altar (single-law declarative JSON patch + contract check) |
 | `C` / `K` / `L` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
@@ -93,7 +89,7 @@ Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors,
 
 `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
 
-The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once.
+The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once. In every menu, `u` `m` `h` `k` also work as the arrows and `j` as ENTER, so those five letters never name a row.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
 
@@ -103,11 +99,37 @@ The letters around `J`, the key with the bump, work like a numpad:
 
 ```
 y u i      ↖ ↑ ↗
-h j k      ← · →      j waits one turn
+h j k      ← · →      j interacts
 n m ,      ↙ ↓ ↘
 ```
 
 They also move the aim and the look cursor. In the GM chat, letters are text, so press `Tab` or `ESC` first. The Steam Deck preset (`--deck`) doesn't use them.
+
+### One key for everything
+
+`j` (or `5`) does what there is to do on your tile and next to you:
+
+- pick up an item, take the stairs, enter or leave a place, turn to an altar
+- talk to a person, trade with a merchant
+- open a door or container, pick a lock or kick it
+- drink from water, if you are thirsty or the waterskin isn't full
+
+With several possibilities it asks, and `ESC` cancels. With none you wait one turn. `.` always waits.
+
+In look mode (`x`), `j` acts on the tile under the cursor, however far away:
+
+| Under the cursor | `j` |
+|---|---|
+| Free floor | Walks there |
+| Unexplored | Walks towards it and finds the way as the map opens up. It gives up rather than make a long detour |
+| Item or container | Walks there and takes it, or loots it |
+| Person | Walks there, then offers to talk or trade |
+| Enemy, melee weapon in hand | Walks up and strikes once |
+| Enemy, ranged weapon in hand | Shoots if it is in reach. Otherwise walks until it is, then opens the aim |
+
+An ability that reaches the enemy is offered too. A new enemy, a wound or any key stops the walk.
+
+The old keys `g` `T` `P` `D` `f` `<` `>` are free. To get one back, name its action in `keymap.json`: `pickup`, `talk`, `pray`, `drink`, `kick`, `ascend` or `descend`.
 
 ### World themes
 
@@ -174,8 +196,8 @@ Damage from poison, lava and other effects shows the health left too. Press `[M]
 The status area starts with a row of bars: HP, PP, food, water and sleep. A bar turns yellow, then red, as it runs low. A full one lasts about 1200 turns for food, 900 for water and 1800 for sleep.
 
 - **Food:** eat with `q`. Every new dungeon floor and town has some.
-- **Water:** `q` lists your waterskin first, above the items in your pack. It holds three drinks. `D` drinks from it at once.
-- **Refilling:** stand next to water and press `q` or `D`, or just walk into the water. You drink your fill and the skin is full again. Every new dungeon floor has a spring in a wall, and new towns have a well. With an empty skin, `D` points to the nearest water you have seen.
+- **Water:** `q` lists your waterskin first, above the items in your pack. It holds three drinks.
+- **Refilling:** stand next to water and press `j` or `q`, or just walk into the water. You drink your fill and the skin is full again. Every new dungeon floor has a spring in a wall, and new towns have a well. With an empty skin, drinking points to the nearest water you have seen.
 - **Drinks:** flasks of water and cider drop from creatures, lie in containers and are sold by merchants. Potions quench only a little thirst.
 - **Sleep:** `Z` sleeps until you are rested and slowly heals you. An enemy, a wound, hunger, thirst or any key wakes you. You can't fall asleep with an enemy in view.
 
@@ -232,7 +254,7 @@ Every world has the same 15 skills. Trained ranks stop at 10, while equipped gea
 Dungeon floors have locked doors (a red `+`), small locked vaults, and locked chests. The main chest beside a boss is normally locked. Locks get stronger with your level when a floor is made. They never cut off the stairs or the water.
 
 - **Pick:** walk into the lock. A d100 roll, multiplied for Lockpicking and dexterity, has to reach the lock's strength. A failure breaks the lockpick. You start with three, and find or buy more.
-- **Kick:** press `f`, or walk into the lock without lockpicks. Strength and Athletics raise the chance and lower the risk of an injury. A kick never kills you.
+- **Kick:** press `j` and choose it, or walk into the lock without lockpicks. Strength and Athletics raise the chance and lower the risk of an injury. A kick never kills you.
 - **Odds:** look mode (`x`) shows them.
 
 Heroes from older saves get their old skill ranks back as points. Floors you have already visited stay without locks.
@@ -241,7 +263,7 @@ Each new hero level expands the world (and its saved universe) with two new dang
 
 ### Merchants
 
-A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them to trade. The screen opens on selling, or on buying if you have nothing to sell; `TAB` switches, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
+A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them, or press `j` next to them, to trade. The screen opens on selling, or on buying if you have nothing to sell; `TAB` switches, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
 
 Each merchant also has one unique item, made like those that bosses drop and suited to your best attribute. It costs 500 to 5000, depending on its effects and your bargaining. Once you buy it, that merchant never gets another. If you sell it again, you get no more than for a boss's item.
 
@@ -249,7 +271,7 @@ Prices depend on charisma, including worn items, and on the Bargaining (Barter) 
 
 ### Talking to people
 
-Press `T` next to someone, or pick them in look mode. On wide terminals, full-size portraits of the NPC and your hero stay anchored on the left and right flanks while the speech bubbles scroll down the middle, pointing at the speaker.
+Press `j` next to someone, or pick them in look mode. On wide terminals, full-size portraits of the NPC and your hero stay anchored on the left and right flanks while the speech bubbles scroll down the middle, pointing at the speaker.
 
 - Type what you want to say, or choose a suggested line with `UP`/`DOWN` or `1`-`6`, and press `ENTER`. A number says its line at once.
 - `PGUP`/`PGDN` scroll. `TAB` turns to the next person beside you, as long as nothing was said.
@@ -267,7 +289,7 @@ Press `T` next to someone, or pick them in look mode. On wide terminals, full-si
 
 ### Quests
 
-Stand next to a townsperson or traveller, press `T` and ask for work ("Do you have a quest?"). Quests come in six types — delivery, boss bounty (which resets and repopulates a dungeon with a fresh boss and unique item if it was already cleared), altar sacrifice (rewarded with a new declarative World Law), prisoner rescue (behind a locked dungeon cell door), altar consecration, and monster hunt. The
+Stand next to a townsperson or traveller, press `j` and ask for work ("Do you have a quest?"). Quests come in six types — delivery, boss bounty (which resets and repopulates a dungeon with a fresh boss and unique item if it was already cleared), altar sacrifice (rewarded with a new declarative World Law), prisoner rescue (behind a locked dungeon cell door), altar consecration, and monster hunt. The
 log says where to go and which way everything is: outside it points to the town or dungeon, and
 inside it points to the target, cell door, or person. Any copy of a requested item counts, also a bought one.
 
@@ -295,7 +317,7 @@ Press `/` on an item's page to talk to the GM about it. The GM knows which item 
 
 You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
 
-`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `e` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
+`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `j`, or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `e` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
 
 Abilities (`z`) aim the same way: pick one, and the aim is already on the closest enemy it can reach, so `ENTER` uses it. If a weapon or ability reaches no enemy in sight, the aim doesn't open, no ammo or energy is spent, and the log says why: "Out of range: Cave Rat is 9 steps away, Arcane Bolt reaches 7." While you aim, `Tab` only visits enemies you can hit, and the cross turns red on a tile that is out of range or behind a wall.
 

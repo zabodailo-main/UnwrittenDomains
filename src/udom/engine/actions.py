@@ -408,20 +408,20 @@ def move_or_bump(
             names = ", ".join(it.name for it in items_here[:3])
             state.add_message(f"You see here: {names}.")
         elif tid == "stairs_down":
-            state.add_message("Stairs lead down here (>).")
+            state.add_message("Stairs lead down here (j).")
         elif tid == "stairs_up":
-            state.add_message("Stairs lead up here (<).")
+            state.add_message("Stairs lead up here (j).")
         elif tid == "dungeon_entrance":
-            state.add_message("A dark entrance descends below (>).")
+            state.add_message("A dark entrance descends below (j).")
         elif tid == "town_gate":
-            state.add_message("A gate leads into a settlement (>).")
+            state.add_message("A gate leads into a settlement (j).")
         elif tid == "altar":
             from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
             from udom.gods.religion import piety_tier
 
             if is_altar_shattered(state.altar_overrides, level.id, nx, ny):
                 state.add_message(
-                    "A shattered altar lies in ruins here. Press P to re-consecrate."
+                    "A shattered altar lies in ruins here. Press j to re-consecrate."
                 )
             else:
                 god = altar_god_for_pos(
@@ -433,10 +433,10 @@ def move_or_bump(
                     tier = piety_tier(fav).label
                     state.add_message(
                         f"An altar of {god.get('name', gid)} ({tier}, favor {fav:+d}) stands here."
-                        " Press P to commune."
+                        " Press j to commune."
                     )
                 else:
-                    state.add_message("An ancient silent altar stands here. Press P to commune.")
+                    state.add_message("An ancient silent altar stands here. Press j to commune.")
 
     return ActionResult(True, max(50, move_cost))
 
@@ -793,9 +793,9 @@ def use_item(
     return ActionResult(True, 100)
 
 
-def kick_lock(state: GameState) -> ActionResult:
+def kick_lock(state: GameState, tile: tuple[int, int] | None = None) -> ActionResult:
     """Kick the locked door or chest next to the hero, even with lockpicks in the pack."""
-    tile = lock_beside(state)
+    tile = tile or lock_beside(state)
     if tile is None:
         state.add_message("There is nothing locked next to you to kick.")
         return ActionResult(False, 0, "nothing locked")

@@ -29,6 +29,7 @@ from udom.engine.skills import player_skill_rows, ranged_skill, skill_ranks
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import art_wait, current_frame, render_art
 from udom.ui.cursor_glitter import glitter_frame_index
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -396,6 +397,7 @@ def pick_item(
             ),
             start_tick=tick,
         )
+        key = menu_key(key)
         if water and (key == "D" or (key == "ENTER" and cursor == WATER_ROW)):
             return WATER_ROW, tick
         if not ids or key in ("ESC", " "):
@@ -830,6 +832,7 @@ def run_item_detail(
                 screen.refresh()
 
         key, tick = wait_animated_key(screen, _draw, tick_ms=160, start_tick=tick)
+        key = menu_key(key)
         if key in ("ESC", " ", "ENTER", "i"):
             return "", item_id, tick
         if key in ("/", "\t") and draw_chat is not None:

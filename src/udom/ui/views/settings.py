@@ -37,6 +37,7 @@ from udom.config import (
     save_settings,
 )
 from udom.ui.deco import DECO_THEMES, resolve_world_deco, set_active_deco
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, THEMES, theme_label
 from udom.ui.views.gm_chat import run_model_picker
@@ -345,12 +346,12 @@ def render_settings(
         screen.height - 1,
         format_hint_bar(
             (
-                "[ENTER/m] model",
+                "[ENTER] model",
                 "[d] default",
                 "[c/x] clear",
                 "[s] save",
                 "[ESC/q/=] close",
-                "[j/k] task",
+                "[UP/DOWN] task",
                 "[o] AI models",
                 "[t] theme",
                 "[v] deco",
@@ -413,15 +414,15 @@ def run_settings_view(
             smart_map=smart_map,
             models_catalog=cloud_catalog,
         )
-        key = screen.get_key()
+        key = menu_key(screen.get_key())
         note = ""
         if key in ("ESC", "q", "="):
             return settings
-        if key in ("j", "DOWN", "SCROLL_DOWN") and roles:
+        if key in ("DOWN", "SCROLL_DOWN") and roles:
             sel_idx = (sel_idx + 1) % len(roles)
-        elif key in ("k", "UP", "SCROLL_UP") and roles:
+        elif key in ("UP", "SCROLL_UP") and roles:
             sel_idx = (sel_idx - 1) % len(roles)
-        elif key in ("ENTER", "m") and roles:
+        elif key == "ENTER" and roles:
             role = roles[sel_idx]
             roles_cfg = settings.setdefault("roles", {})
             rcfg = roles_cfg.setdefault(role, dict(ROLE_DEFAULTS.get(role) or {}))

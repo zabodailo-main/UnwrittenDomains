@@ -19,6 +19,7 @@ from udom.engine.trade import (
 )
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import (
@@ -254,6 +255,7 @@ def run_trade(
             )
 
         key, tick = wait_animated_key(screen, _draw, tick_ms=160, start_tick=tick)
+        key = menu_key(key)
         if key == "ESC":
             return traded
         if key in ("\t", "LEFT", "RIGHT"):

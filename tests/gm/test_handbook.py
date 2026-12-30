@@ -49,7 +49,7 @@ def test_consecrate_step_names_the_keys_the_god_and_the_present_owner() -> None:
 def test_sacrifice_step_wants_the_altar_back_first() -> None:
     state, quest, wrong, spot = _at_altar("sacrifice")
     step = quests.next_step(state, quest)
-    assert step.startswith(f"Press P, then c, then choose {quest['god_name']}.")
+    assert step.startswith(f"Press j, then c, then choose {quest['god_name']}.")
     assert wrong["name"] in step and quest["item"] in step
 
     assert convert_altar(state, quest["god_id"], altar_pos=spot).ok
@@ -103,7 +103,7 @@ def test_the_gm_gets_the_pages_and_the_keys_for_each_god(model: str) -> None:
     class _Provider:
         async def generate(self, req: AIRequest) -> AIResponse:
             seen.append(req)
-            data = {"reply": "Press P."}
+            data = {"reply": "Press j."}
             return AIResponse(data=data, raw="{}", model=req.model, latency_s=0.1)
 
     send_chat_message(
@@ -113,8 +113,9 @@ def test_the_gm_gets_the_pages_and_the_keys_for_each_god(model: str) -> None:
     assert "Altars and favor" in prompt
     letter = next(k for k, g in gods_to_choose(state.pantheon, wrong["id"])
                   if g["id"] == quest["god_id"])
-    keys = re.sub(r"\s", "", json.dumps({quest["god_name"]: f"P, c, {letter}"})[1:-1])
+    keys = re.sub(r"\s", "", json.dumps({quest["god_name"]: f"j, c, {letter}"})[1:-1])
     assert keys in re.sub(r"\s", "", prompt)
+    assert "interact_key_now" in prompt and "Turn to the altar" in prompt
 
 
 def test_without_a_model_the_handbook_answers() -> None:

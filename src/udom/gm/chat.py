@@ -18,6 +18,7 @@ from udom.ai.ollama_backend import (
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import MODEL_OFF, AIProvider, AIRequest
 from udom.config import DEFAULT_LOCAL_MODEL
+from udom.engine.interact import interactions
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.engine.skills import ability_cost, pending_points, trainable_stats
@@ -130,25 +131,30 @@ PICTURE_STATUS_INSTRUCTION: str = (
 
 UI_CONTROLS_SUMMARY: str = (
     "Move: arrows or 1-9 (7 9 1 3 diagonal), or without a numpad the letters around 'j': "
-    "'y' 'u' 'i' up, 'h' left, 'k' right, 'n' 'm' ',' down. Wait: '.', '5' or 'j'. "
-    "Pickup: 'g'. Drop: 'd'. Inventory (bag): 'b' or 'I'. Equip: 'e'. Use, eat, drink: 'q'. "
-    "Shoot: 't' aims at the closest enemy, ENTER fires, Tab picks the next enemy. With "
+    "'y' 'u' 'i' up, 'h' left, 'k' right, 'n' 'm' ',' down. Wait: '.'. "
+    "Interact: 'j' or '5' picks up, talks, trades, turns to an altar, takes stairs, opens or "
+    "kicks locks and drinks from water, here or on the next tile. It asks if there are several "
+    "things to do, and waits a turn if there are none. "
+    "Drop: 'd'. Inventory (bag): 'b' or 'I'. Equip: 'e'. Use, eat, drink: 'q'. "
+    "Shoot: 't' aims at the closest enemy, ENTER or j fires, Tab picks the next enemy. With "
     "a melee weapon in hand it first changes to the ranged one, which takes a turn. It throws "
     "readied knives or spears, or offers those in the pack if there is no ranged weapon. "
     "Swap between the last melee and ranged weapon: 'w'. Only one weapon is in hand at a time, "
     "and a two-handed one (2H) leaves no room for a shield. Ammo is used from the pack and is "
     "never equipped or thrown. Hitting with a ranged weapon in melee is weak (-2 to hit), and "
     "shooting at an adjacent enemy has -4 to hit. "
-    "Drink at once: 'D' (from the waterskin; next to water, or by walking into it, the hero drinks "
+    "Drink: 'q' lists the waterskin first ('j' next to water, or walking into it: the hero drinks "
     "his fill and refills the skin; new dungeon floors have a spring, towns a well). Sleep: 'Z'. "
-    "Trade: walk into a merchant (one stands at every dungeon entrance). "
+    "Trade: 'j' next to a merchant, or walk into one (one stands at every dungeon entrance). "
     "Gold and containers ('&') on the floor: walk onto them. "
     "Locked doors and chests: walk into them to try a lockpick (a failure breaks it), or kick "
-    "them: 'f' (strength and athletics help, and it can hurt). Look mode shows the odds. "
-    "Ability: 'z'/'a'. Stairs/Enter: '>'. Leave/Ascend: '<' (or walk off any town border). "
-    "Look: 'X'/'x'. Character & Skills Sheet / level-up points: '@'. "
-    "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'T'. Open quests: 'J'. "
-    "Altar hub: 'P' (when standing on an altar: "
+    "them: 'j' (strength and athletics help, and it can hurt). Look mode shows the odds. "
+    "Ability: 'z'/'a'. Stairs, enter, leave: 'j' (or walk off any town border). "
+    "Look: 'X'/'x'; 'j' there walks to the spot, also an unexplored one, fetches an item, "
+    "or attacks: strikes with a melee weapon, aims with a ranged one. "
+    "Character & Skills Sheet / level-up points: '@'. "
+    "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'j'. Open quests: 'J'. "
+    "Altar hub: 'j' (when standing on an altar: "
     "'p' pray for law, 's' sacrifice item, 'o' swear patron oath at +20 favor, 'c' convert "
     "altar, 'X' desecrate altar). Favor/wrath tiers strongly shift d20 rolls, combat, magic, "
     "skill checks, healing, loot, and trade; full roll math appears in cyan in '[M] history'. "
@@ -283,6 +289,7 @@ def _compact_context_for_local(
         "money_name",
         "energy_name",
         "current_altar",
+        "interact_key_now",
         "level_up_pending",
         "leveling",
         "ranged_loadout",
@@ -532,7 +539,7 @@ def pack_chat_context(
     if "current_altar" in ctx:
         owner = ctx["current_altar"].get("god_id", "")
         ctx["current_altar"]["keys_to_consecrate"] = {
-            str(g["name"]): f"P, c, {letter}" for letter, g in gods_to_choose(state.pantheon, owner)
+            str(g["name"]): f"j, c, {letter}" for letter, g in gods_to_choose(state.pantheon, owner)
         }
     ctx["gm_lore"] = select_lore_for_context(state, limit=20)
     ctx["quests"] = [
@@ -601,6 +608,7 @@ def pack_chat_context(
             "total_ammo": item_qty(eq_m),
         }
     ctx["controls_guide"] = UI_CONTROLS_SUMMARY
+    ctx["interact_key_now"] = [i.label for i in interactions(state, rdef)] or ["Wait a turn"]
     if god_mode:
         ctx["known_item_templates"] = {
             str(t["id"]): format_item_label(t, rules_def=rdef)

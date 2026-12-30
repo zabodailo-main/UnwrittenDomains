@@ -15,7 +15,7 @@ Create a **Keyboard & Mouse** layout for your non-Steam shortcut:
 |---|---|---|
 | D-pad / Left Stick | Arrow keys (`UP`/`DOWN`/`LEFT`/`RIGHT`) | Move / bump-attack / open door |
 | Left Stick diagonals / Right Trackpad | Numpad `7`/`9`/`1`/`3` (optional) | Diagonal movement |
-| **A** | `ENTER` (secondary `,` on tap) | Confirm / pick up item |
+| **A** | `ENTER`  | Interact (pick up, talk, trade, altar, stairs, locks, water) / confirm |
 | **B** | `ESC` | Cancel / close overlay |
 | **X** | `m` | Open Radial Quick-Menu |
 | **Y** | `&` (+ Steam virtual keyboard `STEAM + X`) | Free-text GM action |
@@ -26,7 +26,6 @@ Create a **Keyboard & Mouse** layout for your non-Steam shortcut:
 | **View (Select)** | `?` | Help overlay |
 
 ## Known Limits
-- Picking a race or class needs a letter key, so open the virtual keyboard (`STEAM + X`) or bind spare buttons to `a`–`d`.
 - `--deck` uses its own preset and ignores a custom `keymap.json`.
 
 ## Tips for Small Screens

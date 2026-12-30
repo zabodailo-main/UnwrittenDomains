@@ -77,14 +77,14 @@ def test_letters_around_j_move_like_a_numpad() -> None:
 
 
 def test_radial_menu_render_and_selection() -> None:
-    screen = _FakeScreen(["l", "2", "ESC"])
+    screen = _FakeScreen(["k", "2", "ESC"])
     render_radial_menu(screen, category_idx=0, item_idx=0)
     assert any("Quick Action Menu" in c for c in screen.cells)
     assert any("Actions" in c for c in screen.cells)
 
     chosen = run_radial_menu(screen)
-    # Moving right switches to Items; item 2 is Inventory ('b').
-    assert chosen == "b"
+    # Moving right switches to Items; item 2 is Equip ('e').
+    assert chosen == "e"
 
     # Cancel returns None.
     assert run_radial_menu(_FakeScreen(["ESC"])) is None

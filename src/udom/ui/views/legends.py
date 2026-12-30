@@ -21,7 +21,7 @@ def render_legends(
     footer = format_hint_bar(
         ("[ESC/ENTER/q/L] close",)
         if not legends
-        else ("[j/k/UP/DN] scroll", "[ESC/ENTER/q/L] close"),
+        else ("[UP/DN] scroll", "[ESC/ENTER/q/L] close"),
         screen.width,
     )
     box = render_fairy_frame(

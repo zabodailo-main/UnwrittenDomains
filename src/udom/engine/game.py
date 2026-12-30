@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from string import ascii_lowercase
 from typing import Any
 
 from udom.ai.agy_info import AgyStatusCache
@@ -37,6 +36,7 @@ from udom.engine.actions import (
 )
 from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
+from udom.engine.interact import Interaction, interactions
 from udom.engine.items import (
     ammo_type_label,
     can_shoot_now,
@@ -57,6 +57,7 @@ from udom.engine.level import (
     handle_overworld_edge,
     provide_location_level,
 )
+from udom.engine.loot import is_container
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.needs import drink, drink_label, sleep, tick_needs
 from udom.engine.recognition import learn_kinds
@@ -77,7 +78,15 @@ from udom.engine.wilds import roam, settle_chunk
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gen.level_growth import UniverseGrowth
 from udom.gm.adjudicator import GMRateLimiter, adjudicate_action
-from udom.gm.autopilot import Autopilot, Order
+from udom.gm.autopilot import (
+    ASK,
+    Autopilot,
+    Order,
+    approach_order,
+    order_for_item,
+    visit_order,
+    walk_order,
+)
 from udom.gm.chat import compact_gm_session
 from udom.gm.chat_subjects import message_subject
 from udom.gm.dialogue import (
@@ -118,7 +127,7 @@ from udom.ui.deco import (
     resolve_world_deco,
     set_active_deco,
 )
-from udom.ui.keymap import MOVE_DELTAS, Keymap
+from udom.ui.keymap import MOVE_DELTAS, ROW_LETTERS, Keymap, letter_row, menu_key, row_letter
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
@@ -456,36 +465,31 @@ def update_fov(
     level.mark_visible(vis)
 
 
-def render_help(screen: Screen, *, tick: int = 0) -> None:
-    """Display keyboard controls overlay inside an animated fairy frame."""
+def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
+    """Show the keys inside an animated fairy frame. Return whether another page follows."""
     lines = [
         "arrows / 8 2 4 6       : move / bump-attack / open door / pick a lock",
         "7 9 1 3                : diagonal movement",
-        "y u i / h j k / n m ,  : the same without a numpad, around j (j waits)",
-        ". / 5 / j              : wait one turn",
-        "g                      : pick up item (walk onto gold and containers & to take them)",
+        "y u i / h j k / n m ,  : the same without a numpad, around j (see j)",
+        "j / 5                  : interact: pick up, talk, trade, altar, stairs,",
+        "                         locks, water (asks if several, waits if none)",
+        ".                      : wait one turn (walk onto gold and & to take them)",
         "d                      : drop item",
-        "b / I                  : bag: your inventory (pick an item for its picture & details)",
-        "e                      : equip / unequip item (a two-handed weapon leaves no shield)",
+        "b / I                  : bag: pick an item for its picture and details",
+        "e                      : equip / unequip (two-handed leaves no shield)",
         "w                      : swap between your melee and ranged weapon",
-        "q                      : use: eat, drink (waterskin, water beside you), read, ...",
-        "D                      : drink at once; next to water it also refills the waterskin",
+        "q                      : use: eat, drink from the waterskin, read, ...",
         "Z                      : sleep until rested",
-        "t                      : shoot the closest enemy (takes the ranged weapon in hand)",
-        "f                      : kick a locked door or chest (without lockpicks: walk into it)",
+        "t                      : shoot the closest enemy (j or ENTER fires)",
         "z / a                  : use class ability",
-        ">                      : descend stairs / enter town or dungeon",
-        "<                      : ascend stairs / leave location",
-        "X / x                  : look mode (t shoot, z zap, Tab next, d draw, / ask)",
+        "X / x                  : look: j goes there, picks up, attacks, shoots",
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
         "\\                      : pin / keep big GM chat open while playing",
         "Tab / ESC              : return from GM chat to map (Tab keeps draft)",
-        "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn hist, Ctrl+W/U/K/A/E edit)",
+        "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn history)",
         "&                      : free-text GM action",
-        "T                      : talk to adjacent NPC (walk into a merchant to trade)",
         "J                      : open quests, and which one glitters on the map",
-        "P                      : pray at an altar",
         "C                      : view Chronicle",
         "K                      : view Codex (laws, gods, races, classes)",
         "L                      : view Hall of Legends",
@@ -493,7 +497,7 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         "Tab                    : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
         "S                      : save and quit",
-        "U                      : save current world setup as a reusable universe",
+        "U                      : save this world as a reusable universe",
         "Q                      : quit without saving",
         "?                      : this help screen",
     ]
@@ -504,12 +508,16 @@ def render_help(screen: Screen, *, tick: int = 0) -> None:
         motif="lantern",
         accent="yellow",
         show_crest=(screen.height >= 38),
-        footer="Press any key to return.",
     )
+    first = page * box.height
+    more = first + box.height < len(lines)
+    footer = "[any key] more  [ESC] close" if more else "Press any key to return."
+    screen.put((screen.width - len(footer)) // 2, screen.height - 1, footer, "cyan")
     box = box.centered(max(map(len, lines)), len(lines))
-    for i, line in enumerate(lines[: box.height]):
+    for i, line in enumerate(lines[first : first + box.height]):
         screen.put(box.left, box.top + i, line[: box.width], "white")
     screen.refresh()
+    return more
 
 
 def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[str, str, str]:
@@ -520,12 +528,13 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
 
     def _pick(title: str, heading: str, options: list[dict[str, Any]]) -> str:
         nonlocal tick
+        options = options[: len(ROW_LETTERS)]
         pad = max(len(opt["name"]) for opt in options)
         picked, tick = pick_option(
             screen,
             title,
-            [f"{opt['name']:<{pad}} — {opt.get('desc', '')}" for opt in options[:26]],
-            shortcuts=ascii_lowercase,
+            [f"{opt['name']:<{pad}} — {opt.get('desc', '')}" for opt in options],
+            shortcuts=ROW_LETTERS,
             heading=heading,
             tick=tick,
         )
@@ -924,8 +933,14 @@ class GameEngine:
         item = state.entities.get(iid)
         return self._shoot(item) if item is not None else 0
 
-    def _shoot(self, item: Entity, at: tuple[int, int] | None = None) -> int:
-        """Fire or throw ``item`` at ``at``, or let the player aim first."""
+    def _shoot(
+        self,
+        item: Entity,
+        at: tuple[int, int] | None = None,
+        *,
+        first: tuple[int, int] | None = None,
+    ) -> int:
+        """Fire or throw ``item`` at ``at``, or let the player aim, starting at ``first``."""
         state, rdef = self.state, self.rules.define()
         if at is None:
             fires = is_launcher(item, rdef)
@@ -935,7 +950,7 @@ class GameEngine:
             count = f" ({left} left)" if left else ""
             verb = "fire" if fires else "throw"
             title = f"{verb.title()} {item.name}{count}"
-            at = self._pick_target(title, item.name, verb=verb, reach=reach)
+            at = self._pick_target(title, item.name, verb=verb, reach=reach, first=first)
             if at is None:
                 return 0
         res = throw_or_shoot(state, state.player_id, item.id, at, self.rules)
@@ -1038,9 +1053,17 @@ class GameEngine:
         )[0]
 
     def _pick_target(
-        self, title: str, name: str, *, verb: str, reach: int
+        self,
+        title: str,
+        name: str,
+        *,
+        verb: str,
+        reach: int,
+        first: tuple[int, int] | None = None,
     ) -> tuple[int, int] | None:
         """Let the player aim ``name``, starting on the closest enemy that it can hit.
+
+        ``first`` is the enemy to start on instead, if it can be hit.
 
         If it can hit none of the visible enemies, the log says why and nothing opens.
         """
@@ -1055,8 +1078,8 @@ class GameEngine:
         if seen and not foes:
             self.state.add_message(explain_problem(self.state, name, seen[0], reach, rdef))
             return None
-        cursor = foes[0] if foes else home
-        hints = [f"[ENTER] {verb}", "[move] aim", "[ESC] cancel"]
+        cursor = first if first in foes else foes[0] if foes else home
+        hints = [f"[ENTER/j] {verb}", "[move] aim", "[ESC] cancel"]
         if len(foes) > 1:
             hints.insert(1, "[Tab] next enemy")
         while True:
@@ -1086,7 +1109,7 @@ class GameEngine:
                 continue
             if key == "ESC":
                 return None
-            if key in ("ENTER", " ", "z" if verb == "use" else "t"):
+            if menu_key(key) == "ENTER" or key in (" ", "z" if verb == "use" else "t"):
                 if not problem:
                     return cursor
                 why = explain_problem(self.state, name, cursor, reach, rdef)
@@ -1176,15 +1199,11 @@ class GameEngine:
                         allow_draw=bool(self.settings.get("auto_illustrate_mentions", True)),
                     )
 
-            hint_items: list[str] = ["[t] shoot", "[z] zap", "[Tab] next", "[ESC] done"]
-            hint_items.extend(["[d] draw", "[/] ask GM"])
-            if (cx, cy) in level.visible and chebyshev((px, py), (cx, cy)) <= 1:
-                actor = self.state.entities.actor_at(level.id, cx, cy)
-                if actor is not None and actor.id != player.id:
-                    if "merchant" in actor.tags:
-                        hint_items.append("[T] trade")
-                    elif actor.faction == "peaceful" or "npc" in actor.tags:
-                        hint_items.append("[T] talk")
+            choices = self._choices_at((cx, cy))
+            act_hint = choices[0].label if len(choices) == 1 else "actions"
+            hint_items = [f"[j] {act_hint}"] if choices else []
+            hint_items += ["[t] shoot", "[z] zap", "[Tab] next", "[ESC] done"]
+            hint_items += ["[d] draw", "[/] ask GM"]
             if (cx, cy) != (px, py):
                 hint_items.append("[c] center")
 
@@ -1209,7 +1228,17 @@ class GameEngine:
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
                 continue
-            if key in ("ESC", "ENTER", "q", "X", "x"):
+            if menu_key(key) == "ENTER" and choices:
+                chosen = self._choose_interaction(choices)
+                if chosen is None:
+                    continue
+                turn, seen = self.state.turn, len(self.state.messages)
+                cost = self._interact(chosen)
+                if cost > 0 or self.state.turn != turn or not self.state.alive:
+                    return cost
+                note = self.state.messages[-1].text if len(self.state.messages) > seen else ""
+                continue
+            if menu_key(key) == "ENTER" or key in ("ESC", "q", "X", "x"):
                 return 0
             if key == "\t":
                 targets = look_targets(self.state, rdef)
@@ -1271,25 +1300,6 @@ class GameEngine:
                 if cost > 0:
                     return cost
                 continue
-            if key == "T":
-                actor = (
-                    self.state.entities.actor_at(level.id, cx, cy)
-                    if (cx, cy) in level.visible and chebyshev((px, py), (cx, cy)) <= 1
-                    else None
-                )
-                if actor is not None and actor.id != player.id:
-                    if "merchant" in actor.tags:
-                        cost = self._run_trade(cx, cy)
-                        if cost > 0:
-                            return cost
-                        continue
-                    if actor.faction == "peaceful" or "npc" in actor.tags:
-                        cost = self._run_talk(actor)
-                        if cost > 0:
-                            return cost
-                        continue
-                note = "Move next to an NPC or merchant to talk."
-                continue
             act = self.keymap.resolve(key)
             if act in MOVE_DELTAS:
                 dx, dy = MOVE_DELTAS[act]
@@ -1306,6 +1316,7 @@ class GameEngine:
                 lambda t: render_quest_log(self.screen, self.state, tick=t),
                 start_tick=tick,
             )
+            key = menu_key(key, digits=False)
             mine = open_quests(self.state)
             if key in ("ESC", "ENTER", "q", " ") or self.keymap.resolve(key) == "quests":
                 return
@@ -1314,9 +1325,9 @@ class GameEngine:
             at = next(i for i, q in enumerate(mine) if q is current_quest(self.state))
             if key.isdigit() and 1 <= int(key) <= len(mine):
                 choose(self.state, mine[int(key) - 1])
-            elif key in ("j", "DOWN", "SCROLL_DOWN"):
+            elif key in ("DOWN", "SCROLL_DOWN"):
                 choose(self.state, mine[min(at + 1, len(mine) - 1)])
-            elif key in ("k", "UP", "SCROLL_UP"):
+            elif key in ("UP", "SCROLL_UP"):
                 choose(self.state, mine[max(at - 1, 0)])
 
     def _run_codex(self) -> None:
@@ -1340,14 +1351,18 @@ class GameEngine:
                 ),
                 start_tick=tick,
             )
-            if key in ("ESC", "q", "K"):
+            key = menu_key(key, digits=False)
+            if key in ("ESC", "ENTER", "q", "K"):
                 return
             if key in ("1", "2", "3", "4"):
                 tab = int(key) - 1
                 offset = 0
-            elif key in ("j", "DOWN", "SCROLL_DOWN"):
+            elif key in ("LEFT", "RIGHT"):
+                tab = (tab + (1 if key == "RIGHT" else -1)) % 4
+                offset = 0
+            elif key in ("DOWN", "SCROLL_DOWN"):
                 offset += 1
-            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
+            elif key in ("UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_character_sheet(self) -> None:
@@ -1377,11 +1392,12 @@ class GameEngine:
                 lambda t, _off=offset: render_legends(self.screen, legends, offset=_off, tick=t),
                 start_tick=tick,
             )
+            key = menu_key(key)
             if key in ("ESC", "ENTER", "q", "L"):
                 return
-            if key in ("j", "DOWN", "SCROLL_DOWN") and offset + 1 < len(legends):
+            if key in ("DOWN", "SCROLL_DOWN") and offset + 1 < len(legends):
                 offset += 1
-            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
+            elif key in ("UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_message_log(self) -> None:
@@ -1395,11 +1411,12 @@ class GameEngine:
                 ),
                 start_tick=tick,
             )
+            key = menu_key(key)
             if key in ("ESC", "ENTER", "q", "M"):
                 return
-            if key in ("j", "DOWN", "SCROLL_DOWN") and offset + 1 < len(self.state.messages):
+            if key in ("DOWN", "SCROLL_DOWN") and offset + 1 < len(self.state.messages):
                 offset += 1
-            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
+            elif key in ("UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
 
     def _run_settings(self) -> None:
@@ -1465,12 +1482,198 @@ class GameEngine:
                 lambda t, _off=offset: render_chronicle(self.screen, self.state, _off, tick=t),
                 start_tick=tick,
             )
+            key = menu_key(key)
             if key in ("ESC", "ENTER", "q", "C"):
                 return
-            if key in ("j", "DOWN", "SCROLL_DOWN") and offset + 1 < len(self.state.chronicle):
+            if key in ("DOWN", "SCROLL_DOWN") and offset + 1 < len(self.state.chronicle):
                 offset += 1
-            elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
+            elif key in ("UP", "SCROLL_UP") and offset > 0:
                 offset -= 1
+
+    def _run_interact(self) -> int:
+        """Do what there is to do here. Ask if there are several things, wait if none."""
+        choices = interactions(self.state, self.rules.define())
+        if not choices:
+            return wait(self.state, self.state.player_id, self.rules).cost
+        chosen = self._choose_interaction(choices)
+        return self._interact(chosen) if chosen is not None else 0
+
+    def _choose_interaction(self, choices: list[Interaction]) -> Interaction | None:
+        if len(choices) == 1:
+            return choices[0]
+        choices = choices[: len(ROW_LETTERS)]
+        picked, _ = pick_option(
+            self.screen,
+            "Interact",
+            [choice.label for choice in choices],
+            shortcuts=ROW_LETTERS,
+            heading="What do you do?",
+            escape=-1,
+            escape_label="cancel",
+        )
+        return choices[picked] if picked >= 0 else None
+
+    def _interact(self, what: Interaction) -> int:
+        state, hero = self.state, self.state.player()
+        if hero.pos is None:
+            return 0
+        if what.kind == "pickup":
+            res = pickup(state, hero.id, int(what.target), rules_def=self.rules.define())
+            return res.cost if res.ok else 0
+        if what.kind == "descend":
+            return self._descend()
+        if what.kind == "ascend":
+            res = ascend_or_leave(state, hero.id, self.rules)
+            return res.cost if res.ok else 0
+        if what.kind == "pray":
+            return self._run_pray()
+        if what.kind == "drink":
+            return ACTION_COST if drink(state, self.rules) else 0
+        if what.kind == "kick":
+            return kick_lock(state, what.tile).cost
+        if what.kind == "trade":
+            return self._run_trade(*what.tile)
+        if what.kind == "talk":
+            return self._run_talk(state.entities.require(int(what.target)))
+        if what.kind == "shoot":
+            return self._run_shoot(what.tile)
+        if what.kind == "fetch":
+            self._walk_for(order_for_item(state.entities.require(int(what.target))))
+            return 0
+        if what.kind == "go":
+            order = walk_order(state, self.rules.define(), what.tile)
+            if order is not None:
+                self._walk_for(order)
+            return 0
+        if what.kind == "visit":
+            return self._visit(state.entities.require(int(what.target)))
+        if what.kind == "approach":
+            return self._approach(state.entities.require(int(what.target)))
+        if what.kind == "ability":
+            res = use_ability(state, hero.id, str(what.target), what.tile, self.rules)
+            return res.cost if res.ok else 0
+        # A step into a door, a lock, a container or an enemy opens or strikes it.
+        res = move_or_bump(
+            state, hero.id, what.tile[0] - hero.pos[1], what.tile[1] - hero.pos[2], self.rules
+        )
+        return res.cost if res.ok else 0
+
+    def _descend(self) -> int:
+        res = descend_or_enter(
+            self.state, self.state.player_id, self.rules, level_provider=provide_location_level
+        )
+        return res.cost if res.ok else 0
+
+    def _choices_at(self, tile: tuple[int, int]) -> list[Interaction]:
+        """Return what the hero can do with what the player points at, near or far."""
+        state, rdef, hero = self.state, self.rules.define(), self.state.player()
+        if hero.pos is None:
+            return []
+        home, level = (hero.pos[1], hero.pos[2]), state.current_level()
+        way = walk_order(state, rdef, tile) if tile != home and level.in_bounds(*tile) else None
+        go = [Interaction("go", "Go there", tile)] if way is not None else []
+        if tile != home and tile not in level.visible:
+            return go
+        if tile in enemies_to_shoot(state, 0, rdef):
+            foe = state.entities.actor_at(level.id, *tile)
+            return self._attacks_on(foe, home, tile) if foe is not None else []
+        found = interactions(state, rdef, tile)
+        if found or tile == home:
+            return found
+        person = state.entities.actor_at(level.id, *tile)
+        if person is not None:
+            return [Interaction("visit", f"Go to {person.name}", tile, person.id)]
+        items = state.entities.at(level.id, *tile, kind="item")
+        if not items:
+            return go
+        verb = "loot" if is_container(items[0]) else "pick up"
+        return [Interaction("fetch", f"Go and {verb} the {items[0].name}", tile, items[0].id)]
+
+    def _attacks_on(
+        self, foe: Entity, home: tuple[int, int], tile: tuple[int, int]
+    ) -> list[Interaction]:
+        """Return the attacks on ``foe`` with what is in hand, then those with abilities."""
+        state, rdef, hero = self.state, self.rules.define(), self.state.player()
+        away, arm, found = chebyshev(home, tile), self._ranged_in_hand(), []
+        if away <= 1:
+            found.append(Interaction("strike", f"Strike {foe.name}", tile, foe.id))
+        if arm is not None:
+            reach = int(arm.stats.get("range", 6))
+            shot = f"shoot {foe.name}" if is_launcher(arm, rdef) else f"throw {arm.name}"
+            if not shot_problem(state, tile, reach, rdef):
+                found.append(Interaction("shoot", shot[:1].upper() + shot[1:], tile, foe.id))
+            elif away > 1:
+                label = f"Go within reach and aim at {foe.name}"
+                found.append(Interaction("approach", label, tile, foe.id))
+        elif away > 1:
+            label = f"Go and strike {foe.name}"
+            found.append(Interaction("approach", label, tile, foe.id))
+        known = {a["id"]: a for a in rdef.get("abilities", ())}
+        for aid in hero.state.get("abilities", ()):
+            ability = known.get(aid, {})
+            if not self._is_remote_ability(ability):
+                continue
+            if shot_problem(state, tile, int(ability.get("range", 1)), rdef):
+                continue
+            cost = ability_cost(ability, hero.state, equipment=hero.equipment, store=state.entities)
+            stat = str(ability.get("cost", {}).get("stat", "pp")).upper()
+            label = f"Use {ability['name']} ({cost} {stat})"
+            found.append(Interaction("ability", label, tile, aid))
+        if away <= 1:
+            found.append(Interaction("talk", f"Talk to {foe.name}", tile, foe.id))
+        return found
+
+    def _ranged_in_hand(self) -> Entity | None:
+        """Return the equipped weapon that can be fired or thrown now, if there is one."""
+        state, rdef, hero = self.state, self.rules.define(), self.state.player()
+        migrate_ranged_slots(hero, state.entities, rdef)
+        for slot in ("ranged", "missile"):
+            arm = state.entities.get(hero.equipment.get(slot, -1))
+            if arm is not None and can_shoot_now(arm, hero, rdef):
+                if not is_launcher(arm, rdef) or total_matching_ammo(
+                    hero, arm, state.entities, rdef
+                ):
+                    return arm
+        return None
+
+    def _walk_for(self, order: Order) -> bool:
+        """Carry out an order given on the map. Log why it ended early, and tell if it did not."""
+        words = self._run_autopilot(order, self._draw_walk)
+        if self.autopilot.arrived or not self.state.alive:
+            return self.state.alive
+        for question in (ASK, "What next?", "Shall we keep going?"):
+            words = words.removesuffix(question).strip()
+        if words and all(m.text != words for m in self.state.messages[-3:]):
+            self.state.add_message(words)
+        return False
+
+    def _draw_walk(self, status: str) -> None:
+        self.render()
+        self.screen.put(0, 0, status[: self.screen.width], "yellow", bold=True)
+        self.screen.refresh()
+
+    def _visit(self, person: Entity) -> int:
+        """Walk up to ``person`` and ask what to do there."""
+        if not self._walk_for(visit_order(person)) or person.pos is None:
+            return 0
+        tile = (person.pos[1], person.pos[2])
+        choices = interactions(self.state, self.rules.define(), tile)
+        chosen = self._choose_interaction(choices) if choices else None
+        return self._interact(chosen) if chosen is not None else 0
+
+    def _approach(self, foe: Entity) -> int:
+        """Come close enough to ``foe`` for the weapon in hand, then strike it or aim at it."""
+        arm = self._ranged_in_hand()
+        reach = int(arm.stats.get("range", 6)) if arm is not None else 1
+        if not self._walk_for(approach_order(foe, reach)):
+            return 0
+        hero = self.state.player()
+        if foe.pos is None or hero.pos is None:
+            return 0
+        tile = (foe.pos[1], foe.pos[2])
+        if arm is not None:
+            return self._shoot(arm, first=tile)
+        return self._interact(Interaction("strike", "", tile, foe.id))
 
     def _run_ability_menu(
         self,
@@ -1513,7 +1716,7 @@ class GameEngine:
                 rng = int(ab.get("range", 0) or 0)
                 if rng > 0:
                     c_txt += f", Rng {rng}"
-                line = f"{chr(ord('a') + idx)}) {ab['name']} ({c_txt})"
+                line = f"{row_letter(idx)}) {ab['name']} ({c_txt})"
                 if ab.get("desc"):
                     line += f"  {ab['desc']}"
                 lines.append(line)
@@ -1530,14 +1733,15 @@ class GameEngine:
 
         while True:
             key, tick = wait_animated_key(self.screen, _draw, start_tick=tick)
+            key = menu_key(key)
+            if key in ("LEFT", "RIGHT"):
+                continue
             if key not in ("UP", "DOWN", "SCROLL_UP", "SCROLL_DOWN"):
                 break
             cursor = (cursor + (1 if key.endswith("DOWN") else -1)) % len(ab_ids)
-        if key == "ENTER":
-            key = chr(ord("a") + cursor)
-        if len(key) == 1 and "a" <= key <= "z":
-            idx = ord(key) - ord("a")
-            if 0 <= idx < len(ab_ids):
+        idx = cursor if key == "ENTER" else letter_row(key)
+        if idx is not None:
+            if idx < len(ab_ids):
                 aid = ab_ids[idx]
                 ab = ab_map.get(aid, {})
                 targeting = ab.get("targeting", "self")
@@ -1799,8 +2003,10 @@ class GameEngine:
         return _get
 
     def _run_talk(self, npc: Entity | None = None) -> int:
-        """Talk to ``npc``, or to somebody beside the hero."""
-        people = [npc] if npc is not None else self._people_nearby()
+        """Talk to somebody beside the hero, first to ``npc`` if given."""
+        people = self._people_nearby()
+        if npc is not None:
+            people = [npc, *(e for e in people if e.id != npc.id)]
         if not people:
             self.state.add_message("There is no one nearby to talk to.")
             return 0
@@ -2029,6 +2235,8 @@ class GameEngine:
             if res.reason == "merchant" and player.pos is not None:
                 return self._run_trade(player.pos[1] + dx, player.pos[2] + dy)
             return res.cost if res.ok else 0
+        if action == "interact":
+            return self._run_interact()
         if action == "wait":
             return wait(self.state, player.id, self.rules).cost
         if action == "pickup":
@@ -2055,10 +2263,7 @@ class GameEngine:
         if action == "ability":
             return self._run_ability_menu()
         if action == "descend":
-            res = descend_or_enter(
-                self.state, player.id, self.rules, level_provider=provide_location_level
-            )
-            return res.cost if res.ok else 0
+            return self._descend()
         if action == "ascend":
             res = ascend_or_leave(self.state, player.id, self.rules)
             return res.cost if res.ok else 0
@@ -2102,14 +2307,20 @@ class GameEngine:
             self._run_save_universe()
             return 0
         if action == "help":
-            tick = 0
+            tick = page = 0
             while True:
+                more = render_help(self.screen, tick=tick, page=page)
                 key, tick = wait_animated_key(
-                    self.screen, lambda t: render_help(self.screen, tick=t), start_tick=tick
+                    self.screen,
+                    lambda t, at=page: render_help(self.screen, tick=t, page=at),
+                    start_tick=tick,
                 )
-                if key not in ("SCROLL_UP", "SCROLL_DOWN"):
-                    break
-            return 0
+                if key == "SCROLL_UP":
+                    page = max(0, page - 1)
+                elif more and key not in ("ESC", "q"):
+                    page += 1
+                elif key != "SCROLL_DOWN":
+                    return 0
         if action == "save_quit":
             if self.on_save is not None:
                 self.on_save(self.state)

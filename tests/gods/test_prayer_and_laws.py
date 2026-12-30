@@ -14,7 +14,6 @@ from udom.gods.piety import REACTION_COOLDOWN_TURNS, PietyTracker
 from udom.gods.prayer import REFUSAL_MESSAGE, pray_at_altar
 from udom.rules.client import STOCK_DIR, InProcessRules, RulesClient
 from udom.rules.manifest import verify_manifest
-from udom.ui.keymap import DEFAULT_KEYMAP, Keymap
 
 
 class _FakeScreen:
@@ -230,16 +229,6 @@ def test_pray_patched_declarative_ruleset_loads_inprocess(tmp_path: Path) -> Non
     with RulesClient(res.new_rules_dir, require_manifest=True) as client:
         law_ids = [lw["id"] for lw in client.laws_metadata()]
         assert "pilgrim_pace" in law_ids
-
-
-def test_keymap_pray_binding() -> None:
-    km = Keymap(DEFAULT_KEYMAP)
-    assert km.resolve("P") == "pray"
-    rules = InProcessRules()
-    state = new_game(rules, seed=1)
-    engine = GameEngine(state, rules, _FakeScreen([]), keymap=km)
-    assert engine.handle_player_key("P") == 0
-    assert any("altar" in m.text.lower() for m in state.messages)
 
 
 def _slay(state, rules, killer_id: int, tag: str) -> None:

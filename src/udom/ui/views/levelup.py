@@ -21,6 +21,7 @@ from udom.engine.skills import (
 )
 from udom.gods.religion import compute_divine_effects
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.ui.keymap import ROW_LETTERS, letter_row, menu_key, row_letter
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import draw_art_block
@@ -91,7 +92,7 @@ def render_levelup_stat_step(
     """Render core attribute selection with live mechanical benefits inspector."""
     player = state.player()
     stat_pts, skill_pts = pending_points(player)
-    stats = trainable_stats(rules_def)[:26]
+    stats = trainable_stats(rules_def)[: len(ROW_LETTERS)]
     sel = max(0, min(selected, max(0, len(stats) - 1)))
 
     screen.clear()
@@ -108,7 +109,7 @@ def render_levelup_stat_step(
     mode, list_w, dx, dy, dw, dh = _compute_panel_layout(screen.width, screen.height)
     max_list_rows = max(1, (screen.height - 5) if mode == "side" else (dy - 4))
     for idx, sd in enumerate(stats[:max_list_rows]):
-        ch = chr(ord("a") + idx)
+        ch = row_letter(idx)
         sid = str(sd["id"])
         val = int(round(player.stats.get(sid, 0.0)))
         name = str(sd.get("name", sid))
@@ -142,7 +143,7 @@ def render_levelup_stat_step(
         )
 
     hint = format_hint_bar(
-        ("[UP/DN] inspect", "[ENTER/a-z] raise attribute", "[ESC] decide later"),
+        ("[UP/DN] inspect", "[ENTER/letter] raise attribute", "[ESC] decide later"),
         screen.width,
     )
     screen.put(0, screen.height - 1, hint, "cyan")
@@ -175,13 +176,14 @@ def render_levelup_skill_step(
     screen.put(2, 1, subtitle[: screen.width - 4], "cyan")
 
     mode, list_w, dx, dy, dw, dh = _compute_panel_layout(screen.width, screen.height)
-    max_list_rows = max(1, min(26, (screen.height - 5) if mode == "side" else (dy - 4)))
+    room = (screen.height - 5) if mode == "side" else (dy - 4)
+    max_list_rows = max(1, min(len(ROW_LETTERS), room))
     start = max(0, min(offset, max(0, len(rows) - 1)))
     visible = rows[start : start + max_list_rows]
     sel = max(0, min(selected, max(0, len(visible) - 1)))
 
     for idx, sk in enumerate(visible):
-        ch = chr(ord("a") + idx)
+        ch = row_letter(idx)
         base_r = int(sk.get("base_rank", sk["rank"]))
         gear_b = int(sk.get("gear_bonus", 0)) + int(sk.get("gift", 0))
         rank = int(sk["rank"])
@@ -229,7 +231,7 @@ def render_levelup_skill_step(
     hint = format_hint_bar(
         (
             "[UP/DN] inspect",
-            "[ENTER/a-z] train skill",
+            "[ENTER/letter] train skill",
             "[ESC] decide later",
         ),
         screen.width,
@@ -255,18 +257,17 @@ def run_levelup_picker(
         if not stats:
             break
         stat_sel = max(0, min(stat_sel, len(stats) - 1))
-        key = screen.get_key()
+        key = menu_key(screen.get_key())
         if key == "ESC":
             return
-        if key in ("DOWN", "j"):
+        if key in ("DOWN", "SCROLL_DOWN"):
             stat_sel = (stat_sel + 1) % len(stats)
-        elif key in ("UP", "k"):
+        elif key in ("UP", "SCROLL_UP"):
             stat_sel = (stat_sel - 1) % len(stats)
         elif key in ("ENTER", " "):
             spend_stat_point(state, str(stats[stat_sel]["id"]), rules_def)
-        elif len(key) == 1 and "a" <= key <= "z":
-            idx = ord(key) - ord("a")
-            if 0 <= idx < len(stats):
+        elif (idx := letter_row(key)) is not None:
+            if idx < len(stats):
                 stat_sel = idx
                 spend_stat_point(state, str(stats[idx]["id"]), rules_def)
 
@@ -281,7 +282,8 @@ def run_levelup_picker(
             break
         sel_global = max(0, min(sel_global, len(rows) - 1))
         mode, _, _, dy, _, _ = _compute_panel_layout(screen.width, screen.height)
-        page_size = max(1, min(26, (screen.height - 5) if mode == "side" else (dy - 4)))
+        room = (screen.height - 5) if mode == "side" else (dy - 4)
+        page_size = max(1, min(len(ROW_LETTERS), room))
         if sel_global < offset:
             offset = sel_global
         elif sel_global >= offset + page_size:
@@ -294,21 +296,20 @@ def run_levelup_picker(
             offset=offset,
             selected=sel_global - offset,
         )
-        key = screen.get_key()
+        key = menu_key(screen.get_key())
         if key == "ESC":
             return
-        if key in ("DOWN", "j", ">", "PGDN", "SCROLL_DOWN"):
+        if key in ("DOWN", ">", "PGDN", "SCROLL_DOWN"):
             step = page_size if key == "PGDN" else 1
             sel_global = min(len(rows) - 1, sel_global + step)
-        elif key in ("UP", "k", "<", "PGUP", "SCROLL_UP"):
+        elif key in ("UP", "<", "PGUP", "SCROLL_UP"):
             step = page_size if key == "PGUP" else 1
             sel_global = max(0, sel_global - step)
         elif key in ("ENTER", " "):
             chosen_id = str(rows[sel_global]["id"])
             spend_skill_point(state, chosen_id, rules_def)
-        elif len(key) == 1 and "a" <= key <= "z":
-            idx = ord(key) - ord("a")
-            if 0 <= idx < len(visible):
+        elif (idx := letter_row(key)) is not None:
+            if idx < len(visible):
                 sel_global = offset + idx
                 spend_skill_point(state, str(visible[idx]["id"]), rules_def)
 
@@ -346,7 +347,7 @@ def render_character_sheet(
         f"{player.name} — {state.player_race.title()} {state.player_class.title()} "
         f"(Lv {lvl}, XP {next_xp})"
     )
-    hints = ["[j/k/UP/DN] scroll", "[ESC/q/@] close"]
+    hints = ["[UP/DN] scroll", "[ESC/q/@] close"]
     spend = stat_pts > 0 or skill_pts > 0
     if can_draw:
         hints.insert(1, "[p] new picture")
@@ -548,7 +549,7 @@ def run_character_sheet(
 
     while True:
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
-        said = ""
+        said, key = "", menu_key(key)
         if key in ("ESC", "q", "@"):
             return
         if key in ("+", "ENTER"):
@@ -563,9 +564,9 @@ def run_character_sheet(
 
             entry = {"art": picture, "text": state.player().name}
             view_illustration(screen, entry, art_style=art_style, back="back")
-        elif key in ("j", "DOWN", "SCROLL_DOWN"):
+        elif key in ("DOWN", "SCROLL_DOWN"):
             rows = player_skill_rows(state.player(), rules.define(), state.world_concept)
             if offset + 1 < len(rows):
                 offset += 1
-        elif key in ("k", "UP", "SCROLL_UP") and offset > 0:
+        elif key in ("UP", "SCROLL_UP") and offset > 0:
             offset -= 1

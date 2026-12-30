@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import textwrap
 
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 
@@ -48,7 +49,7 @@ def show_story(screen: Screen, title: str, text: str) -> None:
             screen.refresh()
 
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
-        if key in ("LEFT", "h", "k") and idx > 0:
+        if menu_key(key) in ("LEFT", "UP") and idx > 0:
             idx -= 1
         else:
             idx += 1

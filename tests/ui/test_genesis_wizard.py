@@ -134,8 +134,8 @@ def test_content_ceiling_filter() -> None:
 
 def test_every_listed_theme_can_be_picked() -> None:
     expected = roll_seed_themes(Rng(1), 8)
-    for i, (name, *_) in enumerate(expected):
-        scr = BufferScreen(80, 25, keys=[chr(ord("a") + i), "1", "1"])
+    for letter, (name, *_) in zip("abcdefgl", expected, strict=True):
+        scr = BufferScreen(80, 25, keys=[letter, "1", "1"])
         assert run_genesis_wizard(scr, default_seed=1).theme == name
 
 
@@ -265,7 +265,8 @@ def test_new_world_row_of_the_saved_universes_can_be_reached() -> None:
         return pick_universe(BufferScreen(80, 25, keys=list(keys)), saved, allow_stock=True)[0]
 
     assert _pick("DOWN", "ENTER") == "u1"
-    assert _pick("j") == "u9"
+    assert _pick("o") == "u9"
+    assert _pick("m", "j") == "u1"
     assert _pick(*["DOWN"] * 11, "ENTER") is None
 
 

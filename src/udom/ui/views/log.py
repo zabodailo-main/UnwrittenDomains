@@ -82,7 +82,7 @@ def render_message_history(
     footer = format_hint_bar(
         ("[ESC/ENTER/q/M] close",)
         if not msgs
-        else ("[j/k/UP/DN] scroll", "[ESC/ENTER/q/M] close"),
+        else ("[UP/DN] scroll", "[ESC/ENTER/q/M] close"),
         screen.width,
     )
     box = render_fairy_frame(

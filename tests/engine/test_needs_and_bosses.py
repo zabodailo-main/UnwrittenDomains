@@ -151,7 +151,7 @@ def test_walking_into_water_drinks_and_an_empty_skin_points_to_it() -> None:
     assert not drink(state, RULES)
     assert "about 2 steps east" in _text(state)
     assert move_or_bump(state, player.id, 1, 0, RULES).ok
-    assert "is beside you: q or D" in _text(state)
+    assert "is beside you: j to drink" in _text(state)
     assert move_or_bump(state, player.id, 1, 0, RULES).ok
     assert player.pos == (level.id, x + 1, y)
     assert levels(player)["water"] == 100 and sips(player) == SKIN_SIPS

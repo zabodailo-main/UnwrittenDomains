@@ -22,6 +22,7 @@ from udom.engine.actions import (
     equip,
     move_or_bump,
     pickup,
+    shot_problem,
     terrain_map,
     throw_or_shoot,
     unequip,
@@ -105,13 +106,14 @@ _LANDMARK_TAGS = frozenset({"stairs", "altar", "entrance"})
 _DOWN_TERRAIN = frozenset({"stairs_down", "dungeon_entrance", "town_gate"})
 _DOWN_EXIT_KINDS = frozenset({"down", "enter"})
 _UP_EXIT_KINDS = frozenset({"up", "leave"})
-_WALK_KINDS = frozenset({"go", "pickup", "explore", "climb", "loot"})
+_WALK_KINDS = frozenset({"go", "pickup", "explore", "climb", "loot", "approach"})
 _MAX_STEPS = 300
 _MAX_SEARCH_STEPS = 1500  # To loot and explore a whole floor.
 _LOCK_COST = 2000  # Locks come last: as far as 20 tiles.
 _MAX_SEQUENCE = 20
+_DETOUR = 10  # How much farther away than at the start a way into the dark may lead.
 _MAX_BLOCKED_TURNS = 5
-_ASK = "What do we do?"
+ASK = "What do we do?"
 
 AUTOPILOT_INSTRUCTION = (
     "You can run ANY legal player key-action in GAMER mode via `autopilot` — do NOT refuse "
@@ -217,6 +219,8 @@ class Order:
     names: tuple[str, ...] = ()  # Kinds or names to loot; empty means everything.
     whole_floor: bool = False  # Loot what was seen anywhere on this floor, not only in view.
     explore: bool = False  # Loot, and look for more in the dark places of this floor.
+    reach: int = 1  # How close to come to an enemy with "approach". Over 1, in a clear line.
+    direct: bool = False  # The player pointed at it, so finds on the way don't stop the walk.
 
 
 def bearing(dx: int, dy: int) -> str:
@@ -333,6 +337,14 @@ def _route(prev: dict[Tile, Tile], goal: Tile) -> list[Tile]:
     return route[-2::-1]
 
 
+def _borders_dark(level: Level, tile: Tile) -> bool:
+    x, y = tile
+    return any(
+        level.in_bounds(x + dx, y + dy) and not level.is_remembered(x + dx, y + dy)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+    )
+
+
 def _frontier(state: GameState, cost: dict[Tile, int], direction: str, origin: Tile) -> Tile | None:
     """Return the cheapest reachable tile that borders an unseen one."""
     level = state.current_level()
@@ -342,10 +354,7 @@ def _frontier(state: GameState, cost: dict[Tile, int], direction: str, origin: T
         x, y = tile
         if tile == here or not _towards(direction, x - origin[0], y - origin[1]):
             continue
-        if (best is None or (spent, tile) < best) and any(
-            level.in_bounds(x + dx, y + dy) and not level.is_remembered(x + dx, y + dy)
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-        ):
+        if (best is None or (spent, tile) < best) and _borders_dark(level, tile):
             best = (spent, tile)
     return best[1] if best is not None else None
 
@@ -746,6 +755,29 @@ def _item_order(item: Entity) -> Order:
         # Its contents spill onto the floor, and the player wants those.
         return Order("loot", f"looting {item.name}", items=(item.id,))
     return Order("pickup", f"fetching {item.name}", entity_id=item.id)
+
+
+def order_for_item(item: Entity) -> Order:
+    """Return the order to fetch, or to open, the item the player pointed at."""
+    return replace(_item_order(item), direct=True)
+
+
+def walk_order(state: GameState, rules_def: dict[str, Any], tile: Tile) -> Order | None:
+    """Return the order to walk to a tile that is unexplored or can be walked on, else nothing."""
+    level = state.current_level()
+    if level.is_remembered(*tile) and not _walkable(level, *tile, terrain_map(rules_def)):
+        return None
+    return Order("go", "walking there", pos=tile, direct=True)
+
+
+def visit_order(person: Entity) -> Order:
+    """Return the order to walk up to ``person``."""
+    return Order("go", f"walking to {person.name}", entity_id=person.id, direct=True)
+
+
+def approach_order(foe: Entity, reach: int = 1) -> Order:
+    """Return the order to come close enough to ``foe`` to hit it."""
+    return Order("approach", f"approaching {foe.name}", entity_id=foe.id, reach=reach, direct=True)
 
 
 def _go_direction(
@@ -1845,6 +1877,11 @@ class Autopilot:
         return self.order.kind == "sleep"
 
     @property
+    def arrived(self) -> bool:
+        """Whether the last order was carried out to its end."""
+        return self._why == "completed"
+
+    @property
     def is_walk_step(self) -> bool:
         return self.order.kind in _WALK_KINDS
 
@@ -2030,6 +2067,9 @@ class Autopilot:
         if kind == "loot":
             return self._act_loot(state, rules, rdef)
 
+        if kind == "approach":
+            return self._act_approach(state, rules, rdef)
+
         if kind in _WALK_KINDS:
             return self._act_walk(state, rules, rdef)
 
@@ -2043,7 +2083,7 @@ class Autopilot:
                 return 0
             res = equip(state, player.id, iid, rdef, rules=rules)
             if not res.ok:
-                return self._abort(state, rules, f"Cannot equip {item.name}. {_ASK}")
+                return self._abort(state, rules, f"Cannot equip {item.name}. {ASK}")
             self._had_stat_change = True
             self._finish_step(f"Equipped {item.name}")
             return res.cost
@@ -2061,7 +2101,7 @@ class Autopilot:
             label = item.name if item is not None else SLOT_LABELS.get(slot, slot)
             res = unequip(state, player.id, slot, rules=rules)
             if not res.ok:
-                return self._abort(state, rules, f"Cannot unequip {label}. {_ASK}")
+                return self._abort(state, rules, f"Cannot unequip {label}. {ASK}")
             self._had_stat_change = True
             self._finish_step(f"Unequipped {label}")
             return res.cost
@@ -2074,7 +2114,7 @@ class Autopilot:
             was_equipped = iid in player.equipment.values()
             res = drop(state, player.id, iid, rules=rules)
             if not res.ok:
-                return self._abort(state, rules, f"Cannot drop {item.name}. {_ASK}")
+                return self._abort(state, rules, f"Cannot drop {item.name}. {ASK}")
             if was_equipped:
                 self._had_stat_change = True
             self._finish_step(f"Dropped {item.name}")
@@ -2089,7 +2129,7 @@ class Autopilot:
             res = use_item(state, player.id, iid, rules)
             if not res.ok:
                 msg = state.messages[-1].text if state.messages else f"Cannot use {name}."
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._finish_step(f"Used {name}")
             return res.cost
 
@@ -2097,7 +2137,7 @@ class Autopilot:
             ok = drink(state, rules)
             if not ok:
                 msg = state.messages[-1].text if state.messages else "You cannot drink right now."
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._finish_step("Drank")
             return 100
 
@@ -2114,7 +2154,7 @@ class Autopilot:
                 threats = self._hostiles(state)
                 if threats:
                     return self._abort(
-                        state, rules, f"You can't sleep with {threats[0].name} so close. {_ASK}"
+                        state, rules, f"You can't sleep with {threats[0].name} so close. {ASK}"
                     )
                 if needs_levels(player)["sleep"] > _TOO_AWAKE:
                     return self._abort(state, rules, "You aren't tired. What next?")
@@ -2127,7 +2167,7 @@ class Autopilot:
             res = descend_or_enter(state, player.id, rules, level_provider=provide_location_level)
             if not res.ok:
                 msg = state.messages[-1].text if state.messages else "There is no way down here."
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._intentional_transition = True
             self._finish_step(f"Entered {state.current_level().name}")
             return res.cost
@@ -2136,7 +2176,7 @@ class Autopilot:
             res = ascend_or_leave(state, player.id, rules)
             if not res.ok:
                 msg = state.messages[-1].text if state.messages else "There is no way up here."
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._intentional_transition = True
             self._finish_step(f"Returned to {state.current_level().name}")
             return res.cost
@@ -2159,7 +2199,7 @@ class Autopilot:
         if kind == "train_stat":
             ok, msg = spend_stat_point(state, self.order.stat_id, rdef)
             if not ok:
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._had_stat_change = True
             self._last_message = state.messages[-1] if state.messages else None
             self._finish_step(msg)
@@ -2168,7 +2208,7 @@ class Autopilot:
         if kind == "train_skill":
             ok, msg = spend_skill_point(state, self.order.skill_id, rdef)
             if not ok:
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._had_stat_change = True
             self._last_message = state.messages[-1] if state.messages else None
             self._finish_step(msg)
@@ -2199,7 +2239,7 @@ class Autopilot:
                 name = item.name if item is not None else "item"
                 ok, gain, msg = PietyTracker(rdef).sacrifice_item(state, agid, iid)
                 if not ok:
-                    return self._abort(state, rules, f"{msg} {_ASK}")
+                    return self._abort(state, rules, f"{msg} {ASK}")
                 if sac_tpl:
                     from pathlib import Path
 
@@ -2227,7 +2267,7 @@ class Autopilot:
                     return self._abort(state, rules, "This altar is shattered. What next?")
                 res_p = swear_patron(state, agid)
                 if not res_p.ok:
-                    return self._abort(state, rules, f"{res_p.message} {_ASK}")
+                    return self._abort(state, rules, f"{res_p.message} {ASK}")
                 self._had_stat_change = True
                 self._last_message = state.messages[-1] if state.messages else None
                 sworn = agod.get("name", agid) if agod else agid
@@ -2241,7 +2281,7 @@ class Autopilot:
                     altar_pos=(lid, ax, ay),
                 )
                 if not res_c.ok:
-                    return self._abort(state, rules, f"{res_c.message} {_ASK}")
+                    return self._abort(state, rules, f"{res_c.message} {ASK}")
                 from udom.gm.quests import on_altar_consecrated
 
                 on_altar_consecrated(state, self.order.god_id, (lid, ax, ay), rules)
@@ -2266,7 +2306,7 @@ class Autopilot:
         if _standing_on_exit(state, down=False):
             res = ascend_or_leave(state, state.player_id, rules)
             if not res.ok:
-                return self._abort(state, rules, f"{state.messages[-1].text} {_ASK}")
+                return self._abort(state, rules, f"{state.messages[-1].text} {ASK}")
             self._intentional_transition = True
             self._floors += 1
             self._steps = 0
@@ -2275,7 +2315,7 @@ class Autopilot:
             return "We are already out of the dungeon. What next?"
         exits = _known_exit_tiles(state, down=False)
         if not exits:
-            return self._abort(state, rules, f"I haven't seen a way up here yet. {_ASK}")
+            return self._abort(state, rules, f"I haven't seen a way up here yet. {ASK}")
         self.order = replace(self.order, pos=_nearest(state, [(t, t) for t in exits], ""))
         return self._act_walk(state, rules, rdef)
 
@@ -2319,14 +2359,14 @@ class Autopilot:
         blocker = state.entities.actor_at(state.current_level_id, *nxt)
         if blocker is not None:
             if _is_hostile(player, blocker):
-                return self._abort(state, rules, f"{blocker.name} blocks our way. {_ASK}")
+                return self._abort(state, rules, f"{blocker.name} blocks our way. {ASK}")
             return self._wait(state, rules)
         self._steps += 1
         self._blocked_turns = 0
         x, y = _player_tile(state)
         res = move_or_bump(state, player.id, nxt[0] - x, nxt[1] - y, rules)
         if not res.ok:
-            return self._abort(state, rules, "The way is blocked. " + _ASK)
+            return self._abort(state, rules, "The way is blocked. " + ASK)
         return res.cost
 
     def _act_loot(
@@ -2365,7 +2405,7 @@ class Autopilot:
                 name = _pile_name(item)
                 res = pickup(state, state.player_id, item.id, rules_def=rdef)
                 if not res.ok:
-                    return self._abort(state, rules, f"I can't pick up {name}. {_ASK}")
+                    return self._abort(state, rules, f"I can't pick up {name}. {ASK}")
                 self._gained.append(name)
                 cost = res.cost
         opened = [box for box in boxes if state.entities.get(box.id) is None]
@@ -2406,6 +2446,30 @@ class Autopilot:
             if goal is not None:
                 return _route(prev, goal)
         return None
+
+    def _route_into_dark(
+        self, state: GameState, tdefs: dict[str, dict[str, Any]], goal: Tile
+    ) -> list[Tile] | str:
+        """Return the way to the edge of the known map that best leads to ``goal``.
+
+        Places much farther from it than the start don't count, so that a spot inside solid
+        rock doesn't send the hero around the whole floor.
+        """
+        level, here = state.current_level(), _player_tile(state)
+        limit = chebyshev(self._origin, goal) + _DETOUR
+        people = _actor_tiles(state)
+        for blocked in (people, []) if people else ([],):
+            cost, prev = _paths(state, tdefs, blocked)
+            edges = [
+                (spent + 200 * chebyshev(tile, goal), tile)
+                for tile, spent in cost.items()
+                if tile != here
+                and chebyshev(tile, goal) <= limit
+                and _borders_dark(level, tile)
+            ]
+            if edges:
+                return _route(prev, min(edges)[1])
+        return "I find no way there. " + ASK
 
     def _finish_loot(
         self, state: GameState, rules: RulesInterface, left: list[Entity]
@@ -2467,17 +2531,17 @@ class Autopilot:
         if route is None and people:
             route = self._route_to(goal, True, *_paths(state, tdefs, ()))
         if route is None:
-            return self._abort(state, rules, f"I see no safe way to {target.name}. {_ASK}")
+            return self._abort(state, rules, f"I see no safe way to {target.name}. {ASK}")
         nxt = route[0]
         blocker = state.entities.actor_at(state.current_level_id, *nxt)
         if blocker is not None:
             if _is_hostile(state.player(), blocker) and blocker.id != target.id:
-                return self._abort(state, rules, f"{blocker.name} blocks our way. {_ASK}")
+                return self._abort(state, rules, f"{blocker.name} blocks our way. {ASK}")
             return self._wait(state, rules)
         self._steps += 1
         self._blocked_turns = 0
         res = move_or_bump(state, state.player_id, nxt[0] - here[0], nxt[1] - here[1], rules)
-        return res.cost if res.ok else self._abort(state, rules, "The way is blocked. " + _ASK)
+        return res.cost if res.ok else self._abort(state, rules, "The way is blocked. " + ASK)
 
     def _act_attack(
         self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
@@ -2493,9 +2557,31 @@ class Autopilot:
         px, py = _player_tile(state)
         res = move_or_bump(state, state.player_id, foe.pos[1] - px, foe.pos[2] - py, rules)
         if not res.ok:
-            return self._abort(state, rules, f"Cannot attack {foe.name}. {_ASK}")
+            return self._abort(state, rules, f"Cannot attack {foe.name}. {ASK}")
         self._finish_step(f"Attacked {foe.name}")
         return res.cost
+
+    def _act_approach(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        foe, tile = self._foe_and_tile(state)
+        if foe is None:
+            return self._abort(state, rules, "The target is gone. What next?")
+        if tile not in state.current_level().visible:
+            return self._abort(state, rules, f"I lost sight of {foe.name}. What next?")
+        if self._steps >= _MAX_STEPS:
+            return self._abort(state, rules, "That was a long walk. Shall we keep going?")
+        near = chebyshev(_player_tile(state), tile) <= 1
+        if near or (self.order.reach > 1 and not shot_problem(state, tile, self.order.reach, rdef)):
+            self._finish_step(f"Reached {foe.name}")
+            return 0
+        return self._step_toward(state, rules, rdef, foe)
+
+    def _foe_and_tile(self, state: GameState) -> tuple[Entity | None, Tile]:
+        foe = state.entities.get(self.order.entity_id or 0)
+        if foe is None or foe.pos is None or foe.pos[0] != state.current_level_id:
+            return None, (0, 0)
+        return foe, (foe.pos[1], foe.pos[2])
 
     def _act_shoot(
         self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
@@ -2515,25 +2601,25 @@ class Autopilot:
         origin = _player_tile(state)
         max_range = int(item.stats.get("range", 6))
         if chebyshev(origin, tpos) > max_range:
-            return self._abort(state, rules, f"Out of range ({max_range}). {_ASK}")
+            return self._abort(state, rules, f"Out of range ({max_range}). {ASK}")
         if not has_line_of_sight(level, origin, tpos, tdefs):
-            return self._abort(state, rules, f"No clear line of sight. {_ASK}")
+            return self._abort(state, rules, f"No clear line of sight. {ASK}")
         if (
             is_launcher(item, rdef)
             and find_matching_ammo(player, item, state.entities, rdef) is None
         ):
             lbl = ammo_type_label(item_ammo_type(item, rdef), rdef) or "ammo"
-            return self._abort(state, rules, f"Out of {lbl} for your {item.name}. {_ASK}")
+            return self._abort(state, rules, f"Out of {lbl} for your {item.name}. {ASK}")
         if is_launcher(item, rdef) and player.equipment.get("ranged") != iid:
             # Taking the weapon in hand is a turn of its own. The shot follows in the next one.
             res = equip(state, player.id, iid, rdef, rules=rules)
             if not res.ok:
-                return self._abort(state, rules, f"Cannot equip {item.name}. {_ASK}")
+                return self._abort(state, rules, f"Cannot equip {item.name}. {ASK}")
             return res.cost
         res = throw_or_shoot(state, player.id, iid, tpos, rules)
         if not res.ok:
             msg = state.messages[-1].text if state.messages else f"Cannot shoot {item.name}."
-            return self._abort(state, rules, f"{msg} {_ASK}")
+            return self._abort(state, rules, f"{msg} {ASK}")
         self._finish_step(f"Shot {item.name}")
         return res.cost
 
@@ -2554,7 +2640,7 @@ class Autopilot:
         if not res.ok:
             fallback = f"Cannot use {ab.get('name', ab_id)}."
             msg = state.messages[-1].text if state.messages else fallback
-            return self._abort(state, rules, f"{msg} {_ASK}")
+            return self._abort(state, rules, f"{msg} {ASK}")
         self._finish_step(f"Used {ab.get('name', ab_id)}")
         return res.cost
 
@@ -2575,14 +2661,14 @@ class Autopilot:
                 return self._abort(state, rules, "That item is no longer for sale. What next?")
             msg = trade_buy(state, merch, iid, rules)
             if iid not in state.player().inventory:
-                return self._abort(state, rules, f"{msg} {_ASK}")
+                return self._abort(state, rules, f"{msg} {ASK}")
             self._finish_step(msg.rstrip("."))
             return 0
         if iid not in state.player().inventory:
             return self._abort(state, rules, "You don't have that item anymore. What next?")
         msg = trade_sell(state, merch, iid, rules)
         if iid in state.player().inventory:
-            return self._abort(state, rules, f"{msg} {_ASK}")
+            return self._abort(state, rules, f"{msg} {ASK}")
         self._finish_step(msg.rstrip("."))
         return 0
 
@@ -2652,7 +2738,7 @@ class Autopilot:
                 found = self._low_life(state, rules_def)
         self._remember(state, rules_def)
         if moved:
-            reason = f"We are in {state.current_level().name} now. {_ASK}"
+            reason = f"We are in {state.current_level().name} now. {ASK}"
             return self._abort(state, self._rules, reason, "new_place")
 
         if found:
@@ -2690,10 +2776,10 @@ class Autopilot:
         floors = f"Climbed {self._floors} floor{'s' if self._floors != 1 else ''}."
         if not self.order.surface or level.kind != "dungeon":
             self.last = None
-            return f"{floors} We are in {level.name} now. {_ASK}"
+            return f"{floors} We are in {level.name} now. {ASK}"
         foes = self._hostiles(state)
         if foes and not self.order.bold:
-            return f"{floors} Danger! {foes[0].name} is here in {level.name}. {_ASK}"
+            return f"{floors} Danger! {foes[0].name} is here in {level.name}. {ASK}"
         return ""
 
     def _low_life(self, state: GameState, rules_def: dict[str, Any]) -> str:
@@ -2703,7 +2789,7 @@ class Autopilot:
         top = float(stats.get(f"{stat}_max", life))
         if life >= self._life or life * 3 > top:
             return ""
-        return f"We are badly hurt ({int(life)}/{int(top)}). {_ASK}"
+        return f"We are badly hurt ({int(life)}/{int(top)}). {ASK}"
 
     def _notice_sleep(self, state: GameState, rules_def: dict[str, Any]) -> str:
         self._sleep_turns += 1
@@ -2715,7 +2801,7 @@ class Autopilot:
             return self._abort(
                 state,
                 self._rules,
-                f"Pain wakes you after {self._sleep_turns} turns. {_ASK}",
+                f"Pain wakes you after {self._sleep_turns} turns. {ASK}",
             )
         threats = self._hostiles(state)
         if threats:
@@ -2723,7 +2809,7 @@ class Autopilot:
             return self._abort(
                 state,
                 self._rules,
-                f"You wake with a start: {threats[0].name} after {self._sleep_turns} turns. {_ASK}",
+                f"You wake with a start: {threats[0].name} after {self._sleep_turns} turns. {ASK}",
             )
         now = needs_levels(player)
         if any(now[k] <= CRITICAL < self._sleep_needs.get(k, FULL) for k in ("food", "water")):
@@ -2731,7 +2817,7 @@ class Autopilot:
             return self._abort(
                 state,
                 self._rules,
-                f"Hunger or thirst wakes you after {self._sleep_turns} turns. {_ASK}",
+                f"Hunger or thirst wakes you after {self._sleep_turns} turns. {ASK}",
             )
         if state.turn % _SLEEP_HEAL_EVERY == 0:
             heal = {"op": "heal", "target": player.id, "amount": 1.0, "stat": life}
@@ -2783,12 +2869,16 @@ class Autopilot:
         if here == goal or (beside and order.kind == "go" and chebyshev(here, goal) <= 1):
             return []
         if beside and order.kind == "pickup":
-            return "I can't reach it safely. " + _ASK
+            return "I can't reach it safely. " + ASK
+        if order.direct and order.pos is not None and not level.is_remembered(*goal):
+            return self._route_into_dark(state, tdefs, goal)
         route = self._route_to(goal, beside, cost, prev)
         if route is None and people:
             # Someone stands in the way. They may move on.
             route = self._route_to(goal, beside, *_paths(state, tdefs, ()))
-        return route if route is not None else "I see no safe way there. " + _ASK
+        if route is None and order.direct and order.pos is not None:
+            return self._route_into_dark(state, tdefs, goal)
+        return route if route is not None else "I see no safe way there. " + ASK
 
     @staticmethod
     def _route_to(
@@ -2803,7 +2893,7 @@ class Autopilot:
     def _wait(self, state: GameState, rules: RulesInterface) -> int | str:
         self._blocked_turns += 1
         if self._blocked_turns > _MAX_BLOCKED_TURNS:
-            return self._abort(state, rules, "Someone is standing in our way. " + _ASK)
+            return self._abort(state, rules, "Someone is standing in our way. " + ASK)
         return wait(state, state.player_id, rules).cost
 
     # Watching
@@ -2852,6 +2942,7 @@ class Autopilot:
             e
             for e in hostiles
             if e.id not in self._adjacent
+            and not (self.order.kind == "approach" and e.id == self.order.entity_id)
             and e.pos is not None
             and chebyshev(here, (e.pos[1], e.pos[2])) <= 1
         ]
@@ -2870,7 +2961,7 @@ class Autopilot:
                 ]
             if dangers:
                 parts.append(f"Danger! {'; '.join(_name(e) for e in dangers[:3])}.")
-            return " ".join([*parts, _ASK])
+            return " ".join([*parts, ASK])
 
         # The log is trimmed at its start, so look back from its end.
         for message in reversed(state.messages):
@@ -2878,14 +2969,14 @@ class Autopilot:
                 break
             if message.importance not in ("normal", "math"):
                 self._news_kind = "event"
-                return f"{message.text} {_ASK}"
+                return f"{message.text} {ASK}"
         gained = set(player.statuses) - self._statuses
         if gained:
             names = {str(s["id"]): str(s["name"]) for s in rules_def.get("statuses", ())}
             changes = ", ".join(names.get(s, s) for s in sorted(gained))
             self._news_kind = "event"
-            return f"Something changed: {changes}. {_ASK}"
-        if self.order.kind == "loot":
+            return f"Something changed: {changes}. {ASK}"
+        if self.order.kind == "loot" or self.order.direct:
             return ""  # Finds are what a sweep is for.
 
         new_tiles = {(i % level.width, i // level.width) for i in level.memory - self._memory}
@@ -2913,7 +3004,7 @@ class Autopilot:
                 finds.append(_name(ent))
         if not finds:
             return ""
-        ask = "Shall I pick it up, or keep going?" if items and len(finds) == 1 else _ASK
+        ask = "Shall I pick it up, or keep going?" if items and len(finds) == 1 else ASK
         return f"I see something: {'; '.join(finds[:4])}. {ask}"
 
 

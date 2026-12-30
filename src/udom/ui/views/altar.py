@@ -25,9 +25,11 @@ from udom.gods.religion import (
     resolve_domain_profile,
 )
 from udom.ui.art import art_wait, render_art
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import ItemPane, pack_ids, pick_item
+from udom.ui.views.menu import move_cursor
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -395,6 +397,7 @@ def render_altar_menu(
     thumb: dict[str, Any] | None = None,
     thumb_label: str = "",
     art_style: str = "blocks",
+    cursor: int = 0,
 ) -> None:
     """Render the interactive altar shrine hub inside an animated fairy frame."""
     _ = rules_def
@@ -415,13 +418,15 @@ def render_altar_menu(
     if mode == "sacrifice":
         hints: tuple[str, ...] = ("[letter] offer", "[ESC] back")
     elif mode == "convert":
-        hints = ("[letter] consecrate", "[ESC] back")
+        hints = ("[ENTER/letter] consecrate", "[UP/DOWN] move", "[ESC] back")
     elif mode == "desecrate":
         hints = ("[y] confirm", "[n/ESC] cancel")
     elif shattered:
         hints = ("[c] re-consecrate", "[ESC] step back")
     else:
         hints = (
+            "[ENTER] select",
+            "[UP/DOWN] move",
             "[p] pray",
             "[s] sacrifice",
             "[o] patron",
@@ -506,7 +511,9 @@ def render_altar_menu(
                 "(No other deities in this pantheon.)"[: box.width - 2],
                 "grey",
             )
-        for idx, (letter, og) in enumerate(others[: max(1, max_y - cur_y)]):
+        room = max(1, max_y - cur_y)
+        first = max(0, cursor - room + 1)
+        for idx, (letter, og) in enumerate(others[first : first + room]):
             ogid = str(og.get("id", ""))
             op = resolve_domain_profile(og)
             ofav = int(state.piety.get(ogid, 0))
@@ -514,7 +521,11 @@ def render_altar_menu(
             line = f"  {letter}) {og.get('name', ogid)} [{op}] ({ofav:+d}, +{CONVERT_GAIN}{wrath})"
             wanted = consecrate is not None and consecrate["god_id"] == ogid
             line = line[: box.width - 2 - len(_QUEST_MARK)] + _QUEST_MARK * wanted
-            screen.put(box.left + 1, cur_y + idx, line, "yellow" if wanted else "white")
+            here = first + idx == cursor
+            color = "yellow" if wanted else "white"
+            screen.put(box.left + 1, cur_y + idx, line, color, bold=here)
+            if here:
+                screen.put(box.left + 1, cur_y + idx, ">*"[tick % 2], "yellow", bold=True)
     elif mode == "desecrate":
         screen.put(
             box.left + 1,
@@ -542,7 +553,9 @@ def render_altar_menu(
                     : box.width - 2
                 ],
                 "white",
+                bold=True,
             )
+            screen.put(box.left + 1, cur_y, ">*"[tick % 2], "yellow", bold=True)
             cur_y += 1
         if cur_y < max_y:
             screen.put(box.left + 1, cur_y, "  [ESC] Step back"[: box.width - 2], "grey")
@@ -576,10 +589,12 @@ def render_altar_menu(
                 "red",
             ),
         )
-        for text, col in rows:
+        for idx, (text, col) in enumerate(rows):
             if cur_y >= max_y:
                 break
-            screen.put(box.left + 1, cur_y, text[: box.width - 2], col)
+            screen.put(box.left + 1, cur_y, text[: box.width - 2], col, bold=idx == cursor)
+            if idx == cursor:
+                screen.put(box.left + 1, cur_y, ">*"[tick % 2], "yellow", bold=True)
             cur_y += 1
 
     screen.refresh()
@@ -641,7 +656,8 @@ def run_altar_menu(
     thumb, thumb_label = found if found is not None else (None, "")
     god_id = str(god.get("id", "")) if god and not shattered else ""
     mode = "menu"
-    tick = 0
+    tick = cursor = 0
+    actions = ("c",) if shattered else ("p", "s", "o", "c", "X")
 
     while True:
         if illustrator is not None and subjects and illustrator.collect(state):
@@ -652,6 +668,7 @@ def run_altar_menu(
         def _draw(
             t: int,
             _mode: str = mode,
+            _at: int = cursor,
             _thumb: dict[str, Any] | None = thumb,
             _lbl: str = thumb_label,
         ) -> None:
@@ -667,17 +684,27 @@ def run_altar_menu(
                 thumb=_thumb,
                 thumb_label=_lbl,
                 art_style=art_style,
+                cursor=_at,
             )
 
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
-        if key in ("SCROLL_UP", "SCROLL_DOWN"):
+        key = menu_key(key)
+        gods = gods_to_choose(state.pantheon, god_id)
+        rows = {"menu": len(actions), "convert": len(gods)}.get(mode, 0)
+        moved = move_cursor(key, cursor, rows)
+        if moved is not None:
+            cursor = max(0, moved)
             continue
+        if key == "ENTER" and mode == "menu":
+            key = actions[cursor]
+        elif key == "ENTER" and mode == "convert" and gods:
+            key = gods[cursor][0]
 
         if mode == "menu":
             if key in ("ESC", "q"):
                 return "cancel", None
             if key == "c":
-                mode = "convert"
+                mode, cursor = "convert", 0
                 continue
             if shattered:
                 continue
@@ -691,13 +718,13 @@ def run_altar_menu(
             if key == "o":
                 return "patron", None
             if key == "X":
-                mode = "desecrate"
+                mode, cursor = "desecrate", actions.index("X")
                 continue
         elif mode == "convert":
             if key == "ESC":
-                mode = "menu"
+                mode, cursor = "menu", actions.index("c")
                 continue
-            chosen = dict(gods_to_choose(state.pantheon, god_id)).get(key)
+            chosen = dict(gods).get(key)
             if chosen is not None:
                 return "convert", str(chosen["id"])
         elif mode == "desecrate":

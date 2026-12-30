@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIRequest
 from udom.engine.rng import Rng
+from udom.ui.keymap import ROW_LETTERS, menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.menu import INDENT, move_cursor, pick_option, put_choice
@@ -1222,12 +1223,17 @@ def roll_seed_themes(
     return picked[:count]
 
 
+# "i" and the keys around "j" have other uses on these screens.
+_THEME_LETTERS = "abcdefgl"
+_UNIVERSE_LETTERS = "".join(letter for letter in ROW_LETTERS if letter not in "nqs")
+
+
 def _theme_rows(
     themes: Sequence[tuple[str, str]], *, has_ai: bool, saved_universes: int, sync_label: str
 ) -> list[tuple[str, str, str]]:
     """Return ``(key, text, color)`` for every row of the first menu, worlds first."""
     rows = [
-        (chr(ord("a") + i), f"{name:<22} — {desc}", "white")
+        (_THEME_LETTERS[i], f"{name:<22} — {desc}", "white")
         for i, (name, desc) in enumerate(themes[:8])
     ]
     rows += [
@@ -1239,9 +1245,9 @@ def _theme_rows(
         rows.append(("i", "Imagine 8 new themes with AI", "green"))
     if saved_universes > 0:
         syncing = " [syncing]" if sync_label == "syncing" else ""
-        rows.append(("u", f"Load a saved universe ({saved_universes} saved){syncing}", "cyan"))
+        rows.append(("s", f"Load a saved universe ({saved_universes} saved){syncing}", "cyan"))
     elif sync_label:
-        rows.append(("u", f"Load a saved universe ({sync_label})", "cyan"))
+        rows.append(("s", f"Load a saved universe ({sync_label})", "cyan"))
     return rows
 
 
@@ -1262,7 +1268,7 @@ def render_genesis_theme_screen(
     hints = [
         "[ENTER] select",
         "[UP/DOWN] move",
-        "[a-h] pick",
+        "[letter] pick",
         "[t] custom",
         "[r] surprise",
         "[n] reroll",
@@ -1270,7 +1276,7 @@ def render_genesis_theme_screen(
     if has_ai:
         hints.append("[i] AI ideas")
     if show_u:
-        hints.append("[u] universe")
+        hints.append("[s] saved")
 
     box = render_fairy_frame(
         screen,
@@ -1326,7 +1332,7 @@ def render_universe_picker(
     tick: int = 0,
 ) -> None:
     """Render the saved-universe selector inside an animated fairy frame."""
-    hints = ["[ENTER] select", "[UP/DOWN] move", "[a-z] load"]
+    hints = ["[ENTER] select", "[UP/DOWN] move", "[letter] load"]
     if has_sync:
         hints.append("[s] sync git")
     if allow_stock:
@@ -1346,7 +1352,7 @@ def render_universe_picker(
     lines: list[str] = []
     premises: list[str] = []
     for idx, u in enumerate(universes):
-        ch = chr(ord("a") + idx) if idx < 26 else " "
+        ch = _UNIVERSE_LETTERS[idx] if idx < len(_UNIVERSE_LETTERS) else " "
         counts = u.get("counts") if isinstance(u.get("counts"), dict) else {}
         wc = u.get("world_concept") if isinstance(u.get("world_concept"), dict) else {}
         tone = str(wc.get("tone", "")).strip()
@@ -1443,6 +1449,7 @@ def pick_universe(
             )
 
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
+        key = menu_key(key)
         if key in ("ESC", "q") or (allow_stock and key == "n"):
             return None, tick
         if key == "s" and on_sync is not None:
@@ -1455,8 +1462,8 @@ def pick_universe(
             if cursor == len(cur_list):
                 return None, tick
             return str(cur_list[cursor]["universe_id"]), tick
-        elif len(key) == 1 and "a" <= key <= "z":
-            idx = ord(key) - ord("a")
+        elif len(key) == 1 and key in _UNIVERSE_LETTERS:
+            idx = _UNIVERSE_LETTERS.index(key)
             if idx < len(cur_list):
                 return str(cur_list[idx]["universe_id"]), tick
 
@@ -1654,6 +1661,7 @@ def run_genesis_wizard(
             _draw_status(t, _note)
 
         key, tick = wait_animated_key(screen, _draw_theme, start_tick=tick)
+        key = menu_key(key)
         cur_u = refresh_universes() if refresh_universes is not None else list(universes)
         s_lbl = sync_status() if sync_status is not None else ""
         rows = _theme_rows(themes, has_ai=has_ai, saved_universes=len(cur_u), sync_label=s_lbl)
@@ -1664,7 +1672,7 @@ def run_genesis_wizard(
             continue
         if key in ("ENTER", " "):
             key = rows[cursor][0]
-        if key == "u" and (cur_u or s_lbl):
+        if key == "s" and (cur_u or s_lbl):
             chosen_id, tick = pick_universe(
                 screen,
                 cur_u,
@@ -1745,8 +1753,8 @@ def run_genesis_wizard(
                 theme = custom if ok else themes[0][0]
                 break
             continue
-        if len(key) == 1 and "a" <= key <= "h":
-            idx = ord(key) - ord("a")
+        if len(key) == 1 and key in _THEME_LETTERS:
+            idx = _THEME_LETTERS.index(key)
             if idx < len(themes):
                 theme = themes[idx][0]
                 break

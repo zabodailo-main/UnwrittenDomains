@@ -152,8 +152,8 @@ def test_genesis_wizard_shows_syncing_and_picks_live_universe() -> None:
         state["items"] = [sample]
         state["status"] = "up to date"
 
-    # Pressing 'u' while syncing opens picker; pressing 's' syncs; pressing 'a' picks it!
-    scr = BufferScreen(80, 25, keys=["u", "s", "a"])
+    # Pressing 's' while syncing opens picker; pressing 's' syncs; pressing 'a' picks it!
+    scr = BufferScreen(80, 25, keys=["s", "s", "a"])
     gcfg = run_genesis_wizard(
         scr,
         default_seed=99,
@@ -174,7 +174,7 @@ def test_genesis_wizard_shows_syncing_and_picks_live_universe() -> None:
         render_genesis_theme_screen(
             s_gen, themes, has_ai=True, saved_universes=0, sync_label="syncing"
         )
-        assert "u) Load a saved universe (syncing)" in s_gen.render_text()
+        assert "s) Load a saved universe (syncing)" in s_gen.render_text()
         for y in range(1, h - 2):
             assert s_gen._cells[y][w - 1].ch in ".:*+"
         s_pick = BufferScreen(w, h)

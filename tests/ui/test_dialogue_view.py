@@ -124,7 +124,7 @@ def test_a_talk_goes_to_the_chat_and_every_answer_knows_what_was_said(tmp_path: 
     provider = _Talker(memory_note="Asked about the relay.")
     keys = (*"Relay?", "ENTER", "1", "ESC")
     engine, state, npc, screen = _engine(tmp_path, *keys, provider=provider)
-    assert engine.handle_player_key("T") > 0
+    assert engine.handle_player_key("j") > 0
 
     hero = state.player().name
     spoken = _dialogue(state)
@@ -148,14 +148,14 @@ def test_a_talk_goes_to_the_chat_and_every_answer_knows_what_was_said(tmp_path: 
 def test_leaving_without_a_word_costs_nothing(tmp_path: Path) -> None:
     engine, state, _, _ = _engine(tmp_path, *"never mind", "ESC")
     before = len(state.messages)
-    assert engine.handle_player_key("T") == 0
+    assert engine.handle_player_key("j") == 0
     assert not _dialogue(state) and len(state.messages) == before
 
 
 def test_farewell_ends_the_talk_without_ai(tmp_path: Path) -> None:
     provider = _Talker()
     engine, state, _, screen = _engine(tmp_path, "UP", "ENTER", "x", provider=provider)
-    assert engine.handle_player_key("T") > 0
+    assert engine.handle_player_key("j") > 0
     assert not provider.prompts
     assert _dialogue(state)[1][1].endswith(FAREWELL)
     assert "[any key] leave" in screen.seen[-1]
@@ -163,7 +163,7 @@ def test_farewell_ends_the_talk_without_ai(tmp_path: Path) -> None:
 
 def test_quests_are_given_and_settled_in_the_dialog(tmp_path: Path) -> None:
     engine, state, npc, screen = _engine(tmp_path, "2", "ESC")
-    assert engine.handle_player_key("T") > 0
+    assert engine.handle_player_key("j") > 0
     quest = quests.open_quests(state)[0]
     assert quest["from_id"] == npc.id and "* Quest from" in screen.seen[-1]
     assert sum("Quest from" in m["text"] for m in state.gm_chat_history) == 1
@@ -172,7 +172,7 @@ def test_quests_are_given_and_settled_in_the_dialog(tmp_path: Path) -> None:
     _give(state, quest)
     _beside(state, state.entities.require(quest["to_id"]))
     engine.screen = later = _Screen("ESC")
-    assert engine.handle_player_key("T") > 0
+    assert engine.handle_player_key("j") > 0
     assert quest["status"] == "done"
     assert "kept their word" in later.seen[0] and "* Quest done:" in later.seen[0]
 
@@ -190,7 +190,7 @@ def test_tab_turns_to_the_next_person_until_something_is_said(tmp_path: Path) ->
     )
     state.entities.create("actor", "Zed the Cook", "@", "white", pos=(lid, *spot))
     names = {e.name for e in engine._people_nearby()}
-    assert engine.handle_player_key("T") == 0
+    assert engine.handle_player_key("j") == 0
     told = [next(n for n in names if f"Talking to {n}" in text) for text in screen.seen[:2]]
     assert len(set(told)) == 2 and npc.name in names
 

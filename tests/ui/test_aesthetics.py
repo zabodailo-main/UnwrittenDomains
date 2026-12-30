@@ -427,8 +427,7 @@ def test_genesis_theme_screen_aesthetics_across_sizes() -> None:
             bottom_y = h - 2
             content = "\n".join(scr.row_text(y) for y in range(bottom_y))
             for idx, (name, desc) in enumerate(themes):
-                ch = chr(ord("a") + idx)
-                assert f"{ch}) {name}" in content
+                assert f"{"abcdefgl"[idx]}) {name}" in content
                 assert desc in content, f"Description clipped at {w}x{h}: {desc!r}"
             assert "t) Type your own theme" in content
             assert "r) Surprise me" in content

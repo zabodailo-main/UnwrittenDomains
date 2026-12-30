@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -38,16 +39,18 @@ def pick_option(
     heading: str,
     cursor: int = 0,
     escape: int | None = None,
+    escape_label: str = "",
     tick: int = 0,
 ) -> tuple[int, int]:
     """Let the player choose an option. Returns ``(index, tick)``.
 
-    ``shortcuts`` has the key of each option. ESC takes option ``escape``, if there is one.
+    ``shortcuts`` has the key of each option. ESC takes option ``escape``, if there is one;
+    ``escape_label`` tells what it does if that isn't one of the options.
     """
     keys = shortcuts[: len(options)]
     hints = ["[ENTER] select", "[UP/DOWN] move", f"[{keys[0]}-{keys[-1]}] pick"]
     if escape is not None:
-        hints.append(f"[ESC] {options[escape]}")
+        hints.append(f"[ESC] {escape_label or options[escape]}")
     lines = [f"{key}) {text}" for key, text in zip(keys, options, strict=True)]
 
     def _draw(t: int) -> None:
@@ -75,6 +78,7 @@ def pick_option(
 
     while True:
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
+        key = menu_key(key, digits=not keys[0].isdigit())
         moved = move_cursor(key, cursor, len(options))
         if moved is not None:
             cursor = moved

@@ -110,7 +110,7 @@ def _quest(state: GameState, width: int, rows: int) -> list[_Row]:
     """Return the goal and the next step. If only one of them fits, the step comes first."""
     quest = quests.current_quest(state)
     if quest is None:
-        text = "None. People may have work: stand next to them and press T."
+        text = "None. People may have work: stand next to them and press j."
         return [[(line, "grey", True)] for line in textwrap.wrap(text, width)][:rows]
     goal = quests.goal(quest)
     parts = [

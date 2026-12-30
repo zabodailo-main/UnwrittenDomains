@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 
@@ -11,33 +12,28 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         (
             ("Character", "@"),
             ("GM Chat", "/"),
+            ("Interact", "5"),
             ("Look", "X"),
             ("Wait", "."),
             ("Ability", "z"),
             ("GM Action", "&"),
-            ("Talk", "T"),
-            ("Pray", "P"),
         ),
     ),
     (
         "Items",
         (
-            ("Pick Up", "g"),
             ("Inventory", "b"),
             ("Equip", "e"),
             ("Swap Weapon", "w"),
             ("Use", "q"),
             ("Shoot", "t"),
             ("Drop", "d"),
-            ("Drink", "D"),
             ("Sleep", "Z"),
         ),
     ),
     (
         "World",
         (
-            ("Descend", ">"),
-            ("Ascend", "<"),
             ("Quests", "J"),
             ("Chronicle", "C"),
             ("Codex", "K"),
@@ -77,7 +73,7 @@ def render_radial_menu(
         motif="portal",
         accent="yellow",
         show_crest=True,
-        footer="[h/l] category  [j/k] select  [ENTER/1-9] run  [ESC] cancel",
+        footer="[LEFT/RIGHT] category  [UP/DOWN] select  [ENTER/1-9] run  [ESC] cancel",
     )
 
     # As large as the largest category, so that nothing moves when you switch.
@@ -114,18 +110,19 @@ def run_radial_menu(screen: Screen) -> str | None:
             ),
             start_tick=tick,
         )
-        if key in ("ESC", "q", "m"):
+        key = menu_key(key, digits=False)
+        if key in ("ESC", "q"):
             return None
         _, items = RADIAL_CATEGORIES[cat_i]
-        if key in ("h", "LEFT"):
+        if key == "LEFT":
             cat_i = (cat_i - 1) % len(RADIAL_CATEGORIES)
             item_i = 0
-        elif key in ("l", "RIGHT", "\t"):
+        elif key in ("RIGHT", "\t"):
             cat_i = (cat_i + 1) % len(RADIAL_CATEGORIES)
             item_i = 0
-        elif key in ("k", "UP"):
+        elif key == "UP":
             item_i = (item_i - 1) % len(items)
-        elif key in ("j", "DOWN"):
+        elif key == "DOWN":
             item_i = (item_i + 1) % len(items)
         elif key in ("ENTER", " "):
             return items[item_i][1]

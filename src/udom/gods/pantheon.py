@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
-from string import ascii_lowercase
 from typing import TYPE_CHECKING, Any
 
 from udom.gods.religion import (
@@ -17,6 +16,7 @@ from udom.gods.religion import (
     sync_player_divine_state,
 )
 from udom.story.chronicle import append_event
+from udom.ui.keymap import ROW_LETTERS
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -101,7 +101,7 @@ def gods_to_choose(
 ) -> list[tuple[str, dict[str, Any]]]:
     """Return who an altar can be consecrated to, each with the key in the altar menu."""
     others = [g for g in pantheon if str(g.get("id", "")) != owner_id or not owner_id]
-    return list(zip(ascii_lowercase, others, strict=False))
+    return list(zip(ROW_LETTERS, others, strict=False))
 
 
 def convert_altar(

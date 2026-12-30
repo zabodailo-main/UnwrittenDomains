@@ -1104,7 +1104,7 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
                 if giver.pos[0] == hero.pos[0]:
                     return (
                         f"Return to {quest['to']} ({_way(hero.pos[1:], giver.pos[1:])}). "
-                        "Next to them, press T."
+                        "Next to them, press j."
                     )
                 there = world_spot(state, giver.pos[0])
                 return f"Return to {quest['to']} in {quest['place']} ({_way(here, there)})."
@@ -1117,16 +1117,16 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
         pack, worn = _copies(state, quest)
         way, owner, on_it = _altar_step(state, quest)
         if owner != quest["god_id"]:
-            first = f"Press P, then c, then choose {quest['god_name']}."
+            first = f"Press j, then c, then choose {quest['god_name']}."
             if not on_it:
                 first = f"Stand on the altar in {quest['altar_place']} ({way}). {first}"
             return f"{first} {_owner_note(state, owner)} Then offer the {quest['item']}."
         if pack and on_it:
-            return f"Press P, then s, then choose the {quest['item']}."
+            return f"Press j, then s, then choose the {quest['item']}."
         if pack:
             return (
                 f"Offer the {quest['item']} at the altar of {quest['god_name']} ({way}): "
-                "stand on it, press P, then s."
+                "stand on it, press j, then s."
             )
         if worn:
             return f"Take the {quest['item']} off and offer it at {quest['altar_place']} ({way})."
@@ -1147,7 +1147,7 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
                     f"{quest['prisoner']} is locked inside {quest['dungeon_name']} "
                     f"({cl.name}). Pick or kick the door open."
                 )
-            return f"Talk to {quest['prisoner']} (T) to free them."
+            return f"Talk to {quest['prisoner']} (j) to free them."
         d_pos = (int(quest["dungeon_pos"][0]), int(quest["dungeon_pos"][1]))
         spot = world_spot(state, quest["dungeon_map"], d_pos)
         return f"Enter {quest['dungeon_name']} ({_way(here, spot)}) to find the locked cell."
@@ -1168,7 +1168,7 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
                 if giver.pos[0] == hero.pos[0]:
                     return (
                         f"Return to {quest['to']} ({_way(hero.pos[1:], giver.pos[1:])}). "
-                        "Next to them, press T."
+                        "Next to them, press j."
                     )
                 there = world_spot(state, giver.pos[0])
                 return f"Return to {quest['to']} in {quest['place']} ({_way(here, there)})."
@@ -1185,7 +1185,7 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
             there = f"{quest['place']} is {_way(here, world_spot(state, target.pos[0]))}"
             whom = quest["to"]
     if pack:
-        return f"You have the {quest['item']}. {there}. Next to {whom}, press T."
+        return f"You have the {quest['item']}. {there}. Next to {whom}, press j."
     if worn:
         return f"Take the {quest['item']} off before you hand it over. {there}."
     return f"{_item_step(state, quest)} {there}."
@@ -1666,7 +1666,7 @@ def describe(state: GameState) -> str:
     mine = open_quests(state)
     done = sum(q["status"] == "done" for q in state.quests)
     if not mine:
-        return f"No open quests ({done} done). Ask people for work: stand next to them, press T."
+        return f"No open quests ({done} done). Ask people for work: stand next to them, press j."
     lines = [f"Open quests ({done} done). /quests drop <number> gives one up."]
     for quest in mine:
         text = goal(quest)

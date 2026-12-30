@@ -20,7 +20,7 @@ def render_chronicle(
     tick: int = 0,
 ) -> None:
     """Render the player's chronicle entries inside an animated fairy frame."""
-    footer = format_hint_bar(("[j/k/UP/DN] scroll", "[ESC/ENTER/q/C] close"), screen.width)
+    footer = format_hint_bar(("[UP/DN] scroll", "[ESC/ENTER/q/C] close"), screen.width)
     box = render_fairy_frame(
         screen,
         "Chronicle",

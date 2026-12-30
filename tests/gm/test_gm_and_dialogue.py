@@ -185,10 +185,9 @@ def test_dialogue_turn_persists_memory_and_supports_ai_and_offline() -> None:
     assert "Asked about the iron gate." in story.npcs["npc_elder"]["memory"]
 
 
-def test_keymap_and_engine_gm_and_talk_bindings() -> None:
+def test_the_gm_action_key() -> None:
     km = Keymap(DEFAULT_KEYMAP)
     assert km.resolve("&") == "gm_action"
-    assert km.resolve("T") == "talk"
 
     rules = InProcessRules()
     state = new_game(rules, seed=5)
@@ -199,10 +198,6 @@ def test_keymap_and_engine_gm_and_talk_bindings() -> None:
     assert cost > 0
     assert any("attempt to pray" in m.text.lower() for m in state.messages)
 
-    # No adjacent actor -> talk is free.
-    cost_talk = engine.handle_player_key("T")
-    assert cost_talk == 0
-    assert any("no one nearby" in m.text.lower() for m in state.messages)
 
 
 def test_long_npc_replies_end_with_a_whole_sentence() -> None:

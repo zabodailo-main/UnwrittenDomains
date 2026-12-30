@@ -19,6 +19,7 @@ from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm import quests, rumors
 from udom.gm.autopilot import parse_order
 from udom.rules.client import RulesInterface, load_rules
+from udom.ui.keymap import ROW_LETTERS
 from udom.ui.screen import BufferScreen
 
 COUNT = 5
@@ -26,7 +27,8 @@ COUNT = 5
 LATEST = [Path(meta["path"]) for meta in list_saves(saves_dir())[:COUNT]]
 AIMED = {"arcane_bolt", "smite", "cinder_burst", "piercing_shot"}
 SCREENS = ["b", "@", "K", "J", "M", "C", "z", "X", "/", "?"]
-WALK = ["UP", "RIGHT", "DOWN", "LEFT", "7", "3", "9", "1", *"yuihjknm,", ".", ".", "g"]
+WALK = ["UP", "RIGHT", "DOWN", "LEFT", "7", "3", "9", "1", *"yuihknm,", ".", "."]
+WALK += ["j", "ESC", "ESC", "5", "ESC", "ESC", "x", "k", "k", "j", "ESC", "ESC", "ESC"]
 
 pytestmark = pytest.mark.parametrize("save", LATEST, ids=lambda path: path.name)
 
@@ -130,7 +132,7 @@ def test_abilities_aim_at_the_closest_enemy(save: Path, tmp_path: Path) -> None:
     for idx, ability in enumerate(aimed):
         _strengthen(state)
         update_fov(state, rdef)
-        screen = BufferScreen(keys=[chr(ord("a") + idx), "ENTER"])
+        screen = BufferScreen(keys=[ROW_LETTERS[idx], "ENTER"])
         engine = GameEngine(state, rules, screen, settings={"gm_chat_pinned": False})
         assert engine.handle_player_key("z") > 0 and not screen._keys, ability["id"]
 

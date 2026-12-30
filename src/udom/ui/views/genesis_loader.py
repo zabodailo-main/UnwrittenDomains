@@ -13,6 +13,7 @@ from typing import Any
 
 from udom.engine.rng import Rng
 from udom.ui.deco import VISUAL_DECO_THEMES, get_active_deco, resolve_world_deco
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.genesis import GenesisConfig
@@ -813,6 +814,7 @@ def run_with_genesis_screen[T](
             key: str | None = None
             if callable(poll_fn):
                 key = poll_fn(int(max(10, tick_s * 1000)))
+                key = menu_key(key) if key else None
             else:
                 time.sleep(tick_s)
 
@@ -820,11 +822,11 @@ def run_with_genesis_screen[T](
                 show_log = not show_log
                 log_back = 0
                 last_advance = now
-            elif show_log and key in ("UP", "SCROLL_UP", "k"):
+            elif show_log and key in ("UP", "SCROLL_UP"):
                 log_back = min(log_back + 1, 4 * len(snap["log"]))
-            elif show_log and key in ("DOWN", "SCROLL_DOWN", "j"):
+            elif show_log and key in ("DOWN", "SCROLL_DOWN"):
                 log_back = max(0, log_back - 1)
-            elif key in (" ", "n", "RIGHT"):
+            elif key in (" ", "n", "RIGHT", "ENTER"):
                 page_idx = (page_idx + 1) % total_pages
                 manual_mode = True
                 last_advance = now

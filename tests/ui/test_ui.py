@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from udom.engine.game import GameEngine, new_game
+from udom.engine.game import GameEngine, new_game, render_help
 from udom.rules.client import InProcessRules
 from udom.ui.keymap import Keymap
 from udom.ui.screen import BufferScreen
@@ -50,7 +50,8 @@ def test_more_paging_and_modal_flows() -> None:
         "Something shifts inside the shadow of the old tower.",
         "You feel a sudden chill along the iron hilt of your blade.",
     ]
-    scr = BufferScreen(80, 25, keys=[" ", "b", " ", "X", "ESC", "C", "ESC", "?", " ", "6", "Q"])
+    keys = [" ", "b", " ", "X", "ESC", "C", "ESC", "?", " ", " ", "6", "Q"]
+    scr = BufferScreen(80, 25, keys=keys)
     eng = GameEngine(state, rules, scr, keymap=Keymap())
     eng.run()
     assert scr.refresh_count >= 5
@@ -60,8 +61,9 @@ def test_more_paging_and_modal_flows() -> None:
 def test_scripted_movement_and_town_entry() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=202)
-    # Starting player sits at (32, 16); town gate is at (24, 16) -> 8 steps west + '>'
-    keys = ["4"] * 8 + [">", "<", "Q"]
+    # Starting player sits at (32, 16); town gate is at (24, 16).
+    # 8 steps west, then j goes in and 5 comes out again.
+    keys = ["4"] * 8 + ["j", "5", "Q"]
     scr = BufferScreen(80, 25, keys=keys)
     eng = GameEngine(state, rules, scr)
     eng.run()
@@ -165,7 +167,7 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     scr80 = BufferScreen(80, 25)
     render_status(scr80, state, rdef)
     bar80 = scr80.row_text(24).rstrip()
-    assert "[1-9] move" in bar80
+    assert "[1-9] move" in bar80 and "[j] act" in bar80
     assert "[C] chron" in bar80
     assert "[S] save" in bar80
     assert len(bar80) <= 80
@@ -173,7 +175,7 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     scr150 = BufferScreen(150, 25)
     render_status(scr150, state, rdef)
     bar150 = scr150.row_text(24).rstrip()
-    for token in ("[\\] pin", "[g] get", "[e] equip", "[q] use", "[z] abil"):
+    for token in ("[\\] pin", "[j] act", "[e] equip", "[q] use", "[z] abil"):
         assert token in bar150
 
     scr_chat = BufferScreen(160, 35)
@@ -692,3 +694,24 @@ def test_curses_screen_map_and_quest_marker_bypass_fallout_theme(monkeypatch) ->
     }
     assert calls and all(_fg_of(a, tbl_mono) in mono_allowed for _, _, _, a in calls)
     assert expected_yellow_fg != 179
+
+
+def test_the_help_shows_every_line_in_full_on_a_small_terminal() -> None:
+    rules = InProcessRules()
+    seen: list[str] = []
+
+    class _Pages(BufferScreen):
+        def get_key(self) -> str:
+            seen.append(self.render_text())
+            return super().get_key()
+
+    keys = [" ", " "]
+    engine = GameEngine(new_game(rules, seed=3), rules, _Pages(80, 25, keys=keys))
+    assert engine.handle_player_key("?") == 0 and not engine.screen._keys
+    assert "stairs," in seen[0] and "(asks if several, waits if none)" in seen[0]
+    assert "quit without saving" in seen[1] and "this help screen" in seen[1]
+    wide = BufferScreen(149, 60)
+    assert not render_help(wide)
+    for line in filter(None, (row.strip(" │·├┤┃┌┐└┘") for row in wide.render_text().split("\n"))):
+        if "  : " in line:
+            assert line in "\n".join(seen)

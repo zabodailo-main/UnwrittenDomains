@@ -217,8 +217,14 @@ def notice_water(state: GameState, rules_def: dict[str, Any]) -> None:
         player.state.pop("by_water", None)
     elif not player.state.get("by_water"):
         player.state["by_water"] = True
-        if sips(player) < SKIN_SIPS or levels(player)["water"] <= _USEFUL_DRINK:
-            state.add_message(f"{beside} is beside you: q or D to drink and refill your waterskin.")
+        if wants_water(state):
+            state.add_message(f"{beside} is beside you: j to drink and refill your waterskin.")
+
+
+def wants_water(state: GameState) -> bool:
+    """Tell whether a drink from water next to the hero is worth a turn."""
+    player = state.player()
+    return sips(player) < SKIN_SIPS or levels(player)["water"] <= _USEFUL_DRINK
 
 
 def drink(state: GameState, rules: RulesInterface) -> bool:

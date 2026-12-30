@@ -95,6 +95,7 @@ from udom.ui.deco import (
     resolve_world_deco,
     set_active_deco,
 )
+from udom.ui.keymap import ROW_LETTERS, letter_row, menu_key, row_letter
 from udom.ui.line_edit import LineEditor, visible_window
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
@@ -1461,7 +1462,7 @@ def run_model_picker(
         screen.clear()
         screen.put(2, 0, f"=== Select {role_label} Model ===", "yellow", bold=True)
         screen.put(2, 1, f"Current: {model_display_name(current_model, catalog)}", "cyan")
-        page_size = max(1, min(26, screen.height - 5))
+        page_size = max(1, min(len(ROW_LETTERS), screen.height - 5))
         if sel < offset:
             offset = sel
         elif sel >= offset + page_size:
@@ -1469,7 +1470,7 @@ def run_model_picker(
         visible = catalog[offset : offset + page_size]
         for idx, (mid, label) in enumerate(visible):
             g_idx = offset + idx
-            ch = chr(ord("a") + idx)
+            ch = row_letter(idx)
             marker = ">" if g_idx == sel else " "
             cur_tag = " [active]" if mid == current_model else ""
             win_tag = f" ({_fmt_k(model_context_window(mid))})"
@@ -1479,22 +1480,21 @@ def run_model_picker(
         screen.put(
             0,
             screen.height - 1,
-            "[UP/DN] select  [ENTER/a-z] apply  [ESC] cancel",
+            "[UP/DN] select  [ENTER/letter] apply  [ESC] cancel",
             "cyan",
         )
         screen.refresh()
-        key = screen.get_key()
+        key = menu_key(screen.get_key())
         if key == "ESC":
             return None
-        if key in ("DOWN", "j"):
+        if key == "DOWN":
             sel = (sel + 1) % len(catalog)
-        elif key in ("UP", "k"):
+        elif key == "UP":
             sel = (sel - 1) % len(catalog)
         elif key in ("ENTER", " "):
             return catalog[sel][0]
-        elif len(key) == 1 and "a" <= key <= "z":
-            idx = ord(key) - ord("a")
-            if 0 <= idx < len(visible):
+        elif (idx := letter_row(key)) is not None:
+            if idx < len(visible):
                 return visible[idx][0]
 
 

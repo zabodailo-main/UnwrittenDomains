@@ -65,7 +65,7 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
         if chosen:
             seen, until = start, len(lines)
     if not mine:
-        text = "No open quests. Ask people for work: press T next to them. They know rumors too."
+        text = "No open quests. Ask people for work: press j next to them. They know rumors too."
         _add(text, "white", "")
     done = sum(q["status"] == "done" for q in state.quests)
     if done:

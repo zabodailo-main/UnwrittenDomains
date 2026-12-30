@@ -31,6 +31,7 @@ from udom.ai.local_setup import (
 )
 from udom.ai.ollama_backend import is_localhost_url
 from udom.config import DEFAULT_LOCAL_MODEL, save_settings
+from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -141,7 +142,7 @@ def render_local_setup_plan(
 ) -> int:
     """Render the scrollable local LLM setup plan and impact report. Returns max scroll offset."""
     footer = format_hint_bar(
-        ("[y/ENTER] proceed", "[s/ESC] skip", "[d] disable", "[j/k] scroll"),
+        ("[y/ENTER] proceed", "[s/ESC] skip", "[d] disable", "[UP/DOWN] scroll"),
         screen.width,
     )
     box = render_fairy_frame(
@@ -427,7 +428,7 @@ def render_local_setup_troubleshoot(
     hints: list[str] = []
     if diag.safe_fix_action != "none":
         hints.append("[y/ENTER] apply fix")
-    hints.extend(("[s/ESC] skip (use agy)", "[d] disable", "[j/k] scroll"))
+    hints.extend(("[s/ESC] skip (use agy)", "[d] disable", "[UP/DOWN] scroll"))
     footer = format_hint_bar(tuple(hints), screen.width)
     box = render_fairy_frame(
         screen,
@@ -708,9 +709,10 @@ def _troubleshoot_loop(
                 ),
                 start_tick=tick,
             )
-            if key in ("j", "DOWN", "SCROLL_DOWN"):
+            key = menu_key(key)
+            if key in ("DOWN", "SCROLL_DOWN"):
                 offset = min(max_off, offset + 1)
-            elif key in ("k", "UP", "SCROLL_UP"):
+            elif key in ("UP", "SCROLL_UP"):
                 offset = max(0, offset - 1)
             elif key in ("d", "D"):
                 choice = "disable"
@@ -827,9 +829,10 @@ def run_local_setup_wizard(
             ),
             start_tick=tick,
         )
-        if key in ("j", "DOWN", "SCROLL_DOWN"):
+        key = menu_key(key)
+        if key in ("DOWN", "SCROLL_DOWN"):
             offset = min(max_off, offset + 1)
-        elif key in ("k", "UP", "SCROLL_UP"):
+        elif key in ("UP", "SCROLL_UP"):
             offset = max(0, offset - 1)
         elif key in ("s", "S", "ESC", "n", "N"):
             return "skipped", ""
