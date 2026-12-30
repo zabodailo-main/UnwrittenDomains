@@ -4,8 +4,8 @@
     "creatures": 37,
     "items": 60,
     "laws": 8,
-    "maps": 1,
-    "pictures": 3
+    "maps": 3,
+    "pictures": 221
   },
   "gm_lore": [],
   "has_rules": true,
@@ -116,7 +116,7 @@
       "temperament": "patient"
     }
   ],
-  "saved_at": "2026-12-30T07:59:13+00:00",
+  "saved_at": "2026-12-30T08:06:29+00:00",
   "seed": 2709222528,
   "source_run_id": "run_2709222528",
   "universe_id": "morrowind_001",
@@ -154,6 +154,604 @@
       "red"
     ],
     "deco_theme": "glitter",
+    "extra_items": [
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "Carved guar-bone feathers steadying both a wanderer's nerves and stray arrows.",
+        "glyph": "\"",
+        "id": "relic_lv2_1",
+        "name": "Ashlander Wind-Charm",
+        "slot": "neck",
+        "stats": {
+          "skill_small_guns_bonus": 1,
+          "value": 50,
+          "wil_bonus": 2
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "shield",
+        "color": "brown",
+        "desc": "A brass-bound shield engraved with coin tables that turns blows and bad deals.",
+        "glyph": ")",
+        "id": "relic_lv2_2",
+        "name": "Hlaalu Ledger-Shield",
+        "slot": "off_hand",
+        "stats": {
+          "armor": 2,
+          "skill_persuasion_bonus": 2,
+          "value": 50
+        },
+        "tags": [
+          "shield"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "magenta",
+        "desc": "Level-3 relic imbued with honed prowess.",
+        "glyph": "=",
+        "id": "relic_lv3_1",
+        "name": "Runed Signet",
+        "slot": "ring_l",
+        "stats": {
+          "armor": 1,
+          "cha_bonus": 1,
+          "con_bonus": 2,
+          "value": 66
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "grey",
+        "desc": "Level-3 relic imbued with honed prowess.",
+        "glyph": "=",
+        "id": "relic_lv3_2",
+        "name": "Blessed Seal",
+        "slot": "ring_r",
+        "stats": {
+          "skill_perception_bonus": 2,
+          "value": 66
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "green",
+        "desc": "Curved mushroom-trimmer balanced for nimble slashes and unruly spore-hedges.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv4_1",
+        "name": "Telvanni Pruning Blade",
+        "slot": "main_hand",
+        "stats": {
+          "dex_bonus": 1,
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "to_hit": 2,
+          "value": 82
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "shield",
+        "color": "yellow",
+        "desc": "Heavy bronze gear-shield whose rim doubles as a suspiciously clever lockpick.",
+        "glyph": ")",
+        "id": "relic_lv4_2",
+        "name": "Dwemer Cog Buckler",
+        "slot": "off_hand",
+        "stats": {
+          "armor": 3,
+          "skill_lockpicking_bonus": 3,
+          "str_bonus": 3,
+          "value": 82
+        },
+        "tags": [
+          "shield"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "yellow",
+        "desc": "A shiny brass ring smelling of salve and suspiciously high resale value.",
+        "glyph": "=",
+        "id": "relic_lv5_1",
+        "name": "Fargoth's Lost Signet",
+        "slot": "ring_l",
+        "stats": {
+          "dex_bonus": 1,
+          "skill_appraisal_bonus": 2,
+          "skill_first_aid_bonus": 1,
+          "value": 98
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "A heavy ridged blade bolted from tough dreugh carapace; hacks and blocks alike.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv5_2",
+        "name": "Dreugh-Shell Cleaver",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "skill_endurance_bonus": 2,
+          "str_bonus": 2,
+          "to_hit": 2,
+          "value": 98
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A heavy two-handed brass crossbow humming softly as it fires cogs.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv6_1",
+        "name": "Whispering Cog-Arbalest",
+        "slot": "ranged",
+        "stats": {
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "range": 6,
+          "skill_melee_bonus": 1,
+          "skill_stealth_bonus": 2,
+          "str_bonus": 1,
+          "to_hit": 2,
+          "value": 114
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:scatter_ammo"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "A ridiculously tall striped helm that turns heads and spots trouble.",
+        "glyph": "[",
+        "id": "relic_lv6_2",
+        "name": "Dapper Colovian Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 3,
+          "cha_bonus": 3,
+          "skill_perception_bonus": 3,
+          "value": 114
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "A hefty ash-wood staff-sling built to lob basalt with stubborn grit.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv7_1",
+        "name": "Basalt Hurling-Staff",
+        "slot": "ranged",
+        "stats": {
+          "con_bonus": 4,
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "range": 8,
+          "to_hit": 2,
+          "value": 130
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:light_ammo"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "A snug ash-dyed hood that muffles footsteps and steadies wandering minds.",
+        "glyph": "[",
+        "id": "relic_lv7_2",
+        "name": "Velothi Whisper-Hood",
+        "slot": "head",
+        "stats": {
+          "armor": 3,
+          "skill_stealth_bonus": 4,
+          "value": 130,
+          "wil_bonus": 1
+        },
+        "tags": [
+          "armor"
+        ]
+      }
+    ],
+    "extra_monsters": [
+      {
+        "ai": "pack",
+        "color": "green",
+        "danger": 2,
+        "desc": "A plump, daydreaming brute trailed by kin wearing borrowed toadstool hats.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv2_1",
+        "name": "Moss-Capped Ogrim",
+        "stats": {
+          "armor": 0,
+          "atk": 6,
+          "cha": 4,
+          "con": 7,
+          "danger": 2,
+          "dex": 9,
+          "hp": 16,
+          "hp_max": 16,
+          "int": 6,
+          "level": 2,
+          "speed": 107,
+          "str": 7,
+          "wil": 6,
+          "xp_value": 42
+        },
+        "tags": [
+          "giant",
+          "pack"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "yellow",
+        "danger": 3,
+        "desc": "A cheerful two-legged lizard wandering off with someone's laundry and lunch.",
+        "faction": "hostile",
+        "glyph": "G",
+        "id": "foe_lv2_2",
+        "name": "Dream-Dazed Guar",
+        "stats": {
+          "armor": 1,
+          "atk": 6,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 22,
+          "hp_max": 22,
+          "int": 7,
+          "level": 3,
+          "speed": 119,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "grey",
+        "danger": 3,
+        "desc": "Shuffles out of dusty tombs, swinging politely before fleeing to tidy up.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv3_1",
+        "name": "Bashful Bonewalker",
+        "stats": {
+          "armor": 2,
+          "atk": 7,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 24,
+          "hp_max": 24,
+          "int": 7,
+          "level": 3,
+          "speed": 92,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "undead"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "magenta",
+        "danger": 4,
+        "desc": "Skips backward behind toadstools, flicking sneeze-ash bolts from afar.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv3_2",
+        "name": "Spore-Slinging Sprite",
+        "stats": {
+          "armor": 1,
+          "atk": 8,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 30,
+          "hp_max": 30,
+          "int": 7,
+          "level": 4,
+          "speed": 106,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "other",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "brown",
+        "danger": 4,
+        "desc": "A plump kwama meandering after fermented scuttle, bumping into rocks politely.",
+        "faction": "hostile",
+        "glyph": "k",
+        "id": "foe_lv4_1",
+        "name": "Tipsy Kwama Forager",
+        "stats": {
+          "armor": 2,
+          "atk": 9,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 30,
+          "hp_max": 30,
+          "int": 7,
+          "level": 4,
+          "speed": 108,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "insect"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "red",
+        "danger": 5,
+        "desc": "A jittery ember-beetle that backpedals while belching tiny sparks of dream-ash.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv4_2",
+        "name": "Ash-Hiccuping Shalk",
+        "stats": {
+          "armor": 3,
+          "atk": 10,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 33,
+          "hp_max": 33,
+          "int": 7,
+          "level": 5,
+          "speed": 117,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "insect",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "magenta",
+        "danger": 5,
+        "desc": "A carved Sixth House idol that waddles after you, muttering sleepy slogans.",
+        "faction": "hostile",
+        "glyph": "S",
+        "id": "foe_lv5_1",
+        "name": "Grumbling Ash Statue",
+        "stats": {
+          "armor": 2,
+          "atk": 10,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 35,
+          "hp_max": 35,
+          "int": 7,
+          "level": 5,
+          "speed": 109,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "other"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "green",
+        "danger": 6,
+        "desc": "A bloated crimson tick that chases heels to share stinging Red Mountain venom.",
+        "faction": "hostile",
+        "glyph": "t",
+        "id": "foe_lv5_2",
+        "name": "Spiteful Ash-Tick",
+        "stats": {
+          "armor": 3,
+          "atk": 11,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 40,
+          "hp_max": 40,
+          "int": 8,
+          "level": 6,
+          "speed": 85,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "insect",
+          "poison"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "cyan",
+        "danger": 6,
+        "desc": "A grumpy Telvanni spirit fluttering loose scrolls that nick you.",
+        "faction": "hostile",
+        "glyph": "P",
+        "id": "foe_lv6_1",
+        "name": "Paper-Cut Phantom",
+        "stats": {
+          "armor": 2,
+          "atk": 12,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 39,
+          "hp_max": 39,
+          "int": 8,
+          "level": 6,
+          "speed": 105,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "spirit",
+          "bleed"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "green",
+        "danger": 7,
+        "desc": "Clattering bones traveling in gossiping packs that sneeze venom.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv6_2",
+        "name": "Blight-Huff Skeleton",
+        "stats": {
+          "armor": 3,
+          "atk": 13,
+          "cha": 4,
+          "con": 12,
+          "danger": 7,
+          "dex": 12,
+          "hp": 45,
+          "hp_max": 45,
+          "int": 8,
+          "level": 7,
+          "speed": 106,
+          "str": 12,
+          "wil": 8,
+          "xp_value": 139
+        },
+        "tags": [
+          "undead",
+          "pack",
+          "poison"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "yellow",
+        "danger": 7,
+        "desc": "Patrols in gilded armor while snoring vows of Vivec and swinging wildly.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv7_1",
+        "name": "Sleepwalking Ordinator",
+        "stats": {
+          "armor": 3,
+          "atk": 12,
+          "cha": 4,
+          "con": 12,
+          "danger": 7,
+          "dex": 12,
+          "hp": 42,
+          "hp_max": 42,
+          "int": 8,
+          "level": 7,
+          "speed": 93,
+          "str": 12,
+          "wil": 8,
+          "xp_value": 139
+        },
+        "tags": [
+          "person"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 8,
+        "desc": "Skittering brass spider that backs away while puffing sour green soot.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv7_2",
+        "name": "Clockwork Fume-Spitter",
+        "stats": {
+          "armor": 3,
+          "atk": 14,
+          "cha": 4,
+          "con": 13,
+          "danger": 8,
+          "dex": 13,
+          "hp": 55,
+          "hp_max": 55,
+          "int": 8,
+          "level": 8,
+          "speed": 98,
+          "str": 13,
+          "wil": 8,
+          "xp_value": 162
+        },
+        "tags": [
+          "machine",
+          "ranged",
+          "poison"
+        ]
+      }
+    ],
+    "grown_levels": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
     "name": "Wayward Vvardenfell",
     "premise": "An unlikely outlander disembarks at Seyda Neen as Red Mountain sneezes dream-ash and Telvanni wizards misplace mushroom towers. With Cliff Racers swarming, Tribunal miracles misfiring, and Dagoth Ur's surreal Sixth House recruiting sleepers, Vvardenfell needs one wonderfully odd Nerevarine.",
     "seed_conflicts": [
