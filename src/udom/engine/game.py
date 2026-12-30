@@ -21,6 +21,7 @@ from udom.engine.actions import (
     drop,
     enemies_to_shoot,
     equip,
+    explain_problem,
     kick_lock,
     move_or_bump,
     pickup,
@@ -543,6 +544,7 @@ _ITEM_ACTIONS: dict[str, tuple[str, str]] = {
     "throw": ("Throw", "throw"),
 }
 _DETAIL_KEYS = {"e": "equip", "q": "use", "t": "throw", "d": "drop"}
+_NO_ENEMY = "No enemy in sight. Look mode [X] can aim at any tile."
 _SLEEP_MS = 25
 
 
@@ -931,7 +933,8 @@ class GameEngine:
             left = total_matching_ammo(player, item, state.entities, rdef) if fires else 0
             count = f" ({left} left)" if left else ""
             verb = "fire" if fires else "throw"
-            at = self._pick_target(f"{verb.title()} {item.name}{count}", verb=verb, reach=reach)
+            title = f"{verb.title()} {item.name}{count}"
+            at = self._pick_target(title, item.name, verb=verb, reach=reach)
             if at is None:
                 return 0
         res = throw_or_shoot(state, state.player_id, item.id, at, self.rules)
@@ -983,7 +986,7 @@ class GameEngine:
             update_fov(state, rdef)
             at = None
         if at is None and not enemies_to_shoot(state, 0, rdef):
-            state.add_message("No enemy in sight. Look mode [X] can aim at any tile.")
+            state.add_message(_NO_ENEMY)
             return 0
         return self._shoot(ready, at)
 
@@ -1034,12 +1037,11 @@ class GameEngine:
         )[0]
 
     def _pick_target(
-        self, title: str, *, verb: str, reach: int | None = None
+        self, title: str, name: str, *, verb: str, reach: int
     ) -> tuple[int, int] | None:
-        """Let the player choose a tile.
+        """Let the player aim ``name``, starting on the closest enemy that it can hit.
 
-        With ``reach`` it is a shot: the cursor starts on the closest enemy, and only a tile
-        that can be hit is accepted.
+        If it can hit none of the visible enemies, the log says why and nothing opens.
         """
         rdef = self.rules.define()
         player = self.state.player()
@@ -1047,27 +1049,33 @@ class GameEngine:
             return None
         home = (player.pos[1], player.pos[2])
         level = self.state.current_level()
-        far = max(level.width, level.height) if reach is None else reach
-        foes = enemies_to_shoot(self.state, far, rdef)
-        cursor = foes[0] if foes and reach is not None else home
+        seen = enemies_to_shoot(self.state, reach, rdef)
+        foes = [pos for pos in seen if not shot_problem(self.state, pos, reach, rdef)]
+        if seen and not foes:
+            self.state.add_message(explain_problem(self.state, name, seen[0], reach, rdef))
+            return None
+        cursor = foes[0] if foes else home
         hints = [f"[ENTER] {verb}", "[move] aim", "[ESC] cancel"]
-        if len(foes) > 1 or (foes and reach is None):
+        if len(foes) > 1:
             hints.insert(1, "[Tab] next enemy")
         while True:
-            problem = "" if reach is None else shot_problem(self.state, cursor, reach, rdef)
+            problem = shot_problem(self.state, cursor, reach, rdef)
+            color = "red" if problem and cursor != home else "yellow"
             foe = self.state.entities.actor_at(level.id, *cursor)
             header = title
             if foe is not None and foe.id != player.id and cursor in level.visible:
                 header += f" at {foe.name} ({chebyshev(home, cursor)} away)"
             if problem:
                 header += f": {problem}"
+            if problem == "out of range":
+                header += f" (reaches {reach})"
             if self._gm_chat_pinned():
-                self._render_docked_cursor(cursor, header, hints)
+                self._render_docked_cursor(cursor, header, hints, color)
             else:
                 width = self.screen.width
                 self.screen.clear()
-                self.screen.put(0, 0, header[:width], "yellow", bold=True)
-                render_map(self.screen, self.state, rdef, cursor=cursor)
+                self.screen.put(0, 0, header[:width], color, bold=True)
+                render_map(self.screen, self.state, rdef, cursor=cursor, cursor_color=color)
                 render_status(self.screen, self.state, rdef, tick=self._hud_tick)
                 bar = format_hint_bar(hints, width)
                 self.screen.put(0, self.screen.height - 1, bar.ljust(width), "cyan")
@@ -1077,9 +1085,12 @@ class GameEngine:
                 continue
             if key == "ESC":
                 return None
-            if key in ("ENTER", " ", "t"):
+            if key in ("ENTER", " ", "z" if verb == "use" else "t"):
                 if not problem:
                     return cursor
+                why = explain_problem(self.state, name, cursor, reach, rdef)
+                if not self.state.messages or self.state.messages[-1].text != why:
+                    self.state.add_message(why)
                 continue
             if key == "\t" and foes:
                 at = foes.index(cursor) + 1 if cursor in foes else 0
@@ -1092,7 +1103,11 @@ class GameEngine:
                     cursor = (cursor[0] + dx, cursor[1] + dy)
 
     def _render_docked_cursor(
-        self, cursor: tuple[int, int], header: str, hint_items: Sequence[str]
+        self,
+        cursor: tuple[int, int],
+        header: str,
+        hint_items: Sequence[str],
+        color: str = "yellow",
     ) -> None:
         """Draw the map with a cursor beside the pinned chat."""
         _, (_, _, mw, _), _ = compute_chat_layout(self.screen.width, self.screen.height)
@@ -1122,6 +1137,7 @@ class GameEngine:
             hud_tick=self._hud_tick,
             art_style=self._art_style(),
             map_cursor=cursor,
+            map_cursor_color=color,
             map_header=header,
             map_footer=hints,
         )
@@ -1526,7 +1542,11 @@ class GameEngine:
                 targeting = ab.get("targeting", "self")
                 chosen_pos = target_pos
                 if chosen_pos is None and targeting != "self":
-                    chosen_pos = self._pick_target("Aim ability", verb="use")
+                    if not enemies_to_shoot(self.state, 0, rdef):
+                        self.state.add_message(_NO_ENEMY)
+                        return 0
+                    name, reach = str(ab["name"]), int(ab.get("range", 0) or 0)
+                    chosen_pos = self._pick_target(f"Use {name}", name, verb="use", reach=reach)
                     if chosen_pos is None:
                         return 0
                 res = use_ability(self.state, player.id, aid, chosen_pos, self.rules)

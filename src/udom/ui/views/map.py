@@ -43,6 +43,7 @@ def render_map(
     view_height: int | None = None,
     view_width: int | None = None,
     cursor: tuple[int, int] | None = None,
+    cursor_color: str = "yellow",
     glyph_mode: str = "ascii",
     theme: str = "default",
     reveal_all: bool = False,
@@ -145,6 +146,6 @@ def render_map(
         if cursor is not None:
             cx, cy = cursor
             if cam_x <= cx < cam_x + width and cam_y <= cy < cam_y + height:
-                screen.put(left + cx - cam_x, top + (cy - cam_y), "X", "yellow", bold=True)
+                screen.put(left + cx - cam_x, top + (cy - cam_y), "X", cursor_color, bold=True)
 
     return cam_x, cam_y

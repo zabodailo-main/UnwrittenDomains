@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from udom.engine.actions import (
     ActionResult,
     equip,
@@ -446,12 +448,76 @@ def test_t_refuses_a_bad_shot_and_wastes_nothing() -> None:
     arrows = _give(state, rdef, "iron_arrow", 5)
     equip(state, state.player_id, bow.id, rdef, rules=rules)
     bow.stats["range"] = 3
-    cost, seen = _press("ENTER", "ESC")
-    assert cost == 0 and "out of range" in seen[1] and arrows.qty == 5
+    assert _press() == (0, []) and arrows.qty == 5  # The aim doesn't open.
+    log = f"Out of range: {foe.name} is 4 steps away, Short Bow reaches 3."
+    assert state.messages[-1].text == log
 
     # Peaceful people are no targets.
     foe.faction = "peaceful"
     assert _press() == (0, []) and "No enemy in sight" in state.messages[-1].text
+
+
+def _knows(state: GameState, *abilities: str) -> None:
+    state.player().state["abilities"] = list(abilities)
+    state.player().stats.update(pp=50.0, pp_max=50.0)
+
+
+def test_abilities_aim_at_the_closest_enemy_in_reach() -> None:
+    rules, rdef, state = _arena()
+    _knows(state, "arcane_bolt", "power_strike")
+    far, near = _foe(state, rdef, -6), _foe(state, rdef, 5)
+    far.name, near.name = "Far Foe", "Near Foe"
+    for foe in (far, near):
+        foe.stats.update(hp=500.0, hp_max=500.0)
+    update_fov(state, rdef)
+
+    scr = _Shots(["a", "ENTER"])
+    engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})
+    assert engine.handle_player_key("z") == 100
+    assert "Use Arcane Bolt at Near Foe (5 away)" in scr.seen[1]
+    assert "Near Foe" in " ".join(m.text for m in state.messages[-3:])
+
+    # The blow reaches neither of them, so there is nothing to aim at and nothing is spent.
+    energy = state.player().stats["pp"]
+    scr = _Shots(["b"])
+    engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})
+    assert engine.handle_player_key("z") == 0 and len(scr.seen) == 1
+    log = "Out of range: Near Foe is 5 steps away, Power Strike reaches 1."
+    assert state.messages[-1].text == log and state.player().stats["pp"] == energy
+
+
+@pytest.mark.parametrize("pinned", [False, True])
+@pytest.mark.parametrize("key", ["t", "z"])
+def test_the_cross_turns_red_out_of_range_and_tab_skips_those_enemies(
+    key: str, pinned: bool
+) -> None:
+    rules, rdef, state = _arena()
+    _knows(state, "arcane_bolt")
+    bow = _give(state, rdef, "short_bow")
+    arrows = _give(state, rdef, "iron_arrow", 5)
+    equip(state, state.player_id, bow.id, rdef, rules=rules)
+    bow.stats["range"] = 7
+    _foe(state, rdef, 7)
+    _foe(state, rdef, -8).name = "Far Foe"
+    update_fov(state, rdef)
+    colors: list[set[str]] = []
+
+    class _Colors(_Shots):
+        def get_key(self) -> str:
+            cells = (cell for row in self._cells[1:] for cell in row)
+            colors.append({c.color for c in cells if c.ch == "X" and c.bold})
+            return super().get_key()
+
+    menu = ["a"] if key == "z" else []
+    scr = _Colors([*menu, "\t", "RIGHT", "ENTER", "ESC"], 160 if pinned else 100)
+    engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": pinned})
+    assert engine.handle_player_key(key) == 0
+    seen, shown = scr.seen[len(menu) :], colors[len(menu) :]
+    assert "Far Foe (" not in seen[1]
+    assert "out of range (reaches 7)" in seen[2] and "out of range" not in seen[1]
+    assert "yellow" in shown[1] and "red" not in shown[1] and "red" in shown[2]
+    assert state.messages[-1].text.startswith("Out of range: that spot is 8 steps away")
+    assert arrows.qty == 5
 
 
 def test_t_throws_readied_knives_without_a_swap() -> None:

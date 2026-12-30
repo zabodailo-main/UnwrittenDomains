@@ -13,7 +13,7 @@ import pytest
 
 from udom.config import saves_dir
 from udom.engine.actions import move_or_bump, terrain_map, use_ability
-from udom.engine.game import GameEngine, GameState
+from udom.engine.game import GameEngine, GameState, update_fov
 from udom.engine.save import list_saves, load_game, save_game, state_hash
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm import quests, rumors
@@ -101,6 +101,37 @@ def test_its_hero_can_fight_with_every_ability(save: Path, tmp_path: Path) -> No
         assert ("(miss 1-" in log) == (ability["id"] in AIMED), ability["id"]
     assert move_or_bump(state, hero.id, spot[0] - x, spot[1] - y, rules).ok
     assert foe.stats["hp"] < 99999.0
+
+
+def test_abilities_aim_at_the_closest_enemy(save: Path, tmp_path: Path) -> None:
+    state, rules = _open(save, tmp_path)
+    rdef = rules.define()
+    hero, level = state.player(), state.current_level()
+    assert hero.pos is not None
+    for actor in state.entities.actors_on(level.id):
+        if actor.id != hero.id:
+            state.entities.remove(actor.id)
+    x, y = hero.pos[1], hero.pos[2]
+    spot = next(
+        (x + dx, y + dy)
+        for dx in (-1, 0, 1)
+        for dy in (-1, 0, 1)
+        if (dx or dy)
+        and level.in_bounds(x + dx, y + dy)
+        and level.is_passable(x + dx, y + dy, terrain_map(rdef))
+    )
+    foe = spawn_entity_from_template(
+        state.entities, "actor", rdef["monster_templates"][0], level.id, *spot
+    )
+    foe.stats.update(hp=99999.0, hp_max=99999.0)
+    aimed = [a for a in rdef["abilities"] if a.get("targeting", "self") != "self"]
+    hero.state["abilities"] = [a["id"] for a in aimed]
+    for idx, ability in enumerate(aimed):
+        _strengthen(state)
+        update_fov(state, rdef)
+        screen = BufferScreen(keys=[chr(ord("a") + idx), "ENTER"])
+        engine = GameEngine(state, rules, screen, settings={"gm_chat_pinned": False})
+        assert engine.handle_player_key("z") > 0 and not screen._keys, ability["id"]
 
 
 def test_people_know_rumors_that_can_be_followed(save: Path, tmp_path: Path) -> None:

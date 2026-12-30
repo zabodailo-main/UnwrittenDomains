@@ -1069,6 +1069,7 @@ def render_gm_chat(
     hud_tick: int = 0,
     art_style: str = "blocks",
     map_cursor: tuple[int, int] | None = None,
+    map_cursor_color: str = "yellow",
     map_header: str | None = None,
     map_footer: str | None = None,
     page: ChatPage | None = None,
@@ -1121,6 +1122,7 @@ def render_gm_chat(
             theme=theme,
             reveal_all=state.god_mode,
             cursor=map_cursor,
+            cursor_color=map_cursor_color,
         )
         if panel_h:
             render_surroundings(
@@ -1215,6 +1217,7 @@ def render_gm_chat(
                 theme=theme,
                 reveal_all=state.god_mode,
                 cursor=map_cursor,
+                cursor_color=map_cursor_color,
             )
             stat_line, meta_line = format_status_lines(state, rdef)
             if bars:
@@ -1242,6 +1245,7 @@ def render_gm_chat(
                 theme=theme,
                 reveal_all=state.god_mode,
                 cursor=map_cursor,
+                cursor_color=map_cursor_color,
             )
         div_y = mh
         if is_tech_deco and deco is not None:

@@ -864,6 +864,24 @@ def shot_problem(
     return ""
 
 
+def explain_problem(
+    state: GameState, name: str, target_pos: tuple[int, int], reach: int, rules_def: dict[str, Any]
+) -> str:
+    """Return a sentence for the log on why ``name`` can't hit ``target_pos``, or nothing."""
+    problem = shot_problem(state, target_pos, reach, rules_def)
+    player, level = state.player(), state.current_level()
+    if not problem or player.pos is None:
+        return ""
+    if problem == "no target":
+        return f"Aim {name} at something other than yourself."
+    foe = state.entities.actor_at(level.id, *target_pos)
+    who = foe.name if foe is not None and target_pos in level.visible else "that spot"
+    if problem == "no clear shot":
+        return f"No clear line of sight to {who}."
+    away = chebyshev((player.pos[1], player.pos[2]), target_pos)
+    return f"Out of range: {who} is {away} steps away, {name} reaches {reach}."
+
+
 def enemies_to_shoot(
     state: GameState, reach: int, rules_def: dict[str, Any]
 ) -> list[tuple[int, int]]:
@@ -934,11 +952,11 @@ def throw_or_shoot(
     max_range = int(range_src.stats.get("range", 6))
     if chebyshev((actor.pos[1], actor.pos[2]), (tx, ty)) > max_range:
         if actor.id == state.player_id:
-            state.add_message("Out of range.")
+            state.add_message(explain_problem(state, range_src.name, (tx, ty), max_range, rdef))
         return ActionResult(False, 0, "out of range")
     if not has_line_of_sight(level, (actor.pos[1], actor.pos[2]), (tx, ty), tdefs):
         if actor.id == state.player_id:
-            state.add_message("No clear line of sight.")
+            state.add_message(explain_problem(state, range_src.name, (tx, ty), max_range, rdef))
         return ActionResult(False, 0, "no los")
 
     target = state.entities.actor_at(level.id, tx, ty)
@@ -1012,11 +1030,11 @@ def use_ability(
             return ActionResult(False, 0, "target out of bounds")
         if chebyshev(origin, (tx, ty)) > max_range:
             if actor.id == state.player_id:
-                state.add_message("Target is out of range.")
+                state.add_message(explain_problem(state, adef["name"], (tx, ty), max_range, rdef))
             return ActionResult(False, 0, "out of range")
         if targeting != "self" and not has_line_of_sight(level, origin, (tx, ty), tdefs):
             if actor.id == state.player_id:
-                state.add_message("No line of sight to target.")
+                state.add_message(explain_problem(state, adef["name"], (tx, ty), max_range, rdef))
             return ActionResult(False, 0, "no los")
         if targeting == "ball":
             for ent in state.entities.actors_on(level.id):

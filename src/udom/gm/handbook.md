@@ -41,7 +41,7 @@ Where: chests in places of danger {{book_danger}} or more; unique ones in the ma
 
 ## Fighting
 words: fight, combat, attack, hit, miss, shoot, bow, gun, ranged, ammo, arrow, armor, armour, damage, defen, crit, kill, dodge, aim, spell, abilit, bolt, cast, percept
-Walk into an enemy to strike. t aims a ranged weapon, ENTER fires, Tab picks the next target, w swaps between the last melee and ranged weapon. z uses an ability, which costs {{energy}}.
+Walk into an enemy to strike. t aims a ranged weapon, ENTER fires, Tab picks the next target, w swaps between the last melee and ranged weapon. z uses an ability, which costs {{energy}} and aims the same way. The aim starts on the closest enemy in range; a red cross means out of range or no clear line. If no enemy is in range, the aim does not open and the log tells the distance and the reach.
 A hit needs d20 + Hit to reach the enemy's Defense + 6 (+ 7 for a ranged weapon). A 1 always misses, a 20 always hits. Armor takes off part of the damage. A ranged weapon in melee has -2 to hit; shooting at an adjacent enemy has -4. Ammunition is used from the pack and never equipped.
 Ranged abilities (bolts, bursts, special shots) roll their aim too, with {{skill_perception}} as the aiming skill. They miss {{spell_miss}} times less often than a ranged weapon would, but at least 1% of the time, and the {{energy}} is spent anyway. Each rank of {{skill_perception}} means fewer misses, +{{spell_crit}}% chance of a critical hit and more critical damage; higher hero levels raise critical damage too. Now a critical hit does x{{spell_crit_now}} damage. {{skill_lore}} raises the normal damage. Armor does not stop abilities. Scrolls need no aim.
 Look (;) describes an enemy. M shows every roll.
