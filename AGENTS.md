@@ -16,9 +16,13 @@ You are building **Unwritten Domains** (package and command `udom`), a terminal 
 
   Do not start the next milestone without approval.
 - Work task by task, with one focused commit per task (`M1.3: ops applier with validation`). Do not push unless the human asks.
-- Python ≥ 3.12, src layout, type hints everywhere, `ruff` clean, `pytest` green. Use the project venv (`.venv`). SteamOS has no system pip and a read-only root, so never try to install system packages.
+- Python ≥ 3.12, src layout, type hints everywhere, `ruff` clean, tests green. Use the project venv (`.venv`). SteamOS has no system pip and a read-only root, so never try to install system packages.
 - Runtime dependencies are **stdlib only** unless DECISIONS.md says otherwise. Dev dependencies: pytest, hypothesis, ruff.
 - Tests must **not** need network or a live `agy`. Use `ReplayBackend` with fixtures in `tests/fixtures/ai_responses/`.
+- **Test only what you changed.** After a local change, run `python3 tools/dev.py lint` and `python3 tools/dev.py test-changed`. The second runs the tests that use the changed code or the code that directly calls it. Do this before you commit; after a commit, add `--since HEAD~1`.
+  - If it says `No test reaches: ...`, run the closest existing test by name, or add one if the behavior is new.
+  - Do **not** run the full suite (`dev.py test`, or `pytest` without a test's name) after a local change, a commit or a pull.
+- **The full suite runs only on a push.** When the human asks for a push, use `python3 tools/dev.py push`, never plain `git push`. It pushes to `main` only if lint and all tests pass. If a test fails, fix it, check the fix with `test-changed`, commit, and push again.
 - Determinism: all randomness goes through `udom.engine.rng`. No `random`, no `time` in game logic.
 - **UI changes:** render touched screens across `80x25`, `106x30`, and wide sizes (e.g. `149x39`) to inspect layout/aesthetics, and keep `tests/ui/test_aesthetics.py` green. Add new full-screen views to `tests/ui/gallery.py`, so that the balance test covers them. After larger layout changes, `python3 tools/dev.py review-ui` asks `agy` for scores and suggestions (it uses quota; `--show` only prints the views).
 

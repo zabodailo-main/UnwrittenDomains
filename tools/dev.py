@@ -23,6 +23,27 @@ def _run(cmd: list[str]) -> int:
     return completed.returncode
 
 
+def _push(extra: list[str]) -> int:
+    """Push the current commit to ``main``, but only if lint and all tests pass."""
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True
+    )
+    if status.returncode or status.stdout.strip():
+        print("Commit or stash your changes first: the tests must see what is pushed.",
+              file=sys.stderr)
+        return 1
+    if _run(["git", "fetch", "--quiet", "origin", "main"]):
+        return 1
+    if _run(["git", "merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD"]):
+        print("origin/main has commits you don't have. Pull first.", file=sys.stderr)
+        return 1
+    return (
+        run_target("lint", [])
+        or run_target("test", ["-q"])
+        or _run(["git", "push", *extra, "origin", "HEAD:main"])
+    )
+
+
 def run_target(target: str, extra: list[str]) -> int:
     """Execute one named development target."""
     if target == "setup":
@@ -58,6 +79,10 @@ def run_target(target: str, extra: list[str]) -> int:
         return _run([str(VENV_UDOM), *extra])
     if target == "test":
         return _run([str(VENV_PYTEST), *extra])
+    if target == "test-changed":
+        return _run([str(VENV_PY), "tools/changed_tests.py", *extra])
+    if target == "push":
+        return _push(extra)
     if target == "lint":
         return _run([str(VENV_RUFF), "check", "src", "tests", "tools", *extra])
     if target == "fmt":
@@ -81,6 +106,8 @@ TARGETS = (
     "bench-local",
     "play",
     "test",
+    "test-changed",
+    "push",
     "lint",
     "fmt",
     "sim",

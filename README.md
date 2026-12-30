@@ -304,8 +304,12 @@ When your plan quota runs out, `agy` can continue on your Google AI credits. Tur
 ## Verification
 ```sh
 python3 tools/dev.py lint
-python3 tools/dev.py test
+python3 tools/dev.py test-changed   # after a local change: only the tests for the changed code and its direct callers
+python3 tools/dev.py push           # lint, all tests, then git push to main if everything passes
+python3 tools/dev.py test           # all tests, without a push
 ```
+
+`test-changed` looks at uncommitted changes. Add `--since <commit>` to include commits, or `--list` to only see the tests. It finds tests by name in the source and tells you about changed code that no test reaches.
 
 After pulling, follow [docs/TESTING.md](docs/TESTING.md), which includes the manual Steam Deck checks.
 

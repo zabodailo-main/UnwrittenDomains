@@ -3,7 +3,7 @@ PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 UDOM := $(VENV)/bin/udom
 
-.PHONY: setup update local-ai bench-local play test lint fmt sim spike-agy review-ui
+.PHONY: setup update local-ai bench-local play test test-changed push lint fmt sim spike-agy review-ui
 
 setup:
 	test -d $(VENV) || python3 -m venv $(VENV)
@@ -25,6 +25,12 @@ play:
 
 test:
 	$(VENV)/bin/pytest
+
+test-changed:
+	$(PY) tools/changed_tests.py
+
+push:
+	$(PY) tools/dev.py push
 
 lint:
 	$(VENV)/bin/ruff check src tests tools
