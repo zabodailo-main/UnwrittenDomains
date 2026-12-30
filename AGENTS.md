@@ -21,6 +21,7 @@ You are building **Unwritten Domains** (package and command `udom`), a terminal 
 - Tests must **not** need network or a live `agy`. Use `ReplayBackend` with fixtures in `tests/fixtures/ai_responses/`.
 - **Test only what you changed.** After a local change, run `python3 tools/dev.py lint` and `python3 tools/dev.py test-changed`. The second runs the tests that use the changed code or the code that directly calls it. Do this before you commit; after a commit, add `--since HEAD~1`.
   - If it says `No test reaches: ...`, run the closest existing test by name, or add one if the behavior is new.
+  - **The latest saves are a mandatory check.** `test-changed` always runs `tests/test_latest_saves.py` too. It plays copies of the five latest saves on this computer, each with its own world's rules. Never skip it or commit while it fails. If your change affects play and this test doesn't use it yet, extend the test. Never commit a save or copy data from one into the repo.
   - Do **not** run the full suite (`dev.py test`, or `pytest` without a test's name) after a local change, a commit or a pull.
 - **The full suite runs only on a push.** When the human asks for a push, use `python3 tools/dev.py push`, never plain `git push`. It pushes to `main` only if lint and all tests pass. If a test fails, fix it, check the fix with `test-changed`, commit, and push again.
 - Determinism: all randomness goes through `udom.engine.rng`. No `random`, no `time` in game logic.

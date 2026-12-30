@@ -2,6 +2,7 @@
 
 Matching is by name, from the source text alone. A call that is made through a table or a string
 built at run time is not seen, so names that no test reaches are reported.
+The check of the latest saves runs with every change.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
+# Always run: the change must work with the player's latest saves.
+SAVES_TEST = "tests/test_latest_saves.py"
 _CODE_DIRS = ("src", "tools", "tests")
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _DOTTED = re.compile(r"[\w./-]+")
@@ -263,16 +266,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No code changed since {ns.since}, so there is nothing to test.")
         return 0
     tests, missed = select(load_sources(ROOT), changed)
-    print(f"{len(changed)} changed names, {len(tests)} tests.", flush=True)
+    print(f"{len(changed)} changed names, {len(tests)} tests, and the latest saves.", flush=True)
     if missed:
         print("No test reaches: " + ", ".join(f"{s.module}.{s.name}" for s in missed), flush=True)
     if ns.list:
-        print("\n".join(tests))
+        print("\n".join([*tests, SAVES_TEST]))
         return 0
     if not tests:
         print("Add a test, or run the closest one with .venv/bin/pytest <file>::<test>.")
         return 1
-    cmd = [sys.executable, "-m", "pytest", "-q", *extra, *tests]
+    tests = [t for t in tests if not t.startswith(SAVES_TEST)]
+    cmd = [sys.executable, "-m", "pytest", "-q", "-rs", *extra, *tests, SAVES_TEST]
     return subprocess.run(cmd, cwd=ROOT).returncode
 
 

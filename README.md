@@ -339,6 +339,8 @@ python3 tools/dev.py test           # all tests, without a push
 
 `test-changed` looks at uncommitted changes. Add `--since <commit>` to include commits, or `--list` to only see the tests. It finds tests by name in the source and tells you about changed code that no test reaches.
 
+It also always plays copies of your five latest saves with the changed code (`tests/test_latest_saves.py`), and so does `push`. Your saves are only read, and never leave your computer. Without saves, this check is skipped.
+
 After pulling, follow [docs/TESTING.md](docs/TESTING.md), which includes the manual Steam Deck checks.
 
 See [docs/PROGRESS.md](docs/PROGRESS.md) and `docs/demos/M0.md`–`M10.md` for milestone summaries and measurements.

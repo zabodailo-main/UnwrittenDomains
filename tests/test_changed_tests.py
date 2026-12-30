@@ -114,6 +114,26 @@ def test_deleted_and_untracked_code_counts_as_changed(repo: Path) -> None:
     assert names == {"hit", "battle", "cast"}
 
 
+def test_every_change_is_checked_with_the_latest_saves(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool = _load_tool("changed_tests")
+    assert (_ROOT / tool.SAVES_TEST).is_file()
+    (repo / "src/udom/armor.py").write_text(_ARMOR.replace("return 2", "return 3"), "utf-8")
+    real, ran = subprocess.run, []
+
+    def _run(cmd: list[str], **kwargs: Any) -> Any:
+        if cmd[0] == "git":
+            return real(cmd, **kwargs)
+        ran.append(cmd)
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(tool, "ROOT", repo)
+    monkeypatch.setattr(tool.subprocess, "run", _run)
+    assert tool.main([]) == 1
+    assert ran[0][-2:] == ["tests/test_fight.py::test_bash", tool.SAVES_TEST]
+
+
 @pytest.mark.parametrize("problem", ["", "dirty", "behind", "ruff", "pytest"])
 def test_push_needs_a_clean_tree_lint_and_all_tests(
     problem: str, monkeypatch: pytest.MonkeyPatch
