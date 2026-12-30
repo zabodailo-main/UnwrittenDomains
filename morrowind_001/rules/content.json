@@ -1,0 +1,810 @@
+{
+  "abilities": {
+    "arcane_bolt": {
+      "desc": "Crackling violet magicka zipped straight at a foe",
+      "name": "Telvanni Bolt"
+    },
+    "cinder_burst": {
+      "desc": "A billowing blast of volcanic ash and roaring flame",
+      "name": "Red Mountain Burst"
+    },
+    "first_aid": {
+      "desc": "A hasty mash of Vvardenfell herbs that might just work",
+      "name": "Wickwheat Poultice"
+    },
+    "mend_wounds": {
+      "desc": "Soothing Tribunal grace sealing cuts and mending wounds",
+      "name": "Almsivi Balm"
+    },
+    "piercing_shot": {
+      "desc": "A whistling chitin arrow punched straight down a line",
+      "name": "Ashland Snipe"
+    },
+    "power_strike": {
+      "desc": "A thunderous blow worthy of Kagrenac's mighty hammer",
+      "name": "Sunder Strike"
+    },
+    "second_wind": {
+      "desc": "Warm golden Restoration light knitting bruised flesh",
+      "name": "Hearth Heal"
+    },
+    "smite": {
+      "desc": "Shimmering rune-light searing blighted and undead foes",
+      "name": "Ghostfence Ray"
+    }
+  },
+  "classes": {
+    "archer": {
+      "desc": "Chitin-armored tracker carrying a keen ash-wood bow",
+      "name": "Ashlander Scout"
+    },
+    "fighter": {
+      "desc": "Bonemold-clad House Redoran blade sworn to duty",
+      "name": "Redoran Guard"
+    },
+    "priest": {
+      "desc": "Gilded-mask healer swinging a blessed temple mace",
+      "name": "Tribunal Priest"
+    },
+    "wizard": {
+      "desc": "Mushroom-tower wizard flinging reckless arcane bolts",
+      "name": "Telvanni Mage"
+    }
+  },
+  "items": {
+    "amulet_focus": {
+      "color": "cyan",
+      "desc": "Three-faced silver medallion humming with temple chants",
+      "name": "Amulet of Almsivi"
+    },
+    "amulet_health": {
+      "color": "red",
+      "desc": "Warm volcanic-red gem suspended on braided copper wire",
+      "name": "Amulet of Heartheal"
+    },
+    "antidote": {
+      "color": "green",
+      "desc": "Emerald herb phial smelling faintly of kreshweed and mint",
+      "name": "Temple Cure Elixir"
+    },
+    "battle_axe": {
+      "color": "red",
+      "desc": "Massive bronze mallet that chimes like a volcanic gong",
+      "hands": 2,
+      "name": "Sixth House Bell Hammer"
+    },
+    "bless_potion": {
+      "color": "cyan",
+      "desc": "Amber glass bottle shimmering with a faint cyan sheen",
+      "name": "Quality Shield Potion"
+    },
+    "bread_loaf": {
+      "color": "brown",
+      "desc": "Chewy strip of salted bug-meat dusted with ash yam",
+      "name": "Scrib Jerky"
+    },
+    "chain_mail": {
+      "color": "yellow",
+      "desc": "Sculpted resin-and-bone breastplate in warm ochre tones",
+      "name": "Bonemold Cuirass"
+    },
+    "cloth_robe": {
+      "color": "magenta",
+      "desc": "Flowing magenta robe stitched with glowing fungal thread",
+      "name": "Telvanni Spore Robe"
+    },
+    "dagger": {
+      "color": "yellow",
+      "desc": "Pale insect-shell blade bound in frayed netch leather",
+      "hands": 1,
+      "name": "Chitin Dagger"
+    },
+    "ember_blade": {
+      "color": "red",
+      "desc": "Golden Dwemer-forged saber wreathed in roaring fire",
+      "hands": 1,
+      "name": "Trueflame"
+    },
+    "gold_pouch": {
+      "color": "yellow",
+      "desc": "Small leather drawstring pouch clinking with gold drakes",
+      "name": "Pouch of Drakes"
+    },
+    "greater_healing": {
+      "color": "red",
+      "desc": "Cut-crystal flask swirling with bright crimson alchemy",
+      "name": "Exclusive Restore Health"
+    },
+    "hand_axe": {
+      "color": "yellow",
+      "desc": "Heavy bronze-gold axe head stamped with Dwemer glyphs",
+      "hands": 1,
+      "name": "Dwarven War Axe"
+    },
+    "hand_cannon": {
+      "color": "grey",
+      "desc": "Crude iron-banded Dwemer brass tube lashed to ashwood",
+      "hands": 2,
+      "name": "Dwemer Brass Culverin"
+    },
+    "haste_potion": {
+      "color": "magenta",
+      "desc": "Slender curved bottle of sweet violet moon-sugar brew",
+      "name": "Skooma"
+    },
+    "healing_potion": {
+      "color": "red",
+      "desc": "Cloudy red potion in a lumpy, cork-plugged glass vial",
+      "name": "Bargain Restore Health"
+    },
+    "heavy_crossbow": {
+      "color": "yellow",
+      "desc": "Heavy brass-plated crossbow with a notched steel prod",
+      "hands": 2,
+      "name": "Dwarven Crossbow"
+    },
+    "heavy_shot": {
+      "color": "grey",
+      "desc": "Paper pouch of jagged iron pellets and tiny brass gears",
+      "name": "Dwemer Cog-Shot"
+    },
+    "iron_arrow": {
+      "color": "magenta",
+      "desc": "Iron-tipped shaft fletched with purple cliff racer plumes",
+      "name": "Cliff-Plume Arrow"
+    },
+    "iron_greaves": {
+      "color": "yellow",
+      "desc": "Clanking brass-plated boots riveted with tiny gears",
+      "name": "Dwemer Boots"
+    },
+    "iron_helm": {
+      "color": "brown",
+      "desc": "Curved chitin dome with staring insect-like eye slits",
+      "name": "Telvanni Cephalopod Helm"
+    },
+    "iron_shield": {
+      "color": "yellow",
+      "desc": "Gilded bronze shield embossed with the Tribunal crescent",
+      "name": "Indoril Shield"
+    },
+    "leather_armor": {
+      "color": "brown",
+      "desc": "Layered insect-shell vest laced tight over dusty linen",
+      "name": "Chitin Cuirass"
+    },
+    "leather_cap": {
+      "color": "yellow",
+      "desc": "Tall yellow-trimmed fur cone favored by falling wizards",
+      "name": "Colovian Fur Helm"
+    },
+    "lockpick": {
+      "color": "grey",
+      "desc": "Thin bent iron wire wrapped in worn netch-hide grip",
+      "name": "Apprentice's Lockpick"
+    },
+    "long_sword": {
+      "color": "green",
+      "desc": "Jagged emerald-green blade of volcanic malachite glass",
+      "hands": 1,
+      "name": "Glass Longsword"
+    },
+    "mace": {
+      "color": "grey",
+      "desc": "Flanged black volcanic-metal club gleaming with soot",
+      "hands": 1,
+      "name": "Ebony Mace"
+    },
+    "oak_staff": {
+      "color": "magenta",
+      "desc": "Twisted mushroom-wood staff crowned with glowing spores",
+      "hands": 2,
+      "name": "Telvanni Spore Staff"
+    },
+    "plate_armor": {
+      "color": "red",
+      "desc": "Jagged black-iron plate pulsing with crimson Oblivion glow",
+      "name": "Daedric Cuirass"
+    },
+    "ration": {
+      "color": "white",
+      "desc": "Warm speckled egg the size of a Dunmer helm",
+      "name": "Large Kwama Egg"
+    },
+    "ring_grace": {
+      "color": "cyan",
+      "desc": "Slender silver hoop cool as a Bitter Coast breeze",
+      "name": "Ring of the Wind"
+    },
+    "ring_might": {
+      "color": "red",
+      "desc": "Heavy scarab-carved bronze band pulsing with vigor",
+      "name": "Redoran Signet Ring"
+    },
+    "ring_ward": {
+      "color": "yellow",
+      "desc": "Etched gold-and-opal ring glowing with protective wards",
+      "name": "Ring of Phynaster"
+    },
+    "scroll_flame": {
+      "color": "red",
+      "desc": "Scorched parchment sealed in red wax and ash runes",
+      "name": "Scroll of Fire Storm"
+    },
+    "scroll_reveal": {
+      "color": "cyan",
+      "desc": "Indigo vellum scroll inked with glowing star-maps",
+      "name": "Scroll of Azura's Eye"
+    },
+    "scroll_ward": {
+      "color": "magenta",
+      "desc": "Shimmering rune-scroll tied with braided ash-silk",
+      "name": "Scroll of Ghostfence"
+    },
+    "short_bow": {
+      "color": "brown",
+      "desc": "Curved ashwood bow strung tight with braided guar sinew",
+      "hands": 2,
+      "name": "Ashlander Shortbow"
+    },
+    "short_sword": {
+      "color": "white",
+      "desc": "Gleaming straight blade etched with Tribunal wards",
+      "hands": 1,
+      "name": "Silver Longsword"
+    },
+    "sling": {
+      "color": "brown",
+      "desc": "Braided netch-hide strap with a worn ash-stained pouch",
+      "hands": 1,
+      "name": "Netch-Leather Sling"
+    },
+    "sling_stone": {
+      "color": "grey",
+      "desc": "Smooth dark volcanic stone worn round by ash storms",
+      "name": "Ashland Basalt Stone"
+    },
+    "spear": {
+      "color": "brown",
+      "desc": "Light ash-wood shaft tipped with sharp kagouti bone",
+      "hands": 1,
+      "name": "Ashlander Javelin"
+    },
+    "spiced_cider": {
+      "color": "green",
+      "desc": "Warm clay flask of steeped green hackle-lo leaf tea",
+      "name": "Hackle-Lo Tea"
+    },
+    "spirit_potion": {
+      "color": "blue",
+      "desc": "Tall glass phial brimming with sparkling cobalt elixir",
+      "name": "Standard Restore Magicka"
+    },
+    "steel_bolt": {
+      "color": "yellow",
+      "desc": "Heavy steel-tipped bolt with stubby brass vanes",
+      "name": "Dwarven Bolt"
+    },
+    "throwing_knife": {
+      "color": "green",
+      "desc": "Slender malachite blade balanced for spinning flight",
+      "name": "Glass Throwing Blade"
+    },
+    "travel_boots": {
+      "color": "brown",
+      "desc": "Worn netch-leather boots humming with reckless speed",
+      "name": "Boots of Blinding Speed"
+    },
+    "water_flask": {
+      "color": "yellow",
+      "desc": "Clay jug of frothy amber saltrice beer",
+      "name": "Mazte"
+    },
+    "wooden_shield": {
+      "color": "brown",
+      "desc": "Round bull-netch hide buckler stretched over ashwood",
+      "name": "Netch Leather Shield"
+    }
+  },
+  "monsters": {
+    "ashen_wyrm": {
+      "color": "red",
+      "desc": "A colossal brass-armored god-golem blazing with magma",
+      "glyph": "A",
+      "kind": "giant",
+      "name": "Akulakhan"
+    },
+    "bandit_cutthroat": {
+      "color": "yellow",
+      "desc": "A wiry horned imp with crooked claws and a sly grin",
+      "glyph": "s",
+      "kind": "other",
+      "name": "Scamp"
+    },
+    "bone_knight": {
+      "color": "yellow",
+      "desc": "A proud gold-skinned Daedra in gleaming gilded battle plate",
+      "glyph": "S",
+      "kind": "other",
+      "name": "Golden Saint"
+    },
+    "cave_rat": {
+      "color": "brown",
+      "desc": "A bumpy brown rock-shelled crab clicking jagged pincers",
+      "glyph": "c",
+      "kind": "beast",
+      "name": "Mudcrab"
+    },
+    "cave_troll": {
+      "color": "brown",
+      "desc": "A swollen hunched brute with gnarled self-mending flesh",
+      "glyph": "M",
+      "kind": "mutant",
+      "name": "Lame Corprus"
+    },
+    "cave_wolf": {
+      "color": "grey",
+      "desc": "A screeching winged reptile diving with razor-sharp talons",
+      "glyph": "r",
+      "kind": "beast",
+      "name": "Cliff Racer"
+    },
+    "cultist_mage": {
+      "color": "magenta",
+      "desc": "A hovering eccentric mage wrapped in glowing fungal silk",
+      "glyph": "T",
+      "kind": "person",
+      "name": "Telvanni Magister"
+    },
+    "dark_archer": {
+      "color": "brown",
+      "desc": "A weathered Dunmer nomad drawing a curved chitin bow",
+      "glyph": "p",
+      "kind": "person",
+      "name": "Ashlander Scout"
+    },
+    "fire_imp": {
+      "color": "red",
+      "desc": "A sleek hovering figure woven from swirling golden fire",
+      "glyph": "F",
+      "kind": "spirit",
+      "name": "Flame Atronach"
+    },
+    "flame_drake": {
+      "color": "red",
+      "desc": "A horned Daedra in spiked black plate hurling crimson fire",
+      "glyph": "D",
+      "kind": "other",
+      "name": "Dremora"
+    },
+    "fungus_crawler": {
+      "color": "green",
+      "desc": "A shambling pale mutant leaking noxious corprus blisters",
+      "glyph": "m",
+      "kind": "mutant",
+      "name": "Corprus Stalker"
+    },
+    "ghoul": {
+      "color": "green",
+      "desc": "A twitching blistered beetle dripping green blight ichor",
+      "glyph": "k",
+      "kind": "insect",
+      "name": "Blighted Kwama"
+    },
+    "giant_beetle": {
+      "color": "blue",
+      "desc": "A drifting blue gas-sac beast trailing venomous tendrils",
+      "glyph": "N",
+      "kind": "beast",
+      "name": "Bull Netch"
+    },
+    "goblin_archer": {
+      "color": "cyan",
+      "desc": "A glowing translucent Dunmer phantom glaring in disapproval",
+      "glyph": "G",
+      "kind": "spirit",
+      "name": "Ancestor Ghost"
+    },
+    "goblin_scout": {
+      "color": "grey",
+      "desc": "A tiny pale six-legged grub with nervous twitching feelers",
+      "glyph": "k",
+      "kind": "insect",
+      "name": "Scrib"
+    },
+    "iron_golem": {
+      "color": "yellow",
+      "desc": "A lumbering brass Dwemer colossus venting clouds of steam",
+      "glyph": "C",
+      "kind": "machine",
+      "name": "Steam Centurion"
+    },
+    "kobold_slinger": {
+      "color": "magenta",
+      "desc": "A flustered robed mage waving a sputtering fungal staff",
+      "glyph": "t",
+      "kind": "person",
+      "name": "Telvanni Novice"
+    },
+    "orc_champion": {
+      "color": "white",
+      "desc": "A four-armed floating skeleton clad in tattered gold silk",
+      "glyph": "B",
+      "kind": "undead",
+      "name": "Bonelord"
+    },
+    "orc_raider": {
+      "color": "brown",
+      "desc": "A hulking striped two-legged beast lowering ivory tusks",
+      "glyph": "K",
+      "kind": "beast",
+      "name": "Kagouti"
+    },
+    "shadow_hound": {
+      "color": "green",
+      "desc": "A crested Daedric reptile snapping with serrated claws",
+      "glyph": "f",
+      "kind": "other",
+      "name": "Clannfear"
+    },
+    "skeleton": {
+      "color": "brown",
+      "desc": "A squat two-legged lizard made mostly of grinning teeth",
+      "glyph": "a",
+      "kind": "beast",
+      "name": "Alit"
+    },
+    "void_stalker": {
+      "color": "cyan",
+      "desc": "A swift Tribunal templar in blue-trimmed gilded war plate",
+      "glyph": "O",
+      "kind": "person",
+      "name": "High Ordinator"
+    },
+    "wight": {
+      "color": "red",
+      "desc": "A bare-chested zealot lunging wildly with an iron club",
+      "glyph": "d",
+      "kind": "person",
+      "name": "Sixth House Dreamer"
+    },
+    "wild_dog": {
+      "color": "yellow",
+      "desc": "A gaunt yellow four-legged bug-hound with jagged mandibles",
+      "glyph": "n",
+      "kind": "insect",
+      "name": "Nix-Hound"
+    },
+    "wraith": {
+      "color": "yellow",
+      "desc": "A gleaming brass Dwemer orb unfolding into a bladed walker",
+      "glyph": "C",
+      "kind": "machine",
+      "name": "Centurion Sphere"
+    }
+  },
+  "places": {
+    "dungeon_feelings": [
+      "Brass Dwemer pipes wheeze off-key tunes while ancient centurion gears click behind the stone.",
+      "An opinionated ancestor ghost mutters about drafts and scolds you for tracking ash inside.",
+      "Sixth House sleepers have stacked every chair into a wobbling spire humming a dreamy lullaby.",
+      "Flickering candlelight dances over carved Daedric glyphs and suspiciously polished soul gems."
+    ],
+    "dungeons": [
+      "Arkngthand",
+      "Dagoth Ur",
+      "Addamasartus",
+      "Ilunibi",
+      "Kogoruhn",
+      "Nchuleftingth",
+      "Mzahnch",
+      "Bal Fell",
+      "Ald Daedroth",
+      "Ramimilk",
+      "Andrano Ancestral Tomb",
+      "Samarys Ancestral Tomb",
+      "Urshilaku Burial Caverns",
+      "Cavern of the Incarnate",
+      "Galom Daeus",
+      "Endusal"
+    ],
+    "first_names": [
+      "Jiub",
+      "Caius",
+      "Fargoth",
+      "Divayth",
+      "Aryon",
+      "Neloth",
+      "Therana",
+      "Dratha",
+      "Crassius",
+      "Sul-Matuul",
+      "Nibani",
+      "Ajira",
+      "Ahnassi",
+      "Bolvyn",
+      "Mehra",
+      "Socucius"
+    ],
+    "regions": [
+      "Bitter Coast",
+      "Ascadian Isles",
+      "West Gash",
+      "Ashlands",
+      "Grazelands",
+      "Azura's Coast",
+      "Molag Amur",
+      "Sheogorad",
+      "Red Mountain",
+      "Foyada Mamaea",
+      "Foyada Bani-Dad",
+      "Foyada Ashur-Dan",
+      "Odai River Valley",
+      "Ghostfence Rim",
+      "Telvanni Isles",
+      "Lake Amaya Basin"
+    ],
+    "senses": {
+      "dungeon": [
+        "wheezing brass steam pipes and ghostly muttering",
+        "old tomb ash, hot bronze oil, and stale incense",
+        "your spine tingles as if unseen cogs just clicked"
+      ],
+      "foe": [
+        "a shrill screech and clattering chitin claws",
+        "charred sulfur, sour ash, and angry beetle musk",
+        "your gut warns you that charm alone will not work"
+      ],
+      "person": [
+        "soft leather boots and a theatrical throat-clearing",
+        "corkbulb tea, parchment ink, and lavender spores",
+        "you suspect this local has a peculiar rumor to trade"
+      ],
+      "town": [
+        "mellow silt strider calls and clinking septims",
+        "spiced sujamma, roast scuttle, and warm fungus",
+        "you feel oddly welcome despite the nosy tax clerks"
+      ],
+      "wild": [
+        "thumping scrib tails and rattling parasol fronds",
+        "sweet heather, damp peat, and drifting red ash",
+        "you sense a wonderfully strange detour just ahead"
+      ]
+    },
+    "sights": [
+      "Telvanni Mushroom Tower: A spiraling giant fungus house with glowing windows and no stairs at all",
+      "Vivec Canton Pyramid: A tiered golden sandstone block bridged over shimmering blue canals",
+      "Ald'ruhn Skar Shell: A colossal emperor crab carapace hollowed into a bustling Redoran manor hall",
+      "Hlaalu Plaster Villa: A tidy dun-colored adobe house with neat timber eaves and ledgers in the window",
+      "Dwemer Brass Observatory: A domed bronze ruin spinning rusted astrolabe rings in the ash wind",
+      "Silt Strider: A towering insectoid mount with long spindly legs and a cushioned shell-back saddle",
+      "Pack Guar Caravan: Plump, grinning bipedal lizards waddling beneath teetering stacks of crates",
+      "Bitter Coast Gondola: A narrow curved wooden skiff poled smoothly between mossy marsh pilings",
+      "Levitating Telvanni Skiff: A whimsical wicker basket bobbing gently along an arcane magenta trail",
+      "Indoril Ordinator: A stern temple guard gleaming in golden faceplate helm and ornate blue robes",
+      "Telvanni Wizard-Lord: An eccentric Dunmer mage hovering three feet off the ground in spore-dusted silk",
+      "Ashlander Wise Woman: A weathered nomad draped in bone talismans and wind-bleached woven shawls",
+      "Khajiit Alchemist: A sleek feline scholar sorting glowing glass vials with flicking tufted ears",
+      "Argonian Dockhand: A brightly scaled marsh-folk sailor coiling kelp ropes with cheerful precision",
+      "Azura's Star: A radiant crystalline soul gem shaped like a faceted star pulsing with pale cyan light",
+      "Sixth House Bell Hammer: A chunky bronze mallet resting beside tuned chime-bells that hum on their own",
+      "Dwemer Puzzle Box: A tarnished brass cube etched with interlocking gears and stubborn sliding panels",
+      "Colovian Fur Helm: A tall, gloriously silly striped yellow fur hat favored by bold outlanders",
+      "Bottle of Sujamma: A squat dark-glass jug stoppered with wax and sloshing with fiery local brew",
+      "Baar Dau Over Vivec: A colossal jagged moonlet hanging frozen in the sky above the golden temple",
+      "Ghostfence Pylons: A sweeping wall of blue-white magical force crackling between towering spires",
+      "Red Mountain Caldera: A brooding volcanic peak puffing slow ribbons of rose-tinted dream-ash",
+      "Ascadian Parasol Grove: Sunlit meadows shaded by umbrella-like giant mushrooms and purple heather",
+      "Bitter Coast Boardwalk: Rickety weathered planks winding through misty cypress roots and lantern moss"
+    ],
+    "town_feelings": [
+      "A Silt Strider hoots overhead while merchants bicker over taxed Cliff Racer feathers.",
+      "Lanterns bob beneath curved chitin roofs as a Telvanni apprentice loses his floating hat.",
+      "Temple bells chime cheerfully while an Ordinator squints suspiciously at your mismatched boots.",
+      "Spiced sujamma fumes drift from the cornerclub where bards argue over Vivec's latest poem."
+    ],
+    "town_roles": [
+      "House Councilor",
+      "Temple Healer",
+      "Bonemold Smith"
+    ],
+    "towns": [
+      "Seyda Neen",
+      "Balmora",
+      "Vivec City",
+      "Ald'ruhn",
+      "Sadrith Mora",
+      "Caldera",
+      "Pelagiad",
+      "Gnisis",
+      "Khuul",
+      "Maar Gan",
+      "Suran",
+      "Molag Mar",
+      "Tel Mora",
+      "Tel Branora",
+      "Dagon Fel",
+      "Hla Oad"
+    ],
+    "wild_feelings": [
+      "Twin moons peek through drifting dream-ash as a plump scrib thumps a friendly rhythm nearby.",
+      "A distant Cliff Racer squawks indignant warnings from above the giant parasol mushrooms.",
+      "Shimmering Ghostfence runes ripple on the horizon while warm volcanic breezes tickle your cloak.",
+      "Glowing marshmerrow reeds sway along the foyada while a stray mushroom tower drifts sideways."
+    ]
+  },
+  "races": {
+    "dwarf": {
+      "desc": "Broad-shouldered Solstheim folk who shrug off frost",
+      "name": "Nord"
+    },
+    "elf": {
+      "desc": "Nimble feline wanderers with sharp eyes and quick wit",
+      "name": "Khajiit"
+    },
+    "human": {
+      "desc": "Ash-skinned elves with ember eyes and keen wits",
+      "name": "Dunmer"
+    },
+    "orc": {
+      "desc": "Tusked legion smiths built like volcanic boulders",
+      "name": "Orsimer"
+    }
+  },
+  "resources": {
+    "gold": {
+      "desc": "Stamped gold Imperial coins jingling in travel pouches",
+      "name": "Septims"
+    },
+    "pp": {
+      "desc": "Shimmering Aetherius energy fueling spells and feats",
+      "name": "Magicka"
+    }
+  },
+  "statuses": {
+    "bleeding": {
+      "desc": "Trailing crimson droplets across the ash-dusted floor",
+      "name": "Weeping Cuts"
+    },
+    "blessed": {
+      "desc": "Haloed in starlight that steadies guard and aim",
+      "name": "Azura Blessed"
+    },
+    "burning": {
+      "desc": "Crackling with unruly flames and drifting embers",
+      "name": "Firebitten"
+    },
+    "cursed": {
+      "desc": "Chipped bonemold and thinned wards leaving gaps open",
+      "name": "Corroded"
+    },
+    "hasted": {
+      "desc": "Skimming swiftly above the ash on buoyant magic",
+      "name": "Windborne"
+    },
+    "poisoned": {
+      "desc": "Choked by swirling Red Mountain blight spores",
+      "name": "Blighted"
+    },
+    "stunned": {
+      "desc": "Frozen wide-eyed in a hazy Sixth House daydream",
+      "name": "Dreamstruck"
+    },
+    "weakened": {
+      "desc": "Squinting wildly through swirling volcanic cinders",
+      "name": "Ashblind"
+    }
+  },
+  "tech_era": "medieval",
+  "terrain": {
+    "altar": {
+      "color": "cyan",
+      "desc": "A carved stone stele humming with gilded Vivec runes",
+      "name": "Tribunal Triolith Shrine"
+    },
+    "cave_floor": {
+      "color": "grey",
+      "desc": "Cracked volcanic rock inlaid with tarnished brass plates",
+      "name": "Dwemer Brass Grating"
+    },
+    "cave_wall": {
+      "color": "grey",
+      "desc": "Dark ribbed lava rock speckled with ancient bronze rivets",
+      "name": "Jagged Obsidian Basalt"
+    },
+    "door_closed": {
+      "color": "brown",
+      "desc": "A rounded timber door studded with chitin nailheads",
+      "name": "Redoran Oak Hatch"
+    },
+    "door_locked": {
+      "color": "yellow",
+      "desc": "A heavy brass bulkhead clamped shut by whistling cogs",
+      "name": "Dwemer Gear-Vault Seal"
+    },
+    "door_open": {
+      "color": "yellow",
+      "desc": "An unlatched timber leaf resting beside a curved frame",
+      "name": "Swung Fungal Archway"
+    },
+    "dungeon_entrance": {
+      "color": "red",
+      "desc": "A crooked obsidian archway humming with brass pipes",
+      "name": "Daedric Ruin Portal"
+    },
+    "floor": {
+      "color": "yellow",
+      "desc": "Warm dun stone tiles dusted with stray Telvanni spores",
+      "name": "Velothi Flagstone"
+    },
+    "forest": {
+      "color": "magenta",
+      "desc": "Towering giant mushrooms casting dappled violet shade",
+      "glyph": "T",
+      "name": "Emperor Parasol Canopy"
+    },
+    "grass": {
+      "color": "green",
+      "desc": "Soft mossy meadow dotted with plump purple corkbulbs",
+      "name": "Ascadian Heather Turf"
+    },
+    "hills": {
+      "color": "brown",
+      "desc": "Crumbly volcanic gravel tangled with prickly trama root",
+      "glyph": ",",
+      "name": "Foyada Scoria Scree"
+    },
+    "lava": {
+      "color": "red",
+      "desc": "Bubbling orange lava spitting sparks through cracked rock",
+      "name": "Red Mountain Magma Vent"
+    },
+    "mountain": {
+      "color": "grey",
+      "desc": "A steep basalt ridge too jagged for even a Cliff Racer",
+      "glyph": "^",
+      "name": "Sheer Ash-Crag Spire"
+    },
+    "road": {
+      "color": "yellow",
+      "desc": "Well-kept flagstones lined with mossy wooden signposts",
+      "name": "Imperial Cobble Way"
+    },
+    "sand": {
+      "color": "white",
+      "desc": "Powdery grey volcanic ash heaped in shifting wind-dunes",
+      "glyph": ":",
+      "name": "Drifting Ashlands Dust"
+    },
+    "stairs_down": {
+      "color": "magenta",
+      "desc": "Steep ash-strewn steps spiraling into lantern-lit depths",
+      "name": "Ancestral Tomb Descent"
+    },
+    "stairs_up": {
+      "color": "cyan",
+      "desc": "A glowing fungal chimney buoyed by gentle upward drafts",
+      "name": "Telvanni Levitation Shaft"
+    },
+    "swamp": {
+      "color": "cyan",
+      "desc": "Ankle-deep peat bog bubbling with luminous marshmerrow",
+      "name": "Bitter Coast Mire"
+    },
+    "town_gate": {
+      "color": "yellow",
+      "desc": "A bustling arched gate below a wooden strider platform",
+      "name": "Silt Strider Port Gate"
+    },
+    "wall": {
+      "color": "brown",
+      "desc": "Curved ochre plaster walls lined with bugshell trim",
+      "name": "Chitin-Plaster Masonry"
+    },
+    "water": {
+      "color": "blue",
+      "desc": "A crystal-clear basin of cool, fresh island springwater",
+      "name": "Sweet Ascadian Spring"
+    }
+  }
+}

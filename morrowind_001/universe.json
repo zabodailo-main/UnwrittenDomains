@@ -1,0 +1,168 @@
+{
+  "codex_history": [],
+  "counts": {
+    "creatures": 25,
+    "items": 48,
+    "laws": 8,
+    "maps": 1,
+    "pictures": 3
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "Morrowind_001",
+  "pantheon": [
+    {
+      "alignment": "lawful_good",
+      "altar_color": "yellow",
+      "altar_glyph": "_",
+      "dislikes": [
+        "person",
+        "betray",
+        "theft"
+      ],
+      "domain": "light",
+      "id": "solen",
+      "law_affinities": [
+        "blessed_vigor",
+        "ember_ash"
+      ],
+      "likes": [
+        "undead",
+        "mercy",
+        "heal"
+      ],
+      "name": "Solen the Ash-Lantern",
+      "temperament": "stern"
+    },
+    {
+      "alignment": "chaotic_neutral",
+      "altar_color": "red",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "spare"
+      ],
+      "domain": "blood",
+      "id": "vael",
+      "law_affinities": [
+        "blood_tithe",
+        "iron_momentum"
+      ],
+      "likes": [
+        "kill",
+        "near_death"
+      ],
+      "name": "Vael of the Red Ledger",
+      "temperament": "hungry"
+    },
+    {
+      "alignment": "neutral",
+      "altar_color": "cyan",
+      "altar_glyph": "_",
+      "dislikes": [
+        "machine",
+        "destroy"
+      ],
+      "domain": "arcana",
+      "id": "myrr",
+      "law_affinities": [
+        "arcane_echo"
+      ],
+      "likes": [
+        "discover",
+        "law_change"
+      ],
+      "name": "Myrr the Hollow Weaver",
+      "temperament": "curious"
+    },
+    {
+      "alignment": "neutral_evil",
+      "altar_color": "magenta",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "mercy"
+      ],
+      "domain": "hunt",
+      "id": "korr",
+      "law_affinities": [
+        "pack_fury"
+      ],
+      "likes": [
+        "combat",
+        "beast"
+      ],
+      "name": "Korr the Pale Hound",
+      "temperament": "relentless"
+    },
+    {
+      "alignment": "lawful_neutral",
+      "altar_color": "white",
+      "altar_glyph": "_",
+      "dislikes": [
+        "betray"
+      ],
+      "domain": "endurance",
+      "id": "bren",
+      "law_affinities": [
+        "iron_momentum",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "survival",
+        "pray"
+      ],
+      "name": "Bren Stone-Oath",
+      "temperament": "patient"
+    }
+  ],
+  "saved_at": "2026-12-30T07:12:52+00:00",
+  "seed": 2709222528,
+  "source_run_id": "run_2709222528",
+  "universe_id": "morrowind_001",
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Giant fungal spires, brass Dwemer gears, drifting ash embers, and shimmering Ghostfence runes",
+      "palette": [
+        "yellow",
+        "red",
+        "grey",
+        "magenta",
+        "cyan"
+      ]
+    },
+    "cosmology": "Levitation spells, Dwemer brass contraptions, and mushroom towers bend reality beneath twin moons and Baar Dau hovering over Vivec. Locals worship the theatrical Tribunal gods and Azura, while the dead linger as opinionated ancestor ghosts unless trapped in soul gems.",
+    "cursor_glitter": {
+      "colors": [
+        "magenta",
+        "yellow",
+        "cyan",
+        "red"
+      ],
+      "glyphs": [
+        "*",
+        "+",
+        ".",
+        ":",
+        "~",
+        "o"
+      ],
+      "name": "Telvanni Spore Spark"
+    },
+    "deco_colors": [
+      "yellow",
+      "red"
+    ],
+    "deco_theme": "glitter",
+    "name": "Wayward Vvardenfell",
+    "premise": "An unlikely outlander disembarks at Seyda Neen as Red Mountain sneezes dream-ash and Telvanni wizards misplace mushroom towers. With Cliff Racers swarming, Tribunal miracles misfiring, and Dagoth Ur's surreal Sixth House recruiting sleepers, Vvardenfell needs one wonderfully odd Nerevarine.",
+    "seed_conflicts": [
+      "Telvanni archmages duel over a runaway levitating mushroom tower blocking Balmora's Silt Strider.",
+      "Sixth House sleepers stack furniture into volcanic shrines while humming Dagoth Ur's lullabies.",
+      "House Hlaalu bureaucrats tax Cliff Racer feathers as Ashlanders smuggle forbidden Dwemer automatons."
+    ],
+    "tech_era": "medieval",
+    "tone": "whimsical"
+  },
+  "world_name": "Wayward Vvardenfell"
+}

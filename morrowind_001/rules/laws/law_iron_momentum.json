@@ -1,0 +1,27 @@
+{
+  "god": null,
+  "great": false,
+  "id": "iron_momentum",
+  "mechanics": "Every third kill grants a brief surge of +2 damage on melee hits.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 50,
+      "when": {
+        "result_has_op": "damage",
+        "state_eq": 0,
+        "state_key": "kills",
+        "state_min": 1,
+        "state_mod": 3
+      }
+    }
+  ],
+  "text": "Every third kill briefly grants +2 melee damage",
+  "title": "Tribunal Cadence"
+}
