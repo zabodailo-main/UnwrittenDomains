@@ -432,6 +432,41 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Chitin plate studded with brass mortar tubes and questionable fungus lore.",
+      "glyph": "[",
+      "id": "relic_lv12_1",
+      "name": "Spore-Launcher Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "int_bonus": 5,
+        "skill_big_guns_bonus": 1,
+        "value": 210
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Squishy, tough boots with magnetic toe-caps for kicking up stray septims.",
+      "glyph": "[",
+      "id": "relic_lv12_2",
+      "name": "Netch-Hide Loot Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "skill_scavenging_bonus": 2,
+        "value": 210
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1025,6 +1060,65 @@
       },
       "tags": [
         "mutant"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 12,
+      "desc": "A lumpy, ash-dusted mutant chasing you while begging for a handkerchief.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv12_1",
+      "name": "Sneezy Corprus Brute",
+      "stats": {
+        "armor": 5,
+        "atk": 19,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 70,
+        "hp_max": 70,
+        "int": 10,
+        "level": 12,
+        "speed": 86,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 13,
+      "desc": "Hollow-faced dreamers trotting in giggly clusters to share their blight.",
+      "faction": "hostile",
+      "glyph": "g",
+      "id": "foe_lv12_2",
+      "name": "Giggling Ash-Ghoul",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 80,
+        "hp_max": 80,
+        "int": 10,
+        "level": 13,
+        "speed": 95,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "mutant",
+        "pack"
       ]
     }
   ],
