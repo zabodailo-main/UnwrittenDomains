@@ -13,6 +13,7 @@ import pytest
 
 from udom.config import saves_dir
 from udom.engine.actions import move_or_bump, terrain_map, use_ability
+from udom.engine.fov import has_line_of_sight
 from udom.engine.game import GameEngine, GameState, update_fov
 from udom.engine.save import list_saves, load_game, save_game, state_hash
 from udom.gen.fallback._common import spawn_entity_from_template
@@ -55,6 +56,7 @@ def _open(save: Path, tmp_path: Path) -> tuple[GameState, RulesInterface]:
 def _strengthen(state: GameState) -> None:
     """Keep the hero alive, whatever the save's situation is."""
     state.player().stats.update(hp=9999.0, hp_max=9999.0, pp=999.0, pp_max=999.0)
+    state.player().state["needs"] = {"food": 100.0, "water": 100.0, "sleep": 100.0}
 
 
 def test_it_loads_and_saves_without_a_loss(save: Path, tmp_path: Path) -> None:
@@ -91,6 +93,7 @@ def test_its_hero_can_fight_with_every_ability(save: Path, tmp_path: Path) -> No
         if (dx or dy)
         and level.in_bounds(x + dx, y + dy)
         and level.is_passable(x + dx, y + dy, terrain_map(rdef))
+        and has_line_of_sight(level, (x, y), (x + dx, y + dy), terrain_map(rdef))
         and state.entities.actor_at(level.id, x + dx, y + dy) is None
     )
     foe = spawn_entity_from_template(
@@ -123,6 +126,7 @@ def test_abilities_aim_at_the_closest_enemy(save: Path, tmp_path: Path) -> None:
         if (dx or dy)
         and level.in_bounds(x + dx, y + dy)
         and level.is_passable(x + dx, y + dy, terrain_map(rdef))
+        and has_line_of_sight(level, (x, y), (x + dx, y + dy), terrain_map(rdef))
     )
     foe = spawn_entity_from_template(
         state.entities, "actor", rdef["monster_templates"][0], level.id, *spot

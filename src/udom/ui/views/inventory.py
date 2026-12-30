@@ -22,6 +22,7 @@ from udom.engine.items import (
     item_slot,
     pack_piles,
     pile_qty,
+    place_for,
     total_matching_ammo,
 )
 from udom.engine.recognition import chance, is_unknown, reading_rank
@@ -459,7 +460,7 @@ def _detail_lines(
 ) -> list[tuple[str, str]]:
     rdef = rules.define()
     player = state.player()
-    slot = item_slot(item, rdef)
+    slot = place_for(item, player.equipment, rdef)
     lines: list[tuple[str, str]] = []
 
     def _add(text: str, color: str) -> None:
@@ -680,7 +681,7 @@ def render_item_detail(
     the refresh to the caller. ``chatting`` means the player is typing there.
     """
     rdef = rules.define()
-    slot = item_slot(item, rdef)
+    slot = place_for(item, state.player().equipment, rdef)
     worn = bool(slot) and state.player().equipment.get(slot) == item.id
     hints = []
     if slot:

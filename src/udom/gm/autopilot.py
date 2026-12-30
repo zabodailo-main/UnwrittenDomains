@@ -46,6 +46,7 @@ from udom.engine.items import (
     item_ammo_type,
     item_qty,
     item_slot,
+    place_for,
 )
 from udom.engine.level import Level, handle_overworld_edge, provide_location_level
 from udom.engine.locks import LOCKED
@@ -1635,7 +1636,10 @@ def _validate_step(
             return item
         iid = item.id
         if action == "equip":
-            slot = item_slot(item, rules_def)
+            worn = {s: i for s, i in player.equipment.items()
+                    if s not in sim.pending_unequipped_slots}
+            worn.update({s: i for i, s in sim.pending_equipped.items()})
+            slot = place_for(item, worn, rules_def)
             if not slot:
                 return OrderError("not_equippable", f"{item.name} can't be equipped.")
             sim.pending_equipped[iid] = slot

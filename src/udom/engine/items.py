@@ -120,6 +120,25 @@ def item_slot(
     return None
 
 
+RING_SLOTS: tuple[str, ...] = ("ring_l", "ring_r")
+
+
+def place_for(
+    item: Entity, worn: Mapping[str, int], rules_def: Mapping[str, Any] | None = None
+) -> str | None:
+    """Return the slot where ``item`` is worn or would go, or ``None`` if it can't be worn.
+
+    A ring fits on both hands: it goes on a free one, and else on the hand it was made for.
+    """
+    slot = item_slot(item, rules_def)
+    if slot not in RING_SLOTS:
+        return slot
+    known = (rules_def or {}).get("slots") or RING_SLOTS
+    hands = [slot, *(s for s in RING_SLOTS if s != slot and s in known)]
+    on = next((s for s in hands if worn.get(s) == item.id), None)
+    return on or next((s for s in hands if s not in worn), slot)
+
+
 # The hero holds one weapon at a time, in one of these slots.
 WEAPON_SLOTS: tuple[str, ...] = ("main_hand", "ranged")
 _RANGED_TAGS: frozenset[str] = frozenset({"ranged", "ammo", "throwable", "missile"})
@@ -382,8 +401,8 @@ def equipment_with(
 
     There is one weapon in hand, melee or ranged, and a shield needs a free hand beside it.
     """
-    slot = item_slot(item, rules_def)
     worn = dict(entity.equipment)
+    slot = place_for(item, worn, rules_def)
     if slot is None:
         return worn
     if slot == "missile" and is_launcher(item, rules_def):
@@ -414,7 +433,7 @@ def wear_kit_item(
 
     Of a melee and a ranged weapon, the one for the slot ``prefer`` ends up in hand.
     """
-    slot = item_slot(item, rules_def)
+    slot = place_for(item, entity.equipment, rules_def)
     if slot is None or slot in entity.equipment:
         return
     worn = equipment_with(entity, item, store, rules_def)

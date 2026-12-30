@@ -31,6 +31,7 @@ from udom.engine.items import (
     item_qty,
     item_slot,
     migrate_ranged_slots,
+    place_for,
     weapon_to_swap_to,
 )
 from udom.engine.level import Level
@@ -594,7 +595,7 @@ def equip(
     if item is None:
         return ActionResult(False, 0, "item missing")
     migrate_ranged_slots(actor, state.entities, rules_def)
-    slot = item_slot(item, rules_def)
+    slot = place_for(item, actor.equipment, rules_def)
     if not slot:
         if actor.id == state.player_id:
             why = "Its weapon takes it from your pack." if is_weapon_ammo(item, rules_def) else ""

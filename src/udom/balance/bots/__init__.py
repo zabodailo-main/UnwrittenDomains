@@ -18,7 +18,7 @@ from udom.engine.actions import (
 )
 from udom.engine.entities import Entity
 from udom.engine.game import GameState
-from udom.engine.items import equipment_with, item_slot
+from udom.engine.items import equipment_with, place_for
 from udom.rules.api import chebyshev
 from udom.rules.client import RulesInterface
 
@@ -143,7 +143,7 @@ def try_equip_best(state: GameState, hero: Entity, rules_def: dict[str, Any]) ->
         it = state.entities.get(iid)
         if it is None:
             continue
-        slot = item_slot(it, rules_def)
+        slot = place_for(it, hero.equipment, rules_def)
         if slot is None or slot in hero.equipment:
             continue
         # Only what fills a free place: nothing that is in use has to make room for it.
