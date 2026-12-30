@@ -61,6 +61,7 @@ from udom.ui.views.genesis import pick_tone, pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
 from udom.ui.views.local_setup import run_local_setup_wizard
+from udom.ui.views.saves import pick_save
 from udom.ui.views.story import show_story
 
 
@@ -147,6 +148,11 @@ def build_parser() -> argparse.ArgumentParser:
         dest="continue_run",
         action="store_true",
         help="Continue the most recent saved run if present.",
+    )
+    parser.add_argument(
+        "--load",
+        action="store_true",
+        help="Choose which saved run to continue.",
     )
     return parser
 
@@ -297,10 +303,13 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         if (
             not args.new
             and not args.universe
-            and (args.continue_run or (saves and args.seed is None))
+            and (args.continue_run or args.load or (saves and args.seed is None))
         ):
             if saves:
-                save_path = Path(saves[0]["path"])
+                chosen = pick_save(screen, saves) if args.load else saves[0]
+                if chosen is None:
+                    return 0
+                save_path = Path(chosen["path"])
                 try:
                     state = load_game(save_path)
                 except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -685,7 +694,14 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the udom CLI."""
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.load:
+        if args.new or args.universe or args.continue_run or args.seed is not None:
+            parser.error("--load can't be combined with --new, --continue, --universe or --seed")
+        if not list_saves():
+            print("udom: there is no saved run to load. Start one with `udom`.", file=sys.stderr)
+            return 1
     if args.sim:
         from udom.balance.metrics import format_report_text, run_stock_sim_summary
 

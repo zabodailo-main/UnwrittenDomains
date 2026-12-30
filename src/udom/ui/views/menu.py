@@ -48,7 +48,7 @@ def pick_option(
     ``escape_label`` tells what it does if that isn't one of the options.
     """
     keys = shortcuts[: len(options)]
-    hints = ["[ENTER] select", "[UP/DOWN] move", f"[{keys[0]}-{keys[-1]}] pick"]
+    hints = ["[ENTER] select", "[UP/DOWN] move", f"[{keys[0]}-{keys.strip()[-1]}] pick"]
     if escape is not None:
         hints.append(f"[ESC] {escape_label or options[escape]}")
     lines = [f"{key}) {text}" for key, text in zip(keys, options, strict=True)]

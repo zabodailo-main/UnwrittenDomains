@@ -53,6 +53,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `--seed N` | Specify a deterministic world seed for a new run |
 | `--new` | Start a new run even if a save exists |
 | `--continue` | Continue the most recently saved run |
+| `--load` | Choose which saved run to continue: the list shows when it was saved, the world, the hero's level and the place |
 | `--sim` | Run the headless balance simulator and print summary metrics |
 | `--legends` | Print the Hall of Legends (`legends.jsonl`) and exit |
 | `--version` | Print package version and exit |
