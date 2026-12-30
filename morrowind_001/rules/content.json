@@ -85,6 +85,40 @@
       "tags": [
         "shield"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "Level-3 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv3_1",
+      "name": "Runed Signet",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 1,
+        "cha_bonus": 1,
+        "con_bonus": 2,
+        "value": 66
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "grey",
+      "desc": "Level-3 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv3_2",
+      "name": "Blessed Seal",
+      "slot": "ring_r",
+      "stats": {
+        "skill_perception_bonus": 2,
+        "value": 66
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -145,6 +179,65 @@
       },
       "tags": [
         "beast"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 3,
+      "desc": "Shuffles out of dusty tombs, swinging politely before fleeing to tidy up.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv3_1",
+      "name": "Bashful Bonewalker",
+      "stats": {
+        "armor": 2,
+        "atk": 7,
+        "cha": 4,
+        "con": 8,
+        "danger": 3,
+        "dex": 10,
+        "hp": 24,
+        "hp_max": 24,
+        "int": 7,
+        "level": 3,
+        "speed": 92,
+        "str": 8,
+        "wil": 7,
+        "xp_value": 59
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "magenta",
+      "danger": 4,
+      "desc": "Skips backward behind toadstools, flicking sneeze-ash bolts from afar.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv3_2",
+      "name": "Spore-Slinging Sprite",
+      "stats": {
+        "armor": 1,
+        "atk": 8,
+        "cha": 4,
+        "con": 9,
+        "danger": 4,
+        "dex": 10,
+        "hp": 30,
+        "hp_max": 30,
+        "int": 7,
+        "level": 4,
+        "speed": 106,
+        "str": 9,
+        "wil": 7,
+        "xp_value": 78
+      },
+      "tags": [
+        "other",
+        "ranged"
       ]
     }
   ],
