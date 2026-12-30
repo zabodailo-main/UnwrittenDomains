@@ -22,7 +22,8 @@ from udom.gm.illustrator import Illustrator, grave_env_info, plan_sheet
 from udom.gm.picture_files import MAX_PER_NAME, folder_for, subject_key
 from udom.gm.picture_library import PictureLibrary, catalog
 from udom.rules.client import InProcessRules
-from udom.ui.art import art_id, dominant_colors
+from udom.ui.art import _pixels, art_id, dominant_colors
+from udom.ui.art_bend import bend_art
 from udom.ui.screen import BufferScreen
 from udom.ui.views.gm_chat import run_gm_chat
 
@@ -488,3 +489,102 @@ def test_a_borrowed_picture_is_checked_once_and_replaced_if_it_does_not_fit(
     later = Illustrator(judge, gallery_dir=tmp_path)
     again = later._find_borrowed(_state(seed=8), "dust hound", loose=True)
     assert again is not None and again[1] == second[1]
+
+
+def _described(library: PictureLibrary, world: str, name: str, desc: str, kind: str) -> str:
+    about = {"name": name, "desc": desc, "group": "item", "type": kind, "tags": []}
+    # A dark band, because bending cannot be seen on a plain square.
+    raw = bytearray(base64.b64decode(_unique(name, "yellow")["rgb"]) * 9)
+    raw[600:1000] = bytes(400)
+    thumb = {"w": 24, "h": 24, "pixel_aspect": 1, "rgb": base64.b64encode(raw).decode()}
+    return library.add(thumb, {**about, "key": name.lower(), "world": world})
+
+
+def test_a_picture_from_a_clashing_setting_is_never_borrowed(tmp_path: Path) -> None:
+    library = PictureLibrary(tmp_path)
+    for name, desc in (
+        ("Reactor Boots", "Lead boots from an irradiated reactor"),
+        ("Hazmat Gloves", "Thick gloves against radiation"),
+    ):
+        _described(library, "run_coast", name, desc, "other")
+    hat = _described(
+        library, "run_coast", "Dockyard Hardhat", "A scratched safety helmet", "headgear"
+    )
+    plain = _described(library, "run_coast", "Worn Cap", "A faded cap", "headgear")
+    bread = _described(library, "run_coast", "Oat Bread", "A dry loaf", "food")
+    want = {
+        "name": "Fur Helm", "group": "item", "type": "headgear",
+        "tags": [], "color": "yellow", "desc": "",
+    }  # fmt: skip
+
+    def _found(world: str, setting: str, *, loose: bool) -> str:
+        again = PictureLibrary(tmp_path)
+        again.enter(world, setting)
+        found = again.find("Fur Helm", want, loose=loose)
+        return found.id if found is not None else ""
+
+    # The plain cap says nothing itself, but the rest of its world does.
+    assert _found("run_new", "fantasy", loose=False) == ""
+    assert _found("run_new", "fantasy", loose=True) == bread
+    assert _found("run_new", "nuclear", loose=False) == plain
+    assert _found("run_coast", "fantasy", loose=False) in (hat, plain)
+    assert _found("run_new", "", loose=False) in (hat, plain)
+
+
+def test_an_old_loan_that_clashes_is_replaced(tmp_path: Path) -> None:
+    state = _state()
+    state.world_concept = {"name": "Vale", "tech_era": "medieval"}
+    library = PictureLibrary(tmp_path)
+    hat = _described(library, "run_coast", "Welder Hardhat", "A safety helmet", "headgear")
+    cap = _described(library, "run_vale", "Knight Hood", "A squire's hood", "headgear")
+    rdef = {**RDEF, "item_templates": [
+        {"id": "fur", "name": "Fur Helm", "category": "armor", "slot": "head", "color": "yellow"}
+    ]}  # fmt: skip
+    (tmp_path / f"{state.run_id}.json").write_text(
+        json.dumps(
+            {
+                "seed": state.seed,
+                "pictures": {},
+                "borrowed": {"fur helm": [hat, "Welder Hardhat", True]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    art = Illustrator(_Provider(), gallery_dir=tmp_path)
+    art.request(state, rdef, "Fur Helm")
+    assert _last(state) == "Illustration: Fur Helm (library: Knight Hood)"
+    shown = state.gm_chat_history[-1]["art"]
+    assert art_id(shown) != cap  # Bent, but the library still has the original.
+    assert art_id(PictureLibrary(tmp_path).thumb(cap)) == cap
+
+
+def test_bending_changes_shape_and_main_color_only() -> None:
+    size = 40
+    rows = [
+        RGB["blue"] if 4 <= x < 9 and 18 <= y < 23 else RGB["yellow"] if 3 < y < 36 else (0, 0, 0)
+        for y in range(size)
+        for x in range(size)
+    ]
+    frame = base64.b64encode(bytes(c for p in rows for c in p)).decode()
+    thumb = {"w": size, "h": size, "pixel_aspect": 1, "rgb": frame, "frames": [frame]}
+    bent = bend_art(thumb, "fur helm", "brown")
+    assert bent == bend_art(thumb, "fur helm", "brown") != bend_art(thumb, "iron helm", "brown")
+    assert (bent["w"], bent["h"], bent["steps"]) == (size, size, 2)
+    assert dominant_colors(bent) == ["brown"]
+    pixels = base64.b64decode(_pixels(bent)[1])
+    assert bytes(RGB["blue"]) in pixels and bytes(RGB["yellow"]) not in pixels
+    broken = {**thumb, "rgb": "AAAA"}
+    assert bend_art(broken, "x") is broken
+
+
+@pytest.mark.parametrize(
+    ("concept", "setting"),
+    [
+        ({"tech_era": "medieval", "premise": "Brass gears hum in Dwemer halls."}, "fantasy"),
+        ({"tech_era": "modern", "premise": "A vault in the irradiated wasteland."}, "nuclear"),
+        ({"premise": "The great mainspring of the clockwork abbey is broken."}, "clockwork"),
+        ({}, "fantasy"),  # The stock game has goblins and wizards.
+    ],
+)
+def test_the_setting_of_a_world(concept: dict[str, Any], setting: str) -> None:
+    assert illustrator_mod._world_setting(concept, RDEF) == setting

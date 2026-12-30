@@ -1,4 +1,4 @@
-"""Pictures of all past worlds, looked up by name, folder, type and color.
+"""Pictures of all past worlds, looked up by name, setting, folder, type and color.
 
 The picture files stay the only storage. ``.index.json`` just remembers what each file contains,
 so finding a match does not have to open every picture. It can be deleted at any time.
@@ -32,13 +32,19 @@ from udom.gm.picture_files import (
     words_of,
     write_picture,
 )
+from udom.gm.picture_settings import (
+    closeness,
+    setting_of_picture,
+    setting_of_world,
+    text_of,
+)
 from udom.rules.client import InProcessRules
 from udom.rules.content import apply_content, load_content
 from udom.ui.art import art_id, compact_art, pillow_available
 
 LIBRARY = "library"
 _INDEX = ".index.json"
-_INDEX_VERSION = 3
+_INDEX_VERSION = 4
 _CHECKS = ".checks.json"
 # Stock tags on the left, creature kinds of themed worlds on the right. The first hit wins.
 _CREATURE_TYPES = (
@@ -58,6 +64,7 @@ _CREATURE_TYPES = (
 )
 _ARMOR_TYPES = {"head": "headgear", "feet": "footwear"}
 _EXACT, _NAME, _FOLDER, _TYPE, _SORT, _COLOR, _WORD, _TAG = 1000, 40, 30, 20, 15, 10, 5, 1
+_SETTING = 12  # Below the sort: a bow never beats a sword just because its world fits.
 
 
 def _creature_type(template: dict[str, Any]) -> str:
@@ -133,9 +140,10 @@ class Picture:
     main: frozenset[str] = field(repr=False)
     fitting: str = ""
     kind: str = ""
+    setting: str = ""
 
     @classmethod
-    def from_about(cls, path: str, about: dict[str, Any]) -> Picture:
+    def from_about(cls, path: str, about: dict[str, Any], setting: str = "") -> Picture:
         name, tags = str(about.get("name", "")), [str(t) for t in about.get("tags") or ()]
         colors = [str(c) for c in about.get("colors") or ()]
         kind = str(about.get("type", ""))
@@ -159,6 +167,7 @@ class Picture:
             # Files that somebody added by hand have no description, only their folder.
             fitting=folder_for(about) if about.get("desc") else "",
             kind=item_kind(about) if about.get("group") == "item" else "",
+            setting=setting,
         )
 
     @property
@@ -179,10 +188,26 @@ class PictureLibrary:
         self.root = gallery / LIBRARY
         self._pictures: dict[str, Picture] | None = None
         self._verdicts: dict[str, bool] | None = None
+        # The world being played. Without it, pictures of every setting are offered.
+        self.world = ""
+        self.setting = ""
         self._lock = threading.RLock()  # Importing old files adds pictures while listing them.
 
     def pictures(self) -> list[Picture]:
         return list(self._by_id().values())
+
+    def enter(self, world: str, setting: str) -> None:
+        """Offer only pictures that suit this world from now on."""
+        self.world, self.setting = world, setting
+
+    def suits(self, picture_id: str) -> bool:
+        """Return whether a picture is from this world or from a setting that goes with it."""
+        picture = self._by_id().get(picture_id)
+        return picture is None or self._suits(picture)
+
+    def _suits(self, picture: Picture) -> bool:
+        own = bool(self.world) and picture.world == self.world
+        return own or closeness(picture.setting, self.setting) > 0
 
     def _by_id(self) -> dict[str, Picture]:
         with self._lock:
@@ -239,22 +264,28 @@ class PictureLibrary:
         known = art_id(thumb)
         if known in pictures:
             return known
+        world_setting = self.setting if about.get("world") == self.world else ""
+        if world_setting:
+            about = {**about, "world_setting": world_setting}
         written = write_picture(self.root, thumb, about)
         if written is None:
             return ""
-        path, full = written
-        pictures[known] = Picture.from_about(path.relative_to(self.root).as_posix(), full)
+        file, full = written
+        path = file.relative_to(self.root).as_posix()
+        setting = _setting(path, full, world_setting)
+        pictures[known] = Picture.from_about(path, full, setting)
         return known
 
     def keep_newer(self, other: PictureLibrary) -> None:
         """Take over pictures that were added to ``other`` while this library was read."""
+        self.enter(other.world, other.setting)
         pictures = self._by_id()
         for known, picture in other._by_id().items():
             if known not in pictures and (self.root / picture.path).exists():
                 pictures[known] = picture
 
     def count(self, subject: str) -> int:
-        """Return how many pictures have exactly this name."""
+        """Return how many pictures have exactly this name and suit this world."""
         return len(self.named(subject))
 
     def is_full(self, subject: str) -> bool:
@@ -263,7 +294,7 @@ class PictureLibrary:
 
     def named(self, subject: str) -> list[Picture]:
         key = subject_key(subject)
-        same = (p for p in self.pictures() if subject_key(p.name) == key)
+        same = (p for p in self.pictures() if subject_key(p.name) == key and self._suits(p))
         return sorted(same, key=lambda p: p.path)
 
     def looks(self, picture_id: str) -> set[str]:
@@ -290,7 +321,9 @@ class PictureLibrary:
         same type and color, or all the words of a subject that is no creature or item. An item
         whose name says what it is, like a sling, never matches a bow. With
         ``loose``, the closest picture of the same sort is returned, however different it is.
-        ``salt`` varies the choice between equally good pictures from world to world.
+        A picture from a setting that clashes with this world, like a hard hat in a world of
+        knights, is never returned. ``salt`` varies the choice between equally good pictures from
+        world to world.
         """
         key = subject_key(subject)
         if ", turn " in key:  # A scene of one moment never matches another one.
@@ -304,11 +337,13 @@ class PictureLibrary:
                 continue
             if pic.id in used and not loose:
                 continue
-            if self.verdict(pic.id, key) is False:
+            if self.verdict(pic.id, key) is False or not self._suits(pic):
                 continue
             score = self._score(pic, key, folder, want, loose)
             if score <= 0:
                 continue
+            if closeness(pic.setting, self.setting) > 1:
+                score += _SETTING
             rank = (score, pic.id not in used, zlib.crc32(f"{salt}|{key}|{pic.id}".encode()))
             if best is None or rank > best:
                 best, found = rank, pic
@@ -318,7 +353,7 @@ class PictureLibrary:
         """Return whether a picture found earlier is still a match, and not just the closest."""
         pic = self._by_id().get(picture_id)
         key, want = subject_key(subject), want or _plain(subject)
-        if pic is None or self.verdict(picture_id, key) is False:
+        if pic is None or self.verdict(picture_id, key) is False or not self._suits(pic):
             return False
         return self._score(pic, key, "", want, False) > 0
 
@@ -383,6 +418,9 @@ class PictureLibrary:
                 if counts:
                     listed = ", ".join(f"{name} {n}" for name, n in counts.most_common())
                     lines.append(f"{title} {label}: {listed}.")
+        settings = Counter(p.setting or "unknown" for p in pictures)
+        listed = ", ".join(f"{name} {n}" for name, n in settings.most_common())
+        lines.append(f"By setting: {listed}.")
         other = sum(p.group == "other" for p in pictures)
         if other:
             lines.append(f"Places, people, gods, graves and scenes: {other}.")
@@ -408,12 +446,13 @@ class PictureLibrary:
             else:
                 found = read_picture(file)
                 files[name] = {"stamp": stamp, "about": found[1] if found else None}
+        files = _with_settings(files)
         if files != old:
             write_json(path, {"version": _INDEX_VERSION, "files": files})
         out: dict[str, Picture] = {}
         for name, entry in files.items():
             if entry["about"]:
-                picture = Picture.from_about(name, entry["about"])
+                picture = Picture.from_about(name, entry["about"], entry["setting"])
                 out.setdefault(picture.id, picture)
         return out
 
@@ -458,6 +497,35 @@ class PictureLibrary:
             if complete:
                 write_json(file, {"seed": raw.get("seed"), "pictures": ids})
         return imported
+
+
+def _setting(path: str, about: dict[str, Any], world_setting: str) -> str:
+    folder = folder_for(about) if about.get("desc") else path.split("/", 1)[0]
+    return setting_of_picture(about, folder, world_setting)
+
+
+def _with_settings(files: dict[str, Any]) -> dict[str, Any]:
+    """Add the setting of every picture. All pictures of a world tell what world it was."""
+    worlds: dict[str, list[dict[str, Any]]] = {}
+    for entry in files.values():
+        about = entry["about"]
+        if about and about.get("world"):
+            worlds.setdefault(str(about["world"]), []).append(about)
+    settings = {}
+    for world, abouts in worlds.items():
+        told = Counter(str(a["world_setting"]) for a in abouts if a.get("world_setting"))
+        settings[world] = (
+            told.most_common(1)[0][0] if told else setting_of_world(map(text_of, abouts))
+        )
+    return {
+        name: {
+            **entry,
+            "setting": _setting(name, about, settings.get(str(about.get("world")), ""))
+            if (about := entry["about"])
+            else "",
+        }
+        for name, entry in files.items()
+    }
 
 
 def _alike(pic: Picture, want: dict[str, Any]) -> bool:

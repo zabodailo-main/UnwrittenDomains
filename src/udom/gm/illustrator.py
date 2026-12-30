@@ -47,10 +47,12 @@ from udom.gm.picture_library import (
     subject_key,
     write_json,
 )
+from udom.gm.picture_settings import setting_of_world, text_of
 from udom.gm.picture_sync import PictureSync
 from udom.gm.picture_web import WebSheets, copy_text, downloads_dir, new_downloads, typed_path
 from udom.rules.content import stat_name
 from udom.ui.art import pillow_available, slice_sheet
+from udom.ui.art_bend import bend_art
 from udom.ui.turning import slice_turns
 
 if TYPE_CHECKING:
@@ -558,6 +560,28 @@ def _is_square(data: bytes) -> bool:
         return 0.9 <= image.width / image.height <= 1.1
 
 
+def _world_setting(concept: dict[str, Any], rules_def: dict[str, Any] | None) -> str:
+    """Return the era of a world from its story, or from its content if the story is silent."""
+    concept = concept or {}
+    story = [str(concept.get(k) or "") for k in ("name", "premise", "cosmology")]
+    return setting_of_world(story, str(concept.get("tech_era") or "")) or setting_of_world(
+        text_of(about) for about in catalog(rules_def or {}).values()
+    )
+
+
+def _bent(
+    thumb: dict[str, Any], subject: str, source: str, want: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Change a borrowed picture a little, unless it shows exactly what was asked for."""
+    key = subject_key(subject)
+    if subject_key(source) == key:
+        return thumb
+    want = want or {}
+    # A new color for the main part would paint people's faces.
+    solid = want.get("group") in ("creature", "item") and want.get("type") != "person"
+    return bend_art(thumb, key, str(want.get("color") or "") if solid else "")
+
+
 def _is_person(state: GameState, key: str) -> bool:
     """Return whether ``key`` names somebody like "caleb the town warden"."""
     if key == subject_key(hero_subject(state)):
@@ -603,6 +627,7 @@ class Illustrator:
         self._ids: dict[str, str] = {}
         self._texts: dict[str, str] = {}
         self._borrowed: dict[str, list[Any]] = {}
+        self._setting_known = False
         self._file_in_use = False
         self._gallery_lock = threading.RLock()
         self._library = PictureLibrary(gallery_dir or data_dir() / "gallery")
@@ -1055,6 +1080,7 @@ class Illustrator:
         Returns ``False`` if it cannot, or if the library already covers most of the world.
         """
         self._rules_def = rules_def
+        self._library.enter("", _world_setting(world_concept, rules_def))
         if self.pending or self._blocked_reason() or self._paused_until("busy_until"):
             return False
         if self._library_covers(rules_def):
@@ -1774,7 +1800,7 @@ class Illustrator:
             thumb = self._library.thumb(known[0])
             if thumb is not None and self._library.fits(known[0], subject, want):
                 self.checks.add(known[0], subject, str((want or {}).get("desc", "")))
-                return thumb, str(known[1])
+                return _bent(thumb, subject, str(known[1]), want), str(known[1])
         search: dict[str, Any] = {
             "used": {
                 ref
@@ -1801,7 +1827,7 @@ class Illustrator:
         if known != entry:
             self._borrowed[key] = entry
             self._save_gallery(state, gallery)
-        return thumb, source
+        return _bent(thumb, subject, source, want), source
 
     def picture_for(
         self, state: GameState, rules_def: dict[str, Any], item: Entity, *, draw: bool = True
@@ -1930,6 +1956,10 @@ class Illustrator:
 
     def _load_gallery(self, state: GameState) -> dict[str, Any]:
         with self._gallery_lock:
+            if not self._setting_known:
+                setting = _world_setting(state.world_concept, self._rules_def)
+                self._library.enter(state.run_id, setting)
+                self._setting_known = bool(setting) or self._rules_def is not None
             if self._gallery is None:
                 self._library.pictures()  # Also turns galleries of older versions into files.
                 path = self._gallery_path(state)
@@ -1947,7 +1977,9 @@ class Illustrator:
                 borrowed = raw.get("borrowed")
                 if not self._file_in_use and isinstance(borrowed, dict):
                     self._borrowed = {
-                        k: v for k, v in borrowed.items() if isinstance(v, list) and len(v) == 3
+                        k: v
+                        for k, v in borrowed.items()
+                        if isinstance(v, list) and len(v) == 3 and self._library.suits(v[0])
                     }
             return self._gallery
 
