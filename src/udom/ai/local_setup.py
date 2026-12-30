@@ -359,6 +359,8 @@ def _model_size_gb(model: str) -> float:
         return 2.5
     if "qwen3.5:4b" in low or "qwen3:4b" in low:
         return 4.0
+    if "gemma4:12b" in low:
+        return 7.7
     return 3.0
 
 
@@ -435,12 +437,13 @@ def build_fallback_setup_plan(report: LocalRequirementReport) -> LocalSetupPlan:
         steps.append("Verify local Ollama health and model readiness.")
 
     disk_est = f"~{disk_gb:.1f} GB needed (download + install); {specs.free_disk_gb:.1f} GB free."
+    need = "~10-12 GB" if _model_size_gb(report.model) > 5 else "~3.5-5.0 GB"
     ram_txt = (
-        f"~3.5-5.0 GB while loaded (num_ctx=8192); "
+        f"{need} while loaded (num_ctx=8192); "
         f"{specs.avail_ram_gb:.1f}/{specs.total_ram_gb:.1f} GB available. "
         "Auto-unloads after 5m idle."
         if specs.total_ram_gb > 0
-        else "~3.5-5.0 GB while loaded (num_ctx=8192). Auto-unloads after 5m idle."
+        else f"{need} while loaded (num_ctx=8192). Auto-unloads after 5m idle."
     )
     accel = "Apple Silicon Metal/GPU" if specs.os_name.lower() == "darwin" else "Vulkan iGPU/CPU"
     cpu_txt = (

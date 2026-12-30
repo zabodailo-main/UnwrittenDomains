@@ -1222,6 +1222,24 @@ def test_a_local_model_is_first_asked_for_actions_only() -> None:
     assert [r.schema_id for r in provider.requests] == ["gm_chat", "gm_chat"]
 
 
+def test_asking_a_local_model_something_never_moves_the_hero() -> None:
+    go = {"action": "go", "direction": "e", "steps": 3}
+    provider = _Provider({"reply": "It is solid.", "autopilot": go, "steps": [go]})
+    engine = _engine(ROOM, ai_provider=provider)
+    engine._gm_model = lambda: "ollama:gemma4:12b"  # type: ignore[method-assign]
+    start = _tile(engine)
+    for question in ("Is my armor good?", "do you think my armor is good"):
+        assert _say(engine, question) == "It is solid."
+        assert _tile(engine) == start
+    assert "Omit `autopilot`" in provider.requests[0].prompt
+    for order in ("do a little dance eastward", "why don't you dance eastward?"):
+        provider.requests.clear()
+        before = _tile(engine)
+        _say(engine, order)
+        assert _tile(engine) != before
+        assert [r.schema_id for r in provider.requests] == ["gm_order"]
+
+
 def test_the_wheel_scrolls_during_a_walk_without_stopping_it() -> None:
     class _Wheel(_LiveScreen):
         def poll_key(self, timeout_ms: int = 0) -> str | None:

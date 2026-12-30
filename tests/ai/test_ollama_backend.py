@@ -372,6 +372,35 @@ def test_routing_lazy_attaches_ollama_and_parses_autopilot_sequence(monkeypatch)
     assert router.ollama_backend is not None
 
 
+@pytest.mark.parametrize(
+    ("content", "reply"),
+    [
+        ('{"reply": "Go north, \\"friend\\".", "autopilot":' + " \n" * 700, 'Go north, "friend".'),
+        ('{"reply": "Go north.",', "Go north."),
+        ('{"reply": "I sell it.", "autopilot": {"action": "sell", "target":', None),
+        ('{"reply": "Go no', None),
+    ],
+)
+def test_finished_reply_survives_when_the_model_never_ends_its_json(
+    monkeypatch, content: str, reply: str | None
+) -> None:
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout=15.0: _FakeHTTPResponse({"message": {"content": content}}),
+    )
+    backend = OllamaBackend(host="http://localhost:11434", default_model="gemma4:12b")
+    res = asyncio.run(
+        backend.generate(
+            AIRequest(role="gm", kind="gm_chat", schema_id="gm_chat", prompt="Where to?")
+        )
+    )
+    if reply is None:
+        assert res.data is None and res.error
+    else:
+        assert res.data == {"reply": reply} and res.error is None
+
+
 def test_ollama_env_enables_linux_igpu_with_override(monkeypatch) -> None:
     import udom.ai.ollama_backend as ob
 

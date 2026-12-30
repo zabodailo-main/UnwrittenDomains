@@ -1373,7 +1373,12 @@ _QUESTION_WORDS = frozenset(
 def _is_question(text: str) -> bool:
     """Whether ``text`` asks something. "Can you ...?" may still be an order."""
     words = re.findall(r"[a-z]+", text.lower())
-    return bool(words) and words[0] in _QUESTION_WORDS
+    if not words or words[0] not in _QUESTION_WORDS:
+        return False
+    if words[:2] in (["how", "about"], ["why", "don"], ["why", "not"]):
+        return False
+    # "Do a loot run" is an order.
+    return words[0] != "do" or text.rstrip().endswith("?") or words[1:2] in (["i"], ["you"], ["we"])
 
 
 def local_order(
@@ -1465,12 +1470,15 @@ def send_chat_message(
     reasoning_text = ""
     provider_error = ""
     can_call = provider is not None and not state.offline_mode
+    # Small models add an action to plain questions too, which would walk the hero away.
+    only_asks = is_local_model(model) and not handover and _is_question(cleaned)
+    may_act = can_walk and not only_asks
     if (
         can_call
         and provider is not None
-        and can_walk
+        and may_act
         and is_local_model(model)
-        and not (state.god_mode or handover or cleaned.startswith("/") or _is_question(cleaned))
+        and not (state.god_mode or handover or cleaned.startswith("/"))
     ):
         found = local_order(
             state,
@@ -1553,7 +1561,7 @@ def send_chat_message(
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
                 illustration_instruction=picture_rules,
-                autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
+                autopilot_instruction=AUTOPILOT_INSTRUCTION if may_act else "Omit `autopilot`.",
             )
         else:
             prompt = render_prompt(
@@ -1564,7 +1572,7 @@ def send_chat_message(
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
                 illustration_instruction=picture_rules,
-                autopilot_instruction=AUTOPILOT_INSTRUCTION if can_walk else "Omit `autopilot`.",
+                autopilot_instruction=AUTOPILOT_INSTRUCTION if may_act else "Omit `autopilot`.",
             )
         req = AIRequest(
             role="gm",
@@ -1572,7 +1580,7 @@ def send_chat_message(
             schema_id="gm_chat",
             prompt=prompt,
             model=model,
-            max_latency_s=45.0 if local_mode else 35.0,
+            max_latency_s=90.0 if local_mode else 35.0,
             conversation_id=None if local_mode else state.gm_conversation_id,
             keep_session=not local_mode,
         )
@@ -1618,6 +1626,8 @@ def send_chat_message(
         else:
             payload = _offline_reply(state, effective_msg, rules, open_item)
 
+    if not may_act:
+        payload.pop("autopilot", None)
     raw_reply = str(payload.get("reply", "")).strip()
     reply = (
         sanitize_ai_prose(raw_reply, collapse_whitespace=False)
@@ -1686,6 +1696,6 @@ def send_chat_message(
         "applied": applied,
         "notes": notes,
         "illustration": illustration.strip() if isinstance(illustration, str) else "",
-        "autopilot": payload.get("autopilot") if can_walk else None,
+        "autopilot": payload.get("autopilot"),
         "only_words": only_words,
     }

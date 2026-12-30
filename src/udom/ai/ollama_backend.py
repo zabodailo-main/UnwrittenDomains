@@ -33,7 +33,7 @@ _DEFAULT_URLOPEN = urllib.request.urlopen
 
 LOCAL_PREFIX = "ollama:"
 DEFAULT_LOCAL_HOST = "http://localhost:11434"
-DEFAULT_LOCAL_MODELS: tuple[str, ...] = (DEFAULT_LOCAL_MODEL, "phi4-mini")
+DEFAULT_LOCAL_MODELS: tuple[str, ...] = (DEFAULT_LOCAL_MODEL, "phi4-mini", "gemma4:12b")
 DEFAULT_LOCAL_CTX = 8192
 # The first start after an install took over 8 seconds on an M3 Pro, mostly to detect the GPU.
 SETUP_START_WAIT_S = 30.0
@@ -51,6 +51,7 @@ IMAGE_ROLES: frozenset[str] = frozenset({"illustration", "loading_art"})
 _MAX_SESSION_MESSAGES = 10
 _OFF_ERROR = "AI is switched off for this task. Change it in Settings (=)."
 _THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
+_DANGLING_KEY_RE = re.compile(r',\s*(?:"\w*"\s*:?)?$')
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 _ROLE_NUM_PREDICT: dict[str, int] = {
@@ -443,6 +444,18 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
     return None
 
 
+def _close_cut_off_object(text: str) -> dict[str, Any] | None:
+    """Read an object that ended before its next value began.
+
+    A value that was cut off halfway, such as an order, still counts as broken.
+    """
+    try:
+        obj = json.loads(_DANGLING_KEY_RE.sub("", text.rstrip()) + "}")
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
 def _is_connection_error(err: str | None) -> bool:
     if not err:
         return False
@@ -646,6 +659,8 @@ class OllamaBackend:
                 "temperature": 0.2 if req.kind in ("gm_chat", "gm_order") else self.temperature,
                 "num_ctx": self.num_ctx,
                 "num_predict": num_predict,
+                # Gemma may write blank lines without end instead of closing its JSON.
+                "stop": ["\n  \n  \n", "\n\n\n"],
             },
         }
 
@@ -720,6 +735,8 @@ class OllamaBackend:
         cleaned, tag_thinking = _strip_think_blocks(content)
         thinking = "\n".join(x for x in (extra_thinking, tag_thinking) if x).strip()
         data = _extract_json_object(cleaned)
+        if data is None and req.kind == "gm_chat":
+            data = _close_cut_off_object(cleaned)
         if data is not None and thinking and not data.get("reasoning"):
             data["reasoning"] = thinking[:600]
 

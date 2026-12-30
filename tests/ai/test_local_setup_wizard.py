@@ -124,6 +124,10 @@ def test_consult_agy_uses_structured_plan_and_falls_back() -> None:
     assert fb.consulted_agy is False
     assert fb.disk_impact and fb.ram_impact and fb.cpu_impact
 
+    big = replace(report, model="gemma4:12b", missing=("model:gemma4:12b",))
+    fb = consult_agy_for_setup_plan(big, bad)
+    assert "7.7 GB needed" in fb.disk_impact and "10-12 GB" in fb.ram_impact
+
 
 def test_wizard_ready_skip_disable_and_proceed(monkeypatch, tmp_path: Path) -> None:
     import udom.ui.views.local_setup as ui_ls
