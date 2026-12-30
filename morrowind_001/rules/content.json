@@ -844,6 +844,42 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Heavy ebony boots muffled with felt, surprisingly sneaky and tough.",
+      "glyph": "[",
+      "id": "relic_lv24_1",
+      "name": "Ebony Tip-Toe Sabatons",
+      "slot": "feet",
+      "stats": {
+        "armor": 9,
+        "skill_stealth_bonus": 1,
+        "str_bonus": 4,
+        "value": 402
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A jaunty feathered torc that steadies aim and spots dropped loot.",
+      "glyph": "\"",
+      "id": "relic_lv24_2",
+      "name": "Cliff-Plume Archer Torc",
+      "slot": "neck",
+      "stats": {
+        "int_bonus": 1,
+        "skill_scavenging_bonus": 1,
+        "skill_small_guns_bonus": 3,
+        "value": 402
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2089,6 +2125,65 @@
       },
       "tags": [
         "other"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "A goblin-bred lizard-hound snapping in grumpy, coordinated fits.",
+      "faction": "hostile",
+      "glyph": "d",
+      "id": "foe_lv24_1",
+      "name": "Tantrum-Prone Durzog",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 125,
+        "hp_max": 125,
+        "int": 12,
+        "level": 20,
+        "speed": 109,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "beast",
+        "pack"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "red",
+      "danger": 20,
+      "desc": "A wild-eyed sleeper chasing foes with a booming bronze chime.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv24_2",
+      "name": "Sixth House Bell-Ringer",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 115,
+        "hp_max": 115,
+        "int": 12,
+        "level": 20,
+        "speed": 113,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person"
       ]
     }
   ],
