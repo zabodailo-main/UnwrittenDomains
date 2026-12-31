@@ -203,12 +203,12 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert any("350 tokens" in c for c in scr.cells)
     assert any("350 tokens  (+250 cached)" in c for c in scr.cells)
     assert any("Total: 350 new tokens, plus 250 cached" in c for c in scr.cells)
-    assert any("Keep GM Chat" in c and "ON" in c for c in scr.cells)
+    assert any("GM Chat" in c and "sided" in c for c in scr.cells)
     assert any("Pixel Art" in c and "ON" in c for c in scr.cells)
     assert any("Narrator AI" in c and "ON" in c for c in scr.cells)
 
     # Toggle theme (pipboy_green -> vegas_amber), deco (auto -> glitter -> tech), glyphs,
-    # pin chat (True -> False), auto art (True -> False), pixel art (blocks -> ascii),
+    # chat (sided -> folded), auto art (True -> False), pixel art (blocks -> ascii),
     # narrator AI (True -> False), +5s timeout, save, exit.
     run_settings_view(
         _FakeScreen(["t", "v", "v", "g", "p", "a", "r", "n", "+", "s", "ESC"]),
@@ -241,7 +241,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
 
     scr_pinned = _FakeScreen()
     render_settings(scr_pinned, reloaded, budget)
-    assert any("Keep GM Chat" in c and "OFF" in c for c in scr_pinned.cells)
+    assert any("GM Chat" in c and "folded" in c for c in scr_pinned.cells)
     assert any("Auto Pictures" in c and "OFF" in c for c in scr_pinned.cells)
     assert any("Pixel Art" in c and "OFF" in c for c in scr_pinned.cells)
     assert any("Narrator AI" in c and "OFF" in c for c in scr_pinned.cells)

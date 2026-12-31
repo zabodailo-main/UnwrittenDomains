@@ -182,18 +182,18 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     scr150 = BufferScreen(150, 25)
     render_status(scr150, state, rdef)
     bar150 = scr150.row_text(24).rstrip()
-    for token in ("[\\] pin", "[j] act", "[e] equip", "[q] use", "[z] abil"):
+    for token in ("[j] act", "[e] equip", "[q] use", "[z] abil"):
         assert token in bar150
 
     scr_chat = BufferScreen(160, 35)
-    render_gm_chat(scr_chat, state, rules, model="offline", focused=True, pinned=True)
+    render_gm_chat(scr_chat, state, rules, model="offline", focused=True)
     chat_footer = scr_chat.row_text(34)
-    for token in ("[ENTER] send", "/pin", "/draw", "/model", "/think", "/god", "Tab/ESC"):
+    for token in ("[ENTER] send", "/draw", "/model", "/think", "/god", "Tab/ESC"):
         assert token in chat_footer
 
     compact59 = _format_focused_chat_footer(59)
     assert len(compact59) <= 59
-    for token in ("/pin", "/draw", "/model", "/think", "/god"):
+    for token in ("/draw", "/model", "/think", "/god"):
         assert token in compact59
 
     wide100 = _format_focused_chat_footer(100)

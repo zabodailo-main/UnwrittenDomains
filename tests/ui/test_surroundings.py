@@ -55,7 +55,7 @@ def test_unpinned_chat_has_the_panel_only_beside_the_map() -> None:
 def test_docked_view_shows_no_panel_without_room() -> None:
     state = _state()
     scr = BufferScreen(130, 14)
-    render_gm_chat(scr, state, RULES, focused=False, pinned=True)
+    render_gm_chat(scr, state, RULES, focused=False)
     assert "In sight" not in scr.render_text()
 
 

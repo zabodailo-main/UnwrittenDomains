@@ -16,12 +16,10 @@ from udom.ui.themes import (
     world_colors,
 )
 from udom.ui.views.status import (
-    BAR_ROWS,
     SideStatus,
     hud_rows,
     render_side_status,
     render_status,
-    side_status,
 )
 
 if TYPE_CHECKING:
@@ -194,21 +192,3 @@ def render_map_and_status(
                 tick=tick,
             )
     render_status(screen, state, rules_def, tick=tick, bars=side is None)
-
-
-def render_targeting_map(
-    screen: Screen,
-    state: GameState,
-    rules_def: dict[str, Any],
-    *,
-    tick: int = 0,
-    **map_options: Any,
-) -> None:
-    """Draw the map below a header row, with the status where it stands during play."""
-    height = max(1, screen.height - 1 - hud_rows(screen.height))
-    side = side_status(screen, state, rules_def)
-    if side is not None:
-        height += BAR_ROWS
-    render_map_and_status(
-        screen, state, rules_def, side=side, top=1, height=height, tick=tick, **map_options
-    )

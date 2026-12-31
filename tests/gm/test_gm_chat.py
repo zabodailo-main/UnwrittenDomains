@@ -334,8 +334,8 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
     assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].color in ("x65", "x71")
     assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].bold is True
 
-    # '/pin off' unpins and persists; ESC returns to map and restores bottom GM section.
-    scr_unpin = BufferScreen(130, 35, keys=[*"/pin off", "ENTER", "ESC"])
+    # '\\' in an empty prompt folds the chat below the map, where the player can go on typing.
+    scr_unpin = BufferScreen(130, 35, keys=["\\", *"a\\b", "ESC", "ESC"])
     run_gm_chat(scr_unpin, state, rules, model="offline", settings=settings)
     assert settings["gm_chat_pinned"] is False
     assert load_settings()["gm_chat_pinned"] is False
@@ -345,17 +345,15 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
     assert "── Game Master" in restored
     assert "[/] chat" in restored
 
-    # '/pin on' then '/close' unpins and exits chat immediately.
-    scr_close = BufferScreen(130, 35, keys=[*"/pin on", "ENTER", *"/close", "ENTER"])
-    run_gm_chat(scr_close, state, rules, model="offline", settings=settings)
-    assert settings["gm_chat_pinned"] is False
-    assert load_settings()["gm_chat_pinned"] is False
+    for command in ("/pin", "/close"):
+        scr = BufferScreen(130, 35, keys=[*command, "ENTER", "ESC"])
+        run_gm_chat(scr, state, rules, model="offline", settings=settings)
+        assert "Unknown command" in state.gm_chat_history[-1]["text"]
 
 
 def test_gm_chat_focus_switching_and_draft_preserved(
     tmp_path: Path, monkeypatch
 ) -> None:
-    from udom.config import load_settings
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 
@@ -378,11 +376,9 @@ def test_gm_chat_focus_switching_and_draft_preserved(
     assert "(draft) hello" in scr_wide.render_text()
 
     # Re-enter via '/', verify draft is active, Ctrl+W deletes word back and stays in chat
-    # even when repeated on an empty prompt; '/close' unpins and clears draft.
-    scr_wide.push_keys("\x17", "\x17", *"/close", "ENTER")
+    # even when repeated on an empty prompt.
+    scr_wide.push_keys("\x17", "\x17", "ESC")
     assert eng.handle_player_key("/") == 0
-    assert settings["gm_chat_pinned"] is False
-    assert load_settings()["gm_chat_pinned"] is False
     assert eng._gm_chat_draft == []
 
     # Narrow bottom layout (80x25): '/' enters chat, type 'hi', Tab returns to map
@@ -738,7 +734,6 @@ def test_gm_chat_history_and_terminal_line_editing() -> None:
             input_buf="hello brave world",
             input_cursor=6,
             focused=True,
-            pinned=True,
         )
         _, _, (cx, cy, cw, ch) = compute_chat_layout(w, h)
         input_y = cy + ch - 2
@@ -759,7 +754,6 @@ def test_gm_chat_history_and_terminal_line_editing() -> None:
         input_buf=long_msg,
         input_cursor=5,
         focused=True,
-        pinned=True,
     )
     _, _, (cx, cy, cw, ch) = compute_chat_layout(80, 25)
     input_row = s80.row_text(cy + ch - 2)

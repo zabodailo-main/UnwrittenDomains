@@ -10,9 +10,6 @@ from udom.engine.fov import has_line_of_sight
 from udom.gm.illustrator import _template_subject
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
 from udom.rules.api import chebyshev
-from udom.ui.screen import Screen
-from udom.ui.views.map import render_targeting_map
-from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -133,37 +130,3 @@ def format_look_header(
     if note:
         header = f"{header} | {note}"
     return header
-
-
-def render_look(
-    screen: Screen,
-    state: GameState,
-    rules_def: dict[str, Any],
-    cursor: tuple[int, int],
-    *,
-    hints: str = "",
-    note: str = "",
-    glyph_mode: str = "ascii",
-    theme: str = "default",
-) -> str:
-    """Render the map with look cursor, tile summary at row 0, and Look hints at bottom."""
-    summary = format_look_header(state, cursor[0], cursor[1], rules_def, note=note)
-    screen.clear()
-    screen.put(0, 0, summary[: screen.width], "yellow", bold=True)
-    render_targeting_map(
-        screen,
-        state,
-        rules_def,
-        cursor=cursor,
-        glyph_mode=glyph_mode,
-        theme=theme,
-        reveal_all=state.god_mode,
-    )
-    footer = hints or format_hint_bar(
-        ("[t] shoot", "[z] zap", "[Tab] next", "[ESC] done", "[d] draw", "[/] ask GM"),
-        screen.width,
-    )
-    screen.put(0, screen.height - 1, " " * screen.width, "cyan")
-    screen.put(0, screen.height - 1, footer[: screen.width], "cyan")
-    screen.refresh()
-    return summary

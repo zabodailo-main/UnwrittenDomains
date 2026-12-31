@@ -413,7 +413,7 @@ def test_t_swaps_to_the_bow_for_a_turn_and_enter_hits_the_closest_enemy() -> Non
         assert (state.turn, near.pos != was) == ((turn + 1, True) if not pinned else (turn, False))
         assert f"Fire Short Bow (9 left) at {near.name}" in scr.seen[0]
         assert "[ENTER/j] fire" in scr.seen[0] and "[Tab] next enemy" in scr.seen[0]
-        assert ("Game Master" in scr.seen[0]) == pinned
+        assert "Game Master" in scr.seen[0], "The chat stays while aiming"
 
     turn = state.turn
     engine = GameEngine(state, rules, _Shots(["ENTER"]), settings={"gm_chat_pinned": False})

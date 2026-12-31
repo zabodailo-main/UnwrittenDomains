@@ -166,7 +166,7 @@ UI_CONTROLS_SUMMARY: str = (
     "skill checks, healing, loot, and trade; full roll math appears in cyan in '[M] history'. "
     "Chronicle: 'C'. Codex (laws/gods/races/classes): 'K'. Hall of Legends: 'H'. "
     "Message Log: 'M'. Radial Menu: Tab. Settings & AI Budget: '='. "
-    "This GM Chat: '/'. Pin/keep GM Chat open: '\\'. "
+    "This GM Chat: '/'. GM Chat sided (beside the map) or folded (below it): '\\'. "
     "Focus map from GM Chat: Tab (keeps draft) or ESC. "
     "Pressing numpad 1-9 on an empty GM chat prompt focuses the map and moves immediately. "
     "GM Chat input: Up/Down or Ctrl+P/N history, Left/Right or Ctrl+B/F, "
@@ -453,7 +453,7 @@ def _compact_context_for_local(
         "Move: arrows or 1-9. Wait: . Pickup: , Equip: e Use: q Drop: d "
         "Drink: D Sleep: Z Ability: z Look: x "
         "Altar hub: P (pray/sacrifice/patron/convert/desecrate). "
-        "Char: @ Codex: K Log: M Settings: = Chat: / Pin: \\"
+        "Char: @ Codex: K Log: M Settings: = Chat: / Fold: \\"
     )
     return compact
 
@@ -978,14 +978,14 @@ def handle_chat_command(
     if cmd == "/help":
         reply = (
             "GM Session Commands:\n"
-            "  /comment | /pin [on|off] | /close | /compact | /clear\n"
+            "  /comment | /compact | /clear\n"
             "  /library [sync | share on|off]\n"
             "  /draw [new] [subj] | /view | /autoart [on|off] | /pixelart [on|off] | /deco\n"
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
             "  /web hero does the same for your turning picture on the character screen (@)\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
             "  /quests [drop N] | /difficulty [level]\n"
-            "  Keys: Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E (edit), PgUp/PgDn (scroll)\n"
+            "  Keys: \\ (fold), Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E, PgUp/PgDn\n"
             '  Autopilot: /autopilot for full list (zero-LLM & AI); '
             '"explore", "loot", "continue" (any key stops)\n'
             "  /autopilot go [goal]: the GM plays (level 10, quest, survive...)\n"

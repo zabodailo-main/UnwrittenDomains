@@ -51,7 +51,6 @@ from udom.gm.autopilot import (
     OrderError,
     WalkFn,
     in_sight,
-    log_words,
     looks_like_order,
     parse_item_order,
     parse_order_from_ai,
@@ -71,6 +70,7 @@ from udom.gm.chat import (
 )
 from udom.gm.chat_subjects import ART_MARKER, is_picture, subject_of, timeline
 from udom.gm.illustrator import Illustrator, scene_subject
+from udom.gm.narrator import render_commentary_strip
 from udom.gm.self_play import Decision, SelfPlay
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
@@ -108,6 +108,7 @@ from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.console import (
     LogLine,
+    folded_chat_height,
     log_style,
     put_divider,
     put_log_line,
@@ -121,8 +122,10 @@ from udom.ui.views.console import (
 from udom.ui.views.frame import wait_animated_key
 from udom.ui.views.inventory import pack_sections
 from udom.ui.views.log import render_message_bar
-from udom.ui.views.map import render_map
+from udom.ui.views.map import render_map, render_map_and_status
 from udom.ui.views.status import (
+    BAR_ROWS,
+    SideStatus,
     format_hint_bar,
     format_status_lines,
     hud_rows,
@@ -130,6 +133,7 @@ from udom.ui.views.status import (
     render_stats,
     render_status,
     render_vitals,
+    side_status,
 )
 from udom.ui.views.surroundings import MIN_PANEL_ROWS, render_surroundings
 from udom.ui.world_theme import world_theme
@@ -149,11 +153,11 @@ _NEARLY_FULL = 0.75
 _MIN_TEXT_BESIDE_ART = 28
 _MIN_ART_BESIDE_TEXT = 40
 _ART_GAP = 2
+_MIN_WIDTH_BESIDE_ART = _MIN_TEXT_BESIDE_ART + _MIN_ART_BESIDE_TEXT + _ART_GAP
 # Marks pictures in the chat history, where saves and lookups rely on it. Never shown.
 # A sale of at most this many kinds of items is spelled out before it happens.
 _MAX_NAMED_GOODS = 6
 _CHAT_SLASH_CMDS: tuple[str, ...] = (
-    "/pin",
     "/draw",
     "/model",
     "/think",
@@ -163,7 +167,6 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/view",
     "/context",
     "/lore",
-    "/close",
     "/help",
     "/autopilot",
     "/quests",
@@ -175,17 +178,17 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
 )
 _CHAT_FOCUSED_EXTRAS: tuple[str, ...] = (
     "[PgUp/Dn] scroll",
-    "[/close] close",
+    "[\\] fold",
 )
 _CHAT_UNFOCUSED_HINTS: tuple[str, ...] = (
     "[MAP FOCUS]",
     "[/] chat",
-    "[\\] unpin",
+    "[\\] fold",
 )
 
 
 def _format_focused_chat_footer(cw: int, *, drawing_s: int | None = None) -> str:
-    """Pack slash commands inside one compact ``[/pin /draw ...]`` group for the chat footer."""
+    """Pack slash commands inside one compact ``[/draw /model ...]`` group for the chat footer."""
     lead = f"Drawing... {drawing_s}s [ENTER] send" if drawing_s is not None else "[ENTER] send"
     tail = "[Tab/ESC] map" if cw >= 60 else "[ESC] map"
     if len(lead) + 1 + len(tail) > cw:
@@ -414,7 +417,6 @@ def _render_status_rows(
     models_catalog: list[tuple[str, str]] | None,
     show_reasoning: bool,
     focused: bool = True,
-    pinned: bool = False,
     scroll_offset: int = 0,
     agy_row: bool = False,
 ) -> int:
@@ -425,9 +427,8 @@ def _render_status_rows(
     conv_short = state.gm_conversation_id[:6] if state.gm_conversation_id else "new"
     think_badge = "[Think:ON]" if show_reasoning else "[Think:off]"
     think_color = "magenta" if show_reasoning else "grey"
-    pin_badge = "[PIN]" if pinned else ""
 
-    badges_w = len(mode_badge) + len(think_badge) + 1 + (len(pin_badge) + 1 if pin_badge else 0)
+    badges_w = len(mode_badge) + len(think_badge) + 1
     avail = max(2, cw - badges_w - 1)
     scroll_tag = f"[+{scroll_offset}]" if scroll_offset > 0 else ""
     scroll_w = (len(scroll_tag) + 1) if scroll_tag else 0
@@ -440,9 +441,6 @@ def _render_status_rows(
         screen.put(cx + len(title_clip) + 1, cy, scroll_tag, "yellow", bold=True)
     if cw > badges_w + 10:
         bx = cx + cw - badges_w
-        if pin_badge:
-            screen.put(bx, cy, pin_badge, "cyan", bold=focused)
-            bx += len(pin_badge) + 1
         screen.put(bx, cy, think_badge, think_color, bold=(focused and show_reasoning))
         screen.put(cx + cw - len(mode_badge), cy, mode_badge, mode_color, bold=True)
     elif cw > len(mode_badge) + 2:
@@ -937,7 +935,7 @@ def _put_chat_line(
     _put_art_row(screen, x + line.art_x, y, line.art)
 
 
-def render_minimized_chat(
+def render_folded_chat(
     screen: Screen,
     state: GameState,
     *,
@@ -946,24 +944,82 @@ def render_minimized_chat(
     show_reasoning: bool = False,
     deco: WorldDeco | None = None,
     tick: int = 0,
-) -> None:
-    """Draw the end of the chat, with the log in it, between two rulers below the map.
+    scroll_offset: int = 0,
+    art_style: str = "blocks",
+    focused: bool = False,
+    drawing_s: int | None = None,
+    prompt: Callable[[int], None] | None = None,
+) -> int:
+    """Draw the chat, with the log in it, between two rulers below the map.
 
-    ``rows`` are those between the rulers. Pictures are only named, since they need more room.
+    ``rows`` are those between the rulers. Pictures follow the rules of the sided chat, so they
+    are only named if there are too few rows. ``prompt`` draws the input or what the GM does in
+    the given row, instead of the lower ruler: so nothing moves when the player starts to type.
+    Returns how far the chat can be scrolled.
     """
     deco = deco if deco is not None else get_active_deco()
     god = bool(getattr(state, "god_mode", False))
     width = screen.width
-    hint = "[GOD] [/] chat" if god else "[/] chat"
-    put_rule(
-        screen, 0, top, ruler(width, "Game Master", hint, deco), deco=deco, god=god, glow=True
+    inner = width - 2
+    lines = _wrap_history(
+        state,
+        inner,
+        show_reasoning=show_reasoning,
+        # The name stands beside a picture if there is room, and else needs a row below it.
+        art_rows=rows if inner >= _MIN_WIDTH_BESIDE_ART else rows - 1,
+        beside_rows=_beside_art_rows(rows + 1),
+        art_style=art_style,
+        frame=current_frame(screen),
+        wait=art_wait(screen),
+        log=True,
     )
-    lines = _wrap_history(state, width - 2, show_reasoning=show_reasoning, log=True)[-rows:]
+    limit = max(0, len(lines) - rows)
+    scroll = max(0, min(scroll_offset, limit))
+    hints = [f"[+{scroll}]"] if scroll else []
+    hints += [f"Drawing... {drawing_s}s"] if drawing_s is not None else []
+    hints += ["[GOD]"] if god else []
+    hints += ["[ESC] map" if focused else "[/] chat", "[\\] side"]
+    put_rule(
+        screen,
+        0,
+        top,
+        ruler(width, "Game Master", " ".join(hints), deco),
+        deco=deco,
+        god=god,
+        glow=True,
+    )
+    lines = lines[max(0, len(lines) - scroll - rows) : len(lines) - scroll]
     first = top + 1 + rows - len(lines)
     for i, line in enumerate(lines):
-        _put_chat_line(screen, state, 1, first + i, line, width - 2, deco, tick)
-    bottom = ruler_glyph(deco) * width
-    put_rule(screen, 0, top + 1 + rows, bottom, deco=deco, god=god, tick=tick, glow=True)
+        _put_chat_line(screen, state, 1, first + i, line, inner, deco, tick)
+    if prompt is not None:
+        prompt(top + 1 + rows)
+    else:
+        bottom = ruler_glyph(deco) * width
+        put_rule(screen, 0, top + 1 + rows, bottom, deco=deco, god=god, tick=tick, glow=True)
+    return limit
+
+
+def folded_layout(
+    screen: Screen, state: GameState, rules_def: dict[str, Any]
+) -> tuple[int, int, SideStatus | None]:
+    """Return the rows of the folded chat with its rulers, those of the status, and its columns.
+
+    The chat has no rows if the screen is too low for it.
+    """
+    side = side_status(screen, state, rules_def)
+    hud = hud_rows(screen.height) - (BAR_ROWS if side is not None else 0)
+    return folded_chat_height(screen.height, state.current_level().height, hud), hud, side
+
+
+def chat_shows_pictures(
+    screen: Screen, state: GameState, rules_def: dict[str, Any], *, folded: bool
+) -> bool:
+    """Return whether the chat beside or below the map has the rows for pictures."""
+    if not folded:
+        return True
+    rows = folded_layout(screen, state, rules_def)[0] - 2
+    return rows - (screen.width - 2 < _MIN_WIDTH_BESIDE_ART) >= _MIN_INLINE_ART_ROWS
 
 
 def _latest_art(state: GameState) -> dict[str, Any] | None:
@@ -1131,6 +1187,99 @@ def render_page_chat(
     return limit
 
 
+def _render_folded(
+    screen: Screen,
+    state: GameState,
+    rdef: dict[str, Any],
+    *,
+    input_buf: str,
+    input_cursor: int | None,
+    glitter_tick: int | None,
+    scroll_offset: int,
+    busy: str,
+    show_reasoning: bool,
+    drawing_s: int | None,
+    focused: bool,
+    status: str | None,
+    tick: int,
+    art_style: str,
+    header: str | None,
+    footer: str | None,
+    map_options: dict[str, Any],
+) -> int:
+    """Draw the map with the status, and the folded chat below it."""
+    width, height = screen.width, screen.height
+    box_h, hud, side = folded_layout(screen, state, rdef)
+    limit = 0
+    top = int(header is not None)
+    if box_h:
+        chat_top = height - hud - box_h
+        render_map_and_status(
+            screen,
+            state,
+            rdef,
+            side=side,
+            top=top,
+            height=max(1, chat_top - top),
+            tick=tick,
+            **map_options,
+        )
+
+        def _prompt(y: int) -> None:
+            if busy:
+                screen.put(1, y, busy[: width - 2], "yellow", bold=True)
+            elif focused:
+                _draw_input(
+                    screen, state, 1, y, width - 2, input_buf, input_cursor, glitter_tick
+                )
+            else:
+                shown = input_buf[-(width - 13) :]
+                screen.put(1, y, f"  (draft) {shown}", "grey", dim=True)
+
+        limit = render_folded_chat(
+            screen,
+            state,
+            top=chat_top,
+            rows=box_h - 2,
+            show_reasoning=show_reasoning,
+            tick=tick,
+            scroll_offset=scroll_offset,
+            art_style=art_style,
+            focused=focused,
+            drawing_s=drawing_s,
+            prompt=_prompt if busy or focused or input_buf else None,
+        )
+    else:
+        # Very low terminals: one line of the log above the map, and one of the GM below it.
+        strip_rows = 2 if height >= 12 and header is None else 0
+        if header is None:
+            render_message_bar(screen, state)
+            state.unread_messages = []
+        map_h = max(1, height - (1 + hud + strip_rows))
+        render_map(screen, state, rdef, top=1, view_height=map_h, **map_options)
+        if strip_rows:
+            render_commentary_strip(
+                screen,
+                state,
+                top=height - hud - strip_rows,
+                rows=strip_rows,
+                framed=False,
+                glyph_mode=str(map_options["glyph_mode"]),
+            )
+        render_status(screen, state, rdef, tick=tick)
+    if header is not None:
+        screen.put(0, 0, header[:width], str(map_options["cursor_color"]), bold=True)
+    if status is None and footer is None and focused:
+        footer = _format_focused_chat_footer(width, drawing_s=drawing_s)
+        footer = footer.replace("[\\] fold", "[\\] side")
+    last = status if status is not None else footer
+    if last is not None:
+        color = "yellow" if status is not None else "cyan"
+        screen.put(0, height - 1, last[:width].ljust(width), color, bold=status is not None)
+    screen.refresh()
+    return limit
+
+
 def render_gm_chat(
     screen: Screen,
     state: GameState,
@@ -1153,7 +1302,7 @@ def render_gm_chat(
     show_reasoning: bool = False,
     drawing_s: int | None = None,
     focused: bool = True,
-    pinned: bool = False,
+    folded: bool = False,
     status_override: str | None = None,
     hud_tick: int = 0,
     art_style: str = "blocks",
@@ -1163,9 +1312,9 @@ def render_gm_chat(
     map_footer: str | None = None,
     page: ChatPage | None = None,
 ) -> int:
-    """Render the live map AND the docked GM session chat panel in the same frame.
+    """Draw the map and the GM chat in one frame: beside the map, or below it if ``folded``.
 
-    With a ``page``, draw that with its own chat instead.
+    With a ``page``, draw that with its own chat instead. Returns how far the chat can be scrolled.
     """
     if page is not None:
         limit = render_page_chat(
@@ -1186,6 +1335,32 @@ def render_gm_chat(
         return limit
     rdef = rules.define()
     screen.clear()
+    if folded and (not focused or folded_layout(screen, state, rdef)[0]):
+        return _render_folded(
+            screen,
+            state,
+            rdef,
+            input_buf=input_buf,
+            input_cursor=input_cursor,
+            glitter_tick=glitter_tick,
+            scroll_offset=scroll_offset,
+            busy=f"{_SPINNER[spinner_idx % len(_SPINNER)]} {thinking_text}" if thinking else "",
+            show_reasoning=show_reasoning,
+            drawing_s=drawing_s,
+            focused=focused,
+            status=status_override,
+            tick=hud_tick,
+            art_style=art_style,
+            header=map_header,
+            footer=map_footer,
+            map_options={
+                "glyph_mode": glyph_mode,
+                "theme": theme,
+                "reveal_all": state.god_mode,
+                "cursor": map_cursor,
+                "cursor_color": map_cursor_color,
+            },
+        )
     mode, (mx, my, mw, mh), (cx, cy, cw, ch) = compute_chat_layout(screen.width, screen.height)
 
     # Left/Top pane: live game map (+ what is around in side mode; the log is in the chat).
@@ -1398,7 +1573,6 @@ def render_gm_chat(
         models_catalog=models_catalog,
         show_reasoning=show_reasoning,
         focused=focused,
-        pinned=pinned,
         scroll_offset=scroll,
         agy_row=header_rows > (2 if cw >= 52 else 3),
     )
@@ -1659,7 +1833,7 @@ def _send_with_spinner(
     can_draw: bool = True,
     picture_status: str = "",
     can_walk: bool = False,
-    pinned: bool = False,
+    folded: bool = False,
     art_style: str = "blocks",
     handover: bool = False,
     last_run: dict[str, Any] | None = None,
@@ -1738,7 +1912,7 @@ def _send_with_spinner(
             models_catalog=models_catalog,
             show_reasoning=show_reasoning,
             focused=True,
-            pinned=pinned,
+            folded=folded,
             art_style=art_style,
             page=page,
         )
@@ -1847,7 +2021,8 @@ def run_gm_chat(
     unconfirmed: Order | None = None  # A sale that waits for the player's yes.
     active_model = model
     show_reasoning = bool((settings or {}).get("show_reasoning", False))
-    pinned = bool((settings or {}).get("gm_chat_pinned", True))
+    # Saved settings know the sided chat as "pinned".
+    folded = not (settings or {}).get("gm_chat_pinned", True)
     auto_art = bool((settings or {}).get("auto_illustrate_mentions", True))
     art_style = str((settings or {}).get("art_style", "blocks"))
     glitter_gen = cursor_glitter_gen or CursorGlitterGenerator(provider, budget)
@@ -1863,11 +2038,9 @@ def run_gm_chat(
             page = None
 
     def _tell(words: str) -> None:
-        """Say why the hero stopped, where the player sees it: the chat may be about to close."""
+        """Say in the chat why the hero stopped."""
         _append_chat(state, "gm", words, kind="chat")
         view.offset = 0
-        if not pinned:
-            log_words(state, words)
 
     def _walk(order: Order) -> str:
         """Carry out ``order``, and return the closing words."""
@@ -1882,7 +2055,7 @@ def run_gm_chat(
             buckets, models = (
                 status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
             )
-            if auto_art and page is None:
+            if auto_art and page is None and _art_fits():
                 illustrator.illustrate_log(state, rules.define())
             view.follow(state)
             view.limit = render_gm_chat(
@@ -1899,7 +2072,7 @@ def run_gm_chat(
                 models_catalog=models,
                 show_reasoning=show_reasoning,
                 focused=True,
-                pinned=pinned,
+                folded=folded,
                 status_override=status,
                 art_style=art_style,
                 page=page,
@@ -1973,7 +2146,7 @@ def run_gm_chat(
                 models_catalog=models,
                 show_reasoning=show_reasoning,
                 can_illustrate=False,
-                pinned=pinned,
+                folded=folded,
                 art_style=art_style,
                 job=partial(game.decide, provider, budget, active_model),
                 any_key_cancels=True,
@@ -2007,9 +2180,18 @@ def run_gm_chat(
             status_cache.refresh_async()
         return True
 
+    def _art_fits() -> bool:
+        if folded:
+            return chat_shows_pictures(screen, state, rules.define(), folded=True)
+        return _body_rows() - 1 >= _MIN_INLINE_ART_ROWS
+
     def _body_rows() -> int:
         if page is not None:
             return max(1, screen.height // 2)
+        if folded:
+            rows = folded_layout(screen, state, rules.define())[0] - 2
+            if rows > 0:
+                return rows
         return _chat_body_rows(screen, active_model, offline=state.offline_mode)
 
     while True:
@@ -2041,14 +2223,14 @@ def run_gm_chat(
             show_reasoning=show_reasoning,
             drawing_s=illustrator.elapsed_s if illustrator.pending else None,
             focused=True,
-            pinned=pinned,
+            folded=folded,
             art_style=art_style,
             page=page,
         )
         art_entry = _latest_art(state)
         if page is None and illustrator.unseen and art_entry is not None and not buf:
             illustrator.unseen = False
-            if _body_rows() - 1 < _MIN_INLINE_ART_ROWS:
+            if not _art_fits():
                 key = view_illustration(screen, art_entry, art_style=art_style)
                 # Keep a letter typed just as the picture opened.
                 if len(key) == 1 and key.isprintable() and key != " ":
@@ -2088,6 +2270,13 @@ def run_gm_chat(
                 if key == "ESC":
                     editor.clear()
                     continue
+        if key == "\\" and page is None and not editor.buf:
+            folded = not folded
+            view.offset = 0
+            if settings is not None:
+                settings["gm_chat_pinned"] = not folded
+                save_settings(settings)
+            continue
         if key == "\t":
             return
         if key == "ESC":
@@ -2106,34 +2295,6 @@ def run_gm_chat(
 
             parts = msg.split()
             low_cmd = parts[0].lower()
-            if low_cmd in ("/pin", "/keep"):
-                _append_chat(state, "user", msg, kind="chat")
-                if len(parts) >= 2 and parts[1].lower() in ("on", "true", "1"):
-                    pinned = True
-                elif len(parts) >= 2 and parts[1].lower() in ("off", "false", "0"):
-                    pinned = False
-                else:
-                    pinned = not pinned
-                if settings is not None:
-                    settings["gm_chat_pinned"] = pinned
-                    save_settings(settings)
-                note = (
-                    "GM chat pinned open. Press Tab or ESC to focus the map, "
-                    "/close or \\ to hide."
-                    if pinned
-                    else "GM chat unpinned. Press Tab or ESC to return to the map."
-                )
-                _append_chat(state, "gm", note, kind="system")
-                view.offset = 0
-                continue
-
-            if low_cmd == "/close":
-                editor.clear()
-                if page is None and settings is not None and settings.get("gm_chat_pinned"):
-                    settings["gm_chat_pinned"] = False
-                    save_settings(settings)
-                return
-
             if low_cmd == "/model":
                 _append_chat(state, "user", msg, kind="chat")
                 args = parts[1:]
@@ -2424,7 +2585,7 @@ def run_gm_chat(
                 can_draw=not illustrator.unavailable_reason(state),
                 picture_status=illustrator.status(state, rules.define()) if page is None else "",
                 can_walk=walk is not None,
-                pinned=pinned,
+                folded=folded,
                 art_style=art_style,
                 last_run=autopilot.last_report if autopilot is not None else None,
                 open_item=open_item,

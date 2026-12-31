@@ -8,7 +8,7 @@ from udom.engine.game import new_game
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 from udom.ui.views.console import alert_style, number_color, put_log_text
-from udom.ui.views.gm_chat import render_minimized_chat
+from udom.ui.views.gm_chat import render_folded_chat
 from udom.ui.views.log import render_message_history
 
 
@@ -106,7 +106,7 @@ def test_log_and_history_mark_numbers_in_fresh_and_old_lines() -> None:
     state.add_message("You find 342 scrip.")
 
     log = BufferScreen(80, 25)
-    render_minimized_chat(log, state, top=0, rows=2)
+    render_folded_chat(log, state, top=0, rows=2)
     assert _marked(log, 1, number_color("green", dim=True)) == ["27"]
     assert _marked(log, 2, number_color("green")) == ["342"]
 

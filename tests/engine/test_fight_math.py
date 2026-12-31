@@ -19,7 +19,7 @@ from udom.ui.views.console import (
     damage_palette,
     has_active_damage_alert,
 )
-from udom.ui.views.gm_chat import _wrap_history, render_minimized_chat
+from udom.ui.views.gm_chat import _wrap_history, render_folded_chat
 from udom.ui.views.log import render_message_history
 from udom.ui.views.status import render_status
 
@@ -96,7 +96,7 @@ def test_log_shows_the_math_under_its_blow_and_keeps_it_out_of_the_story() -> No
     assert math.text not in state.unread_messages
 
     screen = BufferScreen(100, 40)
-    render_minimized_chat(screen, state, top=0, rows=8)
+    render_folded_chat(screen, state, top=0, rows=8)
     rows = [screen.row_text(y).strip() for y in range(9)]
     assert rows[7:9] == [f"> {blow.text}", math.text]
     assert screen._cells[8][screen.row_text(8).index("dmg")].color == "cyan"
@@ -248,7 +248,7 @@ def test_affliction_classification_marking_and_hud_badges() -> None:
     for tag, text in samples:
         state.add_message(text, tag=tag)
     scr0 = BufferScreen(72, 16)
-    render_minimized_chat(scr0, state, top=0, rows=10, tick=0)
+    render_folded_chat(scr0, state, top=0, rows=10, tick=0)
     for row_i, (tag, text) in enumerate(samples, start=1):
         st = alert_style(tag)
         assert text in scr0.row_text(row_i)
@@ -304,9 +304,9 @@ def test_damage_console_styling_animation_and_palettes() -> None:
     assert damage_palette(red_deco) == ("x203", "x209", "x210", "x174")
 
     s0 = BufferScreen(70, 12)
-    render_minimized_chat(s0, state, top=0, rows=6, deco=warm_deco, tick=0)
+    render_folded_chat(s0, state, top=0, rows=6, deco=warm_deco, tick=0)
     s1 = BufferScreen(70, 12)
-    render_minimized_chat(s1, state, top=0, rows=6, deco=warm_deco, tick=1)
+    render_folded_chat(s1, state, top=0, rows=6, deco=warm_deco, tick=1)
     blow_y = next(y for y in range(7) if "bites Wanderer" in s0.row_text(y))
     assert s0._cells[blow_y][1].ch == "!"
     assert s0._cells[blow_y][1].color == "x203"
@@ -319,7 +319,7 @@ def test_damage_console_styling_animation_and_palettes() -> None:
     # Once a later turn passes, the marker settles to static '!' and muted soft red.
     state.turn = 7
     s_old = BufferScreen(70, 12)
-    render_minimized_chat(s_old, state, top=0, rows=6, deco=warm_deco, tick=1)
+    render_folded_chat(s_old, state, top=0, rows=6, deco=warm_deco, tick=1)
     old_y = next(y for y in range(7) if "bites Wanderer" in s_old.row_text(y))
     assert s_old._cells[old_y][1].ch == "!"
     assert s_old._cells[old_y][1].color == "x167"
@@ -331,7 +331,7 @@ def test_damage_console_styling_animation_and_palettes() -> None:
         "Wanderer takes 2 poison damage | HP 23->21/30", importance="math", tag="poison"
     )
     s_dot = BufferScreen(70, 12)
-    render_minimized_chat(s_dot, state, top=0, rows=6, deco=warm_deco, tick=0)
+    render_folded_chat(s_dot, state, top=0, rows=6, deco=warm_deco, tick=0)
     dot_y = next(y for y in range(7) if "poison damage" in s_dot.row_text(y))
     assert s_dot._cells[dot_y][1].ch == "~"
     assert s_dot._cells[dot_y][1].color == "x149"

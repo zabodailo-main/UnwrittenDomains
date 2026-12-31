@@ -99,7 +99,7 @@ from udom.gm.dialogue import (
     tell_chat,
 )
 from udom.gm.illustrator import Illustrator, hero_subject
-from udom.gm.narrator import GMNarrator, render_commentary_strip
+from udom.gm.narrator import GMNarrator
 from udom.gm.quests import choose, current_quest, open_quests
 from udom.gm.rumors import settle as settle_rumors
 from udom.gm.weapon_hands import WeaponHands, stored_hands
@@ -139,17 +139,16 @@ from udom.ui.views.codex import render_codex
 from udom.ui.views.console import (
     has_active_damage_alert,
     health_color,
-    minimized_chat_height,
 )
 from udom.ui.views.death import render_death
 from udom.ui.views.dialogue import Portraits, run_dialogue
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import (
     ChatScroll,
+    chat_shows_pictures,
     compute_chat_layout,
     has_moving_art,
     render_gm_chat,
-    render_minimized_chat,
     render_page_chat,
     run_gm_chat,
 )
@@ -164,20 +163,15 @@ from udom.ui.views.inventory import (
 )
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
-from udom.ui.views.log import render_message_bar, render_message_history
-from udom.ui.views.look import format_look_header, look_subject, look_targets, render_look
-from udom.ui.views.map import render_map, render_map_and_status, render_targeting_map
+from udom.ui.views.log import render_message_history
+from udom.ui.views.look import format_look_header, look_subject, look_targets
 from udom.ui.views.menu import pick_option
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
 from udom.ui.views.status import (
-    BAR_ROWS,
     format_hint_bar,
-    hud_rows,
-    render_status,
-    side_status,
 )
 from udom.ui.views.trade import run_trade
 
@@ -497,7 +491,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "X / x                  : look: j goes there, picks up, attacks, shoots",
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
-        "\\                      : pin / keep big GM chat open while playing",
+        "\\                      : GM chat beside the map, or folded below it",
         "Tab / ESC              : return from GM chat to map (Tab keeps draft)",
         "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn history)",
         "&                      : free-text GM action",
@@ -698,21 +692,26 @@ class GameEngine:
             return str(roles["content"].get("model", "gemini-helium-low"))
         return "gemini-helium-low"
 
-    def _gm_chat_pinned(self) -> bool:
-        return bool(self.settings.get("gm_chat_pinned", True))
+    @property
+    def _chat_folded(self) -> bool:
+        """Whether the GM chat is below the map. Saved settings call the other state pinned."""
+        return not self.settings.get("gm_chat_pinned", True)
 
-    def _toggle_gm_chat_pinned(self) -> None:
-        new_val = not self._gm_chat_pinned()
-        self.settings["gm_chat_pinned"] = new_val
+    def _chat_shows_pictures(self) -> bool:
+        return chat_shows_pictures(
+            self.screen, self.state, self.rules.define(), folded=self._chat_folded
+        )
+
+    def _switch_chat(self) -> None:
+        """Move the GM chat from the side to below the map, or back."""
+        self.settings["gm_chat_pinned"] = self._chat_folded
         save_settings(self.settings)
-        if new_val:
+        self.chat_view.offset = 0
+        if not self._chat_folded:
             if self.state.gm_commentary:
                 self.narrator.seed_commentary_to_chat(self.state)
             if self.ai_provider is not None and not self.state.offline_mode:
                 self.agy_status.refresh_async()
-            self.state.add_message("GM chat pinned open ([/] focus chat, [\\] hide).")
-        else:
-            self.state.add_message("GM chat unpinned.")
 
     def _sync_gm_location_context(self) -> None:
         """Compact the live GM session whenever the player crosses a level/chunk border."""
@@ -731,8 +730,8 @@ class GameEngine:
     def render(self) -> None:
         """Render one frame including the GM chat and ``--more--`` paging."""
         self._hud_tick += 1
-        pinned = self._gm_chat_pinned()
-        self._collect_pictures(pinned)
+        pictures = self._chat_shows_pictures()
+        self._collect_pictures()
         rdef = self.rules.define()
         update_fov(self.state, rdef)
         self._sync_gm_location_context()
@@ -746,12 +745,11 @@ class GameEngine:
             ai_enabled=bool(self.settings.get("gm_narrator_ai", True)),
         )
         auto_art = bool(self.settings.get("auto_illustrate_mentions", True))
-        self.illustrator.show_graves(self.state, rdef, show=auto_art, always=pinned)
-        if pinned and auto_art:
+        self.illustrator.show_graves(self.state, rdef, show=auto_art, always=pictures)
+        if pictures and auto_art:
             self.illustrator.illustrate_log(self.state, rdef, new_comment or "")
         self.illustrator.dead_keys = set()
         theme = str(self.settings.get("theme", DEFAULT_THEME))
-        glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
         GLOW.follow(self.state)
         set_active_deco(
             resolve_world_deco(
@@ -763,102 +761,47 @@ class GameEngine:
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
-        if pinned:
-            self.cursor_glitter.collect(self.state)
-            if self.ai_provider is not None and not self.state.offline_mode:
-                self.agy_status.refresh_async()
-            usage_buckets, catalog = self.agy_status.snapshot()
-            in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
-            self.chat_view.follow(self.state)
-            self.chat_view.limit = render_gm_chat(
-                self.screen,
-                self.state,
-                self.rules,
-                input_buf="".join(self._gm_chat_draft),
-                scroll_offset=self.chat_view.offset,
-                budget=self.budget,
-                model=self._gm_model(),
-                context_tokens=(in_tok if in_tok > 0 else None),
-                glyph_mode=glyph_mode,
-                theme=theme,
-                usage_buckets=usage_buckets,
-                models_catalog=catalog,
-                show_reasoning=bool(self.settings.get("show_reasoning", False)),
-                drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
-                focused=False,
-                pinned=True,
-                hud_tick=self._hud_tick,
-                art_style=str(self.settings.get("art_style", "blocks")),
-            )
-            return
-        hud = hud_rows(self.screen.height)
-        level_h = self.state.current_level().height
-        box_h = minimized_chat_height(self.screen.height, level_h, hud)
-        side = None
-        if box_h:
-            # The chat gets its share of the rows that the status leaves free beside the map.
-            side = side_status(self.screen, self.state, rdef)
-            if side is not None:
-                hud -= BAR_ROWS
-                box_h = minimized_chat_height(self.screen.height, level_h, hud)
-        self.screen.clear()
-        if box_h:
-            render_map_and_status(
-                self.screen,
-                self.state,
-                rdef,
-                side=side,
-                top=0,
-                height=max(1, self.screen.height - hud - box_h),
-                tick=self._hud_tick,
-                glyph_mode=glyph_mode,
-                theme=theme,
-                reveal_all=self.state.god_mode,
-            )
-            render_minimized_chat(
-                self.screen,
-                self.state,
-                top=self.screen.height - hud - box_h,
-                rows=box_h - 2,
-                show_reasoning=bool(self.settings.get("show_reasoning", False)),
-                deco=get_active_deco(),
-                tick=self._hud_tick,
-            )
-        else:
-            # Very short terminals: legacy single-line message bar + plain GM line.
-            strip_rows = 2 if self.screen.height >= 12 else 0
-            map_h = max(1, self.screen.height - (1 + hud + strip_rows))
-            render_message_bar(self.screen, self.state)
-            self.state.unread_messages = []
-            render_map(
-                self.screen,
-                self.state,
-                rdef,
-                view_height=map_h,
-                glyph_mode=glyph_mode,
-                theme=theme,
-                reveal_all=self.state.god_mode,
-            )
-            if strip_rows:
-                render_commentary_strip(
-                    self.screen,
-                    self.state,
-                    top=self.screen.height - hud - strip_rows,
-                    rows=strip_rows,
-                    framed=False,
-                    glyph_mode=glyph_mode,
-                )
-            render_status(self.screen, self.state, rdef, tick=self._hud_tick)
-        self.screen.refresh()
+        self._render_chat()
 
-    def _collect_pictures(self, pinned: bool) -> None:
-        if self.illustrator.collect(self.state, self.rules.define()) and not pinned:
+    def _render_chat(self, **cursor: Any) -> None:
+        """Draw the map and the GM chat where it stands, with a map ``cursor`` if there is one."""
+        self.cursor_glitter.collect(self.state)
+        if not self._chat_folded and self.ai_provider is not None and not self.state.offline_mode:
+            self.agy_status.refresh_async()
+        usage_buckets, catalog = self.agy_status.snapshot()
+        in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
+        self.chat_view.follow(self.state)
+        self.chat_view.limit = render_gm_chat(
+            self.screen,
+            self.state,
+            self.rules,
+            input_buf="".join(self._gm_chat_draft),
+            scroll_offset=self.chat_view.offset,
+            budget=self.budget,
+            model=self._gm_model(),
+            context_tokens=(in_tok if in_tok > 0 else None),
+            glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
+            theme=str(self.settings.get("theme", DEFAULT_THEME)),
+            usage_buckets=usage_buckets,
+            models_catalog=catalog,
+            show_reasoning=bool(self.settings.get("show_reasoning", False)),
+            drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
+            focused=False,
+            folded=self._chat_folded,
+            hud_tick=self._hud_tick,
+            art_style=self._art_style(),
+            **cursor,
+        )
+
+    def _collect_pictures(self) -> None:
+        ready = self.illustrator.collect(self.state, self.rules.define())
+        if ready and not self._chat_shows_pictures():
             self.state.add_message("Your illustration is ready. Open the GM chat to see it.")
 
     def _item_picture(
         self, item: Entity, *, draw: bool = True
     ) -> tuple[dict[str, Any] | None, str]:
-        self._collect_pictures(self._gm_chat_pinned())
+        self._collect_pictures()
         return self.illustrator.picture_for(
             self.state,
             self.rules.define(),
@@ -1113,23 +1056,7 @@ class GameEngine:
                 header += f": {problem}"
             if problem == "out of range":
                 header += f" (reaches {reach})"
-            if self._gm_chat_pinned():
-                self._render_docked_cursor(cursor, header, hints, color)
-            else:
-                width = self.screen.width
-                self.screen.clear()
-                self.screen.put(0, 0, header[:width], color, bold=True)
-                render_targeting_map(
-                    self.screen,
-                    self.state,
-                    rdef,
-                    tick=self._hud_tick,
-                    cursor=cursor,
-                    cursor_color=color,
-                )
-                bar = format_hint_bar(hints, width)
-                self.screen.put(0, self.screen.height - 1, bar.ljust(width), "cyan")
-                self.screen.refresh()
+            self._render_cursor(cursor, header, hints, color)
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
                 continue
@@ -1152,44 +1079,22 @@ class GameEngine:
                 if level.in_bounds(cursor[0] + dx, cursor[1] + dy):
                     cursor = (cursor[0] + dx, cursor[1] + dy)
 
-    def _render_docked_cursor(
+    def _render_cursor(
         self,
         cursor: tuple[int, int],
         header: str,
         hint_items: Sequence[str],
         color: str = "yellow",
     ) -> None:
-        """Draw the map with a cursor beside the pinned chat."""
-        _, (_, _, mw, _), _ = compute_chat_layout(self.screen.width, self.screen.height)
-        hints = format_hint_bar(hint_items, mw)
-        if self.ai_provider is not None and not self.state.offline_mode:
-            self.agy_status.refresh_async()
-        usage_buckets, catalog = self.agy_status.snapshot()
-        in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
-        self.chat_view.follow(self.state)
-        self.chat_view.limit = render_gm_chat(
-            self.screen,
-            self.state,
-            self.rules,
-            input_buf="".join(self._gm_chat_draft),
-            scroll_offset=self.chat_view.offset,
-            budget=self.budget,
-            model=self._gm_model(),
-            context_tokens=(in_tok if in_tok > 0 else None),
-            glyph_mode=str(self.settings.get("glyph_mode", "ascii")),
-            theme=str(self.settings.get("theme", DEFAULT_THEME)),
-            usage_buckets=usage_buckets,
-            models_catalog=catalog,
-            show_reasoning=bool(self.settings.get("show_reasoning", False)),
-            drawing_s=(self.illustrator.elapsed_s if self.illustrator.pending else None),
-            focused=False,
-            pinned=True,
-            hud_tick=self._hud_tick,
-            art_style=self._art_style(),
+        """Draw the map with a cursor. The chat stays where it is."""
+        width = self.screen.width
+        if not self._chat_folded:
+            _, (_, _, width, _), _ = compute_chat_layout(width, self.screen.height)
+        self._render_chat(
             map_cursor=cursor,
             map_cursor_color=color,
             map_header=header,
-            map_footer=hints,
+            map_footer=format_hint_bar(hint_items, width),
         )
 
     @staticmethod
@@ -1211,8 +1116,7 @@ class GameEngine:
         note = ""
         ab_map = {a["id"]: a for a in rdef.get("abilities", ())}
         while True:
-            pinned = self._gm_chat_pinned()
-            self._collect_pictures(pinned)
+            self._collect_pictures()
             if (cx, cy) != last_pic_pos:
                 last_pic_pos = (cx, cy)
                 subj = look_subject(self.state, cx, cy, rdef)
@@ -1233,23 +1137,8 @@ class GameEngine:
             if (cx, cy) != (px, py):
                 hint_items.append("[c] center")
 
-            theme = str(self.settings.get("theme", DEFAULT_THEME))
-            glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
-            if pinned:
-                header = format_look_header(self.state, cx, cy, rdef, note=note)
-                self._render_docked_cursor((cx, cy), header, hint_items)
-            else:
-                hints = format_hint_bar(hint_items, self.screen.width)
-                render_look(
-                    self.screen,
-                    self.state,
-                    rdef,
-                    (cx, cy),
-                    hints=hints,
-                    note=note,
-                    glyph_mode=glyph_mode,
-                    theme=theme,
-                )
+            header = format_look_header(self.state, cx, cy, rdef, note=note)
+            self._render_cursor((cx, cy), header, hint_items)
 
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
@@ -1397,7 +1286,7 @@ class GameEngine:
         rdef = self.rules.define()
 
         def _picture() -> tuple[dict[str, Any] | None, str]:
-            self._collect_pictures(self._gm_chat_pinned())
+            self._collect_pictures()
             draw = bool(self.settings.get("auto_illustrate_mentions", True))
             return self.illustrator.hero_picture(self.state, rdef, draw=draw)
 
@@ -1970,7 +1859,7 @@ class GameEngine:
         return ACTION_COST
 
     def _merchant_picture(self, merchant: Entity) -> tuple[dict[str, Any] | None, str]:
-        self._collect_pictures(self._gm_chat_pinned())
+        self._collect_pictures()
         found = self.illustrator.peek_picture(
             self.state, self.rules.define(), (merchant.name, "Merchant", "Trader")
         )
@@ -2020,7 +1909,7 @@ class GameEngine:
 
         def _get() -> Portraits:
             nonlocal found, drawing
-            self._collect_pictures(self._gm_chat_pinned())
+            self._collect_pictures()
             pending = self.illustrator.pending
             if found is None or drawing != pending:
                 state = self.state
@@ -2310,7 +2199,7 @@ class GameEngine:
         if action == "gm_chat":
             return self._run_gm_chat()
         if action == "toggle_gm_chat":
-            self._toggle_gm_chat_pinned()
+            self._switch_chat()
             return 0
         if action == "gm_action":
             return self._run_gm_action()
@@ -2404,20 +2293,20 @@ class GameEngine:
             GLOW.follow(None)
 
     def _wait_for_key(self) -> str:
-        """Wait for a key that is meant for the map. The mouse wheel scrolls the pinned chat."""
+        """Wait for a key that is meant for the map. The mouse wheel scrolls the chat."""
         while True:
             key = self._next_key()
-            if not self._gm_chat_pinned() or not self.chat_view.wheel(key):
+            if not self.chat_view.wheel(key):
                 return key
             self.render()
 
     def _next_key(self) -> str:
-        """Wait for a key. Pictures in pinned chat keep moving, and damage pulses."""
+        """Wait for a key. Pictures in the chat keep moving, and damage pulses."""
         poll = getattr(self.screen, "poll_key", None)
         live = callable(poll) and getattr(self.screen, "supports_animation", False)
         while callable(poll):
-            pinned = self._gm_chat_pinned()
-            moving = pinned and has_moving_art(self.screen, self.state)
+            pictures = self._chat_shows_pictures()
+            moving = pictures and has_moving_art(self.screen, self.state)
             damage_pulse = live and has_active_damage_alert(self.state)
             active_deco = get_active_deco()
             deco_anim = (
@@ -2426,7 +2315,7 @@ class GameEngine:
                 and (is_visual_deco(active_deco.theme) or GLOW.moving)
             )
             waiting = self.illustrator.pending or self.illustrator.watching
-            painting = pinned and art_pending()
+            painting = pictures and art_pending()
             marker = self.screen.quest_marker if live else None
             if not (
                 moving or damage_pulse or deco_anim or painting or marker or (live and waiting)
@@ -2457,7 +2346,7 @@ class GameEngine:
                 self.screen.refresh()
             if not moving and not damage_pulse and not deco_anim and not art_ready:
                 before = self.state.gm_chat_history[-1:]
-                self._collect_pictures(pinned)
+                self._collect_pictures()
                 if self.state.gm_chat_history[-1:] == before:
                     continue
             self.render()

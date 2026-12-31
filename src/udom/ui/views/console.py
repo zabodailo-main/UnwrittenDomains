@@ -1,4 +1,4 @@
-"""Rulers and log lines, which the GM chat shows both docked and minimized.
+"""Rulers and log lines, which the GM chat shows both sided and folded.
 
 Log lines are green (fresh ones bold, older ones dim), so they never blend with the yellow Game
 Master prose. Fight math follows each blow in cyan. Numbers stand out from the text around them in
@@ -28,7 +28,7 @@ GM_COLOR = "yellow"
 RULE_COLOR = "grey"
 MATH_COLOR = "cyan"
 MIN_CONSOLE_HEIGHT = 16
-#: How much of the height the minimized chat gets while the map has to scroll.
+#: How much of the height the folded chat gets while the map has to scroll.
 _CHAT_SHARE = 0.4
 
 _NUM = r"(?:\d*d)?\d+(?:\.\d+)?%?"
@@ -225,8 +225,8 @@ def has_active_damage_alert(state: GameState) -> bool:
     )
 
 
-def minimized_chat_height(screen_height: int, level_height: int, status_rows: int) -> int:
-    """Return the rows of the minimized chat with its two rulers, or 0 if there is no room.
+def folded_chat_height(screen_height: int, level_height: int, status_rows: int) -> int:
+    """Return the rows of the folded chat with its two rulers, or 0 if there is no room.
 
     It grows with the screen. Once the whole level fits above it, it takes all that is left.
     """

@@ -172,7 +172,7 @@ def render_settings(
 
     glyph_mode = str(settings.get("glyph_mode", "ascii"))
     timeout_s = float(settings.get("mists_timeout_s", 20.0))
-    pinned = bool(settings.get("gm_chat_pinned", True))
+    sided = bool(settings.get("gm_chat_pinned", True))
     auto_art = bool(settings.get("auto_illustrate_mentions", True))
     art_style = str(settings.get("art_style", "blocks"))
     narrator_ai = bool(settings.get("gm_narrator_ai", True))
@@ -197,7 +197,7 @@ def render_settings(
         screen.put(2, 2, f"[t] Color Theme   : {theme_label(theme)}", "white")
         screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
         screen.put(2, 4, f"[+/-] Mists Limit : {timeout_s:.1f} s", "white")
-        screen.put(2, 5, f"[p] Keep GM Chat  : {'ON' if pinned else 'OFF'}", "white")
+        screen.put(2, 5, f"[p] GM Chat       : {'sided' if sided else 'folded'}", "white")
         screen.put(2, 6, f"[a] Auto Pictures : {'ON' if auto_art else 'OFF'}", "white")
 
         screen.put(
@@ -228,7 +228,7 @@ def render_settings(
         screen.put(2, 2, f"[t] Color Theme   : {theme_label(theme)}", "white")
         screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
         screen.put(2, 4, f"[+/-] Mists Limit : {timeout_s:.1f} s", "white")
-        screen.put(2, 5, f"[p] Keep GM Chat  : {'ON' if pinned else 'OFF'}", "white")
+        screen.put(2, 5, f"[p] GM Chat       : {'sided' if sided else 'folded'}", "white")
         screen.put(2, 6, f"[a] Auto Pictures : {'ON' if auto_art else 'OFF'}", "white")
         screen.put(
             2, 7, f"[r] Pixel Art     : {'ON' if art_style == 'blocks' else 'OFF'}", "white"
@@ -360,7 +360,7 @@ def render_settings(
                 "[l] local",
                 "[L] local model",
                 "[n] narrator",
-                "[p] pin",
+                "[p] chat",
                 "[a] art",
                 "[r] style",
                 "[+/-] limit",

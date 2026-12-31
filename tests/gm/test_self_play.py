@@ -76,9 +76,9 @@ def test_an_interrupted_walk_leaves_the_chat_at_once(pinned: bool) -> None:
     engine.settings["gm_chat_pinned"] = pinned
     _go(engine, "walk east 5")
     assert engine.autopilot.broke_off
-    logged = [m.text for m in engine.state.messages]
     said = [m["text"] for m in engine.state.gm_chat_history if m["role"] == "gm"]
-    assert said and any(text and text in said[-1] for text in logged) is not pinned
+    logged = [m.text for m in engine.state.messages]
+    assert said and not any(text and text in said[-1] for text in logged), "Told twice"
 
 
 def test_an_enemy_coming_into_view_leaves_the_chat() -> None:

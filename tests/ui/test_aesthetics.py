@@ -11,13 +11,13 @@ from udom.gods.codex import Codex
 from udom.gods.religion import compute_divine_effects
 from udom.legacy.legends import LegendEntry
 from udom.rules.client import InProcessRules
-from udom.ui.screen import BufferScreen
+from udom.ui.screen import BufferScreen, Cell
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.gm_chat import (
     compute_chat_layout,
+    render_folded_chat,
     render_gm_chat,
-    render_minimized_chat,
     run_model_picker,
 )
 from udom.ui.views.inventory import render_inventory
@@ -98,7 +98,6 @@ def test_all_screen_footers_and_headers_have_balanced_delimiters_and_exit_hints(
                     budget=budget,
                     model="gemini-4-hydrogen-medium",
                     focused=focused,
-                    pinned=True,
                     scroll_offset=scroll,
                     show_reasoning=True,
                 )
@@ -200,7 +199,6 @@ def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
             budget=budget,
             model="gemini-4-hydrogen-medium",
             focused=True,
-            pinned=True,
             scroll_offset=5,
             show_reasoning=True,
         )
@@ -226,7 +224,6 @@ def test_split_pane_gutter_focus_cues_and_scroll_badge() -> None:
             budget=budget,
             model="gemini-4-hydrogen-medium",
             focused=False,
-            pinned=True,
             scroll_offset=5,
             show_reasoning=True,
         )
@@ -279,7 +276,7 @@ def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
 
         # GM chat differentiates user (cyan), reply (white), and live narrator (yellow).
         s_chat = BufferScreen(w, h)
-        render_gm_chat(s_chat, state, rules, model="offline", focused=True, pinned=True)
+        render_gm_chat(s_chat, state, rules, model="offline", focused=True)
         _, _, (cx, _, _, _) = compute_chat_layout(w, h)
         for needle, expected in (
             ("USER_LINE_CHECK", "cyan"),
@@ -874,14 +871,14 @@ def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
 
             # Section dividers in console use solid '═' in world inner_color.
             c_scr = BufferScreen(w, h)
-            render_minimized_chat(c_scr, state, top=h - 10, rows=6, tick=1)
+            render_folded_chat(c_scr, state, top=h - 10, rows=6, tick=1)
             assert "══ Game Master " in c_scr.row_text(h - 10)
             assert c_scr._cells[h - 10][0].ch == "═"
             assert c_scr._cells[h - 10][0].color == "green"
             # Bottom rail has parallax outer_color accents.
             gm_scr = BufferScreen(w, h)
             render_gm_chat(
-                gm_scr, state, rules, model="offline", focused=True, pinned=True, hud_tick=1
+                gm_scr, state, rules, model="offline", focused=True, hud_tick=1
             )
             mode, (_, _, mw, mh), _ = compute_chat_layout(w, h)
             if mode == "side":
@@ -1095,7 +1092,7 @@ def test_chat_picture_is_full_if_text_fits_beside_it(
         _art_message(art_w, 80),
     ]
     scr = BufferScreen(w, h)
-    render_gm_chat(scr, state, rules, focused=False, pinned=True)
+    render_gm_chat(scr, state, rules, focused=False)
     _, _, (cx, cy, _, ch) = compute_chat_layout(w, h)
     pane = [scr.row_text(y)[cx:] for y in range(cy, cy + ch)]
     rows = [row for row in pane if "█" * 20 in row]
@@ -1111,6 +1108,74 @@ def test_chat_picture_is_full_if_text_fits_beside_it(
     assert all(row.index("█") >= 28 for row in rows)
 
 
+@pytest.mark.parametrize(("w", "h", "shown"), [(155, 34, 0), (155, 42, 14), (186, 70, 33)])
+def test_folded_chat_shows_pictures_if_it_has_the_rows(w: int, h: int, shown: int) -> None:
+    rules, state, _ = sample_world()
+    state.gm_chat_history = [
+        {"role": "gm", "kind": "narrator", "text": "A chest stands here."},
+        _art_message(80, 80),
+    ]
+    scr = BufferScreen(w, h)
+    engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})
+    engine._render_chat()
+    rows = [scr.row_text(y) for y in range(h)]
+    art = [row for row in rows if "█" * 20 in row]
+    if not shown:
+        assert not art
+        return
+    assert len(art) >= shown
+    assert any("A chest stands here." in row.split("█")[0] for row in art)
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (155, 42)])
+def test_nothing_moves_when_the_player_types_in_the_folded_chat(w: int, h: int) -> None:
+    rules, state, _ = sample_world()
+    seen = []
+    for focused in (False, True):
+        scr = BufferScreen(w, h)
+        render_gm_chat(scr, state, rules, focused=focused, folded=True, input_buf="hello" * focused)
+        seen.append([scr.row_text(y) for y in range(h)])
+    moved = [y for y in range(h) if seen[0][y] != seen[1][y]]
+    assert len(moved) == 3, "Only the title, the prompt and the key hints may change"
+    assert "Game Master" in seen[1][moved[0]]
+    assert "> hello" in seen[1][moved[1]] and moved[2] == h - 1
+
+
+def test_side_column_keeps_needs_quiet_and_supplies_apart() -> None:
+    from udom.gen.fallback._common import spawn_entity_from_template
+
+    rules, state, _ = sample_world()
+    hero = state.player()
+    bow = spawn_entity_from_template(
+        state.entities,
+        "item",
+        next(i for i in rules.define()["item_templates"] if i["id"] == "short_bow"),
+        "x",
+        0,
+        0,
+    )
+    hero.inventory.append(bow.id)
+    hero.equipment.clear()
+    hero.equipment["ranged"] = bow.id
+    hero.state["needs"] = {"food": 80.0, "water": 20.0, "sleep": 80.0}
+    scr = BufferScreen(155, 42)
+    GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})._render_chat()
+    rows = [scr.row_text(y)[:24] for y in range(42)]
+
+    def _cell(label: str) -> tuple[int, Cell]:
+        y = next(y for y, row in enumerate(rows) if label in row)
+        return y, scr._cells[y][rows[y].index(label)]
+
+    assert _cell("HP:")[1].bold and not _cell("HP:")[1].dim
+    assert _cell("Food:")[1].dim and _cell("Sleep:")[1].dim
+    low = _cell("Water:")[1]
+    assert low.color == "yellow" and low.bold and not low.dim, "A low need must stand out"
+    assert _cell("Lv:")[1].color == _cell("XP:")[1].color
+    gold = _cell("Au:")[0]
+    assert not rows[gold - 1].strip(" │┤┃├") and "Short Bow 0" in rows[gold + 1]
+    assert "Short Bow 0" not in scr.row_text(40), "Shown twice"
+
+
 def test_a_picture_without_text_beside_it_keeps_its_size() -> None:
     rules, state, _ = sample_world()
     state.gm_chat_history = [
@@ -1118,7 +1183,7 @@ def test_a_picture_without_text_beside_it_keeps_its_size() -> None:
         _art_message(44, 60),
     ]
     scr = BufferScreen(120, 45)
-    render_gm_chat(scr, state, rules, focused=False, pinned=True)
+    render_gm_chat(scr, state, rules, focused=False)
     _, _, (cx, _, cw, _) = compute_chat_layout(120, 45)
     rows = [y for y in range(45) if "█" * 20 in scr.row_text(y)[cx:]]
     assert 44 <= cw < 70
@@ -1177,7 +1242,7 @@ def test_panel_takes_the_rows_the_map_leaves_free() -> None:
     level_h = state.current_level().height
     h = level_h + 40
     scr = BufferScreen(150, h)
-    render_gm_chat(scr, state, rules, focused=False, pinned=True)
+    render_gm_chat(scr, state, rules, focused=False)
     panel_y = next(y for y in range(h) if "In sight" in scr.row_text(y)[:14])
     assert level_h <= panel_y <= level_h + 1
     assert "Quest" in scr.row_text(panel_y)
@@ -1213,7 +1278,6 @@ def test_minimized_chat_grows_with_the_screen_and_leaves_the_map_its_share() -> 
     [(80, 25), (101, 30), (102, 25), (120, 16), (130, 30), (131, 30), (186, 56)],
 )
 def test_status_stands_left_of_the_map_if_there_is_room(w: int, h: int) -> None:
-    from udom.ui.views.look import render_look
     from udom.ui.views.status import side_status
 
     rules, state, _ = sample_world()
@@ -1223,7 +1287,9 @@ def test_status_stands_left_of_the_map_if_there_is_room(w: int, h: int) -> None:
     look = BufferScreen(w, h)
     pos = state.player().pos
     assert pos is not None
-    render_look(look, state, rules.define(), (pos[1] + 1, pos[2]))
+    GameEngine(state, rules, look, settings={"gm_chat_pinned": False})._render_cursor(
+        (pos[1] + 1, pos[2]), "Look", ["[ESC] close"]
+    )
     beside = w >= level_w + 22 and h >= 20
     for scr in (play, look):
         rows = [scr.row_text(y).ljust(w) for y in range(h)]
@@ -1391,7 +1457,7 @@ def test_moving_borders_and_the_chat_divider_show_the_health() -> None:
                     for focused in (True, False):
                         chat = BufferScreen(w, h)
                         render_gm_chat(
-                            chat, state, rules, model="offline", focused=focused, pinned=True
+                            chat, state, rules, model="offline", focused=focused
                         )
                         cells = (
                             [chat._cells[y][mw] for y in range(h)]
@@ -1405,7 +1471,7 @@ def test_moving_borders_and_the_chat_divider_show_the_health() -> None:
 
                     small = BufferScreen(w, h)
                     console_top = h - 12
-                    render_minimized_chat(small, state, top=console_top, rows=7, tick=3)
+                    render_folded_chat(small, state, top=console_top, rows=7, tick=3)
                     for y in (console_top, console_top + 8):
                         line = [c.color for c in small._cells[y] if c.ch != " "]
                         _shows_health(line, health, f"minimized chat {ctx} row {y}")

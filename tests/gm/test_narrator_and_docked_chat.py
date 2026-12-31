@@ -218,7 +218,7 @@ def test_framed_gm_border_adapts_to_world_theme() -> None:
     assert uni.row_text(21).startswith("└") and uni.row_text(21).endswith("┘")
 
 
-def test_minimized_chat_tells_log_and_gm_lines_in_one_list() -> None:
+def test_folded_chat_tells_log_and_gm_lines_in_one_list() -> None:
     from udom.ui.views.console import LOG_COLOR
 
     rules = InProcessRules()
@@ -245,7 +245,7 @@ def test_minimized_chat_tells_log_and_gm_lines_in_one_list() -> None:
         assert state.unread_messages == []
 
 
-def test_minimized_chat_gets_the_comments_of_the_gm() -> None:
+def test_folded_chat_gets_the_comments_of_the_gm() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=80, offline_mode=True)
     scr = BufferScreen(130, 35)
@@ -253,7 +253,7 @@ def test_minimized_chat_gets_the_comments_of_the_gm() -> None:
     engine.render()
     assert state.gm_commentary
     assert "GM: " in scr.render_text()
-    engine._toggle_gm_chat_pinned()
+    engine._switch_chat()
     told = [m["text"] for m in state.gm_chat_history if m.get("kind") == "narrator"]
     assert told.count(state.gm_commentary) == 1
 
@@ -433,7 +433,6 @@ def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     assert narrator_entries[0]["text"] == "Cold echoes roll through the vaulted hall."
 
     txt_wide = scr_wide.render_text()
-    assert "[PIN]" in txt_wide
     assert "[MAP FOCUS]" in txt_wide
     assert "to chat" in txt_wide
     assert "> _" not in txt_wide
@@ -456,7 +455,6 @@ def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     txt_small = scr_small.render_text()
     assert "@" in txt_small
     assert "HP:" in txt_small
-    assert "[PIN]" in txt_small
     assert "[MAP FOCUS]" in txt_small
     assert "> _" not in txt_small
 

@@ -199,7 +199,7 @@ def test_damaged_config_falls_back_to_defaults(launch: Launch, tmp_path: Path) -
 def test_pinned_chat_focus_and_pgup_scroll_in_pty(launch: Launch) -> None:
     term = launch(*NEW_GAME)
     term.start_run()
-    # GM chat starts ON (pinned) by default at >= 120x30.
+    # The GM chat stands at the side by default at >= 120x30.
     term.expect("MAP FOCUS]")
     term.send("/")
     term.expect("> _")
@@ -211,9 +211,9 @@ def test_pinned_chat_focus_and_pgup_scroll_in_pty(launch: Launch) -> None:
     term.expect("Level-ups")  # hidden while scrolled up
     term.send("\t")
     term.expect("MAP FOCUS]")
-    # Still removable via '\' and toggleable back on.
+    # '\' folds it below the map, and back.
     term.send("\\")
-    term.expect("GM chat unpinned")
+    term.expect("XP:0/30")
     term.send("\\")
     term.expect("MAP FOCUS]")
     term.send("Q")
