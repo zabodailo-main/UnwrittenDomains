@@ -174,7 +174,10 @@ def render_voice(voice: Mapping[str, Any], seed: int = 1) -> list[float]:
         for d in (int(RATE * 0.13), int(RATE * 0.1)):
             for i in range(d, len(buf)):
                 buf[i] += buf[i - d] * p["echo"] * 0.7
-    return _level(buf, 0.14, 0.8)
+    buf = _level(buf, 0.14, 0.8)
+    if "delay" in voice:
+        return _with_echo(buf, voice["delay"], voice.get("thin_hz", 0.0))
+    return buf
 
 
 def _level(buf: list[float], loud: float, peak: float) -> list[float]:

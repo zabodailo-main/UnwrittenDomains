@@ -118,6 +118,7 @@ UnwrittenDomains/
     ├── gm/
     │   ├── context.py
     │   ├── adjudicator.py
+    │   ├── need_remarks.py   # what the GM says about hunger, thirst and sleep (D-199)
     │   ├── picture_checks.py # asks once whether a borrowed picture fits
     │   ├── quests.py         # delivery quests: offer, directions, hand-over, reward
     │   └── dialogue.py

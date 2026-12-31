@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -49,6 +50,14 @@ _FAINT = 0.08  # Land with a smaller share isn't heard.
 _WEIGHT = {"water": 3.0, "mountain": 2.0, "swamp": 2.0, "forest": 1.5}
 _CITY_WORDS = ("city", "capital", "metropolis", "citadel", "burg", "grad", "polis")
 _GREAT = ("dragon", "wyrm", "behemoth", "titan", "leviathan", "colossus", "drake", "kraken")
+
+# Creatures that aren't quite of this world have a long echo, whatever kind they are.
+_EERIE = re.compile(
+    r"\b(ghost|ghoul|phantom|spect(er|re)|spectral|wraith|shade|shadow|spirit|apparition"
+    r"|banshee|poltergeist|revenant|haunt|haunted|lich|wisp)s?\b",
+    re.IGNORECASE,
+)
+_EERIE_ECHO = {"delay": (0.46, 0.68, 0.55), "thin_hz": 350.0}
 
 
 @cache
@@ -282,4 +291,6 @@ def voice_of(
     concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
     made = concept.get(VOICES_KEY)
     own = clean_voice(made.get(template_id)) if isinstance(made, Mapping) else None
-    return own or builtin_voice(template_id, name, tags)
+    voice = own or builtin_voice(template_id, name, tags)
+    eerie = "spirit" in tags or _EERIE.search(name)
+    return {**voice, **_EERIE_ECHO} if eerie else voice

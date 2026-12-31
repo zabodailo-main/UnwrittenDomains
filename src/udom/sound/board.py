@@ -62,6 +62,8 @@ PLACE_GAIN = (0.0, 0.1)  # The land is barely there. Each sound draws its own lo
 
 _USUAL = 7  # The level at which a sound is as loud as it was made.
 _MOST_EVENTS = 4
+_MOST_WITH_ECHOES = 10
+_ECHO_AFTER_S = 2.0  # What still plays then is mostly echo and leaves room for other sounds.
 _MOST_OF_PLACE = 3
 _STAGGER_S = 0.09  # Sounds of one moment start one after another.
 _STALE_S = 0.8  # What is this late no longer fits what the screen shows.
@@ -139,7 +141,7 @@ class SoundBoard:
         self._body_at = -_BODY_PAUSE_S
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._cache: dict[tuple[str, str, int], array.array[float]] = {}
-        self._playing: list[tuple[str, Playing, Path]] = []
+        self._playing: list[tuple[str, Playing, Path, float]] = []
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._changed = threading.Event()
@@ -215,7 +217,7 @@ class SoundBoard:
     def hush(self, group: str = "") -> None:
         """Stop every sound that can be heard, or those of one ``group``."""
         with self._lock:
-            for kind, sound, path in self._playing:
+            for kind, sound, path, _ in self._playing:
                 if group in ("", kind):
                     try:
                         sound.terminate()
@@ -432,7 +434,7 @@ class SoundBoard:
             try:
                 if not self.on or (not job.important and time.monotonic() - job.at > _STALE_S):
                     continue
-                if not job.important and self._heard("events", "creatures") >= _MOST_EVENTS:
+                if not job.important and self._is_crowded():
                     continue
                 samples = self._samples(job)
                 if (early := free_at - time.monotonic()) > 0:
@@ -497,7 +499,7 @@ class SoundBoard:
         write(path, gain)
         with self._lock:
             if self.on:
-                self._playing.append((group, start(path), path))
+                self._playing.append((group, start(path), path, time.monotonic()))
             else:
                 path.unlink(missing_ok=True)
 
@@ -524,7 +526,18 @@ class SoundBoard:
                 # A negative code means that the sound was stopped, which is no failure.
                 self._failures = self._failures + 1 if code > 0 else 0
             self._playing = still
-            return sum(group in groups for group, _, _ in still)
+            return sum(entry[0] in groups for entry in still)
+
+    def _is_crowded(self) -> bool:
+        """Return whether one more sound would be too many. Echoes that fade hardly count."""
+        whole = self._heard("events", "creatures")
+        with self._lock:
+            fresh = sum(
+                time.monotonic() - entry[3] < _ECHO_AFTER_S
+                for entry in self._playing
+                if entry[0] in ("events", "creatures")
+            )
+        return fresh >= _MOST_EVENTS or whole >= _MOST_WITH_ECHOES
 
 
 def _of_place(recipe: Mapping[str, Any], echo: Echo) -> list[float]:

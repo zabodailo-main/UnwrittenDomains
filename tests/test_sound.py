@@ -505,6 +505,43 @@ def test_the_echo_of_a_triumph_is_long_and_gets_thinner(event: str) -> None:
     assert _brightness(parts[-1]) > 1.3 * _brightness(parts[0])
 
 
+@pytest.mark.parametrize(
+    ("name", "tags", "eerie"),
+    [
+        ("Thistle Sprite", ["ranged", "spirit"], True),
+        ("Pale Ghost", ["undead"], True),
+        ("Skeleton", ["undead"], False),
+        ("Shadeleaf Boar", ["beast"], False),
+    ],
+)
+def test_eerie_creatures_have_a_long_echo(name: str, tags: list[str], eerie: bool) -> None:
+    state = new_game(InProcessRules())
+    # A voice by the AI gets the echo too.
+    state.world_concept = {"voices": {"x": {"pitch": [300, 200], "len": 0.5}}}
+    samples = render_voice(voice_of(state, "x", name, tags))
+    assert (len(samples) > 3 * RATE) == eerie
+    assert max(map(abs, samples)) <= 1
+
+
+def test_fading_echoes_leave_room_for_other_sounds(make_board: Make) -> None:
+    board, _, _ = make_board()
+
+    class _Endless:
+        def poll(self) -> None:
+            return None
+
+        def terminate(self) -> None:
+            pass
+
+    old = time.monotonic() - 3
+    board._playing += [("creatures", _Endless(), Path("none.wav"), old) for _ in range(5)]
+    assert not board._is_crowded()
+    board._playing += [
+        ("creatures", _Endless(), Path("none.wav"), time.monotonic()) for _ in range(4)
+    ]
+    assert board._is_crowded()
+
+
 def test_wild_materials_are_tamed_and_useless_ones_refused() -> None:
     wild = {"hz": [1e9, -5], "modes": [1] * 99, "ring": [99, 99], "knocks": [1e6, 1e6]}
     recipe = clean_struck({**wild, "level": 50, "rustles": [1e9, 1e9], "rustle_hz": [500, 900]})
