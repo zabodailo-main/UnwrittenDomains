@@ -284,6 +284,40 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "grey",
+      "desc": "A heavy shield bearing the royal seal.",
+      "glyph": ")",
+      "id": "relic_lv8_1",
+      "name": "Runed Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 4,
+        "str_bonus": 4,
+        "value": 146
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Soft leather soles for navigating palace halls.",
+      "glyph": "[",
+      "id": "relic_lv8_2",
+      "name": "Silent Treader Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "skill_stealth_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -645,6 +679,65 @@
       "tags": [
         "undead",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 8,
+      "desc": "A thick-furred beast camouflaged by forest rot.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv8_1",
+      "name": "Moss-Backed Prowler",
+      "stats": {
+        "armor": 4,
+        "atk": 15,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 51,
+        "hp_max": 51,
+        "int": 8,
+        "level": 8,
+        "speed": 91,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "blue",
+      "danger": 9,
+      "desc": "A flickering wraith of a fallen soldier.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv8_2",
+      "name": "Deyja Soul-Stalker",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 9,
+        "level": 9,
+        "speed": 92,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "spirit"
       ]
     }
   ],
