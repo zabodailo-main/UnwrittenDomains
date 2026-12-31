@@ -109,6 +109,7 @@ from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.console import (
     LogLine,
     log_style,
+    put_divider,
     put_log_line,
     put_rule,
     put_rule_motion,
@@ -131,7 +132,7 @@ from udom.ui.views.status import (
     render_vitals,
 )
 from udom.ui.views.surroundings import MIN_PANEL_ROWS, render_surroundings
-from udom.ui.world_theme import comet_cells, world_theme
+from udom.ui.world_theme import world_theme
 
 if TYPE_CHECKING:
     from udom.engine.game import GameMessage, GameState
@@ -1230,73 +1231,7 @@ def render_gm_chat(
         if map_footer is not None:
             screen.put(mx, screen.height - 1, " " * mw, "cyan")
             screen.put(mx, screen.height - 1, map_footer[:mw], "cyan")
-        world = world_theme(deco.theme) if deco is not None else None
-        comet = dict(comet_cells(world, screen.height, hud_tick)) if world is not None else {}
-        if world is not None and deco is not None:
-            div_col = deco.inner_color if focused else "grey"
-            div_ch = world.frame.glyphs[3]
-        elif is_tech_deco and deco is not None:
-            div_col = deco.inner_color if focused else "grey"
-            div_ch = "║"
-        elif deco is not None and deco.theme == "pipboy":
-            div_col = deco.inner_color if focused else "grey"
-            div_ch = "│"
-        elif deco is not None and deco.theme == "mojave":
-            div_col = deco.inner_color if focused else "grey"
-            div_ch = "┃"
-        elif deco is not None and deco.theme == "vault":
-            div_col = deco.inner_color if focused else "grey"
-            div_ch = "║"
-        elif deco is not None and deco.theme in ("ashland", "castle"):
-            div_col = deco.inner_color if focused else "grey"
-            div_ch = "║" if deco.theme == "ashland" else "│"
-        else:
-            div_col = "cyan" if focused else "grey"
-            div_ch = "|"
-        if glows:
-            div_col = HEALTH
-        for row in range(screen.height):
-            gch = div_ch
-            col = div_col
-            bold = focused
-            dim = not focused and not glows
-            if world is not None and deco is not None:
-                if row in comet:
-                    gch, col, bold, dim = comet[row], deco.outer_color, True, False
-                elif row % world.frame.marks_every[1] == 0:
-                    gch = world.frame.glyphs[8]
-            elif deco is not None and deco.theme == "pipboy":
-                if row == (hud_tick % max(1, screen.height)):
-                    gch, col, bold, dim = "┃", deco.outer_color, True, False
-                elif row % 5 == 0:
-                    gch = "┤"
-            elif deco is not None and deco.theme == "mojave":
-                mid_r = screen.height // 2
-                vw = hud_tick % max(1, mid_r)
-                if abs(row - mid_r) == vw:
-                    gch = "▲" if row < mid_r else ("▼" if row > mid_r else "◈")
-                    col, bold, dim = deco.outer_color, True, False
-                elif row % 6 == 0:
-                    gch = "┣" if focused else "┫"
-            elif deco is not None and deco.theme == "vault":
-                if row % 4 == 0:
-                    gch = "╬"
-                elif (row + hud_tick) % 5 == 0:
-                    gch = "▌" if (row + hud_tick) % 2 == 0 else "▐"
-                    col, bold, dim = deco.outer_color, True, False
-            elif deco is not None and deco.theme == "ashland":
-                ash = "▒░·"
-                fall = (hud_tick - row) % 12
-                if fall < len(ash):
-                    gch, col, bold, dim = ash[fall], deco.outer_color, False, fall == 2
-                elif row % 7 == 0:
-                    gch = "╟"
-            elif deco is not None and deco.theme == "castle":
-                if (row - hud_tick) % 9 == 0:
-                    gch, col, bold, dim = "▼", deco.outer_color, True, False
-                elif row % 3 == 0:
-                    gch = "╞"
-            screen.put(mw, row, gch, col, bold=bold, dim=dim)
+        put_divider(screen, mw, 0, screen.height, deco, hud_tick, bright=focused)
     else:
         if map_header is not None:
             screen.put(mx, my, map_header[:mw], "yellow", bold=True)

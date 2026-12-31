@@ -41,7 +41,7 @@ def test_gear_comes_only_with_enough_rows() -> None:
 def test_unpinned_chat_has_the_panel_only_beside_the_map() -> None:
     from udom.engine.game import GameEngine
 
-    for width, pinned, shown in ((130, True, True), (130, False, True), (120, False, False)):
+    for width, pinned, shown in ((130, True, True), (131, False, True), (120, False, False)):
         state = _state()
         state.add_message("Rain falls.")
         scr = BufferScreen(width, 50)

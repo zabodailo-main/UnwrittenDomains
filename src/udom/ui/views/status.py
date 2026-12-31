@@ -21,6 +21,7 @@ from udom.ui.views.console import (
     classify_affliction_tag,
     health_color,
     minimized_chat_height,
+    put_divider,
 )
 from udom.ui.world_theme import world_theme
 
@@ -175,9 +176,9 @@ _BAR_MIN, _BAR_MAX = 3, 10
 _BAR_COMFORT = 4
 _GAP_MAX = 3
 #: The column with the status, and what stands around it: a margin, a gap, the line, a gap.
-_SIDE_MIN, _SIDE_MAX, _SIDE_FRAME = 18, 28, 4
-#: The panel right of the map, and its distance from it.
-_PANEL_MIN, _PANEL_MAX, _SIDE_GAP = 26, 80, 2
+_SIDE_MIN, _SIDE_MAX, _SIDE_FRAME = 18, 22, 4
+#: The panel right of the map, and its distance from it: a gap, a line, a gap.
+_PANEL_MIN, _PANEL_MAX, _SIDE_GAP = 26, 80, 3
 #: The rows of ``render_status`` that the columns replace.
 BAR_ROWS = 2
 
@@ -243,14 +244,15 @@ def _mini_bar(
     glitter: bool = False,
     tick: int = 0,
 ) -> tuple[str, str]:
+    """Return the full and the empty part of a bar: thin lines, so that rows stay apart."""
     clamped = max(0.0, min(1.0, frac))
     filled_n = max(0, min(width, int(round(clamped * width))))
     if glitter and filled_n > 0:
         pos = tick % filled_n
-        filled = "".join("▓" if i == pos else "█" for i in range(filled_n))
+        filled = "".join("╍" if i == pos else "━" for i in range(filled_n))
     else:
-        filled = "█" * filled_n
-    return filled, "░" * (width - filled_n)
+        filled = "━" * filled_n
+    return filled, "─" * (width - filled_n)
 
 
 def put_seg(
@@ -482,7 +484,10 @@ def render_side_status(
     rows: int,
     tick: int = 0,
 ) -> None:
-    """Draw all stats left of the map, and a dim line between them and the map."""
+    """Draw all stats left of the map, and a faint line on each side of the map.
+
+    The bars are never longer than in the row below the map.
+    """
     barred, plain = _side_stats(state, rules_def, side.width)
     bars = [(label, *rest) for label, _, *rest in _vital_bars(state, rules_def, tick)]
     bars += [
@@ -495,9 +500,10 @@ def render_side_status(
     label_w = max(len(bar[0]) for bar in bars) + 1
     for label, frac, color, glitter, bold in bars:
         put_seg(screen, left, y, label, color, bold=bold, max_x=end)
-        if side.width - label_w >= _BAR_MIN:
+        bar_w = min(_BAR_MAX, side.width - label_w)
+        if bar_w >= _BAR_MIN:
             _put_bar(
-                screen, left + label_w, y, frac, side.width - label_w, color,
+                screen, left + label_w, y, frac, bar_w, color,
                 glitter=glitter, bold=bold, tick=tick, max_x=end,
             )
         y += 1
@@ -509,8 +515,9 @@ def render_side_status(
                 screen, left + i * label_w, y, label, color, bold=True, max_x=end
             )
         y += 1
-    for y in range(top, top + rows):
-        screen.put(end + 1, y, "│", "grey", dim=True)
+    for x in (side.map_left - 2, side.map_left + side.map_width + 1):
+        if x < screen.width:
+            put_divider(screen, x, top, rows, get_active_deco(), tick, faint=True)
 
 
 def meta_without_needs(player: Entity, meta_line: str) -> str:

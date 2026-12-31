@@ -342,6 +342,77 @@ def put_rule_motion(
             screen.put(x + step * 3, y, "►", deco.outer_color, bold=step == head)
 
 
+def _divider_accent(
+    deco: WorldDeco, row: int, rows: int, tick: int
+) -> tuple[str, bool, bool] | None:
+    """Return the moving glyph on this row of a vertical line, and if it is bold and dim."""
+    if deco.theme == "pipboy" and row == tick % max(1, rows):
+        return "┃", True, False
+    if deco.theme == "mojave":
+        middle = rows // 2
+        if abs(row - middle) == tick % max(1, middle):
+            return ("▲" if row < middle else "▼" if row > middle else "◈"), True, False
+    if deco.theme == "vault" and row % 4 and (row + tick) % 5 == 0:
+        return ("▌" if (row + tick) % 2 == 0 else "▐"), True, False
+    if deco.theme == "ashland":
+        ash, fall = "▒░·", (tick - row) % 12
+        if fall < len(ash):
+            return ash[fall], False, fall == 2
+    if deco.theme == "castle" and (row - tick) % 9 == 0:
+        return "▼", True, False
+    return None
+
+
+def put_divider(
+    screen: Screen,
+    x: int,
+    top: int,
+    rows: int,
+    deco: WorldDeco | None,
+    tick: int,
+    *,
+    bright: bool = False,
+    faint: bool = False,
+) -> None:
+    """Draw a vertical line in the style of the world, in the color of the hero's health.
+
+    ``bright`` marks the line of the focused pane. ``faint`` is for lines inside a pane.
+    """
+    glows = deco is not None and deco.outer_color == HEALTH
+    world = world_theme(deco.theme) if deco is not None else None
+    line, mark, every = "│" if faint else "|", "", 1
+    if world is not None:
+        line, mark, every = world.frame.glyphs[3], world.frame.glyphs[8], world.frame.marks_every[1]
+    elif deco is not None:
+        line, mark, every = {
+            "tech": ("║", "", 1),
+            "pipboy": ("│", "┤", 5),
+            "mojave": ("┃", "┣" if bright else "┫", 6),
+            "vault": ("║", "╬", 4),
+            "ashland": ("║", "╟", 7),
+            "castle": ("│", "╞", 3),
+        }.get(deco.theme, (line, "", 1))
+    styled = deco is not None and line != "|" and (world is not None or deco.theme != "glitter")
+    color = HEALTH if glows else "grey"
+    if bright and not glows:
+        color = deco.inner_color if deco is not None and styled else "cyan"
+    moving = comet_cells(world, rows, tick) if world is not None else []
+    comet = dict(moving[:2] if faint else moving)
+    for row in range(rows):
+        accent = None
+        if row in comet:
+            accent = comet[row], True, False
+        elif deco is not None and world is None:
+            accent = _divider_accent(deco, row, rows, tick)
+        if accent is not None and deco is not None:
+            glyph, bold, dim = accent
+            screen.put(x, top + row, glyph, deco.outer_color, bold=bold and not faint, dim=dim)
+            continue
+        glyph = mark if mark and row % every == 0 else line
+        dim = faint or not (bright or glows)
+        screen.put(x, top + row, glyph, color, bold=bright, dim=dim)
+
+
 def put_rule(
     screen: Screen,
     x: int,

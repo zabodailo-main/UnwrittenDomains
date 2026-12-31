@@ -364,11 +364,11 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     assert stat_line[:35].split() == row80.split()[:6]
     assert "Au:" in row80
     for label, color in (
-        ("HP:30/30 █", "green"),
-        ("PP:10/20 █", "cyan"),
-        ("Food:80 █", "green"),
-        ("Water:25 █", "yellow"),
-        ("Sleep:4 █", "red"),
+        ("HP:30/30 ━", "green"),
+        ("PP:10/20 ━", "cyan"),
+        ("Food:80 ━", "green"),
+        ("Water:25 ━", "yellow"),
+        ("Sleep:4 ━", "red"),
     ):
         if label.startswith("HP"):
             label = label[:-2]  # A full bar glitters.
@@ -396,7 +396,7 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     row90 = s90.row_text(22)
     xp_idx = row90.index("XP:1189/1200")
     assert s90._cells[22][xp_idx].color == "x230"
-    assert any(ch in row90[xp_idx : xp_idx + 18] for ch in "█░▓")
+    assert any(ch in row90[xp_idx : xp_idx + 18] for ch in "━─╍")
 
     s_t0 = BufferScreen(149, 39)
     s_t1 = BufferScreen(149, 39)
@@ -1210,10 +1210,11 @@ def test_minimized_chat_grows_with_the_screen_and_leaves_the_map_its_share() -> 
 
 @pytest.mark.parametrize(
     ("w", "h"),
-    [(80, 25), (101, 30), (102, 25), (120, 16), (129, 30), (130, 30), (186, 56)],
+    [(80, 25), (101, 30), (102, 25), (120, 16), (130, 30), (131, 30), (186, 56)],
 )
 def test_status_stands_left_of_the_map_if_there_is_room(w: int, h: int) -> None:
     from udom.ui.views.look import render_look
+    from udom.ui.views.status import side_status
 
     rules, state, _ = sample_world()
     level_w = state.current_level().width
@@ -1230,21 +1231,31 @@ def test_status_stands_left_of_the_map_if_there_is_room(w: int, h: int) -> None:
         labels = ("HP:", "PP:", *needs, "XP:", "St:", "Dx:", "Au:")
         for label in labels:
             assert any(label in row for row in rows), label
-        assert any("In sight" in row for row in rows) is (beside and w >= level_w + 50)
+        assert any("In sight" in row for row in rows) is (beside and w >= level_w + 51)
         hp_y = next(y for y, row in enumerate(rows) if "HP:" in row)
         if not beside:
             assert hp_y > next(y for y, row in enumerate(rows) if "@" in row)
             continue
-        line = rows[hp_y].index("│")
-        assert 19 <= line <= 31
-        assert rows[hp_y + 1][line] == "│"
-        assert "█" in rows[hp_y][:line]
+        side = side_status(scr, state, rules.define())
+        assert side is not None
+        line = side.map_left - 2
+        assert 19 <= line <= 25
+        lines = {row[line] for row in rows[hp_y : hp_y + 5]}
+        assert lines.isdisjoint(" .#@"), "No line left of the map"
+        bars = [sum(row[:line].count(ch) for ch in "━╍─") for row in rows[hp_y : hp_y + 5]]
+        assert all(3 <= bar <= 10 for bar in bars), "Longer bars than below the map"
+        if w > line + level_w + 3:
+            assert rows[hp_y][line + level_w + 3] == rows[hp_y][line], "No line right of the map"
+        assert "━" in rows[hp_y][:line]
+        assert not set("█▓▒░") & set("".join(row[:line] for row in rows[hp_y : hp_y + 6])), (
+            "Bars in rows above each other would melt together"
+        )
         for label in labels:
             assert any(label in row[:line] for row in rows), label
         # The bars stand close together, and the map keeps its place beside them.
         assert "Sleep:" in rows[hp_y + 4]
         assert any(row[line + 2 + pos[1]] == "@" for row in rows)
-        if w >= level_w + 50:
+        if w >= level_w + 51:
             for label in ("In sight", "Quest"):
                 assert any(label in row[line + 2 + level_w :] for row in rows), label
 
@@ -1320,6 +1331,7 @@ def test_moving_borders_and_the_chat_divider_show_the_health() -> None:
     )
     from udom.ui.health_glow import GLOW
     from udom.ui.views.frame import render_fairy_frame
+    from udom.ui.views.status import render_side_status, side_status
     from udom.ui.world_theme import fallback_visual_theme, register_world_themes, world_theme_ids
 
     concept = {"name": "Ember Court", "aesthetic": {"palette": ["cyan", "red"]}}
@@ -1356,6 +1368,24 @@ def test_moving_borders_and_the_chat_divider_show_the_health() -> None:
                     inner = [c for c in inner[1:-1] if not c[1].startswith("x")]
                     assert inner_before in (None, inner), f"Inner border changed: {ctx}"
                     inner_before = inner
+
+                    if w == 149:
+                        looks = set()
+                        for tick in range(12):
+                            scr = BufferScreen(w, h)
+                            side = side_status(scr, state, rules.define())
+                            assert side is not None
+                            render_side_status(
+                                scr, state, rules.define(), side, top=1, rows=20, tick=tick
+                            )
+                            xs = (side.map_left - 2, side.map_left + side.map_width + 1)
+                            lines = [[scr._cells[y][x] for y in range(1, 21)] for x in xs]
+                            for line in lines:
+                                assert all(c.ch != " " and not c.bold for c in line)
+                                assert sum(c.dim for c in line) >= 10, f"Too loud: {ctx}"
+                                _shows_health([c.color for c in line], health, f"map {ctx}")
+                            looks.add("".join(c.ch for c in lines[0]))
+                        assert len(looks) > 1 or theme in ("tech", "glitter"), f"Still: {ctx}"
 
                     mode, (_, _, mw, mh), _ = compute_chat_layout(w, h)
                     for focused in (True, False):
