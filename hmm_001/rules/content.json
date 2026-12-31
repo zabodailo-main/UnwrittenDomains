@@ -817,6 +817,43 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A dented kettle-helm etched with clever runes for sighting trebuchets and bargains.",
+      "glyph": "[",
+      "id": "relic_lv14_1",
+      "name": "Archmage's Tin Pot-Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "int_bonus": 5,
+        "skill_appraisal_bonus": 2,
+        "skill_big_guns_bonus": 4,
+        "str_bonus": 3,
+        "value": 242
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Padded leather boots sewn quiet enough to sneak past a snoring dragon's hoard.",
+      "glyph": "[",
+      "id": "relic_lv14_2",
+      "name": "Velvet-Soled Halfling Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "skill_stealth_bonus": 5,
+        "value": 242
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2015,6 +2052,65 @@
       "tags": [
         "mutant",
         "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 14,
+      "desc": "A lumbering ogre who wanders Erathian roads sniffing out fresh pies and shiny loot.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv14_1",
+      "name": "Krewlod Pie-Thief Ogre",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 90,
+        "hp_max": 90,
+        "int": 10,
+        "level": 14,
+        "speed": 87,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "giant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 15,
+      "desc": "Cheerful highwaymen in mismatched cloaks who hunt in packs for toll-dodging heroes.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv14_2",
+      "name": "Erathian Toll-Brigand",
+      "stats": {
+        "armor": 8,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 96,
+        "hp_max": 96,
+        "int": 11,
+        "level": 15,
+        "speed": 120,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "person",
+        "pack"
       ]
     }
   ],
