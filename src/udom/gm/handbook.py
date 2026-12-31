@@ -22,6 +22,8 @@ _QUESTS = "Quests"
 _QUEST_PAGES = {
     "consecrate": "Altars and favor",
     "sacrifice": "Altars and favor",
+    "desecrate": "Altars and favor",
+    "supply": "Trade",
     "rescue": "Locks and chests",
     "boss_bounty": "Fighting",
     "hunt": "Fighting",
@@ -79,6 +81,7 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "prayer_rival": piety.PRAYER_RIVAL_LOSS,
         "max_quests": quests.MAX_OPEN,
         "quest_favor": quests.CONSECRATE_FAVOR,
+        "desecrate_favor": quests.DESECRATE_FAVOR,
         "know_base": recognition.BASE_CHANCE,
         "know_rank": recognition.PER_RANK,
         "know_int": recognition.PER_INT,

@@ -437,6 +437,7 @@ def render_altar_menu(
     is_patron = bool(god_id and state.patron_god_id == god_id)
     consecrate = quest_at_altar(state, "consecrate")
     convert_mark = _QUEST_MARK if consecrate else ""
+    desecrate_mark = _QUEST_MARK if quest_at_altar(state, "desecrate") else ""
 
     if mode == "sacrifice":
         hints: tuple[str, ...] = ("[letter] offer", "[ESC] back")
@@ -597,7 +598,7 @@ def render_altar_menu(
             ),
             (
                 f"  [X] Desecrate altar (-{DESECRATE_LOSS} favor / "
-                f"rivals +{DESECRATE_RIVAL_GAIN})",
+                f"rivals +{DESECRATE_RIVAL_GAIN}){desecrate_mark}",
                 "red",
             ),
         )

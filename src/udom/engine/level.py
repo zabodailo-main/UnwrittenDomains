@@ -59,6 +59,7 @@ class Level:
     locks: dict[str, int] = field(default_factory=dict)  # "x,y" of a locked door: strength.
     settled: bool = False  # Overworld maps: `wilds.settle_chunk` has filled it.
     hub: tuple[int, int] | None = None  # Where the roads meet. Older maps: in the middle.
+    priests: list[list[int]] = field(default_factory=list)  # Altars that got their priest.
     visible: set[tuple[int, int]] = field(default_factory=set, repr=False, compare=False)
 
     @property
@@ -143,6 +144,7 @@ class Level:
             "settled": self.settled,
             "locks": dict(self.locks),
             "hub": list(self.hub) if self.hub is not None else None,
+            "priests": [list(p) for p in self.priests],
         }
 
     @classmethod
@@ -169,6 +171,7 @@ class Level:
             settled=bool(data.get("settled", False)),
             locks={str(k): int(v) for k, v in data.get("locks", {}).items()},
             hub=(int(hub[0]), int(hub[1])) if hub else None,
+            priests=[[int(x), int(y)] for x, y in data.get("priests", ())],
         )
 
 
@@ -255,6 +258,7 @@ def ensure_overworld_chunk(
     rules_def: dict[str, Any],
 ) -> Level:
     """Return existing overworld chunk ``(cx, cy)``, generating and caching it if absent."""
+    from udom.engine.priests import ensure_priests
     from udom.engine.trade import ensure_merchants
     from udom.engine.wilds import place_names, settle_chunk
     from udom.gen.fallback.overworld import generate_overworld_chunk
@@ -280,6 +284,7 @@ def ensure_overworld_chunk(
     state.overworld.register_chunk(cx, cy, lvl.id)
     settle_chunk(state, lvl, rules_def)
     ensure_merchants(state, lvl, rules_def)
+    ensure_priests(state, lvl, rules_def)
     return lvl
 
 
@@ -366,6 +371,7 @@ def provide_location_level(
     from udom.engine.locks import place_locks
     from udom.engine.loot import place_containers
     from udom.engine.needs import add_provisions
+    from udom.engine.priests import ensure_priests
     from udom.engine.recognition import disguise_floor
     from udom.engine.rng import Rng, derive_seed
     from udom.gen.fallback.bsp import generate_bsp
@@ -396,6 +402,7 @@ def provide_location_level(
                     ex["to_pos"] = [fx, fy]
             state.levels[lid] = lvl
             add_provisions(state, lvl, rules_def, food=3, spring=False)
+            ensure_priests(state, lvl, rules_def)
             _link_exit(from_level, fx, fy, lid, entry, "enter", name)
             return lid, entry[0], entry[1]
 
@@ -423,6 +430,7 @@ def provide_location_level(
         _link_exit(from_level, fx, fy, lid, up_pos, "enter", lvl.name)
         plant_items(state, lvl, rules_def)
         place_quest_cells(state, lvl, rules_def)
+        ensure_priests(state, lvl, rules_def)
         return lid, up_pos[0], up_pos[1]
 
     if from_level.kind == "dungeon":
@@ -476,6 +484,7 @@ def provide_location_level(
         _link_exit(from_level, fx, fy, lid, up_pos, "down", full_name)
         plant_items(state, lvl, rules_def)
         place_quest_cells(state, lvl, rules_def)
+        ensure_priests(state, lvl, rules_def)
         return lid, up_pos[0], up_pos[1]
 
     return None

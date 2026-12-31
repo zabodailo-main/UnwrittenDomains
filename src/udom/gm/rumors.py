@@ -1,5 +1,6 @@
 """Rumors: gossip about a unique item nearby and about who has it, kept as a quest.
 
+Everybody talks about bosses. Merchants also know what other merchants sell.
 Rumors are true and create no extra loot. Every dungeon has one boss with one unique item, and the
 merchant at its entrance has another, so a rumor only settles early what these will have.
 The AI may only word the gossip.
@@ -11,7 +12,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.items import format_item_label
-from udom.gm import quests
+from udom.gm import quests, roles
 from udom.rules.api import chebyshev
 from udom.rules.content import stat_name
 
@@ -169,11 +170,12 @@ def _trader_item(
 
 
 def _pick(
-    state: GameState, rng: Rng, rules_def: dict[str, Any]
+    state: GameState, teller_id: int, rng: Rng, rules_def: dict[str, Any]
 ) -> tuple[bool, str, Entity, Level, dict[str, Any]] | None:
     here = quests._hero_spot(state)
     if here is None:
         return None
+    trades = roles.role_of(state.entities.get(teller_id), rules_def) == roles.TRADER
     known = {q["item_id"] for q in state.quests if is_rumor(q) and q["status"] in ("open", "done")}
     hunted = {
         (q["dungeon_map"], *q["dungeon_pos"])
@@ -185,20 +187,22 @@ def _pick(
         key=lambda p: (chebyshev(here, p[2]), p[0].id, p[1]["pos"]),
     )
     by_kind: dict[bool, list[tuple[str, Entity, Level, dict[str, Any]]]] = {}
-    for trades in (False, True):
-        found = by_kind[trades] = []
+    for sold in (False, True) if trades else (False,):
+        found = by_kind[sold] = []
         for level, ex, _ in places:
-            if not trades and (level.id, *ex["pos"]) in hunted:
+            if sold and ex.get("merchant") == teller_id:
+                continue  # Nobody gossips about their own goods.
+            if not sold and (level.id, *ex["pos"]) in hunted:
                 continue
-            look = _trader_item if trades else _boss_item
+            look = _trader_item if sold else _boss_item
             hit = look(state, level, ex, rng, rules_def)
             if hit is not None and hit[1].id not in known:
                 found.append((*hit, level, ex))
             if len(found) == _NEAREST:
                 break
-    trades = rng.randint(1, 3) == 1
-    for kind in (trades, not trades):
-        if by_kind[kind]:
+    first = trades and rng.randint(1, 2) == 1
+    for kind in (first, not first):
+        if by_kind.get(kind):
             return kind, *rng.choice(by_kind[kind])
     return None
 
@@ -211,10 +215,10 @@ def hear(
     if told is not None:
         return told
     rng = state.rng.stream("rumors")
-    pick = _pick(state, rng, rules_def)
+    pick = _pick(state, teller_id, rng, rules_def)
     if pick is None:
         quests.explore_around(state, rules_def)
-        pick = _pick(state, rng, rules_def)
+        pick = _pick(state, teller_id, rng, rules_def)
     if pick is None:
         return None
     trades, holder, item, level, ex = pick

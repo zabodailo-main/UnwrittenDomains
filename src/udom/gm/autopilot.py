@@ -2477,6 +2477,9 @@ class Autopilot:
             if shattered or not agid:
                 return self._abort(state, rules, "This altar is already shattered. What next?")
             res_d = desecrate_altar(state, agid, altar_pos=(lid, ax, ay))
+            from udom.gm.quests import on_altar_desecrated
+
+            on_altar_desecrated(state, (lid, ax, ay), rules)
             self._had_stat_change = True
             self._last_message = state.messages[-1] if state.messages else None
             self._finish_step(res_d.message)

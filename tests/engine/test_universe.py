@@ -383,7 +383,12 @@ def test_a_saved_universe_can_get_new_maps_and_keeps_everything_else(tmp_path: P
     replay = new_game(new_rules, seed=meta["seed"], run_id="run_6")
     apply_universe_maps(replay, u_dir, new_rules.define())
     level = replay.current_level()
-    assert {**level.to_dict(), "memory": ""} == new["levels"]["ow:0,0"]
+    copy, saved = {**level.to_dict(), "memory": ""}, new["levels"]["ow:0,0"]
+    # People get new numbers in the run, and the entrances know them.
+    traders = [ex.pop("merchant") for ex in copy["exits"] if "merchant" in ex]
+    assert len(traders) == len([ex.pop("merchant") for ex in saved["exits"] if "merchant" in ex])
+    assert traders and all("merchant" in replay.entities.require(t).tags for t in traders)
+    assert copy == saved
     assert replay.player().pos == (level.id, *level.crossroads)
 
     with pytest.raises(ValueError, match="no saved universe"):

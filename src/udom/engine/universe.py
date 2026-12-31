@@ -545,7 +545,19 @@ def apply_universe_maps(
     for ent in restored:
         ent.inventory = [id_map[i] for i in ent.inventory if i in id_map]
         ent.equipment = {s: id_map[i] for s, i in ent.equipment.items() if i in id_map}
+        if (holder := id_map.get(int(ent.state.get("holder", -1)))) is not None:
+            ent.state["holder"] = holder
         state.entities.add(ent)
+    for level in state.levels.values():
+        for ex in level.exits:
+            if ex.get("merchant") is not None:  # One who is dead keeps an id that nobody has.
+                ex["merchant"] = id_map.get(int(ex["merchant"]), -1)
+            if isinstance(ex.get("ruler"), dict):
+                item = id_map.get(int(ex["ruler"]["item"]))
+                if item is None:
+                    del ex["ruler"]
+                else:
+                    ex["ruler"]["item"] = item
 
     start_lid = "ow:0,0" if "ow:0,0" in state.levels else sorted(state.levels)[0]
     start_lvl = state.levels[start_lid]

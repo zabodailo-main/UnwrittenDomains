@@ -27,7 +27,7 @@ from udom.engine.items import (
 from udom.engine.loot import ammo_bundle_qty, roll_ammo_template
 from udom.engine.rng import Rng
 from udom.engine.save import deserialize_state, serialize_state
-from udom.engine.trade import _restock, buy, buy_price
+from udom.engine.trade import buy, buy_price, restock
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.rules.api import Ctx
 from udom.rules.api import Rng as ApiRng
@@ -183,7 +183,7 @@ def test_multi_weapon_biased_loot_and_guaranteed_merchant_bundles() -> None:
     merchant = state.entities.create(
         "actor", "Merchant", "t", "magenta", pos=(lid, px + 1, py), tags={"merchant", "peaceful"}
     )
-    _restock(state, merchant, 2, rdef)
+    restock(state, merchant, 2, rdef)
     m_types = {
         item_ammo_type(state.entities.get(iid), rdef)
         for iid in merchant.inventory

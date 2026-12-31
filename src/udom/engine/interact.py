@@ -71,7 +71,7 @@ def _quest_first(state: GameState, level: Level, found: list[Interaction]) -> li
             if quests.needs_item(state, state.entities.require(int(what.target))):
                 note = "for your quest"
         elif what.kind == "pray":
-            if any(quests.quest_at_altar(state, kind) for kind in ("sacrifice", "consecrate")):
+            if any(quests.quest_at_altar(state, kind) for kind in quests.ALTAR_KINDS):
                 note = "for your quest"
         elif what.kind in ("pick", "kick") and quests.is_cell_door(state, level.id, what.tile):
             note = "for your quest"

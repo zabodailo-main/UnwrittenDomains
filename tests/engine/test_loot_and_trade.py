@@ -13,6 +13,7 @@ from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.level import provide_location_level
 from udom.engine.loot import is_container
+from udom.engine.priests import is_priest
 from udom.engine.save import load_game, save_game
 from udom.engine.trade import (
     buy,
@@ -165,7 +166,10 @@ def test_a_merchant_stands_at_every_dungeon_entrance_and_old_saves_get_one(tmp_p
     GameEngine(loaded, RULES, BufferScreen(80, 25))
     assert _merchant(loaded).inventory
     ensure_merchants(loaded, loaded.current_level(), RDEF)
-    count = sum(is_merchant(e) for e in loaded.entities.actors_on(loaded.current_level_id))
+    count = sum(
+        is_merchant(e) and not is_priest(e)
+        for e in loaded.entities.actors_on(loaded.current_level_id)
+    )
     dungeons = [e for e in loaded.current_level().exits if e["loc_kind"] == "dungeon"]
     assert count == len(dungeons)
 

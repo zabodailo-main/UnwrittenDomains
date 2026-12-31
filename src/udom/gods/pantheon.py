@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.rng import Rng, derive_seed
 from udom.gods.religion import (
     PATRON_MIN_PIETY,
     SHATTERED_ALTAR,
@@ -94,6 +96,44 @@ def rival_gods(pantheon: list[dict[str, Any]], god_id: str) -> list[str]:
     if isinstance(explicit, list) and explicit:
         return [str(r) for r in explicit if str(r) != god_id]
     return [str(g["id"]) for g in pantheon if str(g.get("id", "")) != god_id]
+
+
+def _leaning(god: dict[str, Any]) -> tuple[int, int]:
+    """Return where a god stands between evil and good, and between chaos and law."""
+    words = re.findall(r"[a-z]+", str(god.get("alignment", "")).lower())
+    return (
+        ("good" in words) - ("evil" in words),
+        ("lawful" in words) - ("chaotic" in words),
+    )
+
+
+def opposed_gods(pantheon: list[dict[str, Any]], god_id: str) -> list[str]:
+    """Return IDs of the enemies of ``god_id``: explicit ``rivals``, or those of opposite alignment.
+
+    Unlike with ``rival_gods``, a god can have none.
+    """
+    god = get_god(pantheon, god_id)
+    if god is None:
+        return []
+    if isinstance(god.get("rivals"), list) and god["rivals"]:
+        return rival_gods(pantheon, god_id)
+    morals, order = _leaning(god)
+    out = []
+    for other in pantheon:
+        other_morals, other_order = _leaning(other)
+        both = morals * other_morals
+        if both < 0 or (both == 0 and order * other_order < 0):
+            out.append(str(other["id"]))
+    return out
+
+
+def priest_god(
+    pantheon: list[dict[str, Any]], seed: int, level_id: str, x: int, y: int
+) -> dict[str, Any]:
+    """Pick the god that the priest beside an altar serves: often its owner, or else any."""
+    rng = Rng(derive_seed(seed, f"{level_id}:affinity:{x},{y}"))
+    owner = altar_god_for_pos(pantheon, level_id, x, y)
+    return owner if owner is not None and rng.randint(1, 2) == 1 else rng.choice(pantheon)
 
 
 def gods_to_choose(

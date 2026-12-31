@@ -235,10 +235,11 @@ def test_hunt_quest_tracks_kills_and_turns_in() -> None:
 def test_variety_legacy_saves_and_greetings_for_all_kinds() -> None:
     state, giver = _in_town(seed=21)
     rdef = RULES.define()
-    picked = [quests.offer(state, giver, rdef) for _ in range(3)]
+    state.pantheon = _sample_pantheon()
+    quests.explore_around(state, rdef)  # Every kind about an altar needs one of its own.
+    kinds = [kind for kind in quests._BUILDERS if kind != "desecrate"]  # Only from priests.
+    picked = [quests.offer(state, giver, rdef, kind=kind) for kind in kinds]
     assert all(q is not None for q in picked)
-    kinds = {q["kind"] for q in picked if q is not None}
-    assert len(kinds) == 3
 
     # Greeting works without KeyError on every offered quest kind.
     for q in picked:

@@ -15,7 +15,7 @@ from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, GameState
 from udom.engine.save import deserialize_state, serialize_state
-from udom.gm import quests
+from udom.gm import quests, roles
 from udom.gm.dialogue import FAREWELL, Line
 from udom.gm.illustrator import Illustrator, hero_subject
 from udom.rules.client import InProcessRules
@@ -161,8 +161,11 @@ def test_farewell_ends_the_talk_without_ai(tmp_path: Path) -> None:
     assert "[any key] leave" in screen.seen[-1]
 
 
-def test_quests_are_given_and_settled_in_the_dialog(tmp_path: Path) -> None:
+def test_quests_are_given_and_settled_in_the_dialog(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     engine, state, npc, screen = _engine(tmp_path, "2", "ESC")
+    monkeypatch.setitem(roles.WORK, roles.role_of(npc, RULES.define()), ("deliver",))
     assert engine.handle_player_key("j") > 0
     quest = quests.open_quests(state)[0]
     assert quest["from_id"] == npc.id and "* Quest from" in screen.seen[-1]

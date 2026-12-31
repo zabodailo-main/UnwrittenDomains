@@ -125,6 +125,7 @@ _COMMON_SUBJECTS = (
     "Swamp: murky swamp with reeds",
     "Lava: glowing lava pool",
     "Merchant: traveling merchant with a pack",
+    "Priest: robed priest with a holy symbol",
     "Innkeeper: cheerful innkeeper with a mug",
     "Guard: town guard with a spear",
     "Blacksmith: blacksmith at an anvil",

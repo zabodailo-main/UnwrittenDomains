@@ -12,6 +12,7 @@ from udom.ai.budget import BudgetManager
 from udom.ai.ollama_backend import is_local_model
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.priests import is_priest
 from udom.engine.trade import is_merchant
 from udom.gm import directions, requests, rumors
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
@@ -40,6 +41,12 @@ DEFAULT_TOPICS: tuple[str, ...] = (
     "Who is watching over me?",
     "Are there dangers nearby?",
     FAREWELL,
+)
+# The screen has room for six.
+_PRIEST_TOPICS: tuple[str, ...] = (
+    requests.TRADE_TOPIC,
+    requests.FAITH_TOPIC,
+    *(t for t in DEFAULT_TOPICS if "dangers" not in t),
 )
 _TRADER_TOPICS: tuple[str, ...] = (requests.TRADE_TOPIC, *DEFAULT_TOPICS)
 MAX_REPLY = 600
@@ -85,6 +92,8 @@ class Line:
 
 def first_topics(npc: Entity | None) -> tuple[str, ...]:
     """Return what the hero can say at the start of a conversation."""
+    if npc is not None and is_priest(npc):
+        return _PRIEST_TOPICS
     return _TRADER_TOPICS if npc is not None and is_merchant(npc) else DEFAULT_TOPICS
 
 

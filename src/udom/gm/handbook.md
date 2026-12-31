@@ -24,6 +24,9 @@ Stand on an altar, press j, then p, and write the wish. The god needs favor of 0
 ## Quests
 words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip, directions, nearest
 Ask for one with j next to a person. The list holds {{max_quests}} of any kind, rumors included; a new one pushes out the oldest, never the one being followed. J lists them; choose one there with the arrows or its number, and the map points to it. g walks to its goal, through gates and stairs, and stops for enemies and wounds; G walks on past enemies and stops only for low life, a heavy blow, hunger, thirst, tiredness or a harmful effect. "/quests drop 1" in this chat, or d twice in J, gives one up.
+Who gives what: priests sacrifice, consecrate, desecrate (rescue if no altar fits); merchants supply; leaders and nobles bounty, hunt; everyone else deliver, rescue.
+Desecrate: stand on the named altar, press j, then X. It costs {{desecrate_loss}} favor with its owner and gives +{{desecrate_favor}} with the priest's god. Consecrating it to the priest's god counts too. The quest fails if the altar goes to a third god.
+Supply: bring the named item to the named merchant and press j, or sell it to them. They pay more than usual.
 Deliver: bring the item and press j next to the person. A bought or found copy counts too. A worn item must be taken off first.
 Sacrifice: offer the named item (j, then s) at the named altar, while that altar belongs to the named god. If it belongs to another god now, consecrate it to the named god first. The reward is a World Law.
 Consecrate: stand on the named altar and consecrate it (j, then c) to exactly the god the quest names. Another god does not count, but that can be put right at once: j, then c, and the right god. The altar menu marks the right choice with "quest". Reward: experience and +{{quest_favor}} favor with that god.
@@ -31,7 +34,7 @@ Rescue: find the locked cell, open the door with a lockpick or a kick (j asks wh
 Bounty: kill the boss on the lowest floor, then go back to the giver and press j.
 Hunt: kill the named number of creatures, then go back and press j.
 A delivery fails if the person it is for dies.
-Rumor: ask a person with j "Heard any rumors?". Each knows one, about a unique item nearby: a boss on the lowest floor of a dungeon has it, or a merchant sells it. It is a quest like any other and ends when the hero has the item.
+Rumor: ask a person with j "Heard any rumors?". Each knows one, about a unique item nearby: a boss on the lowest floor of a dungeon has it. Merchants may also name what another merchant sells. It is a quest like any other and ends when the hero has the item.
 Place: ask a person the way ("Where is the nearest altar?"), also to a trader, water, town, dungeon, the stairs, or a name. It becomes the current quest, has no reward and ends on arrival; then the quest chosen before is current again.
 
 ## Unknown items
@@ -70,7 +73,7 @@ Walk into a locked door or chest to try a lockpick; a failure breaks it. j next 
 
 ## Trade
 words: trade, merchant, buy, sell, shop, price, gold, money, caps, coin, expensive, bargain
-Walk into a merchant, or ask "What do you sell?" in a talk; one stands at every dungeon entrance. The hero now pays {{buy_now}}% of an item's value and gets {{sell_now}}%. Charisma and {{skill_persuasion}} improve that. Goods are renewed after about {{restock}} turns.
+Walk into a merchant, or ask "What do you sell?" in a talk; one stands at every dungeon entrance. A priest beside every altar sells only scrolls, potions and books. The hero now pays {{buy_now}}% of an item's value and gets {{sell_now}}%. Charisma and {{skill_persuasion}} improve that. Goods are renewed after about {{restock}} turns.
 
 ## Levels and skills
 words: level up, levelup, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress

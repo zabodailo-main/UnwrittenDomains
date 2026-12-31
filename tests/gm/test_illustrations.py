@@ -733,10 +733,14 @@ def test_half_block_pixel_art_doubles_vertical_detail_and_supports_ascii_toggle(
 def test_killing_monster_updates_portrait_to_environment_grave_canvas(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from udom.engine.priests import is_priest
     from udom.gm.illustrator import GRAVE_GRID, grave_env_info
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     state = _state()
+    for actor in list(state.entities.actors_on(state.current_level_id)):
+        if is_priest(actor):  # One stands in sight and would get a picture first.
+            state.entities.remove(actor.id)
     state.entities.create(
         kind="actor",
         name="Orc Warlord",

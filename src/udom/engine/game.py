@@ -61,6 +61,7 @@ from udom.engine.level import (
 from udom.engine.loot import is_container
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.needs import drink, drink_label, sleep, tick_needs
+from udom.engine.priests import ensure_priests, is_priest
 from udom.engine.recognition import learn_kinds
 from udom.engine.rng import RngManager, derive_seed
 from udom.engine.scheduler import ACTION_COST, grant_energy, next_ready, spend_energy
@@ -308,6 +309,13 @@ class GameState:
     def current_level(self) -> Any:
         """Return the active level."""
         return self.levels[self.current_level_id]
+
+
+def _jobs(npc: Entity) -> tuple[str, ...]:
+    """Return the words that find a library picture for a merchant or priest."""
+    if is_priest(npc):
+        return ("Priest", "Cleric")
+    return ("Merchant", "Trader") if "merchant" in npc.tags else ()
 
 
 def _exit_way(level: Any, loc_kind: str) -> str:
@@ -608,6 +616,7 @@ class GameEngine:
                     f"New places have appeared in {level.name}. Paths lead to them.", "important"
                 )
             ensure_merchants(state, level, rules.define())
+            ensure_priests(state, level, rules.define())
         if state.entities.get(state.player_id) is not None:
             self._settle_hands()
             refund = refund_old_skills(state.player())
@@ -1882,7 +1891,7 @@ class GameEngine:
     def _merchant_picture(self, merchant: Entity) -> tuple[dict[str, Any] | None, str]:
         self._collect_pictures()
         found = self.illustrator.likeness(
-            self.state, self.rules.define(), merchant.name, "Merchant", "Trader"
+            self.state, self.rules.define(), merchant.name, *_jobs(merchant)
         )
         return (found[0], f"Picture: {found[1]} (library)") if found is not None else (None, "")
 
@@ -1927,7 +1936,7 @@ class GameEngine:
         pos = npc.pos
         seen = look_subject(self.state, pos[1], pos[2], rdef) if pos is not None else None
         subject = seen[1] if seen is not None and seen[0] == npc.name else npc.name
-        jobs = ("Merchant", "Trader") if "merchant" in npc.tags else ()
+        jobs = _jobs(npc)
         found: Portraits | None = None
         drawing = False
 
@@ -2029,7 +2038,11 @@ class GameEngine:
         from pathlib import Path
 
         from udom.config import data_dir
-        from udom.gm.quests import on_altar_consecrated, on_altar_sacrificed
+        from udom.gm.quests import (
+            on_altar_consecrated,
+            on_altar_desecrated,
+            on_altar_sacrificed,
+        )
         from udom.gods.prayer import pray_at_altar
 
         player = self.state.player()
@@ -2125,6 +2138,7 @@ class GameEngine:
             return ACTION_COST
         if choice == "desecrate":
             desecrate_altar(self.state, god_id, altar_pos=(lid, px, py))
+            on_altar_desecrated(self.state, (lid, px, py), self.rules)
             return ACTION_COST
 
         prayer_text = run_altar_prompt(

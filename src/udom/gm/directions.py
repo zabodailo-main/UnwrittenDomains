@@ -10,6 +10,7 @@ from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from udom.engine.needs import water_tiles
+from udom.engine.priests import is_priest
 from udom.gm import quests
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
 from udom.gods.religion import short_god_name
@@ -35,6 +36,7 @@ _KINDS: dict[str, re.Pattern[str]] = {
     kind: re.compile(rf"\b(?:{words})\b", re.IGNORECASE)
     for kind, words in {
         "altar": r"altars?|shrines?|temples?|(?:can i|place to|somewhere to) pray",
+        "priest": r"priests?|priestess(?:es)?|clerics?",
         "trader": r"traders?|merchants?|shops?|stores?|markets?|vendors?",
         "water": r"water|springs?|rivers?|lakes?|(?:the|a|nearest|closest) well|"
         r"(?:can i|place to|somewhere to) drink",
@@ -94,10 +96,12 @@ def _altars(state: GameState, god_id: str = "") -> Iterator[Place]:
             yield Place(f"the altar of {name}" if name else "the altar", goal)
 
 
-def _traders(state: GameState, but: int | None) -> Iterator[Place]:
+def _traders(state: GameState, but: int | None, *, priests: bool = False) -> Iterator[Place]:
     for level in _open_levels(state):
         for actor in state.entities.actors_on(level.id):
-            if "merchant" in actor.tags and actor.id != but and actor.pos is not None:
+            if "merchant" not in actor.tags or is_priest(actor) != priests:
+                continue
+            if actor.id != but and actor.pos is not None:
                 yield Place(actor.name, actor.pos, who=actor.id)
 
 
@@ -134,8 +138,8 @@ def _of_kind(
 ) -> list[Place]:
     if kind == "altar":
         return list(_altars(state))
-    if kind == "trader":
-        return list(_traders(state, but))
+    if kind in ("trader", "priest"):
+        return list(_traders(state, but, priests=kind == "priest"))
     if kind == "water":
         return list(_water(state, rules_def))
     if kind in ("town", "dungeon"):
@@ -247,7 +251,7 @@ def nearby(
     state: GameState, rules_def: dict[str, Any], *, but: int | None = None
 ) -> list[tuple[str, Place]]:
     """Return the nearest known place of each kind."""
-    kinds = ("altar", "trader", "water", "town", "dungeon", "up", "down")
+    kinds = ("altar", "priest", "trader", "water", "town", "dungeon", "up", "down")
     found = ((k, _nearest(state, _of_kind(state, k, rules_def, but))) for k in kinds)
     return [(kind, place) for kind, place in found if place is not None]
 

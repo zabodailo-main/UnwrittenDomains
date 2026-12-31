@@ -24,8 +24,10 @@ RDEF = RULES.define()
 
 def _hear(state: GameState, trades: bool | None = None) -> dict[str, Any]:
     """Ask strangers until one knows a rumor of the wanted kind."""
-    for teller in range(900_000, 900_040):
-        quest = rumors.hear(state, "Orin", teller, RDEF)
+    tags = {"npc", "merchant"} if trades else {"npc"}
+    for _ in range(40):
+        teller = state.entities.create("actor", "Orin", "@", "white", tags=tags)
+        quest = rumors.hear(state, "Orin", teller.id, RDEF)
         assert quest is not None
         if trades is None or quest["trades"] == trades:
             return quest

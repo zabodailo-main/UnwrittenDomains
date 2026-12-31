@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.actions import _item_dict, _merge_or_append
-from udom.engine.books import books_for_sale
+from udom.engine.books import books_for_sale, scripture
 from udom.engine.bosses import forge_unique
 from udom.engine.entities import Entity
 from udom.engine.items import (
@@ -43,6 +43,11 @@ _STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
     (("ring", "amulet"), 1),
     (("tool",), 1),
 )
+# What a priest has instead. Books come on top.
+_PRIEST_STOCK: tuple[tuple[tuple[str, ...], int], ...] = (
+    (("scroll",), 4),
+    (("potion",), 5),
+)
 # Goods are better than what the dungeon behind the merchant drops.
 _DANGER_ABOVE = 2
 # A merchant's unique item is like that of a boss on the first floor of such a dungeon.
@@ -50,6 +55,7 @@ _UNIQUE_POWER = 4
 UNIQUE_MIN, UNIQUE_MAX = 500, 5000
 # The share of its value paid for an item, before charisma and haggling.
 _SELL_SHARE, _SELL_MIN, _SELL_MAX = 0.35, 0.2, 0.5
+_STRAYS = 8  # A merchant doesn't walk further than this from their entrance.
 
 
 def ensure_merchants(state: GameState, level: Level, rules_def: dict[str, Any]) -> None:
@@ -60,6 +66,27 @@ def ensure_merchants(state: GameState, level: Level, rules_def: dict[str, Any]) 
         x, y = int(ex["pos"][0]), int(ex["pos"][1])
         if ex.get("merchant") is None and level.tile_at(x, y) == "dungeon_entrance":
             ex["merchant"] = _post_merchant(state, level, x, y, rules_def).id
+    _find_again(state, level)
+
+
+def _find_again(state: GameState, level: Level) -> None:
+    """Correct the merchants of the entrances. Older copies of universes have wrong ids."""
+    here = {
+        e.id: (e.pos[1], e.pos[2])
+        for e in state.entities.actors_on(level.id)
+        if is_merchant(e) and "priest" not in e.tags and e.pos is not None
+    }
+    lost = [e for e in level.exits if e.get("merchant") not in (None, *here)]
+    free = set(here) - {e.get("merchant") for e in level.exits}
+    pairs = sorted(
+        (max(abs(here[i][0] - e["pos"][0]), abs(here[i][1] - e["pos"][1])), i, n)
+        for i in free
+        for n, e in enumerate(lost)
+    )
+    for far, who, n in pairs:
+        if far <= _STRAYS and who in free and lost[n]["merchant"] not in here:
+            lost[n]["merchant"] = who
+            free.remove(who)
 
 
 def _post_merchant(
@@ -101,7 +128,7 @@ def _post_merchant(
         faction="peaceful",
         ai="peaceful",
     )
-    _restock(state, merchant, level.danger, rules_def)
+    restock(state, merchant, level.danger, rules_def)
     return merchant
 
 
@@ -116,7 +143,11 @@ def merchant_at(state: GameState, x: int, y: int) -> Entity | None:
     return actor if actor is not None and is_merchant(actor) else None
 
 
-def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[str, Any]) -> None:
+def restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[str, Any]) -> None:
+    """Replace the goods of a merchant or priest, except for unique ones."""
+    from udom.engine.priests import god_of
+
+    priest = "priest" in merchant.tags
     rng = Rng(derive_seed(state.seed, f"stock:{merchant.id}:{state.turn}"))
     kept: list[int] = []
     for iid in merchant.inventory:
@@ -127,14 +158,14 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
             state.entities.remove(iid)
     merchant.inventory = kept
     seen: set[str] = set()
-    for categories, count in _STOCK:
+    for categories, count in _PRIEST_STOCK if priest else _STOCK:
         odds = {category: 1 for category in categories}
         for _ in range(count):
             for _ in range(_VARIETY_TRIES):
                 tpl = roll_item(rules_def, rng, danger + _DANGER_ABOVE, odds)
                 if tpl is None or tpl["id"] not in seen:
                     break
-            if tpl is not None:
+            if tpl is not None and not (priest and tpl["id"] in seen):
                 seen.add(tpl["id"])
                 ent = _new_item(state, tpl)
                 if is_ammo_item(tpl, rules_def):
@@ -144,7 +175,7 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
                     ent.qty = rng.randint(3, 6)
                 merchant.inventory.append(ent.id)
     # Guarantee ammo bundles for EVERY ranged weapon ammo type the player carries.
-    carried_types = player_carried_ammo_types(state, rules_def)
+    carried_types = () if priest else player_carried_ammo_types(state, rules_def)
     for atype in carried_types:
         tpl = roll_ammo_template(
             rules_def, rng, danger + _DANGER_ABOVE, [atype], force_preferred=True
@@ -156,6 +187,8 @@ def _restock(state: GameState, merchant: Entity, danger: int, rules_def: dict[st
             ent.qty = rng.randint(base_b, base_b + 14)
             merchant.inventory.append(ent.id)
     _offer_unique(state, merchant, danger, rules_def)
+    if priest and (god := god_of(state, merchant)) is not None:
+        merchant.inventory.append(scripture(state, god, rules_def).id)
     merchant.inventory += [b.id for b in books_for_sale(state, merchant, danger, rules_def)]
     merchant.state["stocked"] = state.turn
     merchant.state["assortment"] = _ASSORTMENT
@@ -165,7 +198,9 @@ def _offer_unique(
     state: GameState, merchant: Entity, danger: int, rules_def: dict[str, Any]
 ) -> None:
     """Give a merchant the one unique item they ever have. It suits the hero, so it needs one."""
-    if merchant.state.get("had_unique") or state.entities.get(state.player_id) is None:
+    if "priest" in merchant.tags or merchant.state.get("had_unique"):
+        return
+    if state.entities.get(state.player_id) is None:
         return
     from udom.gen.fallback.names import npc_name
 
@@ -208,7 +243,7 @@ def greet(state: GameState, merchant: Entity, rules_def: dict[str, Any]) -> None
     """Bring in new goods if the last delivery was long ago or an older version made it."""
     waited = state.turn - int(merchant.state.get("stocked", 0))
     if waited >= RESTOCK_TURNS or merchant.state.get("assortment") != _ASSORTMENT:
-        _restock(state, merchant, state.current_level().danger, rules_def)
+        restock(state, merchant, state.current_level().danger, rules_def)
         state.add_message(f"{merchant.name} has new goods.")
     # The first merchants are posted before there is a hero.
     _offer_unique(state, merchant, state.current_level().danger, rules_def)
@@ -311,4 +346,7 @@ def sell(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface
     label = f"{qty} {name}" if qty > 1 else name
     text = f"You sell {label} for {paid} {stat_name(rules.define(), 'gold').lower()}."
     state.add_message(text)
+    from udom.gm.quests import on_item_sold
+
+    on_item_sold(state, merchant, item, paid, rules)
     return text

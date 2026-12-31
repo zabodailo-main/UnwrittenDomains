@@ -70,8 +70,6 @@ def _slug(text: str) -> str:
 
 def forge_book(state: GameState, rng: Rng, rules_def: dict[str, Any]) -> Entity | None:
     """Create an ordinary book, lying nowhere: it teaches an ability or serves a god."""
-    from udom.gods.religion import short_god_name
-
     known = set(state.player().state.get("abilities", ())) | taught_abilities()
     abilities = [a for a in rules_def.get("abilities", ()) if a["id"] not in known]
     gods = [g for g in state.pantheon if g.get("id")]
@@ -89,7 +87,13 @@ def forge_book(state: GameState, rng: Rng, rules_def: dict[str, Any]) -> Entity 
         )
     if not gods:
         return None
-    god = rng.choice(gods)
+    return scripture(state, rng.choice(gods), rules_def)
+
+
+def scripture(state: GameState, god: dict[str, Any], rules_def: dict[str, Any]) -> Entity:
+    """Create the book of a god, lying nowhere."""
+    from udom.gods.religion import short_god_name
+
     name = short_god_name(god)
     kind = book_kind(rules_def, "scripture")
     return _book(

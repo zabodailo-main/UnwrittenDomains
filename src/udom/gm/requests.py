@@ -10,9 +10,16 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.priests import god_of, shunned_gods
 from udom.engine.trade import is_merchant
-from udom.gm import directions, quests
-from udom.gods.religion import DOMAIN_DESCRIPTIONS, compute_divine_effects, piety_tier
+from udom.gm import directions, quests, roles
+from udom.gods.piety import deed_label, is_engine_deed
+from udom.gods.religion import (
+    DOMAIN_DESCRIPTIONS,
+    compute_divine_effects,
+    piety_tier,
+    short_god_name,
+)
 from udom.gods.religion import resolve_domain_profile as domain_profile
 from udom.rules.gifts import describe_gifts
 
@@ -24,6 +31,7 @@ if TYPE_CHECKING:
     from udom.rules.client import RulesInterface
 
 TRADE_TOPIC = "What do you sell?"
+FAITH_TOPIC = "Which god do you serve?"
 _NOT = r"\b(?:not|don't|dont|never|won't|can't|cannot|nothing|did|didn't|no)\b"
 _TRADE_RE = re.compile(
     r"\bwhat\b.*\b(?:sell|selling|buy|buying|for sale|in stock|to offer|wares|goods)\b|"
@@ -41,6 +49,10 @@ _GOD_RE = re.compile(
     r"\b(?:gods?|goddess(?:es)?|deit(?:y|ies)|patrons?|divine|bless(?:ed|ing|ings)?|piety|"
     r"pray(?:ers?|ing)?|watch(?:es|ing)? (?:over )?(?:me|us)|favou?r (?:of|with|from)|"
     r"in favou?r)\b",
+    re.IGNORECASE,
+)
+_YOUR_GOD_RE = re.compile(
+    r"\byour (?:god|goddess|deity|patron|faith)\b|\b(?:you|thou) (?:serve|worship|follow|pray)\b",
     re.IGNORECASE,
 )
 _LAW_RE = re.compile(r"\blaws?\b", re.IGNORECASE)
@@ -145,8 +157,13 @@ def _perks(eff: Mapping[str, Any]) -> str:
     return ", ".join(found)
 
 
-def gods_of_hero(state: GameState) -> list[str]:
-    """Say which gods favor the hero and what that gives, the strongest first, then angry ones."""
+def gods_of_hero(state: GameState, npc: Entity | None = None) -> list[str]:
+    """Say which gods favor the hero and what that gives, the strongest first, then angry ones.
+
+    A priest doesn't name the enemies of their god.
+    """
+    shunned = {g["id"] for g in shunned_gods(state, npc)}
+    nameless = "A god I will not name"
     eff = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
     best, angry = eff.get("favor_god_id"), eff.get("wrath_god_id")
     out = []
@@ -156,53 +173,99 @@ def gods_of_hero(state: GameState) -> list[str]:
         patron = best if eff.get("is_patron") else None
         alone = compute_divine_effects({best: state.piety.get(best, 0)}, [god], patron)
         role = "your patron" if eff.get("is_patron") else "your strongest ally among the gods"
-        text = f"{god['name']} watches over you, {role} (favor {eff['favor_score']:+d}, "
+        who = nameless if best in shunned else god["name"]
+        text = f"{who} watches over you, {role} (favor {eff['favor_score']:+d}, "
         text += f"{eff['favor_tier']})"
         gives = _perks(alone)
         out.append(f"{text}. Their favor gives you: {gives}." if gives else f"{text}.")
     others = [
         f"{g['name']} ({state.piety[g['id']]:+d})"
         for g in by_favor
-        if g["id"] != best and piety_tier(int(state.piety.get(g["id"], 0))).rank > 0
+        if g["id"] not in {best, *shunned}
+        and piety_tier(int(state.piety.get(g["id"], 0))).rank > 0
     ]
     if others:
         out.append(f"Also well disposed: {', '.join(others)}. Only the strongest favor works.")
     if not best:
-        likes = [g for g in by_favor if int(state.piety.get(g["id"], 0)) > 0][:1]
+        likes = [
+            g for g in by_favor if int(state.piety.get(g["id"], 0)) > 0 and g["id"] not in shunned
+        ][:1]
         text = "No god watches over you yet"
         if likes:
             text += f", though {likes[0]['name']} has noticed you "
-            text += f"({state.piety[likes[0]['id']]:+d}, a blessing starts at +20)"
+            text += f"(your favor there is {state.piety[likes[0]['id']]:+d} now, "
+            text += "and a blessing needs +20)"
         out.append(f"{text}. Offerings and prayers at an altar win their favor.")
     gifts = describe_gifts(state.player().state.get("gifts") or {})
     if gifts:
         out.append(f"World laws give you: {', '.join(gifts)}.")
     if angry:
+        who = nameless[0].lower() + nameless[1:] if angry in shunned else eff["wrath_god"]
         out.append(
-            f"Beware, {eff['wrath_god']} is angry with you ({eff['wrath_score']:+d}, "
+            f"Beware, {who} is angry with you ({eff['wrath_score']:+d}, "
             f"{eff['wrath_tier']}), and that brings bad luck in a fight."
         )
     return out
 
 
-def _gods(state: GameState, text: str) -> Answer | None:
-    low = text.lower()
-    named = [
+def _named_gods(state: GameState, text: str) -> list[dict[str, Any]]:
+    return [
         g
         for g in state.pantheon
-        if re.search(rf"\b{re.escape(str(g['name']).split(',')[0].lower())}\b", low)
+        if re.search(rf"\b{re.escape(str(g['name']).split(',')[0])}\b", text, re.IGNORECASE)
     ]
-    if not named and not _GOD_RE.search(text):
+
+
+def _refusal(state: GameState, npc: Entity | None, text: str) -> Answer | None:
+    """Return what a priest says about an enemy of their god: nothing."""
+    shunned = {g["id"] for g in shunned_gods(state, npc)}
+    # They do talk about an altar that they want destroyed.
+    shunned -= {
+        q["rival_id"]
+        for q in quests.open_quests(state)
+        if quests.quest_kind(q) == "desecrate" and npc is not None and q["from_id"] == npc.id
+    }
+    god = next((g for g in _named_gods(state, text) if g["id"] in shunned), None)
+    own = god_of(state, npc)
+    if god is None or own is None:
         return None
-    mine = gods_of_hero(state)
+    return Answer(
+        f"The hero asks about {god['name']}, an enemy of your god {own['name']}. Refuse with "
+        "contempt and tell nothing about them.",
+        f"'{god['name']}? I serve {own['name']}. I will not speak of that one.'",
+    )
+
+
+def _creed(state: GameState, god: dict[str, Any]) -> str:
+    """Say what a god wants, in the words of a priest."""
+    text = ""
+    for words, key in (("favors", "likes"), ("hates", "dislikes")):
+        deeds = [deed_label(d) for d in god.get(key) or () if not is_engine_deed(d)]
+        if deeds:
+            text += f" {short_god_name(god)} {words}: {', '.join(deeds[:3])}."
+    return text
+
+
+def _gods(state: GameState, npc: Entity | None, text: str) -> Answer | None:
+    named = _named_gods(state, text)
+    own = god_of(state, npc)
+    asks_own = own is not None and _YOUR_GOD_RE.search(text) is not None
+    if not named and not asks_own and not _GOD_RE.search(text):
+        return None
+    if own is not None and asks_own and own not in named:
+        named.insert(0, own)
+    # Asked about their own god, a priest talks about nobody else.
+    mine = [] if asks_own else gods_of_hero(state, npc)
     about = []
     for god in named:
         favor = int(state.piety.get(god["id"], 0))
         profile = DOMAIN_DESCRIPTIONS[domain_profile(god)]
         about.append(
             f"{god['name']} is the god of {god.get('domain', 'fate')} ({profile}). "
-            f"The hero's favor there: {favor:+d}, {piety_tier(favor).label}."
+            f"Your favor there: {favor:+d}, {piety_tier(favor).label}."
         )
+        if own is not None and god["id"] == own["id"]:
+            about[-1] = f"I serve {about[-1]}{_creed(state, god)}".replace(" is the", ", the", 1)
     facts = " ".join([*about, *mine])
     return Answer(
         f"The hero asks about the gods. The truth, where 'you' is the hero: {facts} "
@@ -282,12 +345,15 @@ def answer(
     deal = _trade(state, npc, text, rules_def)
     if deal is not None:
         return deal
+    refused = _refusal(state, npc, text)
+    if refused is not None:
+        return refused
     asked = directions.asked_for(state, text, rules_def, but=teller_id)
     if asked is not None:
         return show_the_way(state, *asked, teller, teller_id)
     return (
         _own_quest(state, text)
-        or _gods(state, text)
+        or _gods(state, npc, text)
         or _laws(state, text, rules)
         or _dangers(state, text)
     )
@@ -301,13 +367,10 @@ def background(state: GameState, npc: Entity | None, rules: RulesInterface) -> s
         f"{directions.way(state, place.goal)}"
         for kind, place in directions.nearby(state, rules.define(), but=but)
     ]
-    trade = "You buy and sell goods." if npc is not None and is_merchant(npc) else (
-        "You sell nothing."
-    )
     return "\n".join(
         [
-            trade,
+            roles.describe(state, npc, rules.define()),
             f"Places nearby: {'; '.join(places) or 'none that you know'}.",
-            f"The hero's gods ('you' is the hero): {' '.join(gods_of_hero(state))}",
+            f"The hero's gods ('you' is the hero): {' '.join(gods_of_hero(state, npc))}",
         ]
     )

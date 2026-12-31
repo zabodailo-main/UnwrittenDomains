@@ -319,6 +319,12 @@ Each merchant also has one unique item, made like those that bosses drop and sui
 
 Prices depend on charisma, including worn items, and on the Bargaining (Barter) skill. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
 
+### Priests
+
+A priest (`t`, white) stands beside every altar and serves one god, not always the altar's own. They trade like merchants, but only in scrolls, potions and books, including the scripture of their god.
+
+Ask "Which god do you serve?" to hear what that god likes and hates. A priest refuses to talk about gods opposed to theirs: the named rivals, or else those of the opposite alignment. Only priests give [altar quests](#quests).
+
 ### Talking to people
 
 Press `j` next to someone, or pick them in look mode. On wide terminals, full-size portraits of the NPC and your hero stay anchored on the left and right flanks while the speech bubbles scroll down the middle, pointing at the speaker.
@@ -350,8 +356,16 @@ Press `j` next to someone, or pick them in look mode. On wide terminals, full-si
 
 ### Quests
 
-Stand next to a townsperson or traveller, press `j` and ask for work ("Do you have a quest?"). Quests come in six types — delivery, boss bounty (which resets and repopulates a dungeon with a fresh boss and unique item if it was already cleared), altar sacrifice (rewarded with a new declarative World Law), prisoner rescue (behind a locked dungeon cell door), altar consecration, and monster hunt. The
-log says where to go and which way everything is: outside it points to the town or dungeon, and
+Stand next to a townsperson or traveller, press `j` and ask for work ("Do you have a quest?"). The work depends on whom you ask:
+
+| Who | Quests |
+|---|---|
+| Priests | For their god: sacrifice an item on the god's altar (the reward is a new World Law), consecrate an altar to the god, or desecrate a rival's altar (consecrating it to their god counts too). With no altar to work on, they ask for a rescue |
+| Merchants | Find an item and sell it to them or to another merchant, for 125% of its value and XP |
+| Leaders and nobles | Hunt monsters nearby, or kill a dungeon's boss. A cleared dungeon gets a new boss and unique item |
+| Everyone else | Deliver an item, or free a prisoner from a locked dungeon cell |
+
+The log says where to go and which way everything is: outside it points to the town or dungeon, and
 inside it points to the target, cell door, or person. Any copy of a requested item counts, also a bought one.
 
 Talk to that person, or walk into them, with the item in your pack; a wielded one has to come off
@@ -371,7 +385,7 @@ In `J`, press `d` twice to give up the selected quest.
 
 **Places.** Ask anyone the way to an altar, trader, water, town, dungeon or the stairs, or to a place, person or god's altar by name. The nearest one becomes your current quest, so the map points to it and `g` walks there. It has no reward and ends when you arrive. If you had chosen another quest, that one is current again afterwards.
 
-**Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss, or a merchant who sells it. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it.
+**Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss. Merchants also know what other merchants sell. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it.
 
 #### Walking to the goal
 
