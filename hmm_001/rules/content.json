@@ -593,6 +593,40 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "A hefty brass shield embossed with a winking, plumed royal gryphon.",
+      "glyph": ")",
+      "id": "relic_lv8_1_1",
+      "name": "Gryphon-Crest Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 4,
+        "str_bonus": 4,
+        "value": 146
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "Plush-soled leather boots built for tiptoeing past sleepy sentries.",
+      "glyph": "[",
+      "id": "relic_lv8_2_1",
+      "name": "Velvet Squire Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "skill_stealth_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1434,6 +1468,65 @@
       "tags": [
         "undead",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 8,
+      "desc": "A cheerful two-headed Tatalian pup whose nipped snouts sprout right back.",
+      "faction": "hostile",
+      "glyph": "h",
+      "id": "foe_lv8_1_1",
+      "name": "Mire-Patch Hydra-Pup",
+      "stats": {
+        "armor": 4,
+        "atk": 15,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 51,
+        "hp_max": 51,
+        "int": 8,
+        "level": 8,
+        "speed": 91,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 9,
+      "desc": "A snappy royal standard enchanted by a tipsy wizard to bite intruders.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv8_2_1",
+      "name": "Gilded Banner-Mimic",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 9,
+        "level": 9,
+        "speed": 92,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "other"
       ]
     }
   ],
