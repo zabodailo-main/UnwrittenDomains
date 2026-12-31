@@ -42,6 +42,8 @@ if TYPE_CHECKING:
 PLAYERS: tuple[tuple[str, ...], ...] = (("afplay",), ("pw-play",), ("paplay",), ("aplay", "-q"))
 PAUSE_S = (2.0, 8.0)  # Between the starts of two sounds of a place.
 
+PLACE_GAIN = (0.0, 0.1)  # The land is barely there. Each sound draws its own loudness.
+
 _USUAL = 7  # The level at which a sound is as loud as it was made.
 _MOST_EVENTS = 4
 _MOST_OF_PLACE = 3
@@ -260,7 +262,7 @@ class SoundBoard:
         self._speak("sample", voice, "call", 0.0, 1.0)
 
     def sound_of_place(self, place: str) -> None:
-        """Play one of the sounds of a kind of place."""
+        """Play one of the sounds of a kind of place, as loud as they get."""
         name = random.choice(list(place_sounds(place)))
         self._put(
             _Job(
@@ -268,6 +270,7 @@ class SoundBoard:
                 lambda n: _of_place(place, name),
                 "places",
                 time.monotonic(),
+                gain=PLACE_GAIN[1],
             )
         )
 
@@ -356,8 +359,8 @@ class SoundBoard:
                 recent = [*recent, name][-4:]
                 samples = _of_place(place, name)
                 if place == self.place:
-                    side, far = random.uniform(-0.8, 0.8), random.uniform(0.55, 1)
-                    self._play("places", samples, side, far)
+                    side, gain = random.uniform(-0.8, 0.8), random.uniform(*PLACE_GAIN)
+                    self._play("places", samples, side, gain)
             except Exception:  # Sound must never disturb the game.
                 self._failures += 1
 

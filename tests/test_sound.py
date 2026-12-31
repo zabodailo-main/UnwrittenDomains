@@ -150,7 +150,9 @@ def test_sounds_that_are_stopped_are_no_failures_but_a_broken_player_is(make_boa
 def test_a_place_is_heard_by_itself(make_board: Make) -> None:
     board, player, settings = make_board(pause=(0.0, 0.01), events=0, creatures=0)
     board.look(new_game(InProcessRules()))
-    assert _soon(lambda: len(player.peaks) >= 3)
+    assert _soon(lambda: len(player.peaks) >= 6)
+    assert max(player.peaks) < 32767 * 0.05  # Barely, and never the same.
+    assert len(set(player.peaks)) > 1
     settings["sound"]["places"] = 0
     board.settle()
     time.sleep(0.2)
