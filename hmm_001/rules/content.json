@@ -1129,6 +1129,42 @@
         "ranged",
         "ammo_type:bolt_ammo"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky gold band that puffs your chest and shrugs off bruised knuckles.",
+      "glyph": "=",
+      "id": "relic_lv23_1",
+      "name": "Signet of Plump Fortitude",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 5,
+        "con_bonus": 4,
+        "str_bonus": 1,
+        "value": 386
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "grey",
+      "desc": "A broad iron buckler built for bracing trebuchets and boiling trail stew.",
+      "glyph": ")",
+      "id": "relic_lv23_2",
+      "name": "Erathian Kettle-Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 9,
+        "skill_big_guns_bonus": 5,
+        "skill_survival_bonus": 2,
+        "value": 386
+      },
+      "tags": [
+        "shield"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2806,6 +2842,65 @@
       "tags": [
         "insect",
         "regen"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 20,
+      "desc": "A lumpy beast puffed with Nighon brew; bolts the moment its knees wobble.",
+      "faction": "hostile",
+      "glyph": "m",
+      "id": "foe_lv23_1",
+      "name": "Muck-Warped Gryphon-Calf",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 118,
+        "hp_max": 118,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "Fires whistling enchanted acorns while hopping briskly out of sword reach.",
+      "faction": "hostile",
+      "glyph": "a",
+      "id": "foe_lv23_2",
+      "name": "Bracada Acorn-Arbalest",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 86,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "ranged"
       ]
     }
   ],
