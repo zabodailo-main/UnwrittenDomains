@@ -711,6 +711,43 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "Ticks softly toward forgotten coin purses and clever escape routes.",
+      "glyph": "\"",
+      "id": "relic_lv11_1_1",
+      "name": "Magpie's Brass Pendulum",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 1,
+        "int_bonus": 4,
+        "skill_scavenging_bonus": 5,
+        "skill_stealth_bonus": 2,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky gold band that makes every boast sound remarkably heroic.",
+      "glyph": "=",
+      "id": "relic_lv11_2_1",
+      "name": "Signet of Pompous Valor",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 2,
+        "cha_bonus": 5,
+        "skill_endurance_bonus": 1,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1731,6 +1768,65 @@
       "tags": [
         "machine",
         "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 11,
+      "desc": "A grumpy sapling that skips backward while flinging spiky acorns at shins.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv11_1_1",
+      "name": "Acorn-Lobbing Treant",
+      "stats": {
+        "armor": 6,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 63,
+        "hp_max": 63,
+        "int": 9,
+        "level": 11,
+        "speed": 109,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "plant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 12,
+      "desc": "A dented brass knight marching relentlessly on squeaky wind-up gears.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv11_2_1",
+      "name": "Rattling Brass Sentinel",
+      "stats": {
+        "armor": 6,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 12,
+        "speed": 92,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
