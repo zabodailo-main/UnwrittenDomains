@@ -33,7 +33,7 @@ def render_sleep(
     cur = float(player.stats.get(life, 0))
     top = max(1.0, float(player.stats.get(f"{life}_max", cur)))
     now = levels(player)
-    bars = [(n.label, now[n.id], need_color(now[n.id])) for n in NEEDS]
+    bars = [(n.label, now[n.id], need_color(n.id, now[n.id])) for n in NEEDS]
     bars.append((life.upper(), 100 * cur / top, "green"))
     width = max(10, min(50, box.width - 14))
     box = box.centered(width + 12, len(bars) + 2)

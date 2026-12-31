@@ -363,13 +363,13 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     for label, color in (
         ("HP:30/30 █", "green"),
         ("PP:10/20 █", "cyan"),
-        ("Food:80 █", "green"),
+        ("Food:80 █", "x94"),
         ("Water:25 █", "yellow"),
         ("Sleep:4 █", "red"),
     ):
         if label.startswith("HP"):
             label = label[:-2]  # A full bar glitters.
-        assert s80._cells[21][bars.index(label)].color == color
+        assert s80._cells[21][bars.index(label) + len(label) - 1].color == color
 
     # At 149 cols: colored mini-bars + dynamic HP color thresholds + animated glitter.
     for hp_val, expected_col in ((30.0, "green"), (14.0, "yellow"), (5.0, "red")):
@@ -1168,6 +1168,9 @@ def test_side_column_keeps_needs_quiet_and_supplies_apart() -> None:
 
     assert _cell("HP:")[1].bold and not _cell("HP:")[1].dim
     assert _cell("Food:")[1].dim and _cell("Sleep:")[1].dim
+    for label, color in (("Food:", "x94"), ("Water:", "yellow"), ("Sleep:", "x55")):
+        y = _cell(label)[0]
+        assert scr._cells[y][rows[y].index("━")].color == color
     low = _cell("Water:")[1]
     assert low.color == "yellow" and low.bold and not low.dim, "A low need must stand out"
     assert _cell("Lv:")[1].color == _cell("XP:")[1].color

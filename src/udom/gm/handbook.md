@@ -98,7 +98,7 @@ words: screen, chat, layout, interface, ui, sided, folded, fold, unfold, window,
 The chat has two states: sided (beside the map) and folded (a strip below it). The key \ switches between them, on the map or while the chat prompt is empty. The same switch is p in the settings (=). It stays as chosen. There is no command for it, and a player who has typed something must send or delete it first.
 / starts typing, Tab or ESC goes back to the map; Tab keeps the draft. PgUp, PgDn and the mouse wheel scroll. The log is part of the chat; M shows it alone, with every roll.
 Folded, the stats stand left of the map if the window has 22 columns more than the level is wide (102 for a whole dungeon floor), and the quest, what is in sight, gear and supplies stand right of it from 131 columns on. Otherwise they are below the map. Pictures need 14 rows of chat; a taller window or the sided chat brings them back.
-The lines beside the map and the border have the color of the hero's health, green to red. Food, water and sleep are faint until one runs low.
+The lines beside the map and the border have the color of the hero's health, green to red. Food is brown, water dark blue, sleep dark purple; each turns yellow, then red, when low.
 "/clear" empties the chat; "/compact" makes the GM forget the talk but keeps the text. The world and its lore stay in both cases.
 
 ## Settings, AI models and quota

@@ -136,8 +136,12 @@ def needs_tag(player: Entity) -> str:
     return " ".join(f"{n.label[0]}:{now[n.id]:.0f}" for n in NEEDS)
 
 
-def need_color(value: float) -> str:
-    return ("green", "yellow", "red", "red")[tier(value)]
+_NEED_COLORS = {"food": "x94", "water": "x25", "sleep": "x55"}
+
+
+def need_color(need_id: str, value: float) -> str:
+    """Return brown, dark blue or dark purple, or the warning color of a need that is low."""
+    return (_NEED_COLORS[need_id], "yellow", "red", "red")[tier(value)]
 
 
 def _short_name(name: str, limit: int = 18) -> str:
@@ -334,11 +338,11 @@ class _Bar(NamedTuple):
     color: str
     glitter: bool = False
     bold: bool = True
-    dim: bool = False
+    quiet: bool = False
 
 
 def _vital_bars(state: GameState, rules_def: dict[str, Any], tick: int) -> list[_Bar]:
-    """Return the bars of life, power and the needs. Needs are faint until one runs low."""
+    """Return the bars of life, power and the needs. Needs are quiet until one runs low."""
     player = state.player()
     bars: list[_Bar] = []
     for sid, label, frac in _build_stat_tokens(state, rules_def):
@@ -353,12 +357,18 @@ def _vital_bars(state: GameState, rules_def: dict[str, Any], tick: int) -> list[
                 f"{need.label}:{value:.0f}",
                 f"{need.label[0]}:{value:.0f}",
                 value / 100,
-                need_color(value),
+                need_color(need.id, value),
                 bold=not fine and (tier(value) < 2 or tick % 2 == 0),
-                dim=fine,
+                quiet=fine,
             )
         )
     return bars
+
+
+def _put_label(screen: Screen, x: int, y: int, label: str, bar: _Bar, max_x: int) -> int:
+    """Draw the name of a bar. The dark colors of quiet bars would be hard to read as text."""
+    color = "white" if bar.quiet else bar.color
+    return put_seg(screen, x, y, label, color, bold=bar.bold, dim=bar.quiet, max_x=max_x)
 
 
 def _put_bar(
@@ -375,7 +385,7 @@ def _put_bar(
     # Only a meter that is really empty looks empty.
     shown = max(bar.share, 1 / width) if bar.share > 0 else 0.0
     filled, empty = _mini_bar(shown, width, glitter=bar.glitter, tick=tick, blocks=blocks)
-    x = put_seg(screen, x, y, filled, bar.color, bold=bar.bold, dim=bar.dim, max_x=max_x)
+    x = put_seg(screen, x, y, filled, bar.color, bold=bar.bold, max_x=max_x)
     return put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_x)
 
 
@@ -396,7 +406,7 @@ def render_vitals(
     bar_w = min(_BAR_MAX, room) if room >= _BAR_MIN else 0
     x = 0
     for label, bar in zip(labels, bars, strict=True):
-        x = put_seg(screen, x, y, label, bar.color, bold=bar.bold, dim=bar.dim, max_x=max_w)
+        x = _put_label(screen, x, y, label, bar, max_w)
         if bar_w:
             x = _put_bar(screen, x + 1, y, bar, bar_w, tick, max_w, blocks=True)
         x += gap
@@ -539,7 +549,7 @@ def render_side_status(
     label_w = max(len(bar.label) for bar in bars) + 1
     bar_w = min(_BAR_MAX, side.width - label_w)
     for bar in bars:
-        put_seg(screen, left, y, bar.label, bar.color, bold=bar.bold, dim=bar.dim, max_x=end)
+        _put_label(screen, left, y, bar.label, bar, end)
         if bar_w >= _BAR_MIN:
             _put_bar(screen, left + label_w, y, bar, bar_w, tick, end)
         y += 1

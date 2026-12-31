@@ -456,7 +456,7 @@ def render_character_sheet(
     for need in NEEDS:
         value = now[need.id]
         full = round(value * 8 / 100)
-        color = need_color(value)
+        color = need_color(need.id, value)
         glow = "▓" if tick % 2 and tier(value) >= 2 else "█"
         for text, col in (
             (f"{need.label} {value:.0f} ", "white"),

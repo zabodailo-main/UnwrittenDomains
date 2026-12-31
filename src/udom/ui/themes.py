@@ -276,6 +276,10 @@ _HIGH_CONTRAST_MAP: dict[str, str] = {
     "brown": "yellow",
     "blue": "cyan",
     "magenta": "yellow",
+    # The dark bars of food, water and sleep. Yellow would look like a warning there.
+    "x94": "white",
+    "x25": "white",
+    "x55": "white",
 }
 
 

@@ -58,6 +58,8 @@ _PINNED_UI_256: tuple[str, ...] = tuple(
             *_DIM_256_COLORS.values(),
             *FAINT,
             *FAINT.values(),
+            "x25",
+            "x55",
             "x230",
             "x83",
             "x77",
