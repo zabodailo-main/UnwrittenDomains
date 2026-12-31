@@ -58,7 +58,7 @@ if TYPE_CHECKING:
 PLAYERS: tuple[tuple[str, ...], ...] = (("afplay",), ("pw-play",), ("paplay",), ("aplay", "-q"))
 PAUSE_S = (2.0, 8.0)  # Between the starts of two sounds of a place.
 
-PLACE_GAIN = (0.0, 0.1)  # The land is barely there. Each sound draws its own loudness.
+PLACE_GAIN = (0.0, 0.2)  # The land stays in the background. Each sound draws its own loudness.
 
 _USUAL = 7  # The level at which a sound is as loud as it was made.
 _MOST_EVENTS = 4
@@ -75,7 +75,7 @@ _FAILURES = 3
 # These are always heard, however much else is going on.
 # On these, a thing makes less noise. Everything else is as hard as a floor.
 _SOFT_GROUND = frozenset({"grass", "forest", "swamp", "sand", "hills", "water"})
-_IMPORTANT = frozenset({"death", "level_up", "quest_done", "low_health"})
+_IMPORTANT = frozenset({"death", "level_up", "quest_done", "unique", "low_health"})
 
 
 class Playing(Protocol):
@@ -310,6 +310,8 @@ class SoundBoard:
             return
         if name == "pickup" and who is not None:
             self._thing(state, who)
+            if who.state.get("unique"):
+                self.event("unique")
             return
         spot = self._spot(state, who)
         if spot is None:

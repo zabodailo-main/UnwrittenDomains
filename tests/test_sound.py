@@ -488,7 +488,7 @@ def test_a_thing_taken_sounds_close_even_between_walls(
     assert inside["seed"] != outside["seed"]
 
 
-@pytest.mark.parametrize("event", ["level_up", "quest_done"])
+@pytest.mark.parametrize("event", ["level_up", "quest_done", "unique"])
 def test_the_echo_of_a_triumph_is_long_and_gets_thinner(event: str) -> None:
     recipe = event_sounds()[event]
     samples = render_sound(recipe)
@@ -498,8 +498,9 @@ def test_the_echo_of_a_triumph_is_long_and_gets_thinner(event: str) -> None:
         steps = sum((b - a) ** 2 for a, b in zip(part, part[1:], strict=False))
         return steps / sum(x * x for x in part)
 
-    # The melody itself ends within the first two echoes.
-    parts = [samples[k * gap : (k + 1) * gap] for k in range(2, 7)]
+    melody = render_sound({k: v for k, v in recipe.items() if k != "delay"})
+    first = math.ceil(len(melody) / gap)
+    parts = [samples[k * gap : (k + 1) * gap] for k in range(first, first + 5)]
     loud = [math.sqrt(sum(x * x for x in p) / len(p)) for p in parts]
     assert loud == sorted(loud, reverse=True) and loud[-1] > 0.002
     assert _brightness(parts[-1]) > 1.3 * _brightness(parts[0])
@@ -540,6 +541,23 @@ def test_fading_echoes_leave_room_for_other_sounds(make_board: Make) -> None:
         ("creatures", _Endless(), Path("none.wav"), time.monotonic()) for _ in range(4)
     ]
     assert board._is_crowded()
+
+
+@pytest.mark.parametrize("unique", [True, False])
+def test_only_a_unique_item_gets_a_fanfare(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch, unique: bool
+) -> None:
+    board, _, _ = make_board()
+    state = _hall({})
+    board.look(state, RDEF)
+    played: list[str] = []
+    monkeypatch.setattr(board, "event", lambda name, *_: played.append(name))
+    monkeypatch.setattr(board, "material", lambda *_, **__: played.append("material"))
+    sword = state.entities.create(
+        "item", "Dawnbreaker", "/", "white", pos=None, tags=["weapon"], state={"unique": unique}
+    )
+    cue(state, "pickup", sword)
+    assert played == (["material", "unique"] if unique else ["material"])
 
 
 def test_wild_materials_are_tamed_and_useless_ones_refused() -> None:

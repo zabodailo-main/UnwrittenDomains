@@ -322,6 +322,8 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
     label = f"{qty} {name}" if qty > 1 else name
     text = f"You buy {label} for {cost} {money}."
     cue(state, "coins")
+    if item.state.get("unique"):
+        cue(state, "unique")
     state.add_message(text)
     from udom.gm.quests import settle
 

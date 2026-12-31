@@ -39,7 +39,10 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
     ("new_sounds", "New sounds", "The AI writes music and place sounds as you play."),
 )
-_SAMPLES = ("critical", "door", "spell", "coins", "yawn", "quest_done", "stomach", "drink", "cough")
+_SAMPLES = (
+    *("critical", "door", "spell", "coins", "yawn"),
+    *("quest_done", "unique", "stomach", "drink", "cough"),
+)
 
 
 @dataclass(frozen=True, slots=True)
