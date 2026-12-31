@@ -1009,6 +1009,39 @@
         "ranged",
         "ammo_type:bolt_ammo"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky brass ring that keeps your belly full and your knees unbothered.",
+      "glyph": "=",
+      "id": "relic_lv19_1",
+      "name": "Signet of Steady Mead",
+      "slot": "ring_r",
+      "stats": {
+        "con_bonus": 5,
+        "value": 322
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A gleaming helm with a jaunty feather that wins every stubborn market dispute.",
+      "glyph": "[",
+      "id": "relic_lv19_2",
+      "name": "Plumed Steward's Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 7,
+        "skill_persuasion_bonus": 5,
+        "value": 322
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2505,6 +2538,67 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 19,
+      "desc": "A marsh beetle that flicks sharpened reeds while hopping politely backwards.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv19_1",
+      "name": "Tatalia Dart-Weevil",
+      "stats": {
+        "armor": 9,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 105,
+        "hp_max": 105,
+        "int": 12,
+        "level": 19,
+        "speed": 89,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "insect",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 20,
+      "desc": "A fussy floating skull that sneezes tidy fireballs and scorches its own hat.",
+      "faction": "hostile",
+      "glyph": "L",
+      "id": "foe_lv19_2",
+      "name": "Singe-Browed Lichlet",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 92,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "undead",
+        "ranged",
+        "fire"
       ]
     }
   ],
