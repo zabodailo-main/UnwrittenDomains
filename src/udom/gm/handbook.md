@@ -3,6 +3,10 @@
 Each page has a title, a line of words that open it, and its text. `handbook.py` picks pages by
 the words of a question and fills in the values in double braces from the running game.
 
+The reader is the Game Master, a model that pays for every word: facts, exact keys, no repetition.
+The keys themselves are in `UI_CONTROLS_SUMMARY`, which he always has. Without AI the chat shows
+the best page to the player, so write whole sentences.
+
 ## Altars and favor
 words: altar, consecrat, convert, sacrific, offering, patron, oath, desecrat, shatter, favor, favour, piety, god, deity, worship
 Stand on an altar and press j. Then: p prays for a World Law, s sacrifices an item, o swears a patron oath, c consecrates the altar to another god, X desecrates it.
@@ -35,13 +39,13 @@ A thing of unknown nature shows no exact name or values. The hero tries to recog
 
 ## Reading, scrolls and books
 words: read, scroll, book, manual, scripture, tome, literate, illiterate
-Reading takes ranks of {{skill_reading}}: scrolls {{scroll_rank}}, ordinary books {{book_rank}}, unique books {{rare_rank}}. The hero {{reading_now}}. Each further rank makes scrolls {{scroll_pct}}% stronger. A text that can't be read yet is kept, not lost. Beast-like and monster-like heroes can't learn it, unless a god grants it by a law. Read with q or from the pack (i).
+Reading takes ranks of {{skill_reading}}: scrolls {{scroll_rank}}, ordinary books {{book_rank}}, unique books {{rare_rank}}. The hero {{reading_now}}. Each further rank makes scrolls {{scroll_pct}}% stronger. A text that can't be read yet is kept, not lost. Beast-like and monster-like heroes can't learn it, unless a god grants it by a law. Read with q or from the bag (b).
 A manual teaches an ability. A scripture gives +{{scripture_favor}} favor with its god and {{scripture_rival}} with rivals. A unique book raises an attribute by {{rare_raise}} for good.
 Where: chests in places of danger {{book_danger}} or more; unique ones in the main chest on the lowest floor from danger {{rare_danger}}. Merchants there sell them too, and other merchants from hero level {{book_level}} (unique: {{rare_level}}). A unique book costs {{rare_low}} to {{rare_high}}.
 
 ## Fighting
 words: fight, combat, attack, hit, miss, shoot, bow, gun, ranged, ammo, arrow, armor, armour, damage, defen, crit, kill, dodge, aim, spell, abilit, bolt, cast, percept
-Walk into an enemy to strike. t aims a ranged weapon, ENTER or j fires, Tab picks the next target, w swaps between the last melee and ranged weapon. z uses an ability, which costs {{energy}} and aims the same way. The aim starts on the closest enemy in range; a red cross means out of range or no clear line. If no enemy is in range, the aim does not open and the log tells the distance and the reach.
+Walk into an enemy to strike. t aims a ranged weapon, ENTER or j fires, Tab picks the next target, w swaps between the last melee and ranged weapon. With a melee weapon in hand, t first changes to the ranged one, which takes a turn; without one it throws knives or spears. A two-handed weapon (2H) leaves no room for a shield. z uses an ability, which costs {{energy}} and aims the same way. The aim starts on the closest enemy in range; a red cross means out of range or no clear line. If no enemy is in range, the aim does not open and the log tells the distance and the reach.
 A hit needs d20 + Hit to reach the enemy's Defense + 6 (+ 7 for a ranged weapon). A 1 always misses, a 20 always hits. Armor takes off part of the damage. A ranged weapon in melee has -2 to hit; shooting at an adjacent enemy has -4. Ammunition is used from the pack and never equipped.
 Ranged abilities (bolts, bursts, special shots) roll their aim too, with {{skill_perception}} as the aiming skill. They miss {{spell_miss}} times less often than a ranged weapon would, but at least 1% of the time, and the {{energy}} is spent anyway. Each rank of {{skill_perception}} means fewer misses, +{{spell_crit}}% chance of a critical hit and more critical damage; higher hero levels raise critical damage too. Now a critical hit does x{{spell_crit_now}} damage. {{skill_lore}} raises the normal damage. Armor does not stop abilities. Scrolls need no aim.
 Look (x) describes an enemy, and j there attacks it: with a melee weapon in hand the hero walks up and strikes once, with a ranged one he comes within reach and aims. M shows every roll.
@@ -72,8 +76,8 @@ words: level up, levelup, leveling, skill, attribute, experience, xp, rank, poin
 Experience comes from kills and quests. Each level gives {{stat_points}} attribute point and {{skill_points}} skill points; spend them on the character screen (@). A skill goes up to rank {{max_rank}}. Gear, laws and unique books can raise values too.
 
 ## Saving and death
-words: save, die, dying, death, dead, grave, quit, load, permadeath
-S saves and quits; the game goes on from there. Q quits without saving. Death is final: the hero goes to the Hall of Legends (H).
+words: save, saving, universe, die, dying, death, dead, grave, quit, load, permadeath
+S saves and quits; the game goes on from there. Q quits without saving. U, or "/save-universe name" in this chat, saves the world with its maps and pictures, so that new games can start in it. Death is final: the hero goes to the Hall of Legends (H).
 
 ## Talking and free actions
 words: talk, npc, speak, persuade, free-text, free text, anything, special action
@@ -82,3 +86,28 @@ j is the key for everything here: it picks up, talks, trades, turns to an altar,
 ## Autopilot: the GM plays
 words: autopilot, autoplay, self-play, plays itself, play for me, play by itself, take over
 Type "/autopilot go" in this chat and the GM plays: explores, fights, does quests, trades, spends points, and keeps the hero fed, rested and healed. A goal may follow: level 10, level up, quest, quests, gold 500, depth 3, explore, surface, turns 200, or any wish in plain words. Without a goal it goes on until stopped. Any key stops it, and the keys then go to the map at once. Each decision is one AI call, and death is final, so save first. It ends by itself at the goal, at death, when the model stops answering, or when nothing comes of its decisions. "/autopilot" alone lists the single orders.
+
+## Exploring and travel
+words: explor, travel, walk, move, moving, movement, stair, floor, dungeon, town, entrance, exit, leave, enter, climb, descend, ascend, surface, loot, pick up
+j on stairs or an entrance takes them; walking off the border of a town leaves it. x, then j, walks to any spot, also towards an unexplored one. g walks to the quest goal. Walks stop for a new enemy, a wound or any key.
+Gold and containers (&) are taken by walking onto them, other items with j. l gathers all in sight and opens containers; L does so past enemies.
+Orders in this chat do the same in plain words: "explore", "go to the stairs", "pick up everything on this floor", "climb to the surface", "continue".
+
+## The screen and the GM chat
+words: screen, chat, layout, interface, ui, sided, folded, fold, unfold, window, panel, pane, column, sidebar, mouse wheel, pin, unpin, bar, full screen, fullscreen
+The chat has two states: sided (beside the map) and folded (a strip below it). The key \ switches between them, on the map or while the chat prompt is empty. The same switch is p in the settings (=). It stays as chosen. There is no command for it, and a player who has typed something must send or delete it first.
+/ starts typing, Tab or ESC goes back to the map; Tab keeps the draft. PgUp, PgDn and the mouse wheel scroll. The log is part of the chat; M shows it alone, with every roll.
+Folded, the stats stand left of the map if the window has 22 columns more than the level is wide (102 for a whole dungeon floor), and the quest, what is in sight, gear and supplies stand right of it from 131 columns on. Otherwise they are below the map. Pictures need 14 rows of chat; a taller window or the sided chat brings them back.
+The lines beside the map and the border have the color of the hero's health, green to red. Food, water and sleep are faint until one runs low.
+"/clear" empties the chat; "/compact" makes the GM forget the talk but keeps the text. The world and its lore stay in both cases.
+
+## Settings, AI models and quota
+words: setting, option, theme, color, colour, border, glyph, model, gemini, claude, ollama, local, offline, online, quota, budget, token, credit, slow, reasoning, thinking, narrator, preset
+= opens the settings. t changes the color theme, v the border ("/deco" too), g the glyphs, p the chat (sided or folded), a automatic pictures, r pixel art, n the narrator. o picks a set of AI models for all tasks, from local only to full throttle. The arrows and ENTER choose the model of one task. l turns local models (Ollama) on or off, L picks the local model. s saves the settings for later games; ESC closes.
+In this chat: "/model" picks the GM's model, "/model roles" lists the model of each task, "/context" shows the size of the talk and the tokens used, "/think" shows or hides the GM's reasoning. A smaller or local model saves quota. Without AI the game goes on with its stock texts, and simple orders still work.
+
+## Pictures
+words: picture, image, illustrat, artwork, draw, portrait, gallery, library, pixel, animat, nano, import, download
+"/draw rat" shows or draws a rat, "/draw" the scene, "/draw me" the hero, "/draw new rat" another version. It takes about a minute and play goes on. "/view" shows the latest picture full screen. "/autoart off" stops automatic ones, "/pixelart off" draws with letters.
+Pictures have a quota of their own. When it is used up, or to save it: "/web rat" copies a prompt ("/web" alone: for all that is missing, "/web hero": the turning hero on the character screen). Paste it into gemini.google.com and download the picture; the game finds it in Downloads by itself for an hour, after that "/import" adds it. If Gemini answers with text instead of a picture, paste the prompt into a new thread.
+"/library" counts the pictures and tells what is missing; "/library sync" fetches shared ones. "/library share on" also uploads the player's own, for everyone to see.

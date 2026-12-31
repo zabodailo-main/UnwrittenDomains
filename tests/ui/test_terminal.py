@@ -204,11 +204,11 @@ def test_pinned_chat_focus_and_pgup_scroll_in_pty(launch: Launch) -> None:
     term.send("/")
     term.expect("> _")
     term.send("/help\r")
-    term.expect("Level-ups")
+    term.expect("deletes")
     term.send("\x1b[5~")
     term.expect("[+")
     term.send("\x1b[6~")
-    term.expect("Level-ups")  # hidden while scrolled up
+    term.expect("deletes")  # hidden while scrolled up
     term.send("\t")
     term.expect("MAP FOCUS]")
     # '\' folds it below the map, and back.
@@ -230,11 +230,11 @@ def test_mouse_scroll_never_moves_player_and_scrolls_chat(
     term.send("/")
     term.expect("> _")
     term.send("/help\r")
-    term.expect("Level-ups")
+    term.expect("deletes")
     term.mouse(64)
     term.expect("[+")
     term.mouse(65)
-    term.expect("Level-ups")  # bottom line hidden while scrolled up
+    term.expect("deletes")  # bottom line hidden while scrolled up
     term.send("\x1b")
     term.expect("MAP FOCUS]")
     term.send("S")

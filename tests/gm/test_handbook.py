@@ -14,6 +14,7 @@ from udom.gm import handbook, quests
 from udom.gm.chat import UI_CONTROLS_SUMMARY, _offline_reply, send_chat_message
 from udom.gods.pantheon import convert_altar, desecrate_altar, gods_to_choose
 from udom.rules.client import InProcessRules
+from udom.ui.keymap import DEFAULT_KEYMAP, Keymap
 from udom.ui.screen import BufferScreen
 from udom.ui.views.altar import render_altar_menu
 
@@ -35,7 +36,7 @@ def _at_altar(kind: str):
 
 def test_consecrate_step_names_the_keys_the_god_and_the_present_owner() -> None:
     state, quest, wrong, spot = _at_altar("consecrate")
-    keys = f"ress P, then c, then choose {quest['god_name']}."
+    keys = f"ress j, then c, then choose {quest['god_name']}."
     assert quests.next_step(state, quest) == f"P{keys} The altar now belongs to {wrong['name']}."
 
     assert desecrate_altar(state, wrong["id"], altar_pos=spot).ok
@@ -121,5 +122,25 @@ def test_the_gm_gets_the_pages_and_the_keys_for_each_god(model: str) -> None:
 def test_without_a_model_the_handbook_answers() -> None:
     state, quest, *_ = _at_altar("consecrate")
     reply = _offline_reply(state, "How do I finish my quest?", RULES)["reply"]
-    assert quests.next_step(state, quest) in reply and "P, then c" in reply
+    assert quests.next_step(state, quest) in reply and "j, then c" in reply
     assert _offline_reply(state, "what are the keys?", RULES)["reply"] == UI_CONTROLS_SUMMARY
+
+
+def test_the_real_question_about_the_chat_opens_its_page() -> None:
+    state, *_ = _at_altar("consecrate")
+    asked = "how do I swicth the GM chat layout?"
+    page = handbook.look_up(state, RULES, asked)[0]
+    assert page.startswith("The screen and the GM chat\n") and "The key \\ switches" in page
+    assert _offline_reply(state, asked, RULES)["reply"] == page
+
+
+def test_the_texts_name_the_keys_that_work() -> None:
+    named = set(re.findall(r"'(\S)'", UI_CONTROLS_SUMMARY))
+    known = {k for keys in DEFAULT_KEYMAP.values() for k in keys}
+    assert named <= known
+    # Tab opens the menu and is spelled out.
+    lacking = {a for a, keys in DEFAULT_KEYMAP.items() if keys and not named & set(keys)}
+    assert lacking <= {"menu"}
+    for page in handbook.pages():
+        for key in re.findall(r"\(([^\w\s]|[A-Za-z])\)", page.text):
+            assert key == "&" or not str(Keymap().resolve(key) or "move").startswith("move"), key

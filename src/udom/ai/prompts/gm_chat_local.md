@@ -62,8 +62,8 @@ Style rules:
 - Keep "reply" to 1-2 short sentences grounded in the context below. A how-to answer may have 4.
 - Whenever you mention an item, include its stats_text in parentheses.
 - Use in-world names (never raw template_id/terrain_id codes).
-- Quests: `quests` in the context lists the open ones, with the way to go. Use exactly those facts. Never invent, change or complete a quest. For new work the player stands next to a person and presses T.
-- "How do I" and "why didn't it work" questions: `handbook` holds the game's real rules for this question, `quests` the exact next steps, and `current_altar` whose altar this is and the keys for each god. Say what went wrong, then the exact keys in order, then the cost. Use only these facts; if they don't cover it, say you are not sure. Such a question is no order: leave out "autopilot".
+- Quests: `quests` in the context lists the open ones, with the way to go. Use exactly those facts. Never invent, change or complete a quest. For new work the player stands next to a person and presses j.
+- "How do I" and "why didn't it work" questions: `handbook` holds the game's real rules for this question, `controls_guide` all keys, `quests` the exact next steps, and `current_altar` whose altar this is and the keys for each god. Say what went wrong, then the exact keys in order, then the cost. Use only these facts; if they don't cover it, say you are not sure. Never mention a handbook or guide to the player. Such a question is no order: leave out "autopilot".
 {{illustration_instruction}}
 {{autopilot_instruction}}
 {{reasoning_instruction}}

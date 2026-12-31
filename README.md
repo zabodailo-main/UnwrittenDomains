@@ -216,7 +216,7 @@ What is said about a creature or person stands together beside its picture, or b
 
 ### Asking for help
 
-Ask the GM in the chat (`/`) how something works, or why it didn't: "I converted the altar, but the quest is still open. What did I do wrong?" He gets the matching pages of the game's handbook, your quests with their next steps, and the altar's owner, and answers with the exact keys and the cost. The numbers in the handbook come from the running game. Without AI, the chat shows the handbook page itself. The text is in `src/udom/gm/handbook.md`; the GM cannot read the code or your files.
+Ask the GM in the chat (`/`) how something works, or why it didn't: "I converted the altar, but the quest is still open. What did I do wrong?" He gets the matching pages of the game's handbook, your quests with their next steps, and the altar's owner, and answers with the exact keys and the cost. The numbers in the handbook come from the running game. He also knows the screen, the settings, the pictures and the chat commands: "how do I move the chat below the map?" Without AI, the chat shows the handbook page itself. The text is in `src/udom/gm/handbook.md`; the GM cannot read the code or your files.
 
 ### Fight math
 

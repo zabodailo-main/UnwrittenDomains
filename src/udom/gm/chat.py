@@ -132,50 +132,22 @@ PICTURE_STATUS_INSTRUCTION: str = (
     "status, and name the command that helps. Otherwise don't mention it.\n"
 )
 
+# Every GM call carries this, so it only names the keys. The handbook explains them.
 UI_CONTROLS_SUMMARY: str = (
-    "Move: arrows or 1-9 (7 9 1 3 diagonal), or without a numpad the letters around 'j': "
-    "'y' 'u' 'i' up, 'h' left, 'k' right, 'n' 'm' ',' down. Wait: '.'. "
-    "Interact: 'j' or '5' picks up, talks, trades, turns to an altar, takes stairs, opens or "
-    "kicks locks and drinks from water, here or on the next tile. It asks if there are several "
-    "things to do, and waits a turn if there are none. "
-    "Drop: 'd'. Inventory (bag): 'b' or 'I'; 'j' on an item's page uses or equips it. "
-    "Equip: 'e'. Use, eat, drink: 'q'. "
-    "Shoot: 't' aims at the closest enemy, ENTER or j fires, Tab picks the next enemy. With "
-    "a melee weapon in hand it first changes to the ranged one, which takes a turn. It throws "
-    "readied knives or spears, or offers those in the pack if there is no ranged weapon. "
-    "Swap between the last melee and ranged weapon: 'w'. Only one weapon is in hand at a time, "
-    "and a two-handed one (2H) leaves no room for a shield. Ammo is used from the pack and is "
-    "never equipped or thrown. Hitting with a ranged weapon in melee is weak (-2 to hit), and "
-    "shooting at an adjacent enemy has -4 to hit. "
-    "Drink: 'q' lists the waterskin first ('j' next to water, or walking into it: the hero drinks "
-    "his fill and refills the skin; new dungeon floors have a spring, towns a well). Sleep: 'Z'. "
-    "Trade: 'j' next to a merchant, or walk into one (one stands at every dungeon entrance). "
-    "Gold and containers ('&'): walk onto them. Loot all in sight: 'l' or 'L' (like 'G'). "
-    "Locked doors and chests: walk into them to try a lockpick (a failure breaks it), or kick "
-    "them: 'j' (strength and athletics help, and it can hurt). Look mode shows the odds. "
-    "Ability: 'z'/'a'. Stairs, enter, leave: 'j' (or walk off any town border). "
-    "Look: 'X'/'x'; 'j' there walks to the spot, also an unexplored one, fetches an item, "
-    "or attacks: strikes with a melee weapon, aims with a ranged one. "
-    "Character & Skills Sheet / level-up points: '@'. "
-    "Free-text GM action: '&'. Talk to NPC, or ask for a quest: 'j'. Open quests: 'J'. "
-    "Walk to the quest goal: 'g' (stops for enemies, wounds) or 'G' (only "
-    "for low life, needs, harmful effects). "
-    "Altar hub: 'j' (when standing on an altar: "
-    "'p' pray for law, 's' sacrifice item, 'o' swear patron oath at +20 favor, 'c' convert "
-    "altar, 'X' desecrate altar). Favor/wrath tiers strongly shift d20 rolls, combat, magic, "
-    "skill checks, healing, loot, and trade; full roll math appears in cyan in '[M] history'. "
-    "Chronicle: 'C'. Codex (laws/gods/races/classes): 'K'. Hall of Legends: 'H'. "
-    "Message Log: 'M'. Radial Menu: Tab. Settings & AI Budget: '='. "
-    "This GM Chat: '/'. GM Chat sided (beside the map) or folded (below it): '\\'. "
-    "Focus map from GM Chat: Tab (keeps draft) or ESC. "
-    "Pressing numpad 1-9 on an empty GM chat prompt focuses the map and moves immediately. "
-    "GM Chat input: Up/Down or Ctrl+P/N history, Left/Right or Ctrl+B/F, "
-    "Ctrl+Left/Right or Alt+B/F, Home/Ctrl+A, End/Ctrl+E, Ctrl+W/Alt+Backspace delete word, "
-    "Alt+D, Ctrl+U/K, Ctrl+Y yank, Delete/Ctrl+D, Ctrl+T transpose. "
-    "Scroll GM Chat: PgUp/PgDn, wheel, Ctrl+Up/Down, Ctrl+L. "
-    "Help: '?'. Save & Quit: 'S'. Quit: 'Q'. "
-    "Level-ups trigger automatically on XP threshold (+1 stat & +2 skill pts), up to the "
-    "highest level in `leveling`."
+    "Move: arrows or 1-9, or the letters around 'j': 'y' 'u' 'i' up, 'h' left, 'k' right, "
+    "'n' 'm' ',' down. "
+    "Interact: 'j' or '5' (pick up, talk, trade, altar, stairs, enter, leave, locks, water). "
+    "Wait: '.'. Sleep: 'Z'. Bag: 'b'. Equip: 'e'. Use, eat, drink, read: 'q'. Drop: 'd'. "
+    "Shoot or throw: 't'. Swap melee and ranged weapon: 'w'. Ability: 'z' or 'a'. Look: 'x'. "
+    "Loot all in sight: 'l', or 'L' past enemies. "
+    "Quests: 'J'. Walk to the quest goal: 'g', or 'G' past enemies. "
+    "Any other action in plain words: '&'. "
+    "Character sheet, level-up points: '@'. Codex (laws, gods, races, classes): 'K'. "
+    "Message log: 'M'. Chronicle: 'C'. Hall of Legends: 'H'. "
+    "Action menu: Tab. Settings and AI models: '='. Help: '?'. "
+    "Save and quit: 'S'. Quit without saving: 'Q'. Save the world as a universe: 'U'. "
+    "GM chat: '/' to type, Tab or ESC back to the map, '\\' beside or below the map, "
+    "PgUp/PgDn or wheel to scroll, Up/Down for earlier messages, Ctrl+W deletes a word."
 )
 
 
@@ -448,13 +420,6 @@ def _compact_context_for_local(
             entry["stock"] = stock_slim
             m_slim.append(entry)
         compact["nearby_merchants"] = m_slim
-
-    compact["controls_guide"] = (
-        "Move: arrows or 1-9. Wait: . Pickup: , Equip: e Use: q Drop: d "
-        "Drink: D Sleep: Z Ability: z Look: x "
-        "Altar hub: P (pray/sacrifice/patron/convert/desecrate). "
-        "Char: @ Codex: K Log: M Settings: = Chat: / Fold: \\"
-    )
     return compact
 
 
@@ -1248,7 +1213,7 @@ def _offline_reply(
 
     # Without a model the handbook itself is the answer to "how do I ...?".
     asks = re.search(r"\b(how|why|what|where|when|can i|explain|help)\b", low)
-    if asks and not open_item and not re.search(r"\b(keys?|controls?|ui)\b", low):
+    if asks and not open_item:
         found = look_up(state, rules, user_text, limit=1)
         if found:
             quest = current_quest(state)

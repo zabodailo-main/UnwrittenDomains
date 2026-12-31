@@ -1224,7 +1224,7 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
 
     if kind == "consecrate":
         way, owner, on_it = _altar_step(state, quest)
-        keys = f"ress P, then c, then choose {quest['god_name']}."
+        keys = f"ress j, then c, then choose {quest['god_name']}."
         if on_it:
             return f"P{keys} {_owner_note(state, owner)}"
         return f"Stand on the altar in {quest['altar_place']} ({way}). There p{keys}"
