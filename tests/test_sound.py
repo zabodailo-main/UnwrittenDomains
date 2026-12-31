@@ -24,6 +24,7 @@ from udom.sound import shelf
 from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard, system_player
 from udom.sound.body import body_sounds, render_body
+from udom.sound.folk import folk_sounds, render_folk
 from udom.sound.library import (
     MADE_KEY,
     VOICES_KEY,
@@ -621,3 +622,42 @@ def test_every_sound_of_the_body_is_a_new_one() -> None:
         assert len({tuple(t) for t in takes}) == len(takes)
         assert all(0.1 < max(map(abs, t)) <= 0.9 for t in takes)
     assert len(render_body("yawn", urge=1, seed=1)) > len(render_body("yawn", urge=0, seed=1))
+
+
+def test_only_old_towns_with_people_have_cattle_and_murmur() -> None:
+    state = _hall({}, floor="floor")
+    level = state.current_level()
+    level.kind, level.name = "town", "Capital"
+    state.world_concept = {"tech_era": "medieval"}
+    for who in list(state.entities.actors_on(level.id)):
+        if who.faction == "peaceful":
+            who.pos = None
+    folk = set(folk_sounds("city"))
+    assert not folk & set(sound_choices(scene_of(state, RDEF), "city"))  # Nobody lives here.
+
+    x, y = state.player().pos[1:]
+    state.entities.create("actor", "Ada", "t", "cyan", pos=(level.id, x + 1, y), faction="peaceful")
+    for era, heard in (("medieval", True), ("ancient", True), ("scifi", False)):
+        state.world_concept = {"tech_era": era}
+        scene = scene_of(state, RDEF)
+        assert scene.place == "city"
+        assert folk.issubset(sound_choices(scene, "city")) is heard
+    state.world_concept = {"tech_era": "medieval"}
+    level.kind = "dungeon"
+    assert not scene_of(state, RDEF).folk
+
+
+def test_every_cow_and_every_talk_is_a_new_one(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for recipe in folk_sounds("town").values():
+        takes = [render_folk(recipe, seed=n, lowpass=(350, 9)) for n in range(3)]
+        assert len({tuple(t) for t in takes}) == len(takes)
+        assert all(0.05 < max(map(abs, t)) <= 0.9 and len(t) < 8 * RATE for t in takes)
+    # The place plays them with their own synth.
+    monkeypatch.setattr("udom.sound.board.sound_choices", lambda scene, place: {"cow": 1.0})
+    board, player, _ = make_board(pause=(0.0, 0.01))
+    board.scene = Scene("town", {"town": 1.0}, folk=True)
+    board.settle()
+    assert _soon(lambda: len(player.peaks) >= 2)
+    assert board.available

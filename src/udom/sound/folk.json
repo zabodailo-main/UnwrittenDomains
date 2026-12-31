@@ -1,0 +1,17 @@
+{
+  "cow": {"in": {"town": 2, "city": 1}, "hz": [85, 125], "level": 0.8, "phases": [
+    {"len": [0.25, 0.45], "voice": 1, "breath": 0.08, "pitch": [0.8, 1.0], "f1": [260, 300], "f2": [700, 750], "attack": 0.5, "index": [10, 18], "gain": 0.4},
+    {"len": [1.0, 1.9], "voice": 1, "breath": 0.1, "pitch": [1.0, 1.35, 1.4, 1.0], "f1": [300, 560, 600, 420], "f2": [750, 1050, 1100, 850], "attack": 0.25, "index": [12, 24], "waver": 0.2, "gain": 1}]},
+  "calf": {"in": {"town": 1}, "hz": [190, 260], "level": 0.6, "phases": [
+    {"len": [0.6, 1.1], "voice": 1, "breath": 0.12, "pitch": [0.95, 1.25, 1.0], "f1": [380, 700, 520], "f2": [900, 1350, 1000], "attack": 0.2, "index": [8, 16], "waver": 0.4, "gain": 1, "repeat": [1, 2], "gap": [0.4, 0.9]}]},
+  "sheep": {"in": {"town": 2, "city": 1}, "hz": [190, 290], "level": 0.6, "phases": [
+    {"len": [0.5, 0.95], "voice": 1, "breath": 0.2, "pitch": [1.0, 1.08, 0.92], "f1": [600, 780, 700], "f2": [1700, 1850, 1650], "attack": 0.1, "index": [10, 20], "rough": [7, 10], "waver": 0.8, "gain": 1, "repeat": [1, 2], "gap": [0.4, 1.1]}]},
+  "goat": {"in": {"town": 1, "city": 1}, "hz": [280, 400], "level": 0.55, "phases": [
+    {"len": [0.35, 0.75], "voice": 1, "breath": 0.2, "pitch": [0.95, 1.15, 0.9], "f1": [700, 900, 750], "f2": [1600, 1800, 1500], "attack": 0.08, "index": [10, 20], "rough": [9, 13], "waver": 1, "gain": 1, "repeat": [1, 3], "gap": [0.25, 0.7]}]},
+  "pigs": {"in": {"town": 1, "city": 1}, "hz": [80, 130], "level": 0.6, "phases": [
+    {"len": [0.16, 0.42], "voice": 0.35, "breath": 1, "pitch": [0.8, 1.3, 0.9], "f1": [380, 620, 450], "f2": [1250, 1650, 1200], "attack": 0.35, "index": [14, 28], "rough": [32, 60], "gain": 1, "repeat": [2, 4], "gap": [0.15, 0.6]}]},
+  "ox snorting": {"in": {"town": 1, "city": 1}, "hz": [80, 110], "level": 0.5, "phases": [
+    {"len": [0.35, 0.7], "breath": 1, "pitch": [1], "f1": [450, 350], "f2": [1300, 900], "attack": 0.12, "decay": 1.6, "gain": 1, "repeat": [1, 2], "gap": [0.3, 0.7]}]},
+  "neighbors talking": {"in": {"town": 4, "city": 2}, "people": [2, 2], "len": [3.5, 5], "level": 0.6},
+  "people murmuring": {"in": {"town": 4, "city": 6}, "people": [4, 6], "len": [4, 5.5], "level": 0.65}
+}

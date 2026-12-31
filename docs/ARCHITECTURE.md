@@ -72,6 +72,8 @@ UnwrittenDomains/
     │   ├── materials.py      # materials.json; what an item is made of, by its name and tags
     │   ├── struck.py         # recipe of a material -> samples: scrape, knocks, rustling, never the same
     │   ├── body.py           # body.json; yawns, stomach, dry throat, by the needs of the hero (D-196)
+    │   ├── folk.py           # folk.json; cattle and talk in the towns of old worlds (D-197)
+    │   ├── vocal.py          # throats and mouths: formant voice for body.py and folk.py
     │   ├── shelf.py          # the library of sounds from all games, one pack per game (D-195)
     │   └── sync.py           # merges it with the `sounds` branch
     ├── ui/

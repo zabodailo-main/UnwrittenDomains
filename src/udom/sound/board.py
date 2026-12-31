@@ -33,6 +33,7 @@ from udom.sound.body import (
     urges,
     wait_turns,
 )
+from udom.sound.folk import render_folk
 from udom.sound.library import (
     Scene,
     builtin_voice,
@@ -498,8 +499,8 @@ class SoundBoard:
 
 def _of_place(recipe: Mapping[str, Any], echo: Echo) -> list[float]:
     """Make a sound of a place. A random filter makes it another one each time."""
-    seed = random.randrange(1 << 30)
-    return render_sound(recipe, echo, seed, random_lowpass())
+    render = render_folk if "in" in recipe else render_sound
+    return render(recipe, echo, random.randrange(1 << 30), random_lowpass())
 
 
 def _in_mood(voice: Mapping[str, Any], mood: str) -> dict[str, Any]:

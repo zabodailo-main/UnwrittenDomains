@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from udom.rules.api import chebyshev
 from udom.rules.content import infer_tech_era
 from udom.sound import shelf
+from udom.sound.folk import ERAS, folk_sounds
 from udom.sound.synth import NO_ECHO, Echo, clean_sound, clean_voice
 
 if TYPE_CHECKING:
@@ -86,6 +87,7 @@ class Scene:
     era: str = "medieval"
     liked: tuple[str, ...] = ()
     made: Mapping[str, Any] = field(default_factory=dict)  # By the AI, not cleaned yet.
+    folk: bool = False  # Whether people of an old world live here, with their cattle.
 
 
 def scene_of(state: GameState, rules_def: Mapping[str, Any]) -> Scene:
@@ -95,14 +97,20 @@ def scene_of(state: GameState, rules_def: Mapping[str, Any]) -> Scene:
     concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
     share, dist = _walls(state, rules_def)
     made = concept.get(MADE_KEY)
+    era = infer_tech_era(dict(concept))
+    level = state.current_level()
+    lived_in = level.kind == "town" and any(
+        who.faction == "peaceful" for who in state.entities.actors_on(level.id)
+    )
     return Scene(
         place,
         lands,
         _echo_between(place_echo(place), share, dist),
         f"on {share:.0%} of the sides, {dist:.0f} steps away" if share else "none near",
-        infer_tech_era(dict(concept)),
+        era,
         _LIKED.get(str(concept.get("tone") or "").lower(), ()),
         made if isinstance(made, Mapping) else {},
+        lived_in and era in ERAS,
     )
 
 
@@ -145,11 +153,15 @@ def sound_choices(scene: Scene, place: str) -> dict[str, float]:
             out[name] = 2.0 if any(f in scene.liked for f in flavors) else 1.0
         elif modern:
             out[name] = 2.0
+    if scene.folk:
+        out |= {name: float(r["in"][place]) for name, r in folk_sounds(place).items()}
     return out
 
 
 def sound_in(scene: Scene, place: str, name: str) -> dict[str, Any]:
     """Return the recipe of one of the ``sound_choices``."""
+    if scene.folk and name in folk_sounds(place):
+        return folk_sounds(place)[name]
     made = clean_sound(_made(scene.made, place).get(name))
     own = made or place_sounds(place).get(name) or shelf.sounds(place).get(name)
     return own or next(iter(place_sounds(place).values()))
