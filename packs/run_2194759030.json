@@ -2651,6 +2651,269 @@
     "repeat": 2,
     "width": 0.35
    }
+  },
+  "shore": {
+   "cliff drip": {
+    "color": [
+     1800.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.7,
+    "index": 0.3,
+    "len": 0.09,
+    "level": 0.5,
+    "loose": 0.7,
+    "noise": 0.25,
+    "pitch": [
+     950.0,
+     1420.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.2
+   },
+   "crab scuttle": {
+    "color": [
+     2100.0,
+     1700.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.09,
+    "index": 1.2,
+    "len": 0.05,
+    "level": 0.45,
+    "loose": 0.8,
+    "noise": 0.65,
+    "pitch": [
+     510.0,
+     440.0
+    ],
+    "ratio": 2.4,
+    "repeat": 8,
+    "step": 0.5,
+    "width": 0.3
+   },
+   "distant horn": {
+    "attack": 0.35,
+    "color": [
+     500.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "epic",
+     "heroic"
+    ],
+    "index": 1.6,
+    "len": 1.9,
+    "level": 0.65,
+    "loose": 0.4,
+    "noise": 0.08,
+    "pitch": [
+     260.0,
+     293.0,
+     330.0
+    ],
+    "repeat": 1,
+    "vib": [
+     4.0,
+     0.25
+    ],
+    "width": 0.2
+   },
+   "field cricket": {
+    "attack": 0.15,
+    "color": [
+     3200.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 0.4,
+    "len": 0.12,
+    "level": 0.4,
+    "loose": 0.55,
+    "noise": 0.05,
+    "pitch": [
+     2600.0,
+     2750.0
+    ],
+    "repeat": 3,
+    "trem": [
+     18.0,
+     0.6
+    ],
+    "width": 0.15
+   },
+   "jackal yip": {
+    "attack": 0.22,
+    "color": [
+     1600.0,
+     1200.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.8,
+    "len": 0.28,
+    "level": 0.65,
+    "loose": 0.6,
+    "noise": 0.12,
+    "pitch": [
+     620.0,
+     980.0,
+     540.0
+    ],
+    "ratio": 1.12,
+    "repeat": 3,
+    "step": -1.0,
+    "trem": [
+     4.0,
+     0.2
+    ],
+    "vib": [
+     7.0,
+     0.8
+    ],
+    "width": 0.25
+   },
+   "mountain gust": {
+    "attack": 0.5,
+    "color": [
+     420.0,
+     760.0,
+     540.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "len": 4.2,
+    "level": 0.95,
+    "loose": 0.5,
+    "noise": 0.98,
+    "pitch": [
+     210.0,
+     240.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.8,
+     0.25
+    ],
+    "width": 0.5
+   },
+   "pebble clatter": {
+    "color": [
+     1400.0,
+     900.0
+    ],
+    "fade": 0.6,
+    "flavors": [],
+    "gap": 0.11,
+    "index": 1.5,
+    "len": 0.08,
+    "level": 0.55,
+    "loose": 0.75,
+    "noise": 0.72,
+    "pitch": [
+     420.0,
+     310.0
+    ],
+    "ratio": 2.76,
+    "repeat": 6,
+    "step": -1.5,
+    "width": 0.35
+   },
+   "reed rustle": {
+    "attack": 0.45,
+    "color": [
+     900.0,
+     1600.0,
+     1100.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 2.6,
+    "level": 0.9,
+    "loose": 0.6,
+    "noise": 0.98,
+    "pitch": [
+     300.0,
+     280.0
+    ],
+    "repeat": 1,
+    "trem": [
+     1.2,
+     0.2
+    ],
+    "width": 0.6
+   },
+   "sandpiper peep": {
+    "attack": 0.25,
+    "color": [
+     2600.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.24,
+    "index": 0.2,
+    "len": 0.16,
+    "level": 0.45,
+    "loose": 0.55,
+    "noise": 0.05,
+    "pitch": [
+     1850.0,
+     2400.0,
+     1950.0
+    ],
+    "repeat": 3,
+    "step": 1.0,
+    "vib": [
+     6.0,
+     0.4
+    ],
+    "width": 0.15
+   },
+   "shell knock": {
+    "color": [
+     1200.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.42,
+    "index": 1.4,
+    "len": 0.07,
+    "level": 0.55,
+    "loose": 0.65,
+    "noise": 0.5,
+    "pitch": [
+     680.0,
+     520.0
+    ],
+    "ratio": 1.73,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.25
+   }
   }
  }
 }
