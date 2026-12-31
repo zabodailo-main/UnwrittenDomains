@@ -1,5 +1,368 @@
 {
  "materials": {},
+ "music": {
+  "boss: Lord of Nighon": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "horn"
+   },
+   "bpm": 160.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "high": "x.xxx.xx",
+    "low": "xx.xxx.x",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    3,
+    2,
+    3,
+    0,
+    3,
+    1,
+    3
+   ],
+   "melody": [
+    "1:0.5 1:0.5 2:0.5 1:0.5 5:0.5 1:0.5 3:1",
+    "2:0.5 2:0.5 4:0.5 2:0.5 6:1 2:1",
+    "5:0.5 3:0.5 2:0.5 1:0.5 5:1 8:1",
+    "7:0.5 5:0.5 7:0.5 5:0.5 2:2"
+   ],
+   "meter": 4,
+   "mode": "phrygian",
+   "mood": "boss",
+   "name": "Lord of Nighon",
+   "other_chords": [
+    4,
+    2,
+    5,
+    1
+   ],
+   "other_melody": [
+    "4:0.5 4:0.5 6:0.5 4:0.5 8:1 4:1",
+    "2:0.5 4:0.5 2:0.5 1:0.5 6:1 2:1",
+    "5:0.5 5:0.5 7:0.5 5:0.5 3:1 2:1",
+    "5:0.5 3:0.5 2:0.5 1:0.5 1:2"
+   ],
+   "style": "castle"
+  },
+  "deep: Deyja Mist": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "low_harp",
+    "pad": "choir",
+    "tune": "bell"
+   },
+   "bpm": 64.0,
+   "chords": [
+    1,
+    6,
+    4,
+    5
+   ],
+   "drums": {
+    "high": "....x...",
+    "low": "x......."
+   },
+   "figure": [
+    0,
+    -1,
+    1,
+    -1,
+    2,
+    -1,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:1.5 3:0.5 2:1 r:1",
+    "5:1 3:1 r:1 1:1",
+    "4:1.5 2:0.5 3:1 r:1",
+    "2:1 1:1 0:2"
+   ],
+   "meter": 4,
+   "mode": "aeolian",
+   "mood": "deep",
+   "name": "Deyja Mist",
+   "other_chords": [
+    1,
+    3,
+    7,
+    1
+   ],
+   "other_melody": [
+    "1:2 r:0.5 3:0.5 5:1",
+    "5:1.5 4:0.5 3:2",
+    "2:1 3:0.5 2:0.5 0:1 r:1",
+    "3:1 1:3"
+   ],
+   "style": "castle"
+  },
+  "fight: Skirmish at Dawn": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "low_strings",
+    "tune": "horn"
+   },
+   "bpm": 144.0,
+   "chords": [
+    1,
+    4,
+    7,
+    5
+   ],
+   "drums": {
+    "high": "xxxxxxxx",
+    "low": "x.x.x.x.",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    2,
+    3,
+    2
+   ],
+   "melody": [
+    "1:0.5 1:0.5 3:0.5 2:0.5 5:0.5 1:0.5 5:1",
+    "4:0.5 4:0.5 6:0.5 4:0.5 8:1 7:1",
+    "7:0.5 7:0.5 5:0.5 7:0.5 2:1 r:1",
+    "5:0.5 7:0.5 5:0.5 3:0.5 5:2"
+   ],
+   "meter": 4,
+   "mode": "harmonic",
+   "mood": "fight",
+   "name": "Skirmish at Dawn",
+   "other_chords": [
+    6,
+    2,
+    5,
+    1
+   ],
+   "other_melody": [
+    "6:0.5 6:0.5 8:0.5 6:0.5 3:1 6:1",
+    "2:0.5 4:0.5 6:0.5 2:0.5 4:1 2:1",
+    "5:0.5 5:0.5 7:0.5 5:0.5 2:1 5:1",
+    "3:0.5 2:0.5 1:3"
+   ],
+   "style": "castle"
+  },
+  "sacred: Grail Altar": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "choir",
+    "tune": "flute"
+   },
+   "bpm": 60.0,
+   "chords": [
+    1,
+    2,
+    5,
+    1
+   ],
+   "drums": {},
+   "figure": [
+    0,
+    -1,
+    1,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "1:1 3:1 5:1",
+    "4:1.5 3:0.5 2:1",
+    "5:1 3:0.5 2:0.5 1:1",
+    "3:1 5:2"
+   ],
+   "meter": 3,
+   "mode": "lydian",
+   "mood": "sacred",
+   "name": "Grail Altar",
+   "other_chords": [
+    4,
+    1,
+    2,
+    1
+   ],
+   "other_melody": [
+    "6:1 5:0.5 4:0.5 8:1",
+    "5:1.5 3:0.5 1:1",
+    "2:1 4:1 3:1",
+    "1:3"
+   ],
+   "style": "castle"
+  },
+  "sands: Eofol Ash Dunes": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "lute",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 76.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "high": ".xx..x.x",
+    "low": "x..x..x.",
+    "mid": "....x..."
+   },
+   "figure": [
+    0,
+    1,
+    0,
+    2,
+    1,
+    -1,
+    0,
+    -1
+   ],
+   "melody": [
+    "1:1 3:0.5 2:0.5 5:1.5 r:0.5",
+    "4:1 3:0.5 2:0.5 1:1 r:1",
+    "1:0.5 2:0.5 3:1 5:1 3:1",
+    "2:1 1:1 0:2"
+   ],
+   "meter": 4,
+   "mode": "hijaz",
+   "mood": "sands",
+   "name": "Eofol Ash Dunes",
+   "other_chords": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "other_melody": [
+    "4:1.5 6:0.5 5:1 r:1",
+    "5:1 4:0.5 3:0.5 2:2",
+    "4:1 2:1 3:1 1:1",
+    "3:1 2:1 1:2"
+   ],
+   "style": "castle"
+  },
+  "town: Steadwick Market": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 112.0,
+   "chords": [
+    1,
+    5,
+    6,
+    4
+   ],
+   "drums": {
+    "high": ".x.x.x.x",
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    2,
+    1,
+    2
+   ],
+   "melody": [
+    "1:0.5 3:0.5 2:0.5 5:1 3:0.5 1:1",
+    "5:1 7:0.5 6:0.5 5:1 r:1",
+    "6:0.5 8:0.5 7:0.5 6:0.5 5:1 3:1",
+    "4:1 6:1 5:2"
+   ],
+   "meter": 4,
+   "mode": "ionian",
+   "mood": "town",
+   "name": "Steadwick Market",
+   "other_chords": [
+    2,
+    5,
+    4,
+    1
+   ],
+   "other_melody": [
+    "2:1 4:0.5 3:0.5 6:1 4:1",
+    "5:0.5 6:0.5 7:0.5 5:0.5 4:1 2:1",
+    "4:1 3:0.5 2:0.5 1:1 3:1",
+    "3:1 2:1 1:2"
+   ],
+   "style": "castle"
+  },
+  "travel: Gryphonheart Road": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "strings",
+    "tune": "flute"
+   },
+   "bpm": 84.0,
+   "chords": [
+    1,
+    4,
+    5,
+    1
+   ],
+   "drums": {
+    "high": ".x.x.x",
+    "low": "x....."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    1,
+    2,
+    1
+   ],
+   "melody": [
+    "1:1 3:0.5 2:0.5 5:1",
+    "6:1.5 5:0.5 4:1",
+    "5:1 3:1 r:1",
+    "3:1 1:2"
+   ],
+   "meter": 3,
+   "mode": "mixolydian",
+   "mood": "travel",
+   "name": "Gryphonheart Road",
+   "other_chords": [
+    6,
+    4,
+    2,
+    5
+   ],
+   "other_melody": [
+    "6:1 8:0.5 7:0.5 6:1",
+    "4:1.5 5:0.5 6:1",
+    "4:1 3:0.5 2:0.5 1:1",
+    "2:1 5:2"
+   ],
+   "style": "castle"
+  }
+ },
  "sounds": {
   "cave": {
    "bat squeak": {
@@ -1200,6 +1563,42 @@
     ],
     "width": 0.55
    },
+   "chubby toad croak": {
+    "attack": 0.18,
+    "color": [
+     320.0,
+     580.0,
+     420.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.75,
+    "index": 2.4,
+    "len": 0.38,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.18,
+    "pitch": [
+     165.0,
+     245.0,
+     180.0
+    ],
+    "ratio": 1.3,
+    "repeat": 2,
+    "step": -0.5,
+    "trem": [
+     5.5,
+     0.45
+    ],
+    "vib": [
+     6.0,
+     0.35
+    ],
+    "width": 0.3
+   },
    "cobweb harp twang": {
     "attack": 0.02,
     "color": [
@@ -1266,6 +1665,40 @@
     ],
     "width": 0.45
    },
+   "distant owl hoot": {
+    "attack": 0.3,
+    "color": [
+     450.0,
+     520.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.65,
+    "index": 0.9,
+    "len": 0.75,
+    "level": 0.6,
+    "loose": 0.4,
+    "noise": 0.15,
+    "pitch": [
+     390.0,
+     415.0,
+     355.0
+    ],
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     1.5,
+     0.15
+    ],
+    "vib": [
+     4.2,
+     0.25
+    ],
+    "width": 0.2
+   },
    "dusty scroll unfurl": {
     "attack": 0.3,
     "color": [
@@ -1327,6 +1760,28 @@
     ],
     "width": 0.3
    },
+   "feather duster puff": {
+    "attack": 0.25,
+    "color": [
+     1600.0,
+     2400.0
+    ],
+    "fade": 0.55,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.28,
+    "len": 0.42,
+    "level": 0.7,
+    "loose": 0.55,
+    "noise": 0.92,
+    "pitch": [
+     600.0
+    ],
+    "repeat": 2,
+    "width": 0.65
+   },
    "feather quill scratch": {
     "attack": 0.1,
     "color": [
@@ -1352,6 +1807,40 @@
     "repeat": 4,
     "step": 0.5,
     "width": 0.35
+   },
+   "gargoyle nose whistle": {
+    "attack": 0.35,
+    "color": [
+     2100.0,
+     2600.0,
+     2350.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.8,
+    "index": 0.4,
+    "len": 1.1,
+    "level": 0.45,
+    "loose": 0.6,
+    "noise": 0.55,
+    "pitch": [
+     1180.0,
+     1320.0,
+     1240.0
+    ],
+    "repeat": 1,
+    "trem": [
+     2.2,
+     0.2
+    ],
+    "vib": [
+     3.5,
+     0.45
+    ],
+    "width": 0.12
    },
    "goblet clatter": {
     "color": [
@@ -1477,6 +1966,31 @@
     ],
     "width": 0.28
    },
+   "hourglass sand whisper": {
+    "attack": 0.4,
+    "color": [
+     2800.0,
+     3200.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.5,
+    "len": 2.2,
+    "level": 0.75,
+    "loose": 0.4,
+    "noise": 0.97,
+    "pitch": [
+     900.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.8,
+     0.15
+    ],
+    "width": 0.55
+   },
    "loose pebble skitter": {
     "color": [
      1400.0,
@@ -1525,6 +2039,33 @@
     "repeat": 2,
     "step": -1.0,
     "width": 0.4
+   },
+   "mossy stone sigh": {
+    "attack": 0.5,
+    "color": [
+     260.0,
+     340.0,
+     410.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "gap": 0.5,
+    "len": 3.6,
+    "level": 0.9,
+    "loose": 0.5,
+    "noise": 0.98,
+    "pitch": [
+     220.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.4,
+     0.25
+    ],
+    "width": 0.35
    },
    "moth wing dust": {
     "attack": 0.35,
@@ -1577,6 +2118,30 @@
      0.3
     ],
     "width": 0.65
+   },
+   "potion cork pop": {
+    "color": [
+     900.0,
+     1800.0
+    ],
+    "fade": 0.1,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.2,
+    "index": 1.2,
+    "len": 0.09,
+    "level": 0.6,
+    "loose": 0.3,
+    "noise": 0.35,
+    "pitch": [
+     380.0,
+     820.0,
+     510.0
+    ],
+    "ratio": 1.2,
+    "repeat": 1,
+    "width": 0.3
    },
    "sleepy griffin sneeze": {
     "attack": 0.15,
@@ -1636,6 +2201,64 @@
      0.18
     ],
     "width": 0.58
+   },
+   "talon tap dance": {
+    "color": [
+     1400.0,
+     1900.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 2.2,
+    "len": 0.06,
+    "level": 0.5,
+    "loose": 0.45,
+    "noise": 0.6,
+    "pitch": [
+     680.0,
+     440.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": 1.5,
+    "width": 0.25
+   },
+   "tin lantern swing": {
+    "attack": 0.2,
+    "color": [
+     1200.0,
+     1550.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "eerie",
+     "awkward"
+    ],
+    "gap": 0.95,
+    "index": 2.1,
+    "len": 0.48,
+    "level": 0.42,
+    "loose": 0.7,
+    "noise": 0.4,
+    "pitch": [
+     980.0,
+     860.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": -1.0,
+    "trem": [
+     2.0,
+     0.2
+    ],
+    "vib": [
+     3.0,
+     0.15
+    ],
+    "width": 0.2
    },
    "tiny beak clack": {
     "color": [
@@ -1712,6 +2335,42 @@
      0.2
     ],
     "width": 0.42
+   },
+   "wooden perch creak": {
+    "attack": 0.15,
+    "color": [
+     380.0,
+     520.0,
+     410.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.45,
+    "index": 1.8,
+    "len": 0.55,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.45,
+    "pitch": [
+     290.0,
+     340.0,
+     260.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     3.5,
+     0.25
+    ],
+    "vib": [
+     4.0,
+     0.3
+    ],
+    "width": 0.35
    }
   }
  }
