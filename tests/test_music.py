@@ -175,7 +175,8 @@ def test_the_key_switches_only_the_music(tmp_path: Path) -> None:
     board = SoundBoard(settings, lambda _path: None)
     engine = GameEngine(new_game(RULES), RULES, BufferScreen(100, 30), settings=settings,
                         sound=board)
-    assert board.loudness("music") > 0
+    settings["sound"].update(music=1, places=1)
+    assert 0 < board.loudness("music") < board.loudness("places") / 2, "low is really quiet"
     engine.handle_player_key("V")
     assert board.loudness("music") == 0
     assert board.on

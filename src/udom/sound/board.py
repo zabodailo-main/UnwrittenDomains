@@ -173,7 +173,10 @@ class SoundBoard:
 
     def _gain(self, group: str) -> float:
         config = self._config
-        return int(config.get("volume", 0)) * int(config.get(group, 0)) / _USUAL**2
+        level = int(config.get(group, 0)) / _USUAL
+        if group == "music":  # It never stops, so its low levels have to be really quiet.
+            level **= 1.5
+        return int(config.get("volume", 0)) / _USUAL * level
 
     def loudness(self, group: str) -> float:
         """Return how loud a group is now, 0 if it is switched off."""
