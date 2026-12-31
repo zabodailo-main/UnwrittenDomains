@@ -291,6 +291,297 @@
     ],
     "width": 0.2
    }
+  },
+  "dungeon": {
+   "cave bat flutter": {
+    "attack": 0.2,
+    "color": [
+     900.0,
+     1500.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.13,
+    "index": 0.4,
+    "len": 0.09,
+    "level": 0.6,
+    "loose": 0.55,
+    "noise": 0.95,
+    "pitch": [
+     420.0,
+     360.0
+    ],
+    "ratio": 1.1,
+    "repeat": 6,
+    "width": 0.65
+   },
+   "chimaera fizz burp": {
+    "attack": 0.15,
+    "color": [
+     1800.0,
+     3600.0,
+     2400.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.22,
+    "index": 1.9,
+    "len": 0.35,
+    "level": 0.5,
+    "loose": 0.7,
+    "noise": 0.68,
+    "pitch": [
+     240.0,
+     390.0,
+     290.0
+    ],
+    "ratio": 1.4,
+    "repeat": 3,
+    "step": 1.0,
+    "trem": [
+     7.0,
+     0.35
+    ],
+    "vib": [
+     5.0,
+     1.2
+    ],
+    "width": 0.55
+   },
+   "distant dragon snore": {
+    "attack": 0.45,
+    "color": [
+     220.0,
+     310.0,
+     240.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.9,
+    "index": 0.8,
+    "len": 2.4,
+    "level": 0.85,
+    "loose": 0.5,
+    "noise": 0.92,
+    "pitch": [
+     72.0,
+     62.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "trem": [
+     4.0,
+     0.25
+    ],
+    "vib": [
+     2.0,
+     0.4
+    ],
+    "width": 0.45
+   },
+   "goblet clatter": {
+    "color": [
+     2200.0,
+     3100.0
+    ],
+    "fade": 0.7,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 2.2,
+    "len": 0.24,
+    "level": 0.42,
+    "loose": 0.6,
+    "noise": 0.28,
+    "pitch": [
+     1320.0,
+     1180.0
+    ],
+    "ratio": 2.41,
+    "repeat": 3,
+    "step": -2.0,
+    "trem": [
+     8.0,
+     0.2
+    ],
+    "width": 0.18
+   },
+   "gold coin tinkle": {
+    "color": [
+     4200.0,
+     5100.0
+    ],
+    "fade": 0.8,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.11,
+    "index": 2.4,
+    "len": 0.12,
+    "level": 0.4,
+    "loose": 0.65,
+    "noise": 0.15,
+    "pitch": [
+     2650.0,
+     2480.0
+    ],
+    "ratio": 2.76,
+    "repeat": 4,
+    "step": -1.0,
+    "trem": [
+     6.0,
+     0.15
+    ],
+    "width": 0.12
+   },
+   "hollow stone groan": {
+    "attack": 0.35,
+    "color": [
+     320.0,
+     480.0,
+     380.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "eerie",
+     "epic"
+    ],
+    "index": 1.4,
+    "len": 1.8,
+    "level": 0.75,
+    "loose": 0.6,
+    "noise": 0.55,
+    "pitch": [
+     135.0,
+     112.0,
+     96.0
+    ],
+    "ratio": 1.4,
+    "repeat": 1,
+    "trem": [
+     2.0,
+     0.2
+    ],
+    "vib": [
+     1.5,
+     0.5
+    ],
+    "width": 0.28
+   },
+   "loose pebble skitter": {
+    "color": [
+     1400.0,
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.75,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.14,
+    "index": 1.2,
+    "len": 0.06,
+    "level": 0.55,
+    "loose": 0.75,
+    "noise": 0.75,
+    "pitch": [
+     920.0,
+     640.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": -2.0,
+    "width": 0.35
+   },
+   "sleepy wing stretch": {
+    "attack": 0.4,
+    "color": [
+     650.0,
+     1100.0,
+     820.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "epic",
+     "peaceful"
+    ],
+    "index": 0.5,
+    "len": 2.2,
+    "level": 0.8,
+    "loose": 0.5,
+    "noise": 0.96,
+    "pitch": [
+     180.0,
+     210.0
+    ],
+    "ratio": 1.2,
+    "repeat": 1,
+    "trem": [
+     2.5,
+     0.18
+    ],
+    "width": 0.58
+   },
+   "torch ember pop": {
+    "color": [
+     2800.0,
+     4600.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.55,
+    "index": 1.6,
+    "len": 0.05,
+    "level": 0.45,
+    "loose": 0.85,
+    "noise": 0.8,
+    "pitch": [
+     1200.0,
+     520.0
+    ],
+    "ratio": 1.73,
+    "repeat": 3,
+    "step": -3.0,
+    "width": 0.3
+   },
+   "underground trickle": {
+    "attack": 0.3,
+    "color": [
+     1100.0,
+     1650.0,
+     1250.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.4,
+    "index": 0.2,
+    "len": 1.9,
+    "level": 0.7,
+    "loose": 0.7,
+    "noise": 0.97,
+    "pitch": [
+     540.0,
+     620.0
+    ],
+    "repeat": 2,
+    "trem": [
+     5.0,
+     0.2
+    ],
+    "width": 0.42
+   }
   }
  }
 }
