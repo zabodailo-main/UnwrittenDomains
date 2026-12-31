@@ -797,11 +797,10 @@ class GameEngine:
         side = None
         if box_h:
             # The chat gets its share of the rows that the status leaves free beside the map.
-            wide_h = minimized_chat_height(self.screen.height, level_h, hud - BAR_ROWS)
-            map_h = self.screen.height - hud + BAR_ROWS - wide_h
-            side = side_status(self.screen, self.state, rdef, map_h)
+            side = side_status(self.screen, self.state, rdef)
             if side is not None:
-                hud, box_h = hud - BAR_ROWS, wide_h
+                hud -= BAR_ROWS
+                box_h = minimized_chat_height(self.screen.height, level_h, hud)
         self.screen.clear()
         if box_h:
             render_map_and_status(

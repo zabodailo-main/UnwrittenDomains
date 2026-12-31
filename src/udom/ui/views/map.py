@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.level import Level
 from udom.gm.quests import pointer
+from udom.ui.deco import get_active_deco
 from udom.ui.quest_marker import QuestMarker, marker_tile
 from udom.ui.screen import Cell, Screen
 from udom.ui.themes import (
@@ -169,12 +170,29 @@ def render_map_and_status(
     tick: int = 0,
     **map_options: Any,
 ) -> None:
-    """Draw the map and the status, which stands beside the map if ``side`` tells where."""
+    """Draw the map and the status, which stands left of the map if ``side`` tells where.
+
+    What is in sight and the quest stand right of it, if ``side`` has room for them.
+    """
     if side is not None:
         map_options |= {"left": side.map_left, "view_width": side.map_width}
     render_map(screen, state, rules_def, top=top, view_height=height, **map_options)
     if side is not None:
         render_side_status(screen, state, rules_def, side, top=top, rows=height, tick=tick)
+        if side.panel_width:
+            from udom.ui.views.surroundings import render_surroundings_column
+
+            render_surroundings_column(
+                screen,
+                state,
+                rules_def,
+                top=top,
+                left=side.panel_left,
+                width=side.panel_width,
+                rows=height,
+                deco=get_active_deco(),
+                tick=tick,
+            )
     render_status(screen, state, rules_def, tick=tick, bars=side is None)
 
 
@@ -188,7 +206,7 @@ def render_targeting_map(
 ) -> None:
     """Draw the map below a header row, with the status where it stands during play."""
     height = max(1, screen.height - 1 - hud_rows(screen.height))
-    side = side_status(screen, state, rules_def, height + BAR_ROWS)
+    side = side_status(screen, state, rules_def)
     if side is not None:
         height += BAR_ROWS
     render_map_and_status(

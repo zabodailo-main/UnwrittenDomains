@@ -38,17 +38,17 @@ def test_gear_comes_only_with_enough_rows() -> None:
     assert "In sight" in small and "Quest" in small and "Gear" not in small
 
 
-def test_unpinned_chat_has_no_panel_and_keeps_the_log() -> None:
+def test_unpinned_chat_has_the_panel_only_beside_the_map() -> None:
     from udom.engine.game import GameEngine
 
-    for pinned in (True, False):
+    for width, pinned, shown in ((130, True, True), (130, False, True), (120, False, False)):
         state = _state()
         state.add_message("Rain falls.")
-        scr = BufferScreen(130, 50)
+        scr = BufferScreen(width, 50)
         GameEngine(state, RULES, scr, settings={"gm_chat_pinned": pinned}).render()
         text = scr.render_text()
         assert "Rain falls." in text
-        assert ("In sight" in text) is pinned
+        assert ("In sight" in text) is shown
         assert "[M] history" not in text
 
 
@@ -57,3 +57,22 @@ def test_docked_view_shows_no_panel_without_room() -> None:
     scr = BufferScreen(130, 14)
     render_gm_chat(scr, state, RULES, focused=False, pinned=True)
     assert "In sight" not in scr.render_text()
+
+
+def test_column_right_of_the_map_keeps_its_parts_apart() -> None:
+    from udom.ui.views.surroundings import render_surroundings_column
+
+    for width, rows in ((26, 12), (26, 17), (40, 30), (69, 14)):
+        state = _state()
+        scr = BufferScreen(width + 5, rows + 2)
+        render_surroundings_column(
+            scr, state, RULES.define(), top=1, left=5, width=width, rows=rows
+        )
+        lines = [scr.row_text(y).ljust(width + 5) for y in range(rows + 2)]
+        assert not lines[0].strip() and not lines[-1].strip()
+        assert not any(line[:5].strip() for line in lines)
+        heads = [
+            next(y for y, line in enumerate(lines) if label in line)
+            for label in ("Quest", "In sight")
+        ]
+        assert heads[0] == 1 and heads[1] - heads[0] >= 2

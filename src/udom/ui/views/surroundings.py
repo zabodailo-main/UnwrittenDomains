@@ -1,4 +1,4 @@
-"""The panel below the map while the log is in the chat: what is in sight, the quest, the gear.
+"""The panel below or right of the map: what is in sight, the quest, the gear.
 
 Everything here comes from the state of the game, so it costs no tokens::
 
@@ -34,6 +34,8 @@ MIN_PANEL_ROWS = 4
 # What the upper part keeps before supplies and gear get a part of their own.
 _UPPER_ROWS = 6
 _MIN_LOWER_ROWS = 3
+# From this width on, the parts stand side by side.
+_TWO_COLUMNS = 70
 _GAP = 2
 _BAR = 6
 _WAY = 6  # ``12 NE``
@@ -148,6 +150,61 @@ def _supplies(state: GameState, rules_def: dict[str, Any], width: int) -> list[_
     ]
 
 
+def _put_rows(screen: Screen, x: int, y: int, rows: list[_Row], width: int) -> None:
+    for i, row in enumerate(rows):
+        at = x
+        for text, color, dim in row:
+            at = put_seg(screen, at, y + i, text, color, dim=dim, max_x=x + width)
+
+
+def render_surroundings_column(
+    screen: Screen,
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    top: int,
+    left: int,
+    width: int,
+    rows: int,
+    deco: WorldDeco | None = None,
+    tick: int = 0,
+) -> None:
+    """Draw the same parts below each other, for the place right of the map.
+
+    The quest comes first, since it changes least. Gear and supplies get the rows at the end.
+    """
+    if width >= _TWO_COLUMNS:
+        render_surroundings(
+            screen, state, rules_def,
+            top=top, left=left, width=width, rows=rows, deco=deco, tick=tick,
+        )
+        return
+    text_w = width - 2
+    quest = _quest(state, text_w, max(1, (rows - 2) // 2))
+    spare = rows - len(quest) - 2 - _UPPER_ROWS
+    lower: list[tuple[str, str, list[_Row]]] = []
+    supplies = _supplies(state, rules_def, text_w)
+    gear = _gear(state, rules_def, text_w, tick)
+    for label, hint, part, reserved in (
+        ("Gear", "[b] pack", gear, min(len(supplies) + 1, spare // 2)),
+        ("Supplies", "", supplies, 0),
+    ):
+        room = min(len(part), spare - reserved - 1)
+        if part and room >= min(len(part), _MIN_LOWER_ROWS):
+            lower.append((label, hint, _fit(part, room)))
+            spare -= room + 1
+    sight = rows - len(quest) - 2 - sum(len(part) + 1 for _, _, part in lower)
+    y = top
+    for label, hint, part, height in (
+        ("Quest", "[J] all", quest, len(quest)),
+        ("In sight", "[X] look", _in_sight(state, rules_def, text_w, sight), sight),
+        *((label, hint, part, len(part)) for label, hint, part in lower),
+    ):
+        put_rule(screen, left, y, ruler(width, label, hint, deco), deco=deco, god=state.god_mode)
+        _put_rows(screen, left + 1, y + 1, part, text_w)
+        y += height + 1
+
+
 def render_surroundings(
     screen: Screen,
     state: GameState,
@@ -172,10 +229,7 @@ def render_surroundings(
         for x, column, column_w in zip(
             (left + 1, left + right_x + 1), columns, (left_w - 1, text_w), strict=True
         ):
-            for i, row in enumerate(column, 1):
-                at = x
-                for text, color, dim in row:
-                    at = put_seg(screen, at, y + i, text, color, dim=dim, max_x=x + column_w)
+            _put_rows(screen, x, y + 1, column, column_w)
 
     supplies = _supplies(state, rules_def, left_w - 1)
     gear = _gear(state, rules_def, text_w, tick)

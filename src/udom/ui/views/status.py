@@ -16,7 +16,12 @@ from udom.engine.level import Level
 from udom.engine.needs import NEEDS, levels, tier
 from udom.ui.deco import get_active_deco
 from udom.ui.screen import Screen
-from udom.ui.views.console import alert_style, classify_affliction_tag, health_color
+from udom.ui.views.console import (
+    alert_style,
+    classify_affliction_tag,
+    health_color,
+    minimized_chat_height,
+)
 from udom.ui.world_theme import world_theme
 
 if TYPE_CHECKING:
@@ -169,8 +174,10 @@ _BAR_MIN, _BAR_MAX = 3, 10
 # Bars longer than this give their space to wider gaps between the entries.
 _BAR_COMFORT = 4
 _GAP_MAX = 3
-#: The columns beside the map, and their distance from it.
-_SIDE_MIN, _SIDE_MAX, _SIDE_GAP = 18, 28, 2
+#: The column with the status, and what stands around it: a margin, a gap, the line, a gap.
+_SIDE_MIN, _SIDE_MAX, _SIDE_FRAME = 18, 28, 4
+#: The panel right of the map, and its distance from it.
+_PANEL_MIN, _PANEL_MAX, _SIDE_GAP = 26, 80, 2
 #: The rows of ``render_status`` that the columns replace.
 BAR_ROWS = 2
 
@@ -407,44 +414,62 @@ def render_stats(
 
 @dataclass(frozen=True)
 class SideStatus:
-    """Where the status stands beside the map: two columns, and the map between them."""
+    """The columns of the map area: the status, a line, the map, and what is around.
+
+    ``panel_width`` is 0 if there is no room for a panel right of the map.
+    """
 
     width: int
     map_left: int
     map_width: int
+    panel_left: int
+    panel_width: int
 
 
 def _side_stats(
     state: GameState, rules_def: dict[str, Any], width: int
-) -> list[list[tuple[str, str, float | None]]]:
-    """Return the rows of the right column: bars alone, the other stats two in a row."""
+) -> tuple[list[tuple[str, str, float]], list[list[tuple[str, str]]]]:
+    """Return the stats with a bar, and rows of the others, two in a row if they fit."""
     tokens = [t for t in _build_stat_tokens(state, rules_def) if t[0] not in ("hp", "pp")]
-    rows = [[t] for t in tokens if t[2] is not None]
-    plain = [t for t in tokens if t[2] is None]
-    half = width // 2
+    barred = [(sid, label, frac) for sid, label, frac in tokens if frac is not None]
+    plain = [(sid, label) for sid, label, frac in tokens if frac is None]
+    rows: list[list[tuple[str, str]]] = []
     while plain:
-        pair = plain[:2] if all(len(t[1]) < half for t in plain[:2]) else plain[:1]
+        pair = plain[:2] if all(len(t[1]) < width // 2 for t in plain[:2]) else plain[:1]
         rows.append(pair)
         plain = plain[len(pair) :]
-    return rows
+    return barred, rows
 
 
 def side_status(
-    screen: Screen, state: GameState, rules_def: dict[str, Any], map_rows: int
+    screen: Screen, state: GameState, rules_def: dict[str, Any]
 ) -> SideStatus | None:
-    """Return the places of the columns beside the map, or ``None`` without room for them."""
+    """Return the columns beside the map, or ``None`` if the status must stand below it.
+
+    The rows of the map during play decide, so that the status doesn't jump in other modes.
+    """
     level = state.levels.get(state.current_level_id)
     if level is None or state.entities.get(state.player_id) is None:
         return None
     if screen.height < _HINTS_FROM_HEIGHT:
         return None
-    width = min(_SIDE_MAX, (screen.width - level.width) // 2 - _SIDE_GAP)
+    spare = screen.width - level.width - _SIDE_FRAME
+    panel = spare - _SIDE_GAP - _SIDE_MIN >= _PANEL_MIN
+    width = min(_SIDE_MAX, spare - _SIDE_GAP - _PANEL_MIN if panel else spare)
     if width < _SIDE_MIN:
         return None
-    needed = max(len(_vital_bars(state, rules_def, 0)), len(_side_stats(state, rules_def, width)))
-    if map_rows < needed:
+    hud = hud_rows(screen.height) - BAR_ROWS
+    chat_rows = minimized_chat_height(screen.height, level.height, hud)
+    if not chat_rows:
         return None
-    return SideStatus(width, (screen.width - level.width) // 2, level.width)
+    map_rows = screen.height - hud - chat_rows
+    barred, plain = _side_stats(state, rules_def, width)
+    if map_rows < len(_vital_bars(state, rules_def, 0)) + len(barred) + len(plain):
+        return None
+    map_left = width + _SIDE_FRAME
+    panel_left = map_left + level.width + _SIDE_GAP
+    panel_width = min(_PANEL_MAX, screen.width - panel_left) if panel else 0
+    return SideStatus(width, map_left, level.width, panel_left, panel_width)
 
 
 def render_side_status(
@@ -457,40 +482,35 @@ def render_side_status(
     rows: int,
     tick: int = 0,
 ) -> None:
-    """Draw the bars left of the map, and XP, gold and the attributes right of it."""
-    bars = _vital_bars(state, rules_def, tick)
-    stats = _side_stats(state, rules_def, side.width)
-    count = max(len(bars), len(stats))
-    step = 2 if rows >= 2 * count else 1
-    y0 = top + (1 if rows > step * count else 0)
-
-    left = side.map_left - _SIDE_GAP - side.width
+    """Draw all stats left of the map, and a dim line between them and the map."""
+    barred, plain = _side_stats(state, rules_def, side.width)
+    bars = [(label, *rest) for label, _, *rest in _vital_bars(state, rules_def, tick)]
+    bars += [
+        (label, frac, _vital_color(sid, frac), frac >= 0.85, True) for sid, label, frac in barred
+    ]
+    left = 1
+    end = left + side.width
+    needed = len(bars) + len(plain)
+    y = top + (rows > needed + 1)
     label_w = max(len(bar[0]) for bar in bars) + 1
-    for i, (label, _, frac, color, glitter, bold) in enumerate(bars):
-        y = y0 + i * step
-        end = left + side.width
+    for label, frac, color, glitter, bold in bars:
         put_seg(screen, left, y, label, color, bold=bold, max_x=end)
         if side.width - label_w >= _BAR_MIN:
             _put_bar(
                 screen, left + label_w, y, frac, side.width - label_w, color,
                 glitter=glitter, bold=bold, tick=tick, max_x=end,
             )
-
-    right = side.map_left + side.map_width + _SIDE_GAP
-    end = right + side.width
-    for i, row in enumerate(stats):
-        y = y0 + i * step
-        for j, (sid, label, frac) in enumerate(row):
+        y += 1
+    y += rows > needed
+    for row in plain:
+        for i, (sid, label) in enumerate(row):
             color = "yellow" if sid == "gold" else "white"
-            if frac is not None:
-                color = _vital_color(sid, frac)
-            x = put_seg(
-                screen, right + j * (side.width // 2), y, label, color, bold=True, max_x=end
+            put_seg(
+                screen, left + i * label_w, y, label, color, bold=True, max_x=end
             )
-            if frac is not None and end - x - 1 >= _BAR_MIN:
-                filled, empty = _mini_bar(frac, end - x - 1, glitter=frac >= 0.85, tick=tick)
-                x = put_seg(screen, x + 1, y, filled, color, bold=True, max_x=end)
-                put_seg(screen, x, y, empty, "grey", dim=True, max_x=end)
+        y += 1
+    for y in range(top, top + rows):
+        screen.put(end + 1, y, "│", "grey", dim=True)
 
 
 def meta_without_needs(player: Entity, meta_line: str) -> str:
