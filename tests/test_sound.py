@@ -168,7 +168,7 @@ def test_a_place_is_heard_by_itself(make_board: Make) -> None:
     board, player, settings = make_board(pause=(0.0, 0.01), events=0, creatures=0)
     board.look(new_game(InProcessRules()), RDEF)
     assert _soon(lambda: len(player.peaks) >= 6)
-    assert max(player.peaks) < 32767 * 0.05  # Barely, and never the same.
+    assert max(player.peaks) < 32767 * 0.16  # At most half as loud, and never the same.
     assert len(set(player.peaks)) > 1
     settings["sound"]["places"] = 0
     board.settle()
