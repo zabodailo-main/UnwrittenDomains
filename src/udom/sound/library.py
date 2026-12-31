@@ -14,6 +14,7 @@ from udom.rules.api import chebyshev
 from udom.rules.content import infer_tech_era
 from udom.sound import shelf
 from udom.sound.folk import ERAS, folk_sounds
+from udom.sound.music import style_of, styles
 from udom.sound.synth import NO_ECHO, Echo, clean_sound, clean_voice
 
 if TYPE_CHECKING:
@@ -24,6 +25,7 @@ VOICES_KEY = "voices"  # Where a world keeps the voices that the AI made for it.
 # What a sound makes players think of, as judged by models that listened to it.
 FLAVORS = ("technological", "epic", "heroic", "awkward", "eerie", "peaceful")
 MADE_KEY = "sounds"  # Where a world keeps the sounds of places that the AI made for it.
+SCORE_KEY = "music"  # Where a world keeps its style and the pieces that the AI wrote for it.
 _TECH_ERAS = ("modern", "scifi", "mixed")
 # What suits the mood of a world, and is heard more often in it.
 _LIKED = {
@@ -88,6 +90,10 @@ class Scene:
     liked: tuple[str, ...] = ()
     made: Mapping[str, Any] = field(default_factory=dict)  # By the AI, not cleaned yet.
     folk: bool = False  # Whether people of an old world live here, with their cattle.
+    world: str = ""
+    tone: str = "heroic"
+    style: str = "folk"  # Of the music.
+    pieces: tuple[Mapping[str, Any], ...] = ()  # Of music by the AI, not cleaned yet.
 
 
 def scene_of(state: GameState, rules_def: Mapping[str, Any]) -> Scene:
@@ -111,7 +117,38 @@ def scene_of(state: GameState, rules_def: Mapping[str, Any]) -> Scene:
         _LIKED.get(str(concept.get("tone") or "").lower(), ()),
         made if isinstance(made, Mapping) else {},
         lived_in and era in ERAS,
+        world_name(state),
+        str(concept.get("tone") or "heroic").lower(),
+        world_style(state, era),
+        tuple(pieces_of(state)),
     )
+
+
+def world_name(state: GameState) -> str:
+    """Return the name that decides about key and motif of the music."""
+    concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
+    return str(concept.get("name") or state.world_name)
+
+
+def _score(state: GameState) -> Mapping[str, Any]:
+    concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
+    found = concept.get(SCORE_KEY)
+    return found if isinstance(found, Mapping) else {}
+
+
+def world_style(state: GameState, era: str) -> str:
+    """Return the style of music that suits the world: the AI's choice, or else a guess."""
+    chosen = _score(state).get("style")
+    if isinstance(chosen, str) and chosen in styles():
+        return chosen
+    concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
+    return style_of(world_name(state), str(concept.get("premise") or ""), era)
+
+
+def pieces_of(state: GameState) -> list[dict[str, Any]]:
+    """Return the pieces of music that the AI wrote for this world."""
+    found = _score(state).get("pieces")
+    return [p for p in found if isinstance(p, dict)] if isinstance(found, list) else []
 
 
 def _walls(state: GameState, rules_def: Mapping[str, Any]) -> tuple[float, float]:

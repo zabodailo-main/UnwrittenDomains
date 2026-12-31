@@ -26,7 +26,7 @@ LOW, CRITICAL = 30.0, 10.0
 _SLEEP_THRIFT = 0.5
 _SLEEP_GAIN = 0.5
 _SLEEP_HEAL_EVERY = 5
-_HARM_EVERY = 4
+HARM_EVERY = 4
 _TOO_AWAKE = 90.0
 _USEFUL_DRINK = 70.0
 
@@ -129,7 +129,7 @@ def tick_needs(state: GameState, rules: RulesInterface, *, asleep: bool = False)
     ):
         weak = player.statuses.setdefault("weakened", {})
         weak["turns_left"] = max(2, int(weak.get("turns_left", 0)))
-    if state.turn % _HARM_EVERY:
+    if state.turn % HARM_EVERY:
         return
     for need in NEEDS:
         if need.death and now[need.id] <= 0 and state.alive:
@@ -190,7 +190,7 @@ def drink_label(state: GameState, rules_def: dict[str, Any]) -> str:
     return "Waterskin: empty, refill it next to water"
 
 
-def _where_to_refill(state: GameState, rules_def: dict[str, Any]) -> str:
+def where_to_refill(state: GameState, rules_def: dict[str, Any]) -> str:
     """Point to the nearest water the hero has seen on this level."""
     _, px, py = state.player().pos or ("", 0, 0)
     level, wet = state.current_level(), water_tiles(rules_def)
@@ -247,7 +247,7 @@ def drink(state: GameState, rules: RulesInterface) -> bool:
         cue(state, "drink")
         return True
     if left == 0:
-        state.add_message(f"Your waterskin is empty. {_where_to_refill(state, rdef)}")
+        state.add_message(f"Your waterskin is empty. {where_to_refill(state, rdef)}")
         return False
     if thirst > _TOO_AWAKE:
         state.add_message("You aren't thirsty.")
@@ -262,7 +262,8 @@ def drink(state: GameState, rules: RulesInterface) -> bool:
     return True
 
 
-def _threats(state: GameState) -> list[Entity]:
+def threats(state: GameState) -> list[Entity]:
+    """Return the enemies in sight."""
     player = state.player()
     level = state.current_level()
     return [
@@ -284,9 +285,9 @@ def sleep(
 
     ``pass_turn`` runs one turn of the world, including ``tick_needs(asleep=True)``.
     """
-    threats = _threats(state)
-    if threats:
-        state.add_message(f"You can't sleep with the {threats[0].name} so close.")
+    near = threats(state)
+    if near:
+        state.add_message(f"You can't sleep with the {near[0].name} so close.")
         return
     if levels(state.player())["sleep"] > _TOO_AWAKE:
         state.add_message("You aren't tired.")
@@ -307,9 +308,9 @@ def sleep(
         if float(player.stats.get(life, 0.0)) < before:
             why = "Pain wakes you"
             break
-        threats = _threats(state)
-        if threats:
-            why = f"You wake with a start: {threats[0].name}"
+        near = threats(state)
+        if near:
+            why = f"You wake with a start: {near[0].name}"
             break
         now = levels(player)
         if any(now[k] <= CRITICAL < needs[k] for k in ("food", "water")):

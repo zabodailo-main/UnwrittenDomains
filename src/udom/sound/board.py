@@ -1,8 +1,8 @@
 """Play the game's sounds in the background.
 
 The game reports what happens and never waits: one thread makes and starts the sounds of events
-and creatures, another one those of the place, at random moments. Trouble with sound, like a
-missing player, means silence and nothing else.
+and creatures, another one those of the place, at random moments, and a third one the music.
+Trouble with sound, like a missing player, means silence and nothing else.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from udom.engine.cues import listen
 from udom.engine.needs import levels
 from udom.rules.api import chebyshev
+from udom.sound.band import Band
 from udom.sound.body import (
     body_choices,
     body_sounds,
@@ -146,6 +147,7 @@ class SoundBoard:
         self._count = 0
         self._dir: Path | None = None
         self._threads: list[threading.Thread] = []
+        self.band = Band(self, lambda: str(self._config.get("music_style", "")))
 
     @property
     def place(self) -> str:
@@ -171,6 +173,12 @@ class SoundBoard:
         config = self._config
         return int(config.get("volume", 0)) * int(config.get(group, 0)) / _USUAL**2
 
+    def loudness(self, group: str) -> float:
+        """Return how loud a group is now, 0 if it is switched off."""
+        if not self.on or (group == "music" and not self._config.get("music_on", True)):
+            return 0.0
+        return self._gain(group)
+
     def open(self) -> None:
         """Start to listen to the game."""
         if not self.available or self._threads:
@@ -181,7 +189,7 @@ class SoundBoard:
             self._start = None
             return
         atexit.register(self.close)
-        for work in (self._play_jobs, self._play_place):
+        for work in (self._play_jobs, self._play_place, self._play_music):
             thread = threading.Thread(target=work, name="udom-sound", daemon=True)
             self._threads.append(thread)
             thread.start()
@@ -194,6 +202,7 @@ class SoundBoard:
         self._closed.set()
         listen(None)
         self._changed.set()
+        self.band.close()
         self._jobs.put(None)
         self.hush()
         for thread in self._threads:
@@ -220,6 +229,7 @@ class SoundBoard:
         if not self.on:
             self.hush()
         self._changed.set()
+        self.band.settle()
 
     def look(self, state: GameState, rules_def: Mapping[str, Any]) -> None:
         """Follow the hero: to another place, and to creatures that come into sight."""
@@ -237,18 +247,24 @@ class SoundBoard:
             before, self.scene = self.place, scene_of(state, rules_def)
             if before != self.place:
                 self._changed.set()
-        level, threatened = state.current_level(), False
+        level, threatened, boss = state.current_level(), False, False
         for who in state.entities.actors_on(level.id):
             if who.faction != "hostile" or who.pos is None:
                 continue
             if (who.pos[1], who.pos[2]) not in level.visible:
                 continue
-            threatened = True
+            threatened, boss = True, boss or bool(who.state.get("boss"))
             last = self._seen.get(who.id)
             self._seen[who.id] = state.turn
             if last is None or state.turn - last > _FORGET_TURNS:
                 self._voice(state, who, "call")
         self._feel(state, hero, threatened)
+        if self.scene is not None and state.alive:
+            self.band.follow(
+                self.scene, state.turn, "boss" if boss else "fight" if threatened else ""
+            )
+        else:
+            self.band.rest()
 
     def _feel(self, state: GameState, hero: Entity, threatened: bool) -> None:
         """Let a tired, hungry or thirsty body be heard, the more often the worse it is."""
@@ -467,19 +483,33 @@ class SoundBoard:
     def _play(
         self, group: str, samples: array.array[float] | list[float], pan: float, gain: float
     ) -> None:
-        gain *= self._gain(group)
+        self.play_file(group, lambda path, level: write_wav(path, samples, pan, gain * level))
+
+    def play_file(self, group: str, write: Callable[[Path, float], None]) -> None:
+        """Play what ``write`` puts into a file. It gets the loudness of the group."""
+        gain = self._gain(group)
         start, folder = self._start, self._dir
         if start is None or folder is None or gain <= 0:
             return
         with self._lock:
             self._count += 1
             path = folder / f"{self._count}.wav"
-        write_wav(path, samples, pan, gain)
+        write(path, gain)
         with self._lock:
             if self.on:
                 self._playing.append((group, start(path), path))
             else:
                 path.unlink(missing_ok=True)
+
+    def _play_music(self) -> None:
+        try:
+            self.band.play()
+        except Exception:  # Sound must never disturb the game.
+            self._failures += 1
+
+    def tidy(self) -> None:
+        """Forget the finished sounds and remove their files."""
+        self._heard()
 
     def _heard(self, *groups: str) -> int:
         """Return how many sounds can be heard, and forget the finished ones."""

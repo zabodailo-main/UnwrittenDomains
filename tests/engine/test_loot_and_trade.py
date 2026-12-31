@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from udom.engine.actions import handle_post_effects, move_or_bump, pickup
+from udom.engine.actions import equip, handle_post_effects, move_or_bump, pickup, unequip
 from udom.engine.bosses import boss_of
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, GameState, new_game
@@ -30,6 +30,7 @@ from udom.gm.autopilot import Autopilot, Order
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 from udom.ui.views.inventory import pack_sections
+from udom.ui.views.trade import render_trade
 
 RULES = InProcessRules()
 RDEF = RULES.define()
@@ -335,3 +336,32 @@ def test_selling_from_a_pile_sells_one() -> None:
     screen = BufferScreen(80, 25, keys=["ENTER", "ESC"])
     assert GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy]) > 0
     assert state.player().inventory == helms[1:]
+
+
+def test_the_other_weapon_set_is_not_for_sale() -> None:
+    state = new_game(RULES, seed=5)
+    merchant, hero = _merchant(state), state.player()
+    dx, dy = _beside(state, merchant)
+    sword, bow, spare = (_item(state, t) for t in ("short_sword", "short_bow", "short_bow"))
+    hero.inventory[:] = [spare.id, bow.id, sword.id]
+    hero.equipment.clear()
+    hero.state.pop("weapon_sets", None)
+    for weapon in (bow, sword):
+        assert equip(state, hero.id, weapon.id, RDEF, rules=RULES).ok
+    assert "other weapon set" in sell(state, merchant, bow.id, RULES)
+
+    screen = BufferScreen(80, 25)
+    render_trade(screen, state, merchant, RULES, selling=True)
+    rows = screen.render_text().splitlines()
+    top = next(i for i, r in enumerate(rows) if "not for sale" in r)
+    assert any("[other set]" in r for r in rows[top : top + 3])
+    # The same bow without a set is still for sale, and the cursor starts on it.
+    screen = BufferScreen(80, 25, keys=["ENTER", "ESC"])
+    assert GameEngine(state, RULES, screen).handle_player_key(_STEP_KEYS[dx, dy]) > 0
+    assert sorted(hero.inventory) == sorted([bow.id, sword.id])
+
+    assert equip(state, hero.id, bow.id, RDEF, rules=RULES).ok
+    unequip(state, hero.id, "ranged", rules=RULES)
+    sell(state, merchant, bow.id, RULES)
+    assert bow.id in merchant.inventory
+    assert "other weapon set" in sell(state, merchant, sword.id, RULES)

@@ -15,6 +15,7 @@ from udom.engine.items import (
     is_lockpick,
     item_ammo_type,
     item_qty,
+    other_set,
     player_carried_ammo_types,
 )
 from udom.engine.loot import roll_ammo_template, roll_item
@@ -336,6 +337,8 @@ def sell(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface
         return "You don't have that."
     if item_id in player.equipment.values():
         return f"You are using {item.name}. Take it off first."
+    if item_id in other_set(player):
+        return f"{item.name} belongs to your other weapon set. Equip it and take it off first."
     paid = sell_price(state, item, rules)
     if paid <= 0:
         return f"{item.name} is worth nothing to me."

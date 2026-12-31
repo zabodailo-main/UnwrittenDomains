@@ -1,8 +1,9 @@
 """The shared library of sounds: what the AI made in all games, on all machines.
 
 Every game adds to a file of its own, ``<data_dir>/sounds/packs/<run_id>.json``, so that hundreds
-of sounds stay a handful of files. A pack holds ``sounds`` by kind of place and ``materials`` in
-the format of ``materials.json``. Packs come from other machines, so everything is cleaned.
+of sounds stay a handful of files. A pack holds ``sounds`` by kind of place, ``materials`` in
+the format of ``materials.json`` and ``music`` by the names of the pieces. Packs come from other
+machines, so everything is cleaned.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from udom.config import data_dir
+from udom.sound.music import clean_piece
 from udom.sound.struck import clean_struck
 from udom.sound.synth import clean_sound
 
@@ -24,6 +26,7 @@ LOCK = threading.RLock()  # Held while packs are written.
 _MOST_BYTES = 1_000_000
 _MOST_PER_PLACE = 500
 _NAME = 40
+_MOST_PIECES = 300
 
 Pack = dict[str, dict[str, Any]]
 
@@ -43,7 +46,7 @@ def clean_name(raw: Any) -> str:
 
 def clean_pack(raw: Any) -> Pack:
     """Return what is usable of a pack."""
-    out: Pack = {"sounds": {}, "materials": {}}
+    out: Pack = {"sounds": {}, "materials": {}, "music": {}}
     if not isinstance(raw, Mapping):
         return out
     places, materials = raw.get("sounds"), raw.get("materials")
@@ -64,6 +67,10 @@ def clean_pack(raw: Any) -> Pack:
                 if isinstance(entry.get(key), list)
             }
             out["materials"][label] = {**words, "recipe": recipe}
+    music = raw.get("music")
+    for entry in list(music.values())[:_MOST_PIECES] if isinstance(music, Mapping) else ():
+        if piece := clean_piece(entry):
+            out["music"][f"{piece['mood']}: {piece['name']}"] = piece
     return out
 
 
@@ -91,7 +98,8 @@ def joined(first: Pack, second: Pack) -> Pack:
     places = {**second["sounds"]}
     for place, found in first["sounds"].items():
         places[place] = {**places.get(place, {}), **found}
-    return {"sounds": places, "materials": {**second["materials"], **first["materials"]}}
+    rest = {key: {**second[key], **first[key]} for key in ("materials", "music")}
+    return {"sounds": places, **rest}
 
 
 def _content() -> Pack:
@@ -110,7 +118,8 @@ def reload() -> None:
     whole = clean_pack(None)
     for path in sorted((root / PACKS).glob("*.json")):
         pack = read_pack(path)
-        whole["materials"] = {**pack["materials"], **whole["materials"]}
+        for key in ("materials", "music"):
+            whole[key] = {**pack[key], **whole[key]}
         for place, found in pack["sounds"].items():
             shelf = whole["sounds"].setdefault(place, {})
             for name, recipe in found.items():
@@ -136,10 +145,16 @@ def materials() -> dict[str, dict[str, Any]]:
     return _content()["materials"]
 
 
-def add(run_id: str, place: str, fresh: Mapping[str, Any]) -> None:
-    """Put new sounds of a place into the pack of a game."""
+def pieces(style: str, mood: str) -> list[dict[str, Any]]:
+    """Return the shared pieces of music in a style for a mood."""
+    found = _content()["music"].values()
+    return [p for p in found if p["style"] == style and p["mood"] == mood]
+
+
+def add(run_id: str, fresh: Mapping[str, Any]) -> None:
+    """Put new ``sounds`` or ``music`` into the pack of a game."""
     path = folder() / PACKS / (re.sub(r"[^\w-]", "_", run_id) + ".json")
-    new = clean_pack({"sounds": {place: fresh}})
+    new = clean_pack(fresh)
     try:
         with LOCK:
             write_pack(path, joined(read_pack(path), new))

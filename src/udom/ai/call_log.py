@@ -39,6 +39,7 @@ JOBS: dict[str, tuple[str, str]] = {
     "level_growth": ("Monsters and items", "content"),
     "creature_voices": ("Voices of creatures", "sound"),
     "place_sounds": ("Sounds of a place", "sound"),
+    "world_music": ("Music of the world", "sound"),
     "law_patch": ("Answered prayer", "law_patch"),
     "flavor": ("Names of places", "minor"),
     "theme_ideas": ("Theme ideas", "minor"),

@@ -50,6 +50,7 @@ from udom.engine.items import (
     is_launcher,
     is_lockpick,
     item_ammo_type,
+    item_slot,
     migrate_ranged_slots,
     total_matching_ammo,
     weapon_to_swap_to,
@@ -126,6 +127,8 @@ from udom.rules.content import stat_name
 from udom.rules.gifts import gift, sync_gifts
 from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard
+from udom.sound.composer import Composer
+from udom.sound.music import styles
 from udom.sound.scenery import Scenery
 from udom.sound.voices import CreatureVoices
 from udom.story.chronicle import append_event
@@ -450,6 +453,11 @@ def new_game(
         hero.inventory.append(item.id)
         wear_kit_item(hero, item, store, rdef)
 
+    spare = weapon_to_swap_to(hero, store, rdef) if held_weapon(hero, store) else None
+    if spare is not None:  # The second weapon of the kit is there to be changed to.
+        slot = str(item_slot(spare, rdef))
+        hero.state.setdefault("weapon_sets", {})[slot] = {slot: spare.id}
+
     ration = items_by_id.get("ration")
     if ration is not None and not any(food_value(store.require(i)) for i in hero.inventory):
         item = spawn_entity_from_template(store, "item", ration, chunk.id, start_x, start_y)
@@ -521,7 +529,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "M                      : view Message Log history",
         "Tab                    : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
-        "v                      : sound on / off (levels: =, then f)",
+        "v / V                  : sound / only music on / off (levels: =, then f)",
         "S                      : save and quit",
         "U                      : save this world as a reusable universe",
         "Q                      : quit without saving",
@@ -650,6 +658,7 @@ class GameEngine:
         self.sound_ai = SoundAI(ai_provider, budget)
         self.creature_voices = CreatureVoices(self.sound_ai)
         self.scenery = Scenery(self.sound_ai)
+        self.composer = Composer(self.sound_ai)
         self.universe_growth = UniverseGrowth(ai_provider, budget)
         add_extra = getattr(self.rules, "add_extra_templates", None)
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -746,6 +755,21 @@ class GameEngine:
             f"Sound {'on' if config['enabled'] else 'off'}. Settings (=, then f) has the levels."
         )
 
+    def _switch_music(self) -> None:
+        """Turn the music on or off, and remember it. The other sounds stay as they are."""
+        if self.sound is None or not self.sound.available:
+            self.state.add_message("There is no way to play sound here.")
+            return
+        config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
+        config["music_on"] = not config.get("music_on", True)
+        save_sound(self.settings)
+        self.sound.settle()
+        muted = config["music_on"] and not self.sound.loudness("music")
+        self.state.add_message(
+            f"Music {'on' if config['music_on'] else 'off'}."
+            + (" It starts once the sound is on (v) and not at level 0." if muted else "")
+        )
+
     def _follow_sound(self) -> None:
         """Let the sound know what the hero sees, and get what the AI makes for this world."""
         if self.sound is None:
@@ -753,14 +777,32 @@ class GameEngine:
         self.sound.look(self.state, self.rules.define())
         self.creature_voices.collect(self.state)
         self.scenery.collect(self.state)
+        self.composer.collect(self.state)
         if self.sound.on:
             self.creature_voices.ensure_started(self.state, self.rules)
+            if self.sound.scene is not None and self._wants_new_music():
+                self.composer.ensure_started(self.state, self.sound.scene)
             if self.sound.scene is not None and self._wants_new_sounds():
                 self.scenery.ensure_started(self.state, self.sound.scene)
 
     def _wants_new_sounds(self) -> bool:
         config = self.settings.get("sound") or SOUND_DEFAULTS
         return bool(config.get("new_sounds", True) and config["volume"] and config["places"])
+
+    def _wants_new_music(self) -> bool:
+        config = self.settings.get("sound") or SOUND_DEFAULTS
+        heard = self.sound is not None and self.sound.loudness("music") > 0
+        return heard and bool(config.get("new_sounds", True))
+
+    def _ask_for_music(self) -> str:
+        config = self.settings.get("sound") or SOUND_DEFAULTS
+        style = str(config.get("music_style"))
+        scene = self.sound.scene if self.sound is not None else None
+        return self.composer.request(self.state, scene, style if style in styles() else "")
+
+    def _music_label(self) -> str:
+        self.composer.collect(self.state)
+        return self.composer.label(self.state)
 
     def _ask_for_voices(self) -> str:
         return self.creature_voices.request(self.state, self.rules)
@@ -1443,6 +1485,8 @@ class GameEngine:
                 self._ask_for_voices,
                 self._new_sounds_label,
                 self.sound_ai.usage,
+                self._music_label,
+                self._ask_for_music,
             ),
         )
         if self.sound is not None:
@@ -2304,6 +2348,9 @@ class GameEngine:
             return self._run_gm_chat()
         if action == "sound":
             self._switch_sound()
+            return 0
+        if action == "music":
+            self._switch_music()
             return 0
         if action == "toggle_gm_chat":
             self._switch_chat()

@@ -57,6 +57,7 @@ DEFAULT_KEYMAP: dict[str, list[str]] = {
     "menu": ["\t"],
     "settings": ["="],
     "sound": ["v"],
+    "music": ["V"],
     "help": ["?"],
     "save_quit": ["S"],
     "save_universe": ["U"],

@@ -1,0 +1,284 @@
+{
+ "instruments": {
+  "lute": {"ratio": 2.0, "index": 2.6, "dull": 0.16, "decay": 0.75, "attack": 0.003, "release": 0.12, "pluck": 0.1, "loud": 0.2, "pan": -0.35},
+  "harp": {"ratio": 1.0, "index": 1.7, "dull": 0.28, "decay": 1.25, "attack": 0.003, "release": 0.5, "pluck": 0.03, "loud": 0.17, "pan": 0.35},
+  "flute": {"ratio": 1.0, "index": 0.45, "attack": 0.07, "release": 0.14, "breath": 0.05, "vibrato": [5.1, 0.16], "loud": 0.12, "pan": 0.12},
+  "reed": {"ratio": 2.0, "index": 1.3, "attack": 0.05, "release": 0.12, "breath": 0.015, "vibrato": [5.4, 0.14], "loud": 0.09, "pan": 0.15},
+  "fiddle": {"ratio": 1.0, "index": 2.5, "attack": 0.09, "release": 0.18, "breath": 0.012, "vibrato": [5.8, 0.28], "wide": 5, "loud": 0.075, "pan": 0.18},
+  "strings": {"ratio": 1.0, "index": 2.0, "attack": 0.7, "release": 1.3, "vibrato": [4.6, 0.09], "wide": 8, "loud": 0.043, "pan": -0.1},
+  "choir": {"ratio": 1.0, "index": 0.7, "attack": 0.9, "release": 1.6, "breath": 0.02, "vibrato": [4.9, 0.17], "wide": 11, "loud": 0.055, "pan": 0.1},
+  "low_strings": {"ratio": 1.0, "index": 2.3, "attack": 0.05, "release": 0.25, "wide": 4, "loud": 0.13, "pan": 0.0},
+  "low_harp": {"ratio": 1.0, "index": 1.4, "dull": 0.3, "decay": 1.1, "attack": 0.004, "release": 0.3, "pluck": 0.03, "loud": 0.24, "pan": 0.0},
+  "horn": {"ratio": 1.0, "index": 2.4, "swell": 1, "attack": 0.08, "release": 0.22, "wide": 4, "loud": 0.1, "pan": -0.15},
+  "bell": {"ratio": 3.51, "index": 1.9, "dull": 0.7, "decay": 2.2, "attack": 0.002, "release": 1.4, "loud": 0.075, "pan": 0.4},
+  "warm": {"ratio": 1.0, "index": 1.1, "attack": 0.8, "release": 1.5, "wide": 13, "loud": 0.05, "pan": -0.1},
+  "glass": {"ratio": 4.0, "index": 0.8, "dull": 0.25, "decay": 0.9, "attack": 0.003, "release": 0.5, "wide": 6, "loud": 0.12, "pan": 0.35},
+  "lead": {"ratio": 1.0, "index": 1.5, "attack": 0.03, "release": 0.25, "vibrato": [5.0, 0.12], "wide": 9, "loud": 0.085, "pan": 0.12},
+  "pulse": {"ratio": 1.0, "index": 3.0, "dull": 0.14, "decay": 0.5, "attack": 0.004, "release": 0.1, "wide": 6, "loud": 0.19, "pan": 0.0},
+  "drum": {"ratio": 1.4, "index": 0.8, "dull": 0.03, "decay": 0.2, "attack": 0.002, "release": 0.05, "drop": 0.9, "pluck": 0.12, "loud": 0.42, "pan": 0.0, "tone": 33},
+  "frame_drum": {"ratio": 1.6, "index": 1.0, "dull": 0.03, "decay": 0.11, "attack": 0.002, "release": 0.05, "drop": 0.5, "pluck": 0.25, "loud": 0.22, "pan": -0.2, "tone": 48},
+  "shaker": {"ratio": 1.0, "index": 0, "decay": 0.035, "attack": 0.006, "release": 0.02, "breath": 1.0, "loud": 0.05, "pan": 0.3, "tone": 60},
+  "harpsichord": {"ratio": 1.0, "index": 4.2, "dull": 0.5, "decay": 0.55, "attack": 0.002, "release": 0.08, "pluck": 0.12, "loud": 0.12, "pan": -0.3},
+  "guitar": {"riff": true, "middle": 40, "stack": [0, 7, 12], "ratio": 1.0, "index": 2.6, "dull": 0.5, "decay": 0.9, "attack": 0.003, "release": 0.05, "drive": 14, "cabinet": 3400, "loud": 0.15, "pan": -0.25},
+  "lead_guitar": {"stack": [0], "ratio": 1.0, "index": 2.2, "attack": 0.01, "release": 0.2, "vibrato": [5.6, 0.3], "wide": 4, "drive": 9, "cabinet": 3600, "loud": 0.1, "pan": 0.2},
+  "bass_guitar": {"ratio": 1.0, "index": 2.2, "dull": 0.2, "decay": 0.6, "attack": 0.004, "release": 0.06, "loud": 0.24, "pan": 0.0},
+  "drone": {"middle": 40, "ratio": 1.005, "index": 1.8, "attack": 1.6, "release": 2.2, "breath": 0.05, "wide": 16, "vibrato": [0.23, 0.25], "loud": 0.09, "pan": -0.1},
+  "rust": {"ratio": 2.76, "index": 2.4, "dull": 0.5, "decay": 1.6, "attack": 0.004, "release": 1.0, "wide": 18, "loud": 0.07, "pan": 0.45},
+  "square": {"ratio": 2.0, "index": 1.1, "attack": 0.003, "release": 0.03, "vibrato": [6.0, 0.12], "loud": 0.075, "pan": 0.1},
+  "blip": {"ratio": 2.0, "index": 1.1, "decay": 0.16, "attack": 0.002, "release": 0.03, "loud": 0.09, "pan": -0.3},
+  "timpani": {"tuned": true, "ratio": 1.5, "index": 0.7, "dull": 0.05, "decay": 0.45, "attack": 0.002, "release": 0.2, "drop": 0.12, "pluck": 0.08, "loud": 0.34, "pan": 0.1, "tone": 40},
+  "kick": {"ratio": 1.0, "index": 0.5, "dull": 0.02, "decay": 0.11, "attack": 0.001, "release": 0.04, "drop": 2.4, "pluck": 0.2, "loud": 0.5, "pan": 0.0, "tone": 31},
+  "snare": {"ratio": 1.6, "index": 1.0, "dull": 0.03, "decay": 0.09, "attack": 0.001, "release": 0.05, "drop": 0.4, "breath": 0.72, "pluck": 0.3, "loud": 0.42, "pan": -0.05, "tone": 52},
+  "hat": {"ratio": 3.7, "index": 3, "decay": 0.03, "attack": 0.001, "release": 0.02, "breath": 0.85, "loud": 0.06, "pan": 0.3, "tone": 84},
+  "clank": {"ratio": 2.41, "index": 3.2, "dull": 0.12, "decay": 0.35, "attack": 0.001, "release": 0.2, "pluck": 0.2, "loud": 0.09, "pan": -0.45, "tone": 67}
+ },
+ "modes": {
+  "ionian": [0, 2, 4, 5, 7, 9, 11],
+  "dorian": [0, 2, 3, 5, 7, 9, 10],
+  "phrygian": [0, 1, 3, 5, 7, 8, 10],
+  "lydian": [0, 2, 4, 6, 7, 9, 11],
+  "mixolydian": [0, 2, 4, 5, 7, 9, 10],
+  "aeolian": [0, 2, 3, 5, 7, 8, 10],
+  "harmonic": [0, 2, 3, 5, 7, 8, 11],
+  "hijaz": [0, 1, 4, 5, 7, 8, 10],
+  "locrian": [0, 1, 3, 5, 6, 8, 10]
+ },
+ "moods": {
+  "travel": {
+   "about": "walking through forests, fields, mountains and along the shore",
+   "places": ["forest", "field", "steppe", "shore", "mountains"],
+   "modes": {"whimsical": ["ionian", "lydian", "mixolydian"], "heroic": ["dorian", "mixolydian", "ionian"], "grim": ["aeolian", "dorian"]},
+   "meter": 4,
+   "bpm": [66, 80],
+   "rest": [15, 45],
+   "space": 0.3,
+   "chords": [[0, 5, 3, 4], [0, 3, 0, 4], [0, 6, 3, 0], [0, 2, 3, 4], [0, 4, 5, 3]],
+   "form": ["intro", "theme", "theme", "other", "theme", "end"],
+   "figure": "waves",
+   "bass": "long",
+   "sing": 0.85
+  },
+  "town": {
+   "about": "towns and cities with people",
+   "places": ["town", "city"],
+   "modes": {"whimsical": ["ionian", "mixolydian"], "heroic": ["mixolydian", "dorian", "ionian"], "grim": ["dorian", "aeolian"]},
+   "meter": 3,
+   "bpm": [104, 122],
+   "rest": [15, 45],
+   "space": 0.18,
+   "chords": [[0, 3, 0, 4], [0, 6, 3, 4], [0, 4, 3, 4], [0, 0, 6, 4]],
+   "form": ["intro", "theme", "theme", "other", "theme", "other", "theme", "end"],
+   "figure": "dance",
+   "bass": "walk",
+   "sing": 1.0,
+   "drums": {"mid": ["x.x.xx", "x..xx."], "high": ["..x.x.", "x.xxx."]}
+  },
+  "deep": {
+   "about": "dungeons, caves and swamps",
+   "places": ["dungeon", "cave", "swamp"],
+   "modes": {"whimsical": ["aeolian", "dorian"], "heroic": ["aeolian", "harmonic"], "grim": ["phrygian", "harmonic"]},
+   "meter": 4,
+   "bpm": [52, 60],
+   "rest": [25, 70],
+   "space": 0.6,
+   "chords": [[0, 0, 5, 0], [0, 1, 0, 6], [0, 5, 3, 0], [0, 3, 5, 4]],
+   "form": ["intro", "theme", "intro", "other", "theme", "end"],
+   "figure": "drops",
+   "bass": "long",
+   "sing": 0.5
+  },
+  "sands": {
+   "about": "deserts",
+   "places": ["desert"],
+   "modes": {"whimsical": ["hijaz", "mixolydian"], "heroic": ["hijaz"], "grim": ["hijaz", "phrygian"]},
+   "meter": 4,
+   "bpm": [76, 88],
+   "rest": [15, 45],
+   "space": 0.3,
+   "chords": [[0, 0, 1, 0], [0, 1, 0, 6], [0, 3, 1, 0]],
+   "form": ["intro", "theme", "theme", "other", "theme", "end"],
+   "figure": "waves",
+   "bass": "long",
+   "sing": 0.85,
+   "drums": {"mid": ["x..x..x.", "x.xx..x."]}
+  },
+  "sacred": {
+   "about": "shrines and altars",
+   "places": ["shrine"],
+   "modes": {"whimsical": ["lydian", "ionian"], "heroic": ["ionian", "mixolydian"], "grim": ["aeolian", "dorian"]},
+   "meter": 4,
+   "bpm": [54, 62],
+   "rest": [15, 45],
+   "space": 0.6,
+   "chords": [[0, 3, 0, 4], [0, 5, 3, 0], [0, 4, 3, 0]],
+   "form": ["intro", "theme", "other", "theme", "end"],
+   "figure": "drops",
+   "bass": "long",
+   "sing": 0.6
+  },
+  "fight": {
+   "about": "a fight",
+   "modes": {"whimsical": ["dorian", "aeolian"], "heroic": ["aeolian", "dorian"], "grim": ["phrygian", "harmonic"]},
+   "meter": 4,
+   "bpm": [126, 140],
+   "rest": [0, 0],
+   "space": 0.15,
+   "chords": [[0, 0, 5, 6], [0, 5, 6, 0], [0, 0, 3, 4], [0, 6, 5, 4]],
+   "form": ["intro", "theme", "theme", "other", "theme", "other"],
+   "figure": "drive",
+   "bass": "drive",
+   "sing": 0.8,
+   "drums": {"low": ["x..x..x.", "x.x...xx", "x...x.x."], "mid": ["..x..xx.", "..x...x."], "high": ["xxxxxxxx"]}
+  },
+  "boss": {
+   "about": "a fight against the lord of a dungeon",
+   "modes": {"whimsical": ["harmonic", "aeolian"], "heroic": ["harmonic", "aeolian"], "grim": ["phrygian", "harmonic"]},
+   "meter": 4,
+   "bpm": [138, 150],
+   "rest": [0, 0],
+   "space": 0.3,
+   "chords": [[0, 0, 5, 4], [0, 1, 0, 4], [0, 5, 3, 4]],
+   "form": ["intro", "theme", "other", "theme", "theme", "other"],
+   "figure": "drive",
+   "bass": "drive",
+   "sing": 0.9,
+   "drums": {"low": ["x..xx.x.", "x.xx..xx"], "mid": ["..x..xx.", ".xx..xxx"], "high": ["xxxxxxxx"]}
+  }
+ },
+ "styles": {
+  "folk": {
+   "like": "lute, harp, flute and fiddle; villages and roads of old times",
+   "words": ["shire", "hobbit", "witcher", "village", "bard"],
+   "kit": {"low": "drum", "mid": "frame_drum", "high": "shaker"},
+   "band": {"pad": ["strings"], "chords": ["lute", "harp"], "tune": ["flute", "reed", "fiddle"], "bass": ["low_harp"]},
+   "moods": {
+    "town": {"band": {"chords": ["lute"], "tune": ["reed", "fiddle", "flute"], "bass": ["low_harp"]}},
+    "deep": {"band": {"pad": ["choir", "strings"], "chords": ["bell", "harp"], "tune": ["reed", "fiddle"], "bass": ["low_strings"]}},
+    "sacred": {"band": {"pad": ["choir"], "chords": ["bell", "harp"], "tune": ["flute"], "bass": ["low_strings"]}},
+    "fight": {"band": {"chords": ["lute"], "tune": ["horn", "fiddle"], "bass": ["low_strings"]}},
+    "boss": {"band": {"pad": ["choir"], "chords": ["lute"], "tune": ["horn"], "bass": ["low_strings"]}}
+   }
+  },
+  "castle": {
+   "like": "Heroes of Might and Magic: a baroque and romantic chamber orchestra with harpsichord, strings, oboe, horn, choir and timpani; noble, rich in harmony",
+   "words": ["heroes of might", "might and magic", "enroth", "erathia", "castle", "kingdom", "warcraft", "age of empires"],
+   "kit": {"low": "timpani", "mid": "snare", "high": "shaker"},
+   "band": {"pad": ["strings"], "chords": ["harpsichord"], "tune": ["reed", "flute", "fiddle"], "bass": ["low_strings"]},
+   "all": {
+    "chords": [[0, 3, 6, 2], [5, 1, 4, 0], [0, 4, 5, 2], [3, 0, 1, 4], [0, 5, 1, 4]]
+   },
+   "moods": {
+    "travel": {"bpm": [84, 98]},
+    "town": {"band": {"pad": ["strings"], "chords": ["harpsichord"], "tune": ["reed", "flute"], "bass": ["low_strings"]}, "bpm": [112, 126]},
+    "deep": {"band": {"pad": ["choir"], "chords": ["harp", "harpsichord"], "tune": ["reed", "fiddle"], "bass": ["low_strings"]}},
+    "sacred": {"band": {"pad": ["choir"], "chords": ["harp"], "tune": ["reed", "choir"], "bass": ["low_strings"]}},
+    "fight": {"band": {"pad": ["strings"], "chords": ["harpsichord"], "tune": ["horn"], "bass": ["low_strings"]}},
+    "boss": {"band": {"pad": ["choir"], "chords": ["harpsichord"], "tune": ["horn"], "bass": ["low_strings"]}}
+   }
+  },
+  "saga": {
+   "like": "Morrowind and The Lord of the Rings: broad horns, strings, choir and big drums; wide lands and old legends",
+   "words": ["morrowind", "elder scrolls", "skyrim", "oblivion", "lord of the rings", "middle-earth", "conan", "game of thrones", "viking", "baldur"],
+   "kit": {"low": "drum", "mid": "timpani", "high": "shaker"},
+   "band": {"pad": ["strings", "choir"], "chords": ["harp"], "tune": ["horn", "flute", "fiddle"], "bass": ["low_strings"]},
+   "all": {
+    "chords": [[0, 5, 2, 6], [0, 6, 5, 6], [0, 2, 6, 3], [5, 6, 0, 0]]
+   },
+   "moods": {
+    "travel": {"drums": {"low": ["x.....x.", "x...x.x."]}},
+    "town": {"meter": 4, "bpm": [84, 94], "figure": "waves", "bass": "long", "drums": {}},
+    "sacred": {"band": {"pad": ["choir"], "chords": ["bell", "harp"], "tune": ["flute"], "bass": ["low_strings"]}},
+    "fight": {"band": {"pad": ["strings"], "tune": ["horn"], "bass": ["low_strings"], "chords": ["low_harp"]}},
+    "boss": {"band": {"pad": ["choir"], "tune": ["horn"], "bass": ["low_strings"], "chords": ["low_harp"]}}
+   }
+  },
+  "metal": {
+   "like": "Doom: distorted guitar riffs on low strings, bass and hard rock drums, dark modes with half steps and tritones",
+   "words": ["doom", "quake", "hell", "demon", "heretic", "hexen", "diablo", "duke nukem", "wolfenstein"],
+   "kit": {"low": "kick", "mid": "snare", "high": "hat"},
+   "band": {"chords": ["guitar"], "tune": ["lead_guitar"], "bass": ["bass_guitar"]},
+   "all": {
+    "modes": {"heroic": ["phrygian", "aeolian"], "grim": ["phrygian", "locrian"], "whimsical": ["aeolian", "dorian"]},
+    "meter": 4,
+    "figure": "riff",
+    "bass": "riff",
+    "space": 0.1,
+    "sing": 0.7,
+    "chords": [[0, 0, 0, 1], [0, 0, 5, 6], [0, 0, 2, 1], [0, 0, 3, 1]],
+    "form": ["intro", "theme", "intro", "other", "theme", "other", "end"],
+    "drums": {"low": ["x...x...", "x..xx..."], "mid": ["..x...x.", "..x...xx"], "high": ["xxxxxxxx"]}
+   },
+   "moods": {
+    "travel": {"bpm": [104, 116]},
+    "town": {"bpm": [112, 122]},
+    "sands": {"bpm": [96, 108]},
+    "deep": {"bpm": [70, 80], "band": {"pad": ["drone"], "chords": ["guitar"], "tune": ["lead_guitar"], "bass": ["bass_guitar"]}, "drums": {"low": ["x.......", "x....x.."], "mid": ["....x..."], "high": ["x.x.x.x."]}, "sing": 0.4, "space": 0.35},
+    "sacred": {"bpm": [60, 68], "band": {"pad": ["choir"], "chords": ["bell"], "tune": ["lead_guitar"], "bass": ["bass_guitar"]}, "figure": "drops", "bass": "long", "drums": {}, "space": 0.6},
+    "fight": {"bpm": [150, 168], "form": ["intro", "theme", "theme", "other", "theme", "other"], "figure": "gallop", "drums": {"low": ["x.xxx.xx", "x.xxxxxx"], "mid": ["..x...x.", "..x..xxx"], "high": ["xxxxxxxx"]}},
+    "boss": {"bpm": [166, 180], "form": ["intro", "theme", "other", "theme", "theme", "other"], "figure": "gallop", "band": {"pad": ["choir"], "chords": ["guitar"], "tune": ["lead_guitar"], "bass": ["bass_guitar"]}, "drums": {"low": ["xxxxxxxx"], "mid": ["..x...x.", "..x.x.xx"], "high": ["xxxxxxxx"]}}
+   }
+  },
+  "wasteland": {
+   "like": "the first Fallout games: dark ambient with drones, rusty metal, distant bells and slow tribal drums; hardly any melody",
+   "words": ["fallout", "wasteland", "nuclear", "apocalypse", "post-apocalyptic", "stalker", "mad max", "metro", "radiation", "ruins"],
+   "kit": {"low": "drum", "mid": "clank", "high": "shaker"},
+   "band": {"pad": ["drone"], "chords": ["rust", "bell"], "tune": ["reed", "rust"], "bass": ["low_strings"]},
+   "all": {
+    "modes": {"heroic": ["phrygian", "aeolian"], "grim": ["phrygian", "locrian"], "whimsical": ["dorian", "aeolian"]},
+    "meter": 4,
+    "figure": "drops",
+    "bass": "long",
+    "sing": 0.3,
+    "space": 0.6,
+    "chords": [[0, 0, 0, 0], [0, 0, 1, 0], [0, 0, 5, 0]],
+    "form": ["intro", "intro", "theme", "intro", "other", "end"],
+    "drums": {"low": ["x.....x.", "x..x...."], "mid": ["......x.", "...x...."]}
+   },
+   "moods": {
+    "travel": {"bpm": [56, 64]},
+    "town": {"bpm": [74, 84], "sing": 0.6, "drums": {"low": ["x..x..x.", "x..x.xx."], "mid": ["..x...x.", "....x..x"]}},
+    "deep": {"bpm": [46, 54], "drums": {"mid": ["x.......", ".....x.."]}},
+    "sands": {"bpm": [60, 68]},
+    "sacred": {"bpm": [48, 56], "drums": {}, "band": {"pad": ["choir"], "chords": ["bell"], "tune": ["reed"], "bass": ["drone"]}},
+    "fight": {"bpm": [108, 120], "figure": "drops", "bass": "drive", "form": ["intro", "theme", "intro", "other"], "drums": {"low": ["x.xx.xx.", "xx.xx.xx"], "mid": ["..x..x..", ".x..x..x"], "high": ["x.x.x.x."]}},
+    "boss": {"bpm": [120, 132], "figure": "drops", "bass": "drive", "form": ["intro", "theme", "intro", "other"], "drums": {"low": ["x.xxx.xx", "xxxx.xxx"], "mid": ["..x...x.", ".xx..x.x"], "high": ["xxxxxxxx"]}}
+   }
+  },
+  "synth": {
+   "like": "Mass Effect, Deus Ex and Blade Runner: warm pads, glassy sequences and a soft lead; space and neon",
+   "words": ["mass effect", "deus ex", "cyberpunk", "blade runner", "star", "space", "neon", "matrix", "tron", "alien", "half-life", "system shock"],
+   "kit": {"low": "kick", "mid": "snare", "high": "hat"},
+   "band": {"pad": ["warm"], "chords": ["glass"], "tune": ["lead"], "bass": ["pulse"]},
+   "moods": {
+    "travel": {"band": {"pad": ["warm"], "chords": ["glass", "harp"], "tune": ["lead", "flute"], "bass": ["low_harp"]}},
+    "town": {"meter": 4, "bpm": [96, 108], "figure": "waves", "bass": "drive", "drums": {"low": ["x...x...", "x...x..x"], "high": ["..x...x."]}},
+    "sacred": {"band": {"pad": ["choir"], "chords": ["glass", "bell"], "tune": ["lead"], "bass": ["low_strings"]}},
+    "deep": {"band": {"pad": ["warm", "drone"], "chords": ["glass", "bell"], "tune": ["lead"], "bass": ["low_strings"]}},
+    "boss": {"band": {"pad": ["choir"], "chords": ["glass"], "tune": ["lead"], "bass": ["pulse"]}}
+   }
+  },
+  "chip": {
+   "like": "Zelda, Mario and other 8-bit games: square waves, quick arpeggios, catchy and light",
+   "words": ["mario", "zelda", "pokemon", "minecraft", "8-bit", "arcade", "pixel", "tetris", "pac-man", "sonic"],
+   "kit": {"low": "kick", "mid": "snare", "high": "hat"},
+   "band": {"chords": ["blip"], "tune": ["square"], "bass": ["pulse"]},
+   "all": {
+    "bass": "walk",
+    "figure": "waves",
+    "space": 0.08,
+    "sing": 1.0,
+    "meter": 4,
+    "drums": {"low": ["x...x...", "x..xx..."], "high": ["..x...x.", "..x..xx."]}
+   },
+   "moods": {
+    "travel": {"bpm": [116, 132]},
+    "town": {"bpm": [104, 116]},
+    "deep": {"bpm": [84, 96], "drums": {"low": ["x......."]}},
+    "sacred": {"bpm": [72, 84], "drums": {}},
+    "sands": {"bpm": [104, 116]},
+    "fight": {"bpm": [146, 160], "bass": "drive", "figure": "drive"},
+    "boss": {"bpm": [158, 172], "bass": "drive", "figure": "drive"}
+   }
+  }
+ }
+}

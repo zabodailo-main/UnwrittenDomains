@@ -74,6 +74,10 @@ UnwrittenDomains/
     │   ├── body.py           # body.json; yawns, stomach, dry throat, by the needs of the hero (D-196)
     │   ├── folk.py           # folk.json; cattle and talk in the towns of old worlds (D-197)
     │   ├── vocal.py          # throats and mouths: formant voice for body.py and folk.py
+    │   ├── music.py          # music.json; styles, moods, AI pieces -> notes of one part of a tune (D-198)
+    │   ├── orchestra.py      # notes -> stereo samples: strings, guitar, choir, drums
+    │   ├── band.py           # a thread of its own: which tune when, pauses, fights that cut in
+    │   ├── composer.py       # asks the AI once per world for its style and seven pieces
     │   ├── shelf.py          # the library of sounds from all games, one pack per game (D-195)
     │   └── sync.py           # merges it with the `sounds` branch
     ├── ui/

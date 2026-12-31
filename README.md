@@ -84,7 +84,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `C` / `K` / `H` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
-| `v` | [Sound](#sound) on / off |
+| `v` / `V` | [Sound](#sound) on / off / only the [music](#music) on / off |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |
 
 Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors, animated border, rulers and status bar animation. The start screens use the chosen theme too.
@@ -101,12 +101,12 @@ In Settings, `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `
 
 ### Sound
 
-The game makes all its sounds itself, from short recipes. There are no sound files to download and no background tune.
+The game makes all its sounds itself, from short recipes. There are no sound files to download. It plays its own [music](#music) too.
 
 - **Events:** blows, misses, shots, spells, doors, locks, coins, picking up and using things, quests, levels, low health and death.
 - **Things you pick up:** you hear what they are made of. Blades scrape over the stone and ring, other metal clanks, wood thuds, glass clinks, bottles slosh, books rustle; stone, bone, leather, cloth, plastic and food have sounds of their own. The name of the thing decides, then its kind. No two takes are the same: pitch, its curve, fading and the number of knocks change each time. Big things sound lower, and soft ground muffles them. They are short and close, with only a trace of the room.
 - **Your body:** you yawn when tired, your stomach growls when hungry. When thirsty you smack your lips, swallow dryly or clear your throat, and once parched you cough and breathe hoarsely. It starts when the meter falls to 30, about every 45 turns, and gets as frequent as every 9 turns near 0. Nobody yawns at an enemy in sight. Your hero has a voice pitch of their own, and each take gets new vowels, FM depth and filter.
-- **Levels:** a new level has a long echo of its own that gets thinner with every repeat.
+- **Levels and quests:** a new level and a completed quest have a long echo of their own that gets thinner with every repeat.
 - **Creatures:** each kind has its own voice. You hear it when an enemy comes into sight, gets hurt or dies, from its side and quieter when far away.
 - **People and cattle:** towns and cities of ancient and medieval worlds are alive with cows, calves, sheep, goats, pigs and oxen, and with people who talk and murmur without words. Towns have more cattle, cities more people. They are as quiet as the other sounds of places, and fall silent if nobody lives there any more.
 - **Places:** barely audible sounds at random moments, each at a random 0-10% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. The walls around you make the echo: near walls answer soon, far ones late, and open land not at all. Next to another kind of land you hear that too, such as waves from a forest at the sea. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
@@ -123,7 +123,27 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 
 All AI calls for sound belong to the task *Sounds* in the Settings, with its own model, its own limit of 60 calls per run and its own token count. The Sound screen shows what they have used so far.
 
-Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures` and `places` from 0 to 10, and `new_sounds`.
+Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures`, `places` and `music` from 0 to 10, `music_on`, `music_style` and `new_sounds`.
+
+### Music
+
+The same synthesizer plays music. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Between two tunes there is a pause. `V` switches only the music off and on.
+
+Each world has a style, in the manner of a kind of game. All melodies are new; no tune of a real game is copied.
+
+| Style | Sounds like |
+|---|---|
+| `folk` | lutes, flutes and fiddles of a medieval village |
+| `castle` | Heroes of Might and Magic: harpsichord, strings, horns |
+| `saga` | Morrowind: broad, calm, orchestral |
+| `metal` | Doom: distorted guitars and drums |
+| `wasteland` | the old Fallout games: drones, rusty metal, lonely bells |
+| `synth` | science fiction: warm pads and pulses |
+| `chip` | 8-bit consoles |
+
+The game picks the style from the name, premise and era of the world, or the AI does. To choose it yourself, open Settings (`=`), press `f` and change *Music style*. `ENTER` on *Music volume* plays another tune.
+
+**Music by the AI:** a few turns after the start, the AI writes seven pieces for a world that has none, one for each mood, and they stay with the universe. This happens by itself only while the music and *New sounds* are on, and at most once per session. `ENTER` on *Written music* asks for seven more, up to 70. Without AI, the game makes up its own melodies around a motif that belongs to the world. The pieces also go into the shared library, so other worlds of the same style can play them, and they are uploaded like the other sounds.
 
 ### Difficulty
 
@@ -276,6 +296,7 @@ The status area starts with a row of bars: HP, PP, food, water and sleep. Below 
 - **Water:** `q` lists your waterskin first, above the items in your pack. It holds three drinks.
 - **Refilling:** stand next to water and press `j` or `q`, or just walk into the water. You drink your fill and the skin is full again. Every new dungeon floor has a spring in a wall, and new towns have a well. With an empty skin, drinking points to the nearest water you have seen.
 - **Drinks:** flasks of water and cider drop from creatures, lie in containers and are sold by merchants. Potions quench only a little thirst.
+- **Warnings:** the GM jokes once when a need falls to 30 and says what helps. When hunger or thirst falls to 10, the GM warns in red, with the turns you have left, and repeats it until you eat or drink. Tiredness doesn't kill, so it never turns red.
 - **Sleep:** `Z` sleeps until you are rested and slowly heals you. An enemy, a wound, hunger, thirst or any key wakes you. You can't fall asleep with an enemy in view.
 
 You are warned at 30 and weakened at 10. With no food or water left you lose 1 HP every 4 turns.
@@ -340,11 +361,11 @@ Each new hero level expands the world (and its saved universe) with two new dang
 
 ### Merchants
 
-A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them, or press `j` next to them, to trade. The screen opens on selling, or on buying if you have nothing to sell; `TAB` switches, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear at the top. You can't sell that. New goods arrive after 1500 turns.
+A merchant (`t`, magenta) stands at every dungeon entrance. Walk into them, or press `j` next to them, to trade. The screen opens on selling, or on buying if you have nothing to sell; `TAB` switches, and the screen shows how an item compares with yours. The goods are grouped like your inventory, with what you wear and your other weapon set (`[other set]`) at the top. You can't sell those. New goods arrive after 1500 turns.
 
 Each merchant also has one unique item, made like those that bosses drop and suited to your best attribute. It costs 500 to 5000, depending on its effects and your bargaining. Once you buy it, that merchant never gets another. If you sell it again, you get no more than for a boss's item.
 
-Prices depend on charisma, including worn items, and on the Bargaining (Barter) skill. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it.
+Prices depend on charisma, including worn items, and on the Bargaining (Barter) skill. With charisma 10 and no such skill, you pay 115% of an item's value and get 35%. The best terms are 55% and 50%. Take off what you wear before you sell it. To sell a weapon of the other set, equip it and take it off.
 
 ### Priests
 

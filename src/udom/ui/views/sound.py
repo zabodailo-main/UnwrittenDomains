@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from udom.config import SOUND_DEFAULTS, save_sound
+from udom.sound.music import AUTO, styles
 from udom.ui.keymap import menu_key
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -31,8 +32,12 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("events", "Events", "Blows, shots, spells, doors, coins, quests, meals, yawns."),
     ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
+    ("music_on", "Music", "Also switched by V in the game."),
+    ("music", "Music volume", "ENTER plays another tune."),
+    ("music_style", "Music style", "AUTO lets the world decide."),
+    ("pieces", "Written music", "ENTER asks the AI for seven more pieces, in the chosen style."),
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
-    ("new_sounds", "New sounds", "The GM adds sounds of the places you visit, now and then."),
+    ("new_sounds", "New sounds", "The AI writes music and place sounds as you play."),
 )
 _SAMPLES = ("critical", "door", "spell", "coins", "yawn", "quest_done", "stomach", "drink", "cough")
 
@@ -46,6 +51,16 @@ class SoundMenu:
     ask: Callable[[], str]  # Asks the AI for voices and says what comes of it.
     new_sounds: Callable[[], str] = lambda: "OFF"  # Says what the AI made for the places.
     usage: Callable[[], str] = lambda: "no AI"  # Counts the calls and tokens of the sounds.
+    music: Callable[[], str] = lambda: "built in"  # Says how much music the AI wrote.
+    compose: Callable[[], str] = lambda: "Only in a running game."  # Asks the AI for more.
+
+
+def _style_label(config: Mapping[str, Any], menu: SoundMenu | None) -> str:
+    style = str(config.get("music_style", AUTO))
+    if style in styles():
+        return style.upper()
+    scene = menu.board.scene if menu is not None and menu.board is not None else None
+    return f"AUTO ({scene.style})" if scene is not None else "AUTO"
 
 
 def sound_label(settings: dict[str, Any]) -> str:
@@ -76,13 +91,19 @@ def render_sound(
     for idx, (key, label, _) in enumerate(_ROWS):
         if key == "enabled":
             value = "ON" if config["enabled"] else "OFF"
+        elif key == "music_on":
+            value = "ON" if config.get("music_on", True) else "OFF"
+        elif key == "music_style":
+            value = _style_label(config, menu)
+        elif key == "pieces":
+            value = menu.music() if menu is not None else "built in"
         elif key == "voices":
             value = menu.voices() if menu is not None else "built in"
         elif key == "new_sounds":
             on = config.get("new_sounds", True)
             value = menu.new_sounds() if menu is not None else "ON" if on else "OFF"
         else:
-            level = int(config[key])
+            level = int(config.get(key, 0))
             value = f"{'#' * level}{'.' * (_BAR - level)} {level}"
         rows.append(f"{'>' if idx == selected else ' '} {label:<16} {value}")
     spent = f"  {'AI used so far':<16} {menu.usage()}" if menu is not None else ""
@@ -99,10 +120,18 @@ def render_sound(
     screen.put(box.left, box.top + len(rows), spent[: box.width], "grey")
     silent = menu is None or menu.board is None or not menu.board.available
     hint = "No player for sounds was found here." if silent else _ROWS[selected][2]
+    if not silent and not note and _ROWS[selected][0] == "music_style":
+        style = str(config.get("music_style", AUTO))
+        hint = _first_words(styles()[style]["like"]) if style in styles() else hint
     text = (note or hint)[: frame.width]
     line = frame.centered(len(text), 1)
     screen.put(line.left, box.top + len(rows) + 2, text, "green" if note else "grey")
     screen.refresh()
+
+
+def _first_words(text: str) -> str:
+    """Return the start of a description that fits into a line."""
+    return text if len(text) <= 70 else text[:70].rpartition(" ")[0].rstrip(",;:") + " ..."
 
 
 def run_sound_view(
@@ -124,7 +153,9 @@ def run_sound_view(
         if board is None:
             return
         tried += 1
-        if key == "places":
+        if key == "music":
+            board.band.next_tune()
+        elif key == "places":
             board.sound_of_place(board.place or "forest")
         elif key == "creatures":
             board.sample_voice(tried)
@@ -145,6 +176,19 @@ def run_sound_view(
             config["enabled"] = not config["enabled"]
             _changed()
             _try("events")
+        elif key == "V" or (row == "music_on" and key in ("LEFT", "RIGHT", "ENTER", " ")):
+            config["music_on"] = not config.get("music_on", True)
+            _changed()
+        elif row == "music_style":
+            if key in ("LEFT", "RIGHT", "ENTER", " "):
+                names = [AUTO, *styles()]
+                now = str(config.get(row, AUTO))
+                at = names.index(now) if now in names else 0
+                config[row] = names[(at + (-1 if key == "LEFT" else 1)) % len(names)]
+                _changed()
+        elif row == "pieces":
+            if key == "ENTER":
+                note = menu.compose() if menu is not None else "Only in a running game."
         elif row == "new_sounds":
             if key in ("LEFT", "RIGHT", "ENTER", " "):
                 config[row] = not config.get(row, True)
@@ -153,8 +197,9 @@ def run_sound_view(
             if key == "ENTER":
                 note = menu.ask() if menu is not None else "Only in a running game."
         elif key in ("LEFT", "RIGHT"):
-            config[row] = max(0, min(_BAR, config[row] + (1 if key == "RIGHT" else -1)))
+            config[row] = max(0, min(_BAR, config.get(row, 0) + (1 if key == "RIGHT" else -1)))
             _changed()
-            _try(row)
+            if row != "music":  # The running tune already tells.
+                _try(row)
         elif key in ("ENTER", " "):
             _try(row)

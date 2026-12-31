@@ -49,6 +49,7 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         (
             ("Settings", "="),
             ("Sound On/Off", "v"),
+            ("Music On/Off", "V"),
             ("Help", "?"),
             ("Save & Quit", "S"),
             ("Quit", "Q"),

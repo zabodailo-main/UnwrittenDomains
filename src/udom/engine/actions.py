@@ -706,6 +706,8 @@ def unequip(
         return ActionResult(False, 0, "slot empty")
     before = snapshot_entity(actor, state.entities) if actor.id == state.player_id else None
     item = state.entities.get(actor.equipment.pop(slot))
+    # What is taken off on purpose is no longer kept for a quick change, so it can be sold.
+    actor.state.get("weapon_sets", {}).pop(slot, None)
     if actor.id == state.player_id and item is not None:
         after = snapshot_entity(actor, state.entities)
         delta_txt = format_equip_stat_changes(before, after, rules=rules)

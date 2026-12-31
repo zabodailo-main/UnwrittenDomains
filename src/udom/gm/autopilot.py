@@ -47,6 +47,7 @@ from udom.engine.items import (
     item_ammo_type,
     item_qty,
     item_slot,
+    other_set,
     place_for,
 )
 from udom.engine.level import Level, handle_overworld_edge, provide_location_level
@@ -1891,7 +1892,7 @@ def _goods_meant(pack: list[Entity], names: Any) -> list[tuple[Entity, bool]] | 
 
 def _sell_all_order(state: GameState, raw: dict[str, Any]) -> Order | OrderError:
     player = state.player()
-    worn = set(player.equipment.values())
+    worn = {*player.equipment.values(), *other_set(player)}
     pack = [
         item
         for iid in player.inventory

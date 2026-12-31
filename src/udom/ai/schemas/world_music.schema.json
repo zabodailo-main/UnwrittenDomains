@@ -1,0 +1,154 @@
+{
+  "type": "object",
+  "properties": {
+    "style": {
+      "type": "string",
+      "enum": [
+        "folk",
+        "castle",
+        "saga",
+        "metal",
+        "wasteland",
+        "synth",
+        "chip"
+      ]
+    },
+    "pieces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mood": {
+            "type": "string",
+            "enum": [
+              "travel",
+              "town",
+              "deep",
+              "sands",
+              "sacred",
+              "fight",
+              "boss"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ionian",
+              "dorian",
+              "phrygian",
+              "lydian",
+              "mixolydian",
+              "aeolian",
+              "harmonic",
+              "hijaz",
+              "locrian"
+            ]
+          },
+          "meter": {
+            "type": "integer"
+          },
+          "bpm": {
+            "type": "number"
+          },
+          "chords": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "melody": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "other_chords": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "other_melody": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "figure": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "drums": {
+            "type": "object",
+            "properties": {
+              "low": {
+                "type": "string"
+              },
+              "mid": {
+                "type": "string"
+              },
+              "high": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "low",
+              "mid",
+              "high"
+            ],
+            "additionalProperties": false
+          },
+          "band": {
+            "type": "object",
+            "properties": {
+              "pad": {
+                "type": "string"
+              },
+              "chords": {
+                "type": "string"
+              },
+              "tune": {
+                "type": "string"
+              },
+              "bass": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pad",
+              "chords",
+              "tune",
+              "bass"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "mood",
+          "mode",
+          "meter",
+          "bpm",
+          "chords",
+          "melody",
+          "other_chords",
+          "other_melody",
+          "figure",
+          "drums",
+          "band"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "style",
+    "pieces"
+  ],
+  "additionalProperties": false
+}

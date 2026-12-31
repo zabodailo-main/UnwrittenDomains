@@ -481,6 +481,18 @@ def held_weapon(entity: Entity, store: EntityStore) -> Entity | None:
     return next((w for s in WEAPON_SLOTS if (w := store.get(entity.equipment.get(s, -1)))), None)
 
 
+def other_set(entity: Entity) -> list[int]:
+    """Return the weapon that is put away for a quick change, and the shield used with it."""
+    sets = entity.state.get("weapon_sets", {})
+    found: list[int] = []
+    for slot in WEAPON_SLOTS:
+        kept = sets.get(slot, {})
+        if slot in entity.equipment or kept.get(slot) not in entity.inventory:
+            continue
+        found += [kept[s] for s in (slot, "off_hand") if kept.get(s) in entity.inventory]
+    return [i for i in dict.fromkeys(found) if i not in entity.equipment.values()]
+
+
 def weapon_to_swap_to(
     entity: Entity,
     store: EntityStore,

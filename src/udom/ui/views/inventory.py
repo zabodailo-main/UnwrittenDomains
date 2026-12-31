@@ -166,6 +166,9 @@ def item_color(item: Entity, rules_def: dict[str, Any], tick: int = 0) -> str:
     return _SHIMMER[tick % 4] if item.state.get("unique") else _section(item, rules_def)[1]
 
 
+EQUIPPED = "Equipped"
+
+
 def pack_sections(
     state: GameState,
     owner: Entity,
@@ -178,7 +181,7 @@ def pack_sections(
     if item_filter is not None:
         worn = [p for p in worn if item_filter(p[0])]
         pack = [p for p in pack if item_filter(p[0])]
-    sections = [("Equipped", "white", worn)]
+    sections = [(EQUIPPED, "white", worn)]
     placed = [(_section(p[0], rules_def)[0], p) for p in pack]
     for name, color in [*((name, color) for name, color, _ in _SECTIONS), _OTHER]:
         sections.append((name, color, [p for section, p in placed if section == name]))

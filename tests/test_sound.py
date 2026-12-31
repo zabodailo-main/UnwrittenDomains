@@ -96,7 +96,7 @@ def make_board() -> Iterator[Make]:
         code: int | None = 0, pause: tuple[float, float] = NEVER, **sound: Any
     ) -> tuple[SoundBoard, _Player, dict[str, Any]]:
         player = _Player(code)
-        settings = {"sound": {**SOUND_DEFAULTS, **sound}}
+        settings = {"sound": {**SOUND_DEFAULTS, "music_on": False, **sound}}
         boards.append(SoundBoard(settings, player, pause=pause))
         boards[-1].open()
         return boards[-1], player, settings
@@ -488,8 +488,9 @@ def test_a_thing_taken_sounds_close_even_between_walls(
     assert inside["seed"] != outside["seed"]
 
 
-def test_the_echo_of_a_new_level_is_long_and_gets_thinner() -> None:
-    recipe = event_sounds()["level_up"]
+@pytest.mark.parametrize("event", ["level_up", "quest_done"])
+def test_the_echo_of_a_triumph_is_long_and_gets_thinner(event: str) -> None:
+    recipe = event_sounds()[event]
     samples = render_sound(recipe)
     gap = int(RATE * recipe["delay"][0])
 
@@ -527,14 +528,14 @@ def test_machines_share_sounds_and_lose_none(
         return SoundSync(shelf.folder(), str(remote))
 
     sync = _at("a")
-    shelf.add("run_1", "cave", {"drip": DRIP})
+    shelf.add("run_1", {"sounds": {"cave": {"drip": DRIP}}})
     material = {"words": ["Moonsilk"], "recipe": material_recipe("cloth")}
     shelf.write_pack(shelf.folder() / "packs" / "own.json", {"materials": {"moonsilk": material}})
     sync.run()
     assert sync.status == "up to date"
 
     sync = _at("b")  # It has played the same game, and a file that can't be read.
-    shelf.add("run_1", "cave", {"tiny wings": DRIP})
+    shelf.add("run_1", {"sounds": {"cave": {"tiny wings": DRIP}}})
     (shelf.folder() / "packs" / "bad.json").write_text("{", encoding="utf-8")
     sync.run()
     assert sync.status == "up to date"
@@ -550,7 +551,7 @@ def test_machines_share_sounds_and_lose_none(
 def test_without_permission_nothing_is_uploaded(tmp_path: Path) -> None:
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
-    shelf.add("run_1", "cave", {"drip": DRIP})
+    shelf.add("run_1", {"sounds": {"cave": {"drip": DRIP}}})
     SoundSync(shelf.folder(), str(remote), share=False).run()
     refs = subprocess.run(
         ["git", f"--git-dir={remote}", "for-each-ref"], capture_output=True, text=True, check=True

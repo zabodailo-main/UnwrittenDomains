@@ -21,7 +21,7 @@ LowPass = tuple[float, float]  # Where it starts to dampen, in Hz, and its reson
 _CUTOFF_HZ = (350.0, 6000.0)
 _RESONANCE = (0.7, 9.0)  # From none to a clear whistle at the cutoff.
 
-_SINE = [math.sin(2 * math.pi * i / 1024) for i in range(1024)]
+SINE = [math.sin(2 * math.pi * i / 1024) for i in range(1024)]
 _LONGEST_VOICE_S = 3.5
 _LONGEST_TAIL_S = 6.0
 # What a voice may say: the lowest, the highest and the usual number.
@@ -128,7 +128,7 @@ def _at(points: Sequence[float], u: float) -> float:
 
 
 def _wave(hz: float, i: int) -> float:
-    return _SINE[int(hz * i / RATE * 1024) & 1023]
+    return SINE[int(hz * i / RATE * 1024) & 1023]
 
 
 def render_voice(voice: Mapping[str, Any], seed: int = 1) -> list[float]:
@@ -162,7 +162,7 @@ def render_voice(voice: Mapping[str, Any], seed: int = 1) -> list[float]:
                     gain = (1 - keep) * 4
             carrier += freq
             modulator += freq * ratio
-            s = _SINE[int(carrier + _SINE[int(modulator) & 1023] * index * env) & 1023]
+            s = SINE[int(carrier + SINE[int(modulator) & 1023] * index * env) & 1023]
             if noise:
                 s = s * (1 - noise) + (rnd() * 2 - 1) * noise
             s *= growl * env
@@ -209,8 +209,8 @@ def _call(p: Mapping[str, Any], n: int, bend: float, rnd: Callable[[], float]) -
         if share < 1:
             carrier += freq
             modulator += freq * ratio
-            swing = _SINE[int(modulator) & 1023] * index * (1 - i / n)
-            tone.append(_SINE[int(carrier + swing) & 1023])
+            swing = SINE[int(modulator) & 1023] * index * (1 - i / n)
+            tone.append(SINE[int(carrier + swing) & 1023])
         y1, y2 = rnd() - 0.5 + a1 * y1 + a2 * y2, y1
         hiss.append(y1)
     even = share / (math.sqrt(sum(x * x for x in hiss) / n) or 1.0)
@@ -317,9 +317,16 @@ def _with_echo(buf: list[float], echo: Echo, thin_hz: float = 0.0) -> list[float
 def write_wav(path: Path, samples: Sequence[float], pan: float = 0.0, gain: float = 1.0) -> None:
     """Write a stereo file with the sound at ``pan``, from -1 (left) to 1 (right)."""
     turn = (pan + 1) * math.pi / 4
-    out = array.array("h", bytes(4 * len(samples)))
-    for side, share in enumerate((math.cos(turn), math.sin(turn))):
-        k = share * gain * 32000
+    write_stereo(path, (samples, samples), (math.cos(turn) * gain, math.sin(turn) * gain))
+
+
+def write_stereo(
+    path: Path, sides: tuple[Sequence[float], Sequence[float]], gains: tuple[float, float]
+) -> None:
+    """Write a file with a left and a right side."""
+    out = array.array("h", bytes(4 * len(sides[0])))
+    for side, (samples, gain) in enumerate(zip(sides, gains, strict=True)):
+        k = gain * 32000
         out[side::2] = array.array("h", [int(max(-32767, min(32767, x * k))) for x in samples])
     with wave.open(str(path), "wb") as f:
         f.setnchannels(2)

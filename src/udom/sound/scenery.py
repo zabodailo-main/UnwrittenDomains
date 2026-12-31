@@ -94,7 +94,7 @@ class Scenery:
             state.world_concept = {}
         room = dict(list({**made_sounds(state, place), **fresh}.items())[:MOST_PER_PLACE])
         state.world_concept[MADE_KEY] = {**_stored(state), place: room}
-        shelf.add(state.run_id, place, fresh)
+        shelf.add(state.run_id, {"sounds": {place: fresh}})
         if self.on_new is not None:
             self.on_new()
         return len(fresh)

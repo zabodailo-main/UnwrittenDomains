@@ -37,7 +37,7 @@ from udom.rules.content import (
 )
 from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
-from udom.sound.library import VOICES_KEY
+from udom.sound.library import MADE_KEY, SCORE_KEY, VOICES_KEY
 from udom.ui.cursor_glitter import fallback_cursor_glitter, normalize_cursor_glitter
 from udom.ui.deco import (
     resolve_world_deco,
@@ -852,7 +852,14 @@ async def generate_backstory(
 
     prompt = render_prompt(
         "character_backstory",
-        world_concept_json=json.dumps(world_concept),
+        # Played universes also keep their sounds and music here, which would cost many tokens.
+        world_concept_json=json.dumps(
+            {
+                k: v
+                for k, v in world_concept.items()
+                if k not in (VOICES_KEY, MADE_KEY, SCORE_KEY)
+            }
+        ),
         player_name=player_name,
         race_name=race_def.get("name", "Human"),
         race_desc=race_def.get("desc", ""),

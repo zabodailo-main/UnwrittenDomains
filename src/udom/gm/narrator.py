@@ -14,6 +14,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.items import annotate_item_mentions, format_item_stats
 from udom.gm.adjudicator import _call_provider
+from udom.gm.need_remarks import need_remark
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.ui.screen import Screen
@@ -31,7 +32,7 @@ _RECENT_LINES = 12
 _FAVOR_RE = re.compile(r" (?:dis)?approves \([+-]")
 COMMENT_TTL_TURNS = 6
 _AI_WORTHY_TRIGGERS: frozenset[str] = frozenset(
-    {"enemy_spotted", "victory", "npc_spotted", "level_enter", "low_hp"}
+    {"enemy_spotted", "victory", "npc_spotted", "level_enter", "low_hp", "need_joke"}
 )
 
 _NOTABLE_FEATURES: frozenset[str] = frozenset(
@@ -515,6 +516,8 @@ def render_commentary_strip(
     """Render the GM commentary box with a clean, lightweight, functional border."""
     max_w = max(16, width if width is not None else screen.width)
     text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
+    told = state.gm_chat_history[-1] if state.gm_chat_history else {}
+    color = "red" if told.get("alarm") and told.get("text") == text else "yellow"
 
     if framed and rows >= 4:
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -560,7 +563,7 @@ def render_commentary_strip(
             screen.put(left, ry, vert, border_col, dim=True)
             screen.put(left + max_w - 1, ry, vert, border_col, dim=True)
             if i < len(lines):
-                screen.put(left + 2, ry, lines[i][:inner_w], "yellow")
+                screen.put(left + 2, ry, lines[i][:inner_w], color)
 
         bot_y = top + rows - 1
         if 0 <= bot_y < screen.height:
@@ -574,16 +577,16 @@ def render_commentary_strip(
             break
         if i < len(lines):
             if i == 0:
-                screen.put(left, top + i, prefix, "yellow", bold=True)
+                screen.put(left, top + i, prefix, color, bold=True)
                 screen.put(
                     left + len(prefix),
                     top + i,
                     lines[i][: max(0, max_w - len(prefix))],
-                    "yellow",
+                    color,
                 )
             else:
                 pad = " " * len(prefix)
-                screen.put(left, top + i, f"{pad}{lines[i]}"[:max_w], "yellow")
+                screen.put(left, top + i, f"{pad}{lines[i]}"[:max_w], color)
 
 
 class GMNarrator:
@@ -636,7 +639,7 @@ class GMNarrator:
         state.gm_commentary = ""
 
     def _push_chat_commentary(
-        self, state: GameState, text: str, npc: int | None = None
+        self, state: GameState, text: str, npc: int | None = None, *, alarm: bool = False
     ) -> dict[str, Any] | None:
         """Append a live narrator entry to GM chat history without creating a circular import."""
         from udom.gm.chat import _append_chat
@@ -649,6 +652,8 @@ class GMNarrator:
         after_last = state.gm_chat_history[-1]
         if len(state.gm_chat_history) == before_len and after_last is before_last:
             return None
+        if alarm:
+            after_last["alarm"] = True
         return after_last
 
     def seed_commentary_to_chat(self, state: GameState) -> None:
@@ -688,7 +693,9 @@ class GMNarrator:
         situation: dict[str, Any] | None = None,
         chat_entry: dict[str, Any] | None = None,
         rules_def: dict[str, Any] | None = None,
+        ending: str = "",
     ) -> None:
+        """Let the AI write a better line. ``ending`` is advice that must stay as it is."""
         with self._lock:
             if self._ai_busy:
                 return
@@ -757,7 +764,7 @@ class GMNarrator:
                     if line:
                         line = annotate_item_mentions(line, state, rules_def)
                     if line:
-                        trimmed = line[:260]
+                        trimmed = f"{line[:260]} {ending}".strip()
                         # The entry keeps its place in the chat, so it may be replaced late.
                         if chat_entry is not None:
                             chat_entry["text"] = trimmed
@@ -818,10 +825,13 @@ class GMNarrator:
 
         trigger_kind: str | None = None
         trigger_desc = ""
+        remark = need_remark(state, rdef, alarms_only=True)
         slain_name = ""
         slain_id: int | None = None
         actors: list[Any] = []
-        if new_enemies:
+        if remark is not None:
+            trigger_kind = "alarm"
+        elif new_enemies:
             trigger_kind = "enemy_spotted"
             actors = new_enemies
             trigger_desc = f"Hostile spotted: {new_enemies[0].name}"
@@ -840,6 +850,13 @@ class GMNarrator:
             trigger_kind = "low_hp"
             self.last_low_hp_turn = state.turn
             trigger_desc = f"Badly wounded ({int(hp)}/{int(hp_max)} HP)"
+        elif (remark := need_remark(state, rdef)) is not None:
+            trigger_kind = "need_joke" if remark.tier == 1 else "need"
+            trigger_desc = (
+                f"The hero begins to feel a need: {remark.need} is getting low. Tease the hero "
+                "about it in ONE humorous sentence, 120 characters at most. Give no advice, "
+                "the game adds it."
+            )
         elif (state.turn - self.last_comment_turn) >= PERIODIC_INTERVAL_TURNS:
             trigger_kind = "periodic"
             trigger_desc = f"Ambient moment in {lvl.name}"
@@ -859,7 +876,7 @@ class GMNarrator:
             return None
 
         self.last_comment_turn = state.turn
-        text = build_sensory_commentary(
+        text = remark.text if remark is not None else build_sensory_commentary(
             state,
             trigger_kind,
             actors=actors,
@@ -877,7 +894,9 @@ class GMNarrator:
         state.gm_commentary = text
         about = actors[0].id if actors else slain_id
         chat_entry = (
-            self._push_chat_commentary(state, text, about) if text and stream_to_chat else None
+            self._push_chat_commentary(state, text, about, alarm=trigger_kind == "alarm")
+            if text and stream_to_chat
+            else None
         )
 
         ai_cooldown = VICTORY_AI_COOLDOWN_TURNS if trigger_kind == "victory" else AI_COOLDOWN_TURNS
@@ -899,5 +918,6 @@ class GMNarrator:
                 situation=situation,
                 chat_entry=chat_entry,
                 rules_def=rdef,
+                ending=remark.advice if remark is not None else "",
             )
         return text or None

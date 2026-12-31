@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.entities import Entity
-from udom.engine.items import format_item_stats, pile_qty
+from udom.engine.items import format_item_stats, other_set, pile_qty
 from udom.engine.trade import (
     bargaining,
     buy,
@@ -23,6 +23,7 @@ from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import (
+    EQUIPPED,
     ITEM_INDENT,
     PictureSource,
     draw_art_block,
@@ -53,17 +54,41 @@ _MERCHANT_ICON: tuple[str, ...] = (
 )
 
 
+def _sections(
+    state: GameState, merchant: Entity, selling: bool, rdef: dict[str, Any]
+) -> list[tuple[str, str, list[list[Entity]]]]:
+    """Return the goods by kind. The other weapon set stands with what the hero wears."""
+    if not selling:
+        return pack_sections(state, merchant, rdef)
+    hero = state.player()
+    kept = other_set(hero)
+    sections = pack_sections(state, hero, rdef)
+    worn = [p for name, _, piles in sections if name == EQUIPPED for p in piles]
+    worn += [[state.entities.require(i)] for i in kept]
+    rest = [
+        (name, tint, [left for p in piles if (left := [e for e in p if e.id not in kept])])
+        for name, tint, piles in sections
+        if name != EQUIPPED
+    ]
+    return [s for s in [(EQUIPPED, "white", worn), *rest] if s[2]]
+
+
+def _in_use(hero: Entity) -> set[int]:
+    """Return what can't be sold: what the hero wears, and the other weapon set."""
+    return {*hero.equipment.values(), *other_set(hero)}
+
+
 def _goods(
     state: GameState, merchant: Entity, selling: bool, rdef: dict[str, Any]
 ) -> list[list[Entity]]:
     """Return piles of identical goods, in the order of the inventory."""
-    sections = pack_sections(state, state.player() if selling else merchant, rdef)
+    sections = _sections(state, merchant, selling, rdef)
     return [pile for _, _, piles in sections for pile in piles]
 
 
 def _first_choice(state: GameState, goods: list[list[Entity]]) -> int | None:
-    """Return the first goods below what the hero wears, which can't be sold."""
-    worn = set(state.player().equipment.values())
+    """Return the first goods below what the hero uses, which can't be sold."""
+    worn = _in_use(state.player())
     return next((i for i, pile in enumerate(goods) if pile[0].id not in worn), None)
 
 
@@ -108,7 +133,7 @@ def render_trade(
     screen.put(mark, box.top + 2, "[", "yellow", bold=True)
     screen.put(mark + (5 if selling else 4), box.top + 2, "]", "yellow", bold=True)
 
-    sections = pack_sections(state, player if selling else merchant, rdef)
+    sections = _sections(state, merchant, selling, rdef)
     goods = [pile for _, _, piles in sections for pile in piles]
     wide = box.width >= _WIDE
     list_w = box.width // 2 if wide else box.width
@@ -130,14 +155,18 @@ def render_trade(
     for y, entry in enumerate(lines_shown[first : first + rows], top):
         if isinstance(entry, tuple):
             heading, tint = entry
-            if heading == "Equipped" and selling:
+            if heading == EQUIPPED and selling:
                 heading += " (not for sale)"
             screen.put(box.left, y, heading[: list_w - 1], tint, bold=True)
             continue
         idx, pile = entry, goods[entry]
         item = pile[0]
         price = (sell_price if selling else buy_price)(state, item, rules)
-        worn = " [equipped]" if item.id in player.equipment.values() else ""
+        worn = ""
+        if item.id in player.equipment.values():
+            worn = " [equipped]"
+        elif selling and item.id in _in_use(player):
+            worn = " [other set]"
         cost = f"{price:>5}" if price else "    -"
         qty = pile_qty(pile)
         tail = f" x{qty}" if qty > 1 else worn
@@ -268,7 +297,7 @@ def run_trade(
             cursor -= 1
         elif key == "ENTER" and goods:
             item = goods[cursor][0]
-            worn = item.id in state.player().equipment.values()
+            worn = item.id in _in_use(state.player())
             if selling and item.state.get("unique") and not worn and asked != item.id:
                 asked = item.id
                 said = "There is no other like it. Press ENTER again to sell it."

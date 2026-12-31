@@ -99,7 +99,7 @@ ROLE_LABELS: dict[str, tuple[str, str]] = {
     "flavor": ("Narrator", "Comments on what happens, and tells the end of a fallen hero."),
     "genesis": ("World building", "Creates a new world: its laws, gods, people and places."),
     "content": ("World growth", "Adds monsters and items to your world as you gain levels."),
-    "sound": ("Sounds", "Makes voices for creatures, and new sounds for the places you visit."),
+    "sound": ("Sounds", "Writes the music, makes voices for creatures and new sounds for places."),
     "law_patch": ("Prayers", "Turns an answered prayer into a new law of the world."),
     "minor": ("Small jobs", "Theme ideas, your backstory, names of places, checks of pictures."),
     "illustration": ("Pictures", "Draws pictures for the chat. They have a quota of their own."),
@@ -145,7 +145,10 @@ SOUND_DEFAULTS: dict[str, Any] = {
     "events": 7,
     "creatures": 7,
     "places": 7,
-    "new_sounds": True,  # The AI may add sounds of places while playing.
+    "music_on": True,
+    "music": 5,
+    "music_style": "auto",  # Or one of the styles in sound/music.json, for every world.
+    "new_sounds": True,  # The AI may write music and add sounds of places while playing.
 }
 
 
@@ -156,6 +159,8 @@ def _clean_sound(raw: Any) -> dict[str, Any]:
             value = raw.get(key)
             if isinstance(usual, bool):
                 out[key] = value if isinstance(value, bool) else usual
+            elif isinstance(usual, str):
+                out[key] = value if isinstance(value, str) else usual
             elif isinstance(value, (int, float)) and not isinstance(value, bool):
                 out[key] = int(max(0, min(10, value)))
     return out
