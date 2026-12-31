@@ -1352,6 +1352,7 @@ class GameEngine:
             self.settings,
             budget=budget,
             models_catalog=models_catalog,
+            state=self.state,
         )
         if budget is not None:
             self.state.budget = budget.to_dict()

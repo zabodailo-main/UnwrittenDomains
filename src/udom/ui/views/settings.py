@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from udom.ai.agy_info import FALLBACK_MODELS, model_display_name
 from udom.ai.budget import BudgetManager
@@ -41,10 +42,35 @@ from udom.ui.deco import all_deco_themes, deco_label, resolve_world_deco, set_ac
 from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, all_themes, theme_label
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import run_model_picker
 from udom.ui.views.status import format_hint_bar
 
+if TYPE_CHECKING:
+    from udom.engine.game import GameState
+
 _SMART_DEFAULT_ID = "__smart_default__"
+_WIDTH = 92
+_NAME_WIDTH = 14
+_HINTS = (
+    "[ENTER] model",
+    "[d] default",
+    "[c/x] clear",
+    "[s] save",
+    "[ESC/q/=] close",
+    "[UP/DOWN] task",
+    "[o] AI models",
+    "[t] theme",
+    "[v] deco",
+    "[g] glyphs",
+    "[l] local",
+    "[L] local model",
+    "[n] narrator",
+    "[p] chat",
+    "[a] art",
+    "[r] style",
+    "[+/-] limit",
+)
 
 
 def _short_model_tag(model_id: str, catalog: Sequence[tuple[str, str]] = ()) -> str:
@@ -151,6 +177,35 @@ def _preset_note(settings: dict[str, Any], pulled_local: Sequence[str]) -> str:
     return preset_summary(preset)
 
 
+def _task_line(
+    role: str,
+    model_tag: str,
+    budget: BudgetManager | None,
+    *,
+    selected: bool,
+    width: int,
+) -> str:
+    """Return one row of the task list, in the longest form that fits ``width``."""
+    head = f"{'>' if selected else ' '} {role:<{_NAME_WIDTH}}"
+    if budget is None:
+        return f"{head} {model_tag}"[:width]
+    cap = int(budget.caps.get(role, (ROLE_DEFAULTS.get(role) or {}).get("cap", 0)))
+    used = int(budget.used.get(role, 0))
+    calls = f"{used:>3}/{cap:<3}" if cap > 0 else f"{used:>3}    "
+    tokens = f"{budget.tokens.get(role, 0):>8} tokens"
+    counts = ((budget.cached_tokens, "cached"), (budget.local_tokens, "local"))
+    extras = [(n, what) for tokens_of, what in counts if (n := tokens_of.get(role, 0)) > 0]
+    long = "  (" + ", ".join(f"+{n} {what}" for n, what in extras) + ")" if extras else ""
+    short = " (" + ", ".join(f"+{n}{what[0]}" for n, what in extras) + ")" if extras else ""
+    forms = (
+        f"{head} {model_tag:<17} {calls} calls {tokens}{long}",
+        f"{head} {model_tag:<17} {calls} {tokens}{long}",
+        f"{head} {model_tag:<17} {calls} {tokens}{short}",
+        f"{head} {model_tag:<17} {calls} {tokens}",
+    )
+    return next((form for form in forms if len(form) <= width), forms[-1][:width])
+
+
 def render_settings(
     screen: Screen,
     settings: dict[str, Any],
@@ -160,215 +215,115 @@ def render_settings(
     selected_role_idx: int = 0,
     smart_map: dict[str, str] | None = None,
     models_catalog: Sequence[tuple[str, str]] = (),
+    tick: int = 0,
 ) -> None:
-    """Render display/accessibility settings, per-task model routing, and AI budget usage."""
+    """Render the settings, the model of each AI task, and what the tasks have used."""
     theme = str(settings.get("theme", DEFAULT_THEME))
-    deco_theme = str(settings.get("deco_theme", "auto"))
     set_theme = getattr(screen, "set_theme", None)
     if callable(set_theme):
         set_theme(theme)
-    screen.clear()
-    screen.put(2, 0, "=== Settings & AI Budget ===", "yellow", bold=True)
+    frame = render_fairy_frame(
+        screen,
+        "Settings",
+        tick=tick,
+        motif="tome",
+        accent="yellow",
+        footer=format_hint_bar(_HINTS, screen.width),
+    )
 
-    glyph_mode = str(settings.get("glyph_mode", "ascii"))
-    timeout_s = float(settings.get("mists_timeout_s", 20.0))
-    sided = bool(settings.get("gm_chat_pinned", True))
-    auto_art = bool(settings.get("auto_illustrate_mentions", True))
-    art_style = str(settings.get("art_style", "blocks"))
-    narrator_ai = bool(settings.get("gm_narrator_ai", True))
+    def _on(key: str, default: Any = True) -> str:
+        return "ON" if settings.get(key, default) else "OFF"
+
     preset = str(settings.get("model_preset") or DEFAULT_PRESET)
     level = f" {PRESET_IDS.index(preset) + 1}/{len(PRESET_IDS)}" if preset in PRESET_IDS else ""
-    preset_line = f"[o] AI Models     : {preset_label(preset)}{level}"
-    preset_color = "green" if preset == DEFAULT_PRESET else "yellow"
     local_ai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
-    local_on = bool(local_ai.get("enabled", True))
     local_model = str(local_ai.get("model", LOCAL_AI_DEFAULTS["model"]))
-    local_host = str(local_ai.get("host", DEFAULT_LOCAL_HOST))
+    host = str(local_ai.get("host", DEFAULT_LOCAL_HOST)).split("://")[-1]
+    local_state = "ON" if local_ai.get("enabled", True) else "OFF"
     roles_cfg = settings.get("roles") if isinstance(settings.get("roles"), dict) else {}
-    effective_smart = (
-        smart_map
-        if smart_map is not None
-        else compute_smart_role_models(settings, ())
+    defaults = smart_map if smart_map is not None else compute_smart_role_models(settings, ())
+
+    left = (
+        f"[t] Color Theme   : {theme_label(theme)}",
+        f"[v] Deco Theme    : {deco_label(str(settings.get('deco_theme', 'auto')))}",
+        f"[g] Glyph Mode    : {settings.get('glyph_mode', 'ascii')}",
+        f"[r] Pixel Art     : {'ON' if settings.get('art_style', 'blocks') == 'blocks' else 'OFF'}",
     )
-
-    if screen.width >= 96:
-        col2 = max(38, min(44, screen.width // 2))
-        max_col2 = max(18, screen.width - col2 - 2)
-        screen.put(2, 2, f"[t] Color Theme   : {theme_label(theme)}", "white")
-        screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
-        screen.put(2, 4, f"[+/-] Mists Limit : {timeout_s:.1f} s", "white")
-        screen.put(2, 5, f"[p] GM Chat       : {'sided' if sided else 'folded'}", "white")
-        screen.put(2, 6, f"[a] Auto Pictures : {'ON' if auto_art else 'OFF'}", "white")
-
-        screen.put(
-            col2, 2, f"[r] Pixel Art     : {'ON' if art_style == 'blocks' else 'OFF'}", "white"
-        )
-        screen.put(
-            col2, 3, f"[n] Narrator AI   : {'ON' if narrator_ai else 'OFF'}", "white"
-        )
-        screen.put(
-            col2,
-            4,
-            preset_line,
-            preset_color,
-        )
-        short_host = local_host.replace("http://", "").replace("https://", "")
-        state_lbl = "ON" if local_on else "OFF"
-        local_line = f"[l/L] Local Ollama: {state_lbl} ({local_model} @ {short_host})"
-        if len(local_line) > max_col2:
-            local_line = f"[l/L] Local Ollama: {state_lbl} ({local_model})"
-        screen.put(col2, 5, local_line[:max_col2], "white")
-        screen.put(col2, 6, f"[v] Deco Theme    : {deco_label(deco_theme)}", "white")
-        dash_y = 8
-        summary_shown = screen.height >= 28
-        if summary_shown:
-            screen.put(2, 8, preset_summary(preset)[: screen.width - 4], "grey")
-            dash_y = 10
-    else:
-        screen.put(2, 2, f"[t] Color Theme   : {theme_label(theme)}", "white")
-        screen.put(2, 3, f"[g] Glyph Mode    : {glyph_mode}", "white")
-        screen.put(2, 4, f"[+/-] Mists Limit : {timeout_s:.1f} s", "white")
-        screen.put(2, 5, f"[p] GM Chat       : {'sided' if sided else 'folded'}", "white")
-        screen.put(2, 6, f"[a] Auto Pictures : {'ON' if auto_art else 'OFF'}", "white")
-        screen.put(
-            2, 7, f"[r] Pixel Art     : {'ON' if art_style == 'blocks' else 'OFF'}", "white"
-        )
-        screen.put(2, 8, f"[n] Narrator AI   : {'ON' if narrator_ai else 'OFF'}", "white")
-        screen.put(
-            2,
-            9,
-            preset_line,
-            preset_color,
-        )
-        local_line = (
-            f"[l/L] Local Ollama: {'ON' if local_on else 'OFF'} "
-            f"({local_model} @ {local_host})"
-        )
-        screen.put(2, 10, local_line[: max(20, screen.width - 4)], "white")
-        screen.put(2, 11, f"[v] Deco Theme    : {deco_label(deco_theme)}", "white")
-        dash_y = 12
-        summary_shown = screen.height >= 32
-        if summary_shown:
-            screen.put(2, 13, preset_summary(preset)[: screen.width - 4], "grey")
-            dash_y = 15
-
-    screen.put(2, dash_y, "--- AI Budget Dashboard ---", "yellow", bold=True)
+    right = (
+        f"[p] GM Chat       : {'sided' if settings.get('gm_chat_pinned', True) else 'folded'}",
+        f"[a] Auto Pictures : {_on('auto_illustrate_mentions')}",
+        f"[n] Narrator AI   : {_on('gm_narrator_ai')}",
+        f"[+/-] Mists Limit : {float(settings.get('mists_timeout_s', 20.0)):.1f} s",
+    )
     roles = _role_list(budget)
-    sel_idx = max(0, min(selected_role_idx, max(0, len(roles) - 1)))
-
-    if budget is None:
-        screen.put(2, dash_y + 1, "Offline / no active AI budget tracked.", "grey")
-        row = dash_y + 2
-        for idx, role in enumerate(roles):
-            if row >= screen.height - 2:
-                break
-            rcfg = roles_cfg.get(role) if isinstance(roles_cfg.get(role), dict) else {}
-            mid = str(rcfg.get("model") or (ROLE_DEFAULTS.get(role) or {}).get("model", ""))
-            def_tag = " (def)" if mid == effective_smart.get(role) else ""
-            marker = ">" if idx == sel_idx else " "
-            mtag = _short_model_tag(mid, models_catalog)
-            line = f"{marker} {role:<12} {mtag}{def_tag}"
-            color = "yellow" if idx == sel_idx else "white"
-            screen.put(2, row, line[: max(20, screen.width - 4)], color, bold=(idx == sel_idx))
-            row += 1
-    else:
-        screen.put(
-            2,
-            dash_y + 1,
-            f"Mode: {'OFFLINE (Old Law)' if budget.offline else 'LIVE'}  "
-            f"Meter: {budget.divine_attention_bar()}",
-            "cyan",
+    selected = max(0, min(selected_role_idx, max(0, len(roles) - 1)))
+    totals = ""
+    if budget is not None and (budget.total_tokens_all() or budget.total_local_tokens_all()):
+        totals = (
+            f"Total: {budget.total_tokens_all()} new tokens, "
+            f"plus {budget.total_cached_tokens_all()} cached"
         )
-        max_line = max(20, screen.width - 4)
-        row = dash_y + 3 if screen.height >= 28 else dash_y + 2
-        total_all, local_all = budget.total_tokens_all(), budget.total_local_tokens_all()
-        reserve_bottom = 3 if total_all or local_all else 2
-        avail_rows = max(1, (screen.height - reserve_bottom) - row)
-        start_idx = 0
-        if sel_idx >= avail_rows:
-            start_idx = sel_idx - avail_rows + 1
-        visible_roles = roles[start_idx : start_idx + avail_rows]
-        for v_i, role in enumerate(visible_roles):
-            idx = start_idx + v_i
-            cap = budget.caps.get(role, int((ROLE_DEFAULTS.get(role) or {}).get("cap", 0)))
-            used = budget.used.get(role, 0)
-            toks = budget.tokens.get(role, 0)
-            cached = budget.cached_tokens.get(role, 0)
-            rcfg = roles_cfg.get(role) if isinstance(roles_cfg.get(role), dict) else {}
-            mid = str(rcfg.get("model") or (ROLE_DEFAULTS.get(role) or {}).get("model", ""))
-            is_def = mid == effective_smart.get(role)
-            def_tag = "*" if is_def else " "
-            mtag = _short_model_tag(mid, models_catalog)
-            marker = ">" if idx == sel_idx else " "
-            stats_full = f"{used:>3}/{cap:<3} calls  {toks:>7} tokens"
-            stats_short = f"{used:>3}/{cap:<3}  {toks:>7} tokens"
-            local = budget.local_tokens.get(role, 0)
-            extras = [(cached, "cached")] * (cached > 0) + [(local, "local")] * (local > 0)
-            if extras:
-                extra = ", ".join(f"+{n} {what}" for n, what in extras)
-                short = ", ".join(f"+{n}{what[0]}" for n, what in extras)
-                candidates = (
-                    f"{marker} {role:<12} {mtag:<16}{def_tag} {stats_full}  "
-                    f"({extra})",
-                    f"{marker} {role:<12} {mtag:<15} {stats_short}  "
-                    f"({extra})",
-                    f"{marker} {role:<12} {stats_short}  ({extra})",
-                    f"{marker} {role:<12} {stats_short} ({short})",
-                )
-            else:
-                candidates = (
-                    f"{marker} {role:<12} {mtag:<16}{def_tag} {stats_full}",
-                    f"{marker} {role:<12} {mtag:<14} {stats_short}",
-                    f"{marker} {role:<12} {stats_full}",
-                    f"{marker} {role:<12} {stats_short}",
-                )
-            line = candidates[-1]
-            for cand in candidates:
-                if len(cand) <= max_line:
-                    line = cand
-                    break
-            color = "yellow" if idx == sel_idx else "white"
-            screen.put(2, row, line[:max_line], color, bold=(idx == sel_idx))
-            row += 1
-        if total_all or local_all:
-            summary_row = row + 1 if row + 1 <= screen.height - 3 else row
-            if summary_row <= screen.height - 3:
-                cached_all = budget.total_cached_tokens_all()
-                summary = f"Total: {total_all} new tokens, plus {cached_all} cached"
-                if local_all:
-                    summary += f". Local: {local_all}"
-                screen.put(4, summary_row, summary[:max_line], "cyan")
+        if local_all := budget.total_local_tokens_all():
+            totals += f". Local: {local_all}"
 
-    # Tall screens already show the summary under the settings.
-    if status_note and not (summary_shown and status_note == preset_summary(preset)):
-        screen.put(2, screen.height - 2, status_note[: screen.width - 4], "green")
-    screen.put(
-        0,
-        screen.height - 1,
-        format_hint_bar(
-            (
-                "[ENTER] model",
-                "[d] default",
-                "[c/x] clear",
-                "[s] save",
-                "[ESC/q/=] close",
-                "[UP/DOWN] task",
-                "[o] AI models",
-                "[t] theme",
-                "[v] deco",
-                "[g] glyphs",
-                "[l] local",
-                "[L] local model",
-                "[n] narrator",
-                "[p] chat",
-                "[a] art",
-                "[r] style",
-                "[+/-] limit",
-            ),
-            screen.width,
-        ),
-        "cyan",
+    # Two headings, the settings, two AI lines, the note. The blank lines are the first to go.
+    fixed = len(left) + 5 + bool(totals)
+    spare = frame.height - fixed - len(roles)
+    gaps = min(3, max(0, spare))
+    shown = max(1, min(len(roles), frame.height - fixed - gaps))
+    box = frame.centered(_WIDTH, fixed + gaps + shown)
+    y = box.top
+
+    def _put(text: str, color: str = "white", *, bold: bool = False, x: int = 0) -> None:
+        screen.put(box.left + x, y, text[: box.width - x], color, bold=bold)
+
+    def _heading(text: str) -> None:
+        _put(f"{text} ", "yellow", bold=True)
+        screen.put(
+            box.left + len(text) + 1, y, "." * (box.width - len(text) - 1), "grey", dim=True
+        )
+
+    _heading("Look and play")
+    y += 1
+    half = box.width // 2
+    for first, second in zip(left, right, strict=True):
+        _put(first[: half - 1])
+        _put(second, x=half)
+        y += 1
+    y += gaps >= 2
+    if budget is None:
+        _heading("AI (no budget tracked)")
+    else:
+        mode = "offline, The Old Law" if budget.offline else "live"
+        _heading(f"AI Budget Dashboard ({mode}) {budget.divine_attention_bar()}")
+    y += 1
+    _put(
+        f"[o] AI Models     : {preset_label(preset)}{level}",
+        "green" if preset == DEFAULT_PRESET else "yellow",
     )
+    y += 1
+    local_line = f"[l/L] Local Ollama: {local_state} ({local_model} @ {host})"
+    if len(local_line) > box.width:
+        local_line = f"[l/L] Local Ollama: {local_state} ({local_model})"
+    _put(local_line)
+    y += 1 + (gaps >= 1)
+    start = max(0, selected - shown + 1)
+    for idx, role in enumerate(roles[start : start + shown], start):
+        cfg = roles_cfg.get(role) if isinstance(roles_cfg.get(role), dict) else {}
+        model = str(cfg.get("model") or (ROLE_DEFAULTS.get(role) or {}).get("model", ""))
+        tag = _short_model_tag(model, models_catalog) + "*" * (model == defaults.get(role))
+        chosen = idx == selected
+        _put(
+            _task_line(role, tag, budget, selected=chosen, width=box.width),
+            "yellow" if chosen else "white",
+            bold=chosen,
+        )
+        y += 1
+    if totals:
+        _put(f"  {totals}", "cyan")
+        y += 1
+    y += gaps >= 3
+    _put(status_note or preset_summary(preset), "green" if status_note else "grey")
     screen.refresh()
 
 
@@ -380,8 +335,9 @@ def run_settings_view(
     path: Path | None = None,
     models_catalog: Sequence[tuple[str, str]] | None = None,
     local_models: Sequence[str] | None = None,
+    state: GameState | None = None,
 ) -> dict[str, Any]:
-    """Run the interactive settings loop with per-task model switching and counter clearing."""
+    """Run the settings loop. With ``state``, "auto" decorations are those of its world."""
     pulled_local = (
         list(local_models) if local_models is not None else _probe_local_models(settings)
     )
@@ -389,6 +345,16 @@ def run_settings_view(
     sel_idx = 0
     note = ""
     own_roles: dict[str, Any] | None = None
+    tick = 0
+
+    def _redecorate() -> None:
+        set_active_deco(
+            resolve_world_deco(
+                state,
+                setting=str(settings.get("deco_theme", "auto")),
+                color_theme=str(settings.get("theme", DEFAULT_THEME)),
+            )
+        )
 
     def _relabel(available: Sequence[str]) -> None:
         nonlocal own_roles
@@ -408,7 +374,8 @@ def run_settings_view(
         lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
         eff_local = pulled_local if bool(lai.get("enabled", True)) else []
         smart_map = compute_smart_role_models(settings, eff_local)
-        render_settings(
+        draw = partial(
+            render_settings,
             screen,
             settings,
             budget,
@@ -417,7 +384,8 @@ def run_settings_view(
             smart_map=smart_map,
             models_catalog=cloud_catalog,
         )
-        key = menu_key(screen.get_key())
+        key, tick = wait_animated_key(screen, lambda t, _draw=draw: _draw(tick=t), start_tick=tick)
+        key = menu_key(key)
         note = ""
         if key in ("ESC", "q", "="):
             return settings
@@ -474,23 +442,13 @@ def run_settings_view(
             themes = all_themes()
             idx = (themes.index(cur) + 1) % len(themes) if cur in themes else 0
             settings["theme"] = themes[idx]
-            set_active_deco(
-                resolve_world_deco(
-                    setting=str(settings.get("deco_theme", "auto")),
-                    color_theme=str(settings.get("theme", DEFAULT_THEME)),
-                )
-            )
+            _redecorate()
         elif key == "v":
             cur = str(settings.get("deco_theme", "auto"))
             borders = all_deco_themes()
             idx = (borders.index(cur) + 1) % len(borders) if cur in borders else 0
             settings["deco_theme"] = borders[idx]
-            set_active_deco(
-                resolve_world_deco(
-                    setting=str(settings.get("deco_theme", "auto")),
-                    color_theme=str(settings.get("theme", DEFAULT_THEME)),
-                )
-            )
+            _redecorate()
         elif key == "g":
             cur = str(settings.get("glyph_mode", "ascii"))
             idx = (GLYPH_MODES.index(cur) + 1) % len(GLYPH_MODES) if cur in GLYPH_MODES else 0

@@ -119,7 +119,7 @@ from udom.ui.views.console import (
     ruler_glyph,
     styled_rows,
 )
-from udom.ui.views.frame import wait_animated_key
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import pack_sections
 from udom.ui.views.log import render_message_bar
 from udom.ui.views.map import render_map, render_map_and_status
@@ -1645,34 +1645,38 @@ def run_model_picker(
     """Interactive model selector returning chosen ``model_id``, or ``None`` on cancel."""
     catalog = list(models) or list(FALLBACK_MODELS)
     sel = next((i for i, (mid, _) in enumerate(catalog) if mid == current_model), 0)
-    offset = 0
-    while True:
-        screen.clear()
-        screen.put(2, 0, f"=== Select {role_label} Model ===", "yellow", bold=True)
-        screen.put(2, 1, f"Current: {model_display_name(current_model, catalog)}", "cyan")
-        page_size = max(1, min(len(ROW_LETTERS), screen.height - 5))
-        if sel < offset:
-            offset = sel
-        elif sel >= offset + page_size:
-            offset = sel - page_size + 1
-        visible = catalog[offset : offset + page_size]
-        for idx, (mid, label) in enumerate(visible):
-            g_idx = offset + idx
-            ch = row_letter(idx)
-            marker = ">" if g_idx == sel else " "
-            cur_tag = " [active]" if mid == current_model else ""
-            win_tag = f" ({_fmt_k(model_context_window(mid))})"
-            line = f"{marker} {ch}) {label:<28} {mid:<30}{win_tag}{cur_tag}"
-            color = "yellow" if g_idx == sel else ("cyan" if mid == current_model else "white")
-            screen.put(2, 3 + idx, line[: screen.width - 4], color, bold=(g_idx == sel))
-        screen.put(
-            0,
-            screen.height - 1,
-            "[UP/DN] select  [ENTER/letter] apply  [ESC] cancel",
-            "cyan",
+    offset = tick = 0
+    visible: list[tuple[str, str]] = []
+
+    def _draw(t: int) -> None:
+        nonlocal offset, visible
+        box = render_fairy_frame(
+            screen,
+            f"Model for {role_label}",
+            tick=t,
+            motif="tome",
+            accent="yellow",
+            footer="[UP/DN] select  [ENTER/letter] apply  [ESC] cancel",
         )
+        page_size = max(1, min(len(ROW_LETTERS), box.height - 2))
+        offset = min(max(offset, sel - page_size + 1), sel)
+        visible = catalog[offset : offset + page_size]
+        box = box.centered(86)
+        now = f"Current: {model_display_name(current_model, catalog)}"
+        screen.put(box.left, box.top, now[: box.width], "cyan")
+        for idx, (mid, label) in enumerate(visible):
+            chosen, active = offset + idx == sel, mid == current_model
+            line = (
+                f"{'>' if chosen else ' '} {row_letter(idx)}) {label:<28} {mid:<30}"
+                f" ({_fmt_k(model_context_window(mid))}){' [active]' if active else ''}"
+            )
+            color = "yellow" if chosen else ("cyan" if active else "white")
+            screen.put(box.left, box.top + 2 + idx, line[: box.width], color, bold=chosen)
         screen.refresh()
-        key = menu_key(screen.get_key())
+
+    while True:
+        key, tick = wait_animated_key(screen, _draw, start_tick=tick)
+        key = menu_key(key)
         if key == "ESC":
             return None
         if key == "DOWN":
