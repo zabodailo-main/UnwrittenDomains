@@ -1042,6 +1042,49 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A jaunty Steadwick pendant worn for stout armor and a steady bow-arm.",
+      "glyph": "\"",
+      "id": "relic_lv20_1",
+      "name": "Gryphon's Gilded Buckle",
+      "slot": "neck",
+      "stats": {
+        "armor": 5,
+        "skill_small_guns_bonus": 1,
+        "str_bonus": 4,
+        "value": 338
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "grey",
+      "desc": "A hefty brass-bound culverin that pops Forge-Iron Grapeshot with glee.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv20_2",
+      "name": "Steadwick Pepper-Sling",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 18,
+        "dmg_min": 11,
+        "int_bonus": 1,
+        "range": 6,
+        "skill_endurance_bonus": 5,
+        "to_hit": 5,
+        "value": 338,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:scatter_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2599,6 +2642,66 @@
         "undead",
         "ranged",
         "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A pompous hill giant who flees the moment his royal stew-pot is dented.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv20_1",
+      "name": "Turnip-King Ogre",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 91,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 20,
+      "desc": "A giggling AvLee shrub that skips backward while spitting itchy venom.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv20_2",
+      "name": "Grin-Thorn Nettle",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 118,
+        "hp_max": 118,
+        "int": 12,
+        "level": 20,
+        "speed": 115,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "ranged",
+        "poison"
       ]
     }
   ],
