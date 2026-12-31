@@ -666,6 +666,51 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "green",
+      "desc": "A stately AvLee yew bow gilded with feathers that flatter every archer.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv10_1_1",
+      "name": "Gryphonheart Longbow",
+      "slot": "ranged",
+      "stats": {
+        "cha_bonus": 5,
+        "dmg_max": 10,
+        "dmg_min": 6,
+        "int_bonus": 1,
+        "range": 6,
+        "to_hit": 3,
+        "value": 178
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:arrow_ammo"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "white",
+      "desc": "A jaunty parade blade that nicks foes twice before they can bow back.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv10_2_1",
+      "name": "Steadwick Ribbon Sabre",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 2,
+        "dmg_max": 12,
+        "dmg_min": 7,
+        "skill_melee_bonus": 3,
+        "to_hit": 4,
+        "value": 178
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1627,6 +1672,65 @@
         "mutant",
         "pack",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 10,
+      "desc": "A plump tusked noble in velvet trappings who snorts at peasant borders.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv10_1_1",
+      "name": "Gilded Boar Baron",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 59,
+        "hp_max": 59,
+        "int": 9,
+        "level": 10,
+        "speed": 104,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 11,
+      "desc": "A squeaky Bracadan siege cart that backpedals while flinging tidy bolts.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv10_2_1",
+      "name": "Clockwork Ballista",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 69,
+        "hp_max": 69,
+        "int": 9,
+        "level": 11,
+        "speed": 99,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "machine",
+        "ranged"
       ]
     }
   ],
