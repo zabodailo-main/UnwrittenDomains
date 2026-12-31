@@ -11,8 +11,8 @@ from udom.gm.illustrator import _template_subject
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
 from udom.rules.api import chebyshev
 from udom.ui.screen import Screen
-from udom.ui.views.map import render_map
-from udom.ui.views.status import format_hint_bar, render_status
+from udom.ui.views.map import render_targeting_map
+from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -150,7 +150,7 @@ def render_look(
     summary = format_look_header(state, cursor[0], cursor[1], rules_def, note=note)
     screen.clear()
     screen.put(0, 0, summary[: screen.width], "yellow", bold=True)
-    render_map(
+    render_targeting_map(
         screen,
         state,
         rules_def,
@@ -159,7 +159,6 @@ def render_look(
         theme=theme,
         reveal_all=state.god_mode,
     )
-    render_status(screen, state, rules_def)
     footer = hints or format_hint_bar(
         ("[t] shoot", "[z] zap", "[Tab] next", "[ESC] done", "[d] draw", "[/] ask GM"),
         screen.width,

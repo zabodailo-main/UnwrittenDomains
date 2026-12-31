@@ -1176,7 +1176,8 @@ def test_minimized_chat_grows_with_the_screen_and_leaves_the_map_its_share() -> 
         GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
         rows = [scr.row_text(y) for y in range(h)]
         map_h = next(y for y, row in enumerate(rows) if "Game Master" in row)
-        chat_h = h - hud_rows(h) - map_h
+        # The bars stand beside the map, so the status has two rows less below it.
+        chat_h = h - (hud_rows(h) - 2) - map_h
         assert rows[map_h + 1].strip() and rows[map_h + chat_h - 2].strip()
         assert chat_h >= chat_before and map_h >= map_before
         assert "@" in "".join(rows[:map_h])
@@ -1185,6 +1186,36 @@ def test_minimized_chat_grows_with_the_screen_and_leaves_the_map_its_share() -> 
         elif h > level_h + 40:
             assert map_h <= level_h + 1, "Rows that the map can't use go to the chat"
         chat_before, map_before = chat_h, map_h
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (119, 30), (120, 16), (120, 30), (186, 56)])
+def test_status_stands_beside_the_map_if_there_is_room(w: int, h: int) -> None:
+    from udom.ui.views.look import render_look
+
+    rules, state, _ = sample_world()
+    level_w = state.current_level().width
+    play = BufferScreen(w, h)
+    GameEngine(state, rules, play, settings={"gm_chat_pinned": False}).render()
+    look = BufferScreen(w, h)
+    pos = state.player().pos
+    assert pos is not None
+    render_look(look, state, rules.define(), (pos[1] + 1, pos[2]))
+    beside = w >= level_w + 40
+    left = (w - level_w) // 2
+    for scr in (play, look):
+        rows = [scr.row_text(y).ljust(w) for y in range(h)]
+        needs = ("Food:", "Water:", "Sleep:") if beside else ()
+        for label in ("HP:", "PP:", *needs, "XP:", "St:", "Dx:", "Au:"):
+            assert any(label in row for row in rows), label
+        hp_y = next(y for y, row in enumerate(rows) if "HP:" in row)
+        hero_y = next(y for y, row in enumerate(rows) if "@" in row[:left + level_w])
+        if not beside:
+            assert hp_y > hero_y
+            continue
+        assert "HP:" in rows[hp_y][:left] and "█" in rows[hp_y][:left]
+        assert any("XP:" in row[left + level_w :] for row in rows)
+        assert rows[hero_y][left + pos[1]] == "@"
+        assert not any("HP:" in row for row in rows[-4:])
 
 
 def test_status_rows_get_wider_gaps_in_a_roomy_pane() -> None:

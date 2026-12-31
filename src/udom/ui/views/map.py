@@ -14,7 +14,14 @@ from udom.ui.themes import (
     resolve_terrain_glyph,
     world_colors,
 )
-from udom.ui.views.status import hud_rows
+from udom.ui.views.status import (
+    BAR_ROWS,
+    SideStatus,
+    hud_rows,
+    render_side_status,
+    render_status,
+    side_status,
+)
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -149,3 +156,41 @@ def render_map(
                 screen.put(left + cx - cam_x, top + (cy - cam_y), "X", cursor_color, bold=True)
 
     return cam_x, cam_y
+
+
+def render_map_and_status(
+    screen: Screen,
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    side: SideStatus | None,
+    top: int,
+    height: int,
+    tick: int = 0,
+    **map_options: Any,
+) -> None:
+    """Draw the map and the status, which stands beside the map if ``side`` tells where."""
+    if side is not None:
+        map_options |= {"left": side.map_left, "view_width": side.map_width}
+    render_map(screen, state, rules_def, top=top, view_height=height, **map_options)
+    if side is not None:
+        render_side_status(screen, state, rules_def, side, top=top, rows=height, tick=tick)
+    render_status(screen, state, rules_def, tick=tick, bars=side is None)
+
+
+def render_targeting_map(
+    screen: Screen,
+    state: GameState,
+    rules_def: dict[str, Any],
+    *,
+    tick: int = 0,
+    **map_options: Any,
+) -> None:
+    """Draw the map below a header row, with the status where it stands during play."""
+    height = max(1, screen.height - 1 - hud_rows(screen.height))
+    side = side_status(screen, state, rules_def, height + BAR_ROWS)
+    if side is not None:
+        height += BAR_ROWS
+    render_map_and_status(
+        screen, state, rules_def, side=side, top=1, height=height, tick=tick, **map_options
+    )

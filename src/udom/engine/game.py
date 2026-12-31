@@ -166,13 +166,19 @@ from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_bar, render_message_history
 from udom.ui.views.look import format_look_header, look_subject, look_targets, render_look
-from udom.ui.views.map import render_map
+from udom.ui.views.map import render_map, render_map_and_status, render_targeting_map
 from udom.ui.views.menu import pick_option
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
-from udom.ui.views.status import format_hint_bar, hud_rows, render_status
+from udom.ui.views.status import (
+    BAR_ROWS,
+    format_hint_bar,
+    hud_rows,
+    render_status,
+    side_status,
+)
 from udom.ui.views.trade import run_trade
 
 # Autopilot pace: a walk to a known place lasts about three seconds.
@@ -786,15 +792,26 @@ class GameEngine:
             )
             return
         hud = hud_rows(self.screen.height)
-        box_h = minimized_chat_height(self.screen.height, self.state.current_level().height, hud)
+        level_h = self.state.current_level().height
+        box_h = minimized_chat_height(self.screen.height, level_h, hud)
+        side = None
+        if box_h:
+            # The chat gets its share of the rows that the status leaves free beside the map.
+            wide_h = minimized_chat_height(self.screen.height, level_h, hud - BAR_ROWS)
+            map_h = self.screen.height - hud + BAR_ROWS - wide_h
+            side = side_status(self.screen, self.state, rdef, map_h)
+            if side is not None:
+                hud, box_h = hud - BAR_ROWS, wide_h
         self.screen.clear()
         if box_h:
-            render_map(
+            render_map_and_status(
                 self.screen,
                 self.state,
                 rdef,
+                side=side,
                 top=0,
-                view_height=max(1, self.screen.height - hud - box_h),
+                height=max(1, self.screen.height - hud - box_h),
+                tick=self._hud_tick,
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=self.state.god_mode,
@@ -832,7 +849,7 @@ class GameEngine:
                     framed=False,
                     glyph_mode=glyph_mode,
                 )
-        render_status(self.screen, self.state, rdef, tick=self._hud_tick)
+            render_status(self.screen, self.state, rdef, tick=self._hud_tick)
         self.screen.refresh()
 
     def _collect_pictures(self, pinned: bool) -> None:
@@ -1103,8 +1120,14 @@ class GameEngine:
                 width = self.screen.width
                 self.screen.clear()
                 self.screen.put(0, 0, header[:width], color, bold=True)
-                render_map(self.screen, self.state, rdef, cursor=cursor, cursor_color=color)
-                render_status(self.screen, self.state, rdef, tick=self._hud_tick)
+                render_targeting_map(
+                    self.screen,
+                    self.state,
+                    rdef,
+                    tick=self._hud_tick,
+                    cursor=cursor,
+                    cursor_color=color,
+                )
                 bar = format_hint_bar(hints, width)
                 self.screen.put(0, self.screen.height - 1, bar.ljust(width), "cyan")
                 self.screen.refresh()

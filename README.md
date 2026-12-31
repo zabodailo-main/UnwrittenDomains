@@ -206,6 +206,8 @@ The mouse wheel scrolls the pinned GM chat, also while you play on the map or th
 
 The log stands in the chat, in the order in which things happen, so there is no separate log section. `M` still shows the log alone. `\` minimizes the chat to a strip below the map, with the same log lines, GM comments and replies; pictures are only named there. The strip grows with the window. While the map has to scroll, it gets 40% of the height; once the whole level fits, it takes all rows that are left.
 
+With the chat minimized, the map stands in the middle if there are at least 20 free columns on each side of the level, which for a whole dungeon level means a terminal of 120 columns. Then life, power, food, water and sleep stand to the left of the map, and XP, the attributes and gold to the right. The two rows this saves go to the map and the chat. In a narrower window they stay below the chat.
+
 The map takes the rows it needs first. If at least four are left below it, they show what is in sight, with distance and direction, and the current quest with its next step. With more rows, your supplies and gear follow. This costs no tokens.
 
 If the chat is at least 70 columns wide, text flows around the pictures, like an article with a photo: the GM message that a picture illustrates starts beside it, later messages fill the space below that message, and the rest continues under the picture. The picture's name stands beside its foot. A picture you asked for keeps its full size; one too wide for text beside it stands below the text. In a narrower chat the picture comes below the text, with its name under it.
