@@ -91,6 +91,7 @@ from udom.ui.cursor_glitter import (
     resolve_cursor_glitter,
 )
 from udom.ui.deco import (
+    WorldDeco,
     all_deco_themes,
     deco_label,
     get_active_deco,
@@ -108,8 +109,10 @@ from udom.ui.views.console import (
     LogLine,
     log_style,
     put_log_line,
+    put_rule,
     put_rule_motion,
     roll_places,
+    ruler,
     ruler_glyph,
     styled_rows,
 )
@@ -897,6 +900,61 @@ def _put_art_row(screen: Screen, x: int, y: int, row: ArtRow) -> None:
         x += len(text)
 
 
+def _put_chat_line(
+    screen: Screen,
+    state: GameState,
+    x: int,
+    y: int,
+    line: ChatLine,
+    width: int,
+    deco: WorldDeco | None,
+    tick: int,
+) -> None:
+    if line.log is not None:
+        put_log_line(
+            screen,
+            x,
+            y,
+            line.log,
+            width,
+            deco=deco,
+            world_concept=state.world_concept,
+            tick=tick,
+        )
+    elif line.text:
+        screen.put(x, y, line.text[:width], line.color, bold=line.bold, dim=line.dim)
+    _put_art_row(screen, x + line.art_x, y, line.art)
+
+
+def render_minimized_chat(
+    screen: Screen,
+    state: GameState,
+    *,
+    top: int,
+    rows: int,
+    show_reasoning: bool = False,
+    deco: WorldDeco | None = None,
+    tick: int = 0,
+) -> None:
+    """Draw the end of the chat, with the log in it, between two rulers below the map.
+
+    ``rows`` are those between the rulers. Pictures are only named, since they need more room.
+    """
+    deco = deco if deco is not None else get_active_deco()
+    god = bool(getattr(state, "god_mode", False))
+    width = screen.width
+    hint = "[GOD] [/] chat" if god else "[/] chat"
+    put_rule(
+        screen, 0, top, ruler(width, "Game Master", hint, deco), deco=deco, god=god, glow=True
+    )
+    lines = _wrap_history(state, width - 2, show_reasoning=show_reasoning, log=True)[-rows:]
+    first = top + 1 + rows - len(lines)
+    for i, line in enumerate(lines):
+        _put_chat_line(screen, state, 1, first + i, line, width - 2, deco, tick)
+    bottom = ruler_glyph(deco) * width
+    put_rule(screen, 0, top + 1 + rows, bottom, deco=deco, god=god, tick=tick, glow=True)
+
+
 def _latest_art(state: GameState) -> dict[str, Any] | None:
     """Return the lowest picture in the chat."""
     history = timeline(state)
@@ -1402,22 +1460,7 @@ def render_gm_chat(
     end = len(lines) - scroll
     start = max(0, end - body_h)
     for i, line in enumerate(lines[start:end]):
-        if line.log is not None:
-            put_log_line(
-                screen,
-                cx,
-                body_top + i,
-                line.log,
-                cw,
-                deco=deco,
-                world_concept=state.world_concept,
-                tick=hud_tick,
-            )
-        elif line.text:
-            screen.put(
-                cx, body_top + i, line.text[:cw], line.color, bold=line.bold, dim=line.dim
-            )
-        _put_art_row(screen, cx + line.art_x, body_top + i, line.art)
+        _put_chat_line(screen, state, cx, body_top + i, line, cw, deco, hud_tick)
 
     input_y = cy + ch - 2
     if thinking:

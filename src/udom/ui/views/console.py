@@ -1,18 +1,8 @@
-"""Unified bottom console: game event log + Game Master commentary, bare dim rulers.
+"""Rulers and log lines, which the GM chat shows both docked and minimized.
 
-Layout (bare dim grey ``.`` dot rulers)::
-
-    .. Log ................................................. [M] history ..
-     > An arcane bolt sears Barrow Wight for 31!
-     > Barrow Wight falls! (+65 XP)
-    .. Game Master ........................................... [/] chat ..
-     Cold dust and stale graves; a chill locks at the base of your spine.
-    .......................................................................
-
-The log section uses its own color (green; fresh lines bold, older lines dim) so it
-never blends with the yellow Game Master prose below the divider. Fight math follows each
-blow in cyan. Numbers stand out from the text around them in every line, except those of dice
-rolls, which step back.
+Log lines are green (fresh ones bold, older ones dim), so they never blend with the yellow Game
+Master prose. Fight math follows each blow in cyan. Numbers stand out from the text around them in
+every line, except those of dice rolls, which step back.
 """
 
 from __future__ import annotations
@@ -23,9 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from udom.config import MIN_TERM_HEIGHT
-from udom.gm.narrator import sanitize_ai_prose
-from udom.ui.deco import WorldDeco, get_active_deco
+from udom.ui.deco import WorldDeco
 from udom.ui.health_glow import HEALTH
 from udom.ui.screen import Screen
 from udom.ui.world_theme import comet_cells, world_theme
@@ -40,6 +28,8 @@ GM_COLOR = "yellow"
 RULE_COLOR = "grey"
 MATH_COLOR = "cyan"
 MIN_CONSOLE_HEIGHT = 16
+#: How much of the height the minimized chat gets while the map has to scroll.
+_CHAT_SHARE = 0.4
 
 _NUM = r"(?:\d*d)?\d+(?:\.\d+)?%?"
 # One match covers a whole value: ``+16``, ``45.3->55.1``, ``2/3``, ``4-9``, ``x1.5``, ``10t``.
@@ -235,35 +225,15 @@ def has_active_damage_alert(state: GameState) -> bool:
     )
 
 
-def console_rows(
-    screen_height: int, *, include_gm: bool = True, reserved: int | None = None
-) -> tuple[int, int] | None:
-    """Return ``(log_rows, gm_rows)`` scaled up from ``MIN_TERM_HEIGHT``, or ``None``.
+def minimized_chat_height(screen_height: int, level_height: int, status_rows: int) -> int:
+    """Return the rows of the minimized chat with its two rulers, or 0 if there is no room.
 
-    ``reserved`` is what the whole map and the status rows need. The log takes all rows beyond it.
+    It grows with the screen. Once the whole level fits above it, it takes all that is left.
     """
     if screen_height < MIN_CONSOLE_HEIGHT:
-        return None
-    if screen_height >= MIN_TERM_HEIGHT:
-        log_rows = min(12, 6 + (screen_height - MIN_TERM_HEIGHT) // 5)
-        gm_rows = 0 if not include_gm else (3 if screen_height >= MIN_TERM_HEIGHT + 2 else 2)
-        if reserved is not None:
-            rulers = 3 if gm_rows else 2
-            log_rows = max(log_rows, screen_height - reserved - gm_rows - rulers)
-        return log_rows, gm_rows
-    return 4, (0 if not include_gm else 2)
-
-
-def console_height(
-    screen_height: int, *, include_gm: bool = True, reserved: int | None = None
-) -> int:
-    """Total rows (rules + text rows) used by the console, ``0`` if unavailable."""
-    rows = console_rows(screen_height, include_gm=include_gm, reserved=reserved)
-    if rows is None:
         return 0
-    if rows[1] <= 0:
-        return rows[0] + 2
-    return rows[0] + rows[1] + 3
+    free = screen_height - status_rows
+    return max(round(free * _CHAT_SHARE), free - level_height - 1)
 
 
 def number_color(text_color: str, *, dim: bool = False) -> str:
@@ -563,112 +533,3 @@ def put_log_line(
     screen.put(
         x, y, glyph, style.marker_bright if bright else style.marker_soft, bold=entry.is_current
     )
-
-
-def _collect_styled_log_lines(
-    state: GameState, inner_w: int, rows: int, fresh_count: int
-) -> list[LogLine]:
-    """Return the last ``rows`` wrapped log lines with damage & freshness styling."""
-    if rows <= 0:
-        return []
-    tail = state.messages[-rows:]
-    # Compute freshness backwards so math inherits freshness from the blow it explains.
-    fresh_flags: list[bool] = [False] * len(tail)
-    rem = fresh_count
-    for idx in range(len(tail) - 1, -1, -1):
-        msg = tail[idx]
-        fresh_flags[idx] = rem > 0
-        if msg.importance != "math":
-            rem -= 1
-
-    out: list[LogLine] = []
-    for idx, msg in enumerate(tail):
-        style = log_style(msg, tail[idx - 1] if idx else None, fresh_flags[idx], state.turn)
-        wrapped = wrap_message(msg, max(8, inner_w), style.text, "  ") or [style.text.rstrip()]
-        out += styled_rows(style, wrapped)
-    return out[-rows:]
-
-
-def collect_log_lines(
-    state: GameState, inner_w: int, rows: int, fresh_count: int
-) -> list[tuple[str, bool, bool]]:
-    """Return the last ``rows`` wrapped log lines as ``(text, is_fresh, is_math)``."""
-    return [
-        (ln.text, ln.fresh, ln.is_math)
-        for ln in _collect_styled_log_lines(state, inner_w, rows, fresh_count)
-    ]
-
-
-def render_console(
-    screen: Screen,
-    state: GameState,
-    *,
-    top: int,
-    left: int = 0,
-    width: int | None = None,
-    log_rows: int = 4,
-    gm_rows: int = 2,
-    glyph_mode: str = "ascii",
-    deco: WorldDeco | None = None,
-    tick: int = 0,
-) -> None:
-    """Render the unified Log + Game Master section (bare dim rulers or Tech parallel rails)."""
-    max_w = max(24, width if width is not None else screen.width)
-    inner_w = max(8, max_w - 2)
-    god = bool(getattr(state, "god_mode", False))
-    eff_deco = deco if deco is not None else get_active_deco()
-    h = ruler_glyph(eff_deco)
-    _ = glyph_mode
-
-    def _put_row(y: int, text: str, color: str, *, bold: bool = False, dim: bool = False) -> None:
-        if text and 0 <= y < screen.height:
-            screen.put(left + 1, y, text[:inner_w], color, bold=bold, dim=dim)
-
-    def _put_rule(y: int, text: str, *, parallax: bool = False, glow: bool = False) -> None:
-        put_rule(
-            screen,
-            left,
-            y,
-            text[:max_w],
-            deco=eff_deco,
-            god=god,
-            tick=tick if parallax else None,
-            glow=glow,
-        )
-
-    # --- Log section ---
-    _put_rule(top, _rule(max_w, "Log", "[M] history", h))
-    fresh_count = len(state.unread_messages)
-    state.unread_messages = []
-    log_lines = _collect_styled_log_lines(state, inner_w, log_rows, fresh_count)
-    wc = getattr(state, "world_concept", None)
-    pad = log_rows - len(log_lines)
-    for i, entry in enumerate(log_lines):
-        put_log_line(
-            screen,
-            left + 1,
-            top + 1 + pad + i,
-            entry,
-            inner_w,
-            deco=eff_deco,
-            world_concept=wc,
-            tick=tick,
-        )
-
-    # --- Game Master section ---
-    dy = top + 1 + log_rows
-    if gm_rows <= 0:
-        _put_rule(dy, h * max_w, parallax=True)
-        return
-    right_hint = "[GOD] [/] chat" if god else "[/] chat"
-    _put_rule(dy, _rule(max_w, "Game Master", right_hint, h), glow=True)
-    text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
-    gm_lines = textwrap.wrap(text, width=inner_w) if text else []
-    if len(gm_lines) > gm_rows:
-        gm_lines = gm_lines[:gm_rows]
-        gm_lines[-1] = gm_lines[-1][: max(0, inner_w - 3)].rstrip() + "..."
-    for i, line in enumerate(gm_lines):
-        _put_row(dy + 1 + i, line, GM_COLOR)
-
-    # --- Bottom ruler ---
-    _put_rule(dy + 1 + gm_rows, h * max_w, parallax=True, glow=True)

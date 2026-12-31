@@ -25,6 +25,10 @@ PERIODIC_INTERVAL_TURNS = 10
 LOW_HP_COOLDOWN_TURNS = 12
 AI_COOLDOWN_TURNS = 20
 VICTORY_AI_COOLDOWN_TURNS = 8
+#: What the GM is told about the last fight.
+_RECENT_TURNS = 10
+_RECENT_LINES = 12
+_FAVOR_RE = re.compile(r" (?:dis)?approves \([+-]")
 COMMENT_TTL_TURNS = 6
 _AI_WORTHY_TRIGGERS: frozenset[str] = frozenset(
     {"enemy_spotted", "victory", "npc_spotted", "level_enter", "low_hp"}
@@ -167,6 +171,15 @@ def latest_slain(state: GameState, count: int = 1) -> list[tuple[str, int | None
         name = summary.split(" slew ", 1)[1].rstrip(".").strip() or "your foe"
         slain.append((name, int(actors[2][2:]) if known else None))
     return slain
+
+
+def recent_events(state: GameState) -> list[str]:
+    """Return the log of the last turns, oldest first, so that the GM needn't guess a fight."""
+    return [
+        m.text[:160]
+        for m in state.story_messages()[-40:]
+        if state.turn - m.turn <= _RECENT_TURNS and not _FAVOR_RE.search(m.text)
+    ][-_RECENT_LINES:]
 
 
 def scan_visible_situation(state: GameState, rules_def: dict[str, Any]) -> dict[str, Any]:
@@ -639,12 +652,12 @@ class GMNarrator:
         return after_last
 
     def seed_commentary_to_chat(self, state: GameState) -> None:
-        """Copy the current bottom-strip commentary into chat when pinning it open."""
+        """Copy the current commentary into the chat unless it stands there."""
         text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
         if not text:
             return
-        last = state.gm_chat_history[-1] if state.gm_chat_history else None
-        if last is not None and last.get("kind") == "narrator" and last.get("text") == text:
+        told = (m for m in reversed(state.gm_chat_history) if m.get("kind") == "narrator")
+        if next(told, {}).get("text") == text:
             return
         self._push_chat_commentary(state, text)
 
@@ -686,14 +699,16 @@ class GMNarrator:
 
         lvl = state.current_level()
         tone = str(state.world_concept.get("tone", "grim"))
-        story = state.story_messages()
         ctx_compact: dict[str, Any] = {
             "level": lvl.name,
             "kind": lvl.kind,
             "danger": lvl.danger,
             "turn": state.turn,
-            "recent": story[-1].text if story else "",
+            "recent": recent_events(state),
         }
+        weapon = state.entities.get(state.player().equipment.get("main_hand", -1))
+        if weapon is not None:
+            ctx_compact["wielded"] = weapon.name
         said = [m["text"][:160] for m in state.gm_chat_history if m.get("kind") == "narrator"]
         if said:
             ctx_compact["already_said"] = said[-4:]

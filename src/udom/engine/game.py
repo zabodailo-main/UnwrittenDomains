@@ -137,11 +137,9 @@ from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
 from udom.ui.views.console import (
-    console_height,
-    console_rows,
     has_active_damage_alert,
     health_color,
-    render_console,
+    minimized_chat_height,
 )
 from udom.ui.views.death import render_death
 from udom.ui.views.dialogue import Portraits, run_dialogue
@@ -151,6 +149,7 @@ from udom.ui.views.gm_chat import (
     compute_chat_layout,
     has_moving_art,
     render_gm_chat,
+    render_minimized_chat,
     render_page_chat,
     run_gm_chat,
 )
@@ -724,7 +723,7 @@ class GameEngine:
             )
 
     def render(self) -> None:
-        """Render one frame including the GM sensory strip and ``--more--`` paging."""
+        """Render one frame including the GM chat and ``--more--`` paging."""
         self._hud_tick += 1
         pinned = self._gm_chat_pinned()
         self._collect_pictures(pinned)
@@ -737,7 +736,7 @@ class GameEngine:
             provider=self.ai_provider,
             budget=self.budget,
             model=self._flavor_model(),
-            stream_to_chat=pinned,
+            stream_to_chat=True,
             ai_enabled=bool(self.settings.get("gm_narrator_ai", True)),
         )
         auto_art = bool(self.settings.get("auto_illustrate_mentions", True))
@@ -787,30 +786,25 @@ class GameEngine:
             )
             return
         hud = hud_rows(self.screen.height)
-        reserved = self.state.current_level().height + 1 + hud
-        rows = console_rows(self.screen.height, reserved=reserved)
+        box_h = minimized_chat_height(self.screen.height, self.state.current_level().height, hud)
         self.screen.clear()
-        if rows is not None:
-            # Unified Log + Game Master console replaces the old top message bar.
-            box_h = console_height(self.screen.height, reserved=reserved)
-            map_h = max(1, self.screen.height - hud - box_h)
+        if box_h:
             render_map(
                 self.screen,
                 self.state,
                 rdef,
                 top=0,
-                view_height=map_h,
+                view_height=max(1, self.screen.height - hud - box_h),
                 glyph_mode=glyph_mode,
                 theme=theme,
                 reveal_all=self.state.god_mode,
             )
-            render_console(
+            render_minimized_chat(
                 self.screen,
                 self.state,
                 top=self.screen.height - hud - box_h,
-                log_rows=rows[0],
-                gm_rows=rows[1],
-                glyph_mode=glyph_mode,
+                rows=box_h - 2,
+                show_reasoning=bool(self.settings.get("show_reasoning", False)),
                 deco=get_active_deco(),
                 tick=self._hud_tick,
             )

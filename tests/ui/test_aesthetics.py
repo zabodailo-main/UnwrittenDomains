@@ -13,7 +13,12 @@ from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
-from udom.ui.views.gm_chat import compute_chat_layout, render_gm_chat, run_model_picker
+from udom.ui.views.gm_chat import (
+    compute_chat_layout,
+    render_gm_chat,
+    render_minimized_chat,
+    run_model_picker,
+)
 from udom.ui.views.inventory import render_inventory
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import (
@@ -260,23 +265,16 @@ def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
         assert "gm_commentary" not in full
         assert "----" not in full
 
-        log_hdr_y = next(y for y in range(h) if ".. Log " in scr.row_text(y))
+        assert ".. Log " not in full
         gm_hdr_y = next(y for y in range(h) if ".. Game Master " in scr.row_text(y))
-        assert scr._cells[log_hdr_y][0].ch == "." and scr._cells[log_hdr_y][0].dim is True
-        # The line above the GM text shows the hero's health, so it isn't dimmed.
+        # The line above the chat shows the hero's health, so it isn't dimmed.
         assert scr._cells[gm_hdr_y][0].ch == "." and scr._cells[gm_hdr_y][0].dim is False
 
-        # Every log line stays green; every wrapped GM commentary line stays yellow.
-        for y in range(log_hdr_y + 1, gm_hdr_y):
-            row = scr.row_text(y)
-            if ">" in row:
-                col = row.index(">")
-                assert scr._cells[y][col].color == "green"
-        gm_text_rows = [y for y in range(gm_hdr_y + 1, h - 5) if scr.row_text(y).strip()]
-        assert len(gm_text_rows) >= 2 or w >= 149
-        for y in gm_text_rows:
-            first_x = next(x for x, ch in enumerate(scr.row_text(y)) if ch != " ")
-            assert scr._cells[y][first_x].color == "yellow"
+        # Log lines stay green and GM text yellow, though they stand in one list.
+        gm_line = f"GM: {state.gm_commentary[:20]}"
+        for needle, expected in (("> You equip", "green"), (gm_line, "yellow")):
+            y = next(ry for ry in range(gm_hdr_y, h) if needle in scr.row_text(ry))
+            assert scr._cells[y][scr.row_text(y).index(needle)].color == expected
 
         # GM chat differentiates user (cyan), reply (white), and live narrator (yellow).
         s_chat = BufferScreen(w, h)
@@ -825,7 +823,6 @@ def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
         set_active_deco,
         validate_deco_aesthetics,
     )
-    from udom.ui.views.console import render_console
     from udom.ui.views.frame import render_fairy_frame
 
     sizes = ((80, 25), (106, 30), (149, 39))
@@ -876,10 +873,10 @@ def test_screen_decoration_themes_glitter_and_tech_aesthetics() -> None:
 
             # Section dividers in console use solid '═' in world inner_color.
             c_scr = BufferScreen(w, h)
-            render_console(c_scr, state, top=h - 10, log_rows=4, gm_rows=2, tick=1)
-            log_y = next(y for y in range(h) if "══ Log " in c_scr.row_text(y))
-            assert c_scr._cells[log_y][0].ch == "═"
-            assert c_scr._cells[log_y][0].color == "green"
+            render_minimized_chat(c_scr, state, top=h - 10, rows=6, tick=1)
+            assert "══ Game Master " in c_scr.row_text(h - 10)
+            assert c_scr._cells[h - 10][0].ch == "═"
+            assert c_scr._cells[h - 10][0].color == "green"
             # Bottom rail has parallax outer_color accents.
             gm_scr = BufferScreen(w, h)
             render_gm_chat(
@@ -987,7 +984,6 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
         PANE_DIVIDER_WIDTH,
         ROOMY_MAP_PANE_WIDTH,
     )
-    from udom.ui.views.console import console_rows
     from udom.ui.views.gm_chat import _header_rows
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
@@ -996,7 +992,7 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
     assert MIN_MAP_PANE_WIDTH + PANE_DIVIDER_WIDTH + MIN_CHAT_PANE_WIDTH == MIN_TERM_WIDTH
 
     rules, state, _ = sample_world()
-    prev_mw = prev_cw = prev_log = 0
+    prev_mw = prev_cw = 0
     for w, h in ((120, 30), (149, 39), (180, 45)):
         mode, (_, _, mw, mh), (_, _, cw, ch) = compute_chat_layout(w, h)
         assert mode == "side"
@@ -1004,13 +1000,11 @@ def test_minimum_terminal_size_and_proportional_scaling(tmp_path, monkeypatch) -
         assert mw == min(ROOMY_MAP_PANE_WIDTH, MIN_MAP_PANE_WIDTH + w - MIN_TERM_WIDTH)
         assert cw >= MIN_CHAT_PANE_WIDTH
         assert mw + PANE_DIVIDER_WIDTH + cw == w
-        crows = console_rows(mh, include_gm=False)
-        assert crows is not None and crows[0] >= 6
         hrows = _header_rows(cw, ch, "gemini-4-hydrogen-medium", offline=False)
         body_h = ch - hrows - 2
         assert body_h >= 14  # enough room for inline pixel-art + caption
-        assert mw >= prev_mw and cw >= prev_cw and crows[0] >= prev_log
-        prev_mw, prev_cw, prev_log = mw, cw, crows[0]
+        assert mw >= prev_mw and cw >= prev_cw
+        prev_mw, prev_cw = mw, cw
 
     # Default GameEngine (no override) renders with GM chat ON by default, removable via '\'.
     scr = BufferScreen(120, 30)
@@ -1157,7 +1151,6 @@ def test_later_messages_fill_the_space_beside_a_picture() -> None:
 
 
 def test_panel_takes_the_rows_the_map_leaves_free() -> None:
-    from udom.ui.views.console import console_rows
 
     rules, state, _ = sample_world()
     level_h = state.current_level().height
@@ -1167,8 +1160,30 @@ def test_panel_takes_the_rows_the_map_leaves_free() -> None:
     panel_y = next(y for y in range(h) if "In sight" in scr.row_text(y)[:14])
     assert level_h <= panel_y <= level_h + 1
     assert "Quest" in scr.row_text(panel_y)
-    # With the chat unpinned, a small screen keeps the log it had.
-    assert console_rows(30, include_gm=False, reserved=level_h + 5) == (6, 0)
+
+
+def test_minimized_chat_grows_with_the_screen_and_leaves_the_map_its_share() -> None:
+    from udom.ui.views.status import hud_rows
+
+    rules, state, _ = sample_world()
+    level_h = state.current_level().height
+    for i in range(80):
+        state.add_message(f"Log line {i}.")
+    chat_before = map_before = 0
+    for h in range(25, level_h + 60):
+        scr = BufferScreen(130, h)
+        GameEngine(state, rules, scr, settings={"gm_chat_pinned": False}).render()
+        rows = [scr.row_text(y) for y in range(h)]
+        map_h = next(y for y, row in enumerate(rows) if "Game Master" in row)
+        chat_h = h - hud_rows(h) - map_h
+        assert rows[map_h + 1].strip() and rows[map_h + chat_h - 2].strip()
+        assert chat_h >= chat_before and map_h >= map_before
+        assert "@" in "".join(rows[:map_h])
+        if map_h < level_h:
+            assert chat_h <= map_h, "The chat may not push away a map that scrolls"
+        elif h > level_h + 40:
+            assert map_h <= level_h + 1, "Rows that the map can't use go to the chat"
+        chat_before, map_before = chat_h, map_h
 
 
 def test_status_rows_get_wider_gaps_in_a_roomy_pane() -> None:
@@ -1297,13 +1312,10 @@ def test_moving_borders_and_the_chat_divider_show_the_health() -> None:
 
                     small = BufferScreen(w, h)
                     console_top = h - 12
-                    from udom.ui.views.console import render_console
-
-                    render_console(small, state, top=console_top, log_rows=4, gm_rows=2, tick=3)
-                    for y in (console_top + 5, console_top + 8):
+                    render_minimized_chat(small, state, top=console_top, rows=7, tick=3)
+                    for y in (console_top, console_top + 8):
                         line = [c.color for c in small._cells[y] if c.ch != " "]
                         _shows_health(line, health, f"minimized chat {ctx} row {y}")
-                    assert not small._cells[console_top][w // 2].color.startswith("x")
     finally:
         register_world_themes([])
         set_active_deco(None)

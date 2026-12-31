@@ -218,31 +218,44 @@ def test_framed_gm_border_adapts_to_world_theme() -> None:
     assert uni.row_text(21).startswith("└") and uni.row_text(21).endswith("┘")
 
 
-def test_unified_console_separates_log_from_gm_commentary() -> None:
-    from udom.ui.views.console import LOG_COLOR, console_height, render_console
+def test_minimized_chat_tells_log_and_gm_lines_in_one_list() -> None:
+    from udom.ui.views.console import LOG_COLOR
 
     rules = InProcessRules()
     state = new_game(rules, seed=80, offline_mode=True)
-    state.messages.clear()
-    state.unread_messages = []
-    state.add_message("You pick up the Spirit Tonic.")
-    state.add_message("Hungry Ghoul falls! (+36 XP)")
-    state.gm_commentary = "Frost-rimmed iron groans, smelling of old copper."
+    settings = {"gm_chat_pinned": False, "gm_narrator_ai": False}
     for w, h in ((80, 25), (130, 35)):
         scr = BufferScreen(w, h)
-        top = h - 3 - console_height(h)
-        render_console(scr, state, top=top)
-        text = scr.render_text()
-        assert "Log" in text and "Game Master" in text and "[/] chat" in text
-        assert "> You pick up the Spirit Tonic." in text
-        assert "Frost-rimmed iron groans" in text
-        log_row = next(y for y in range(h) if "You pick up" in scr.row_text(y))
-        gm_row = next(y for y in range(h) if "Frost-rimmed" in scr.row_text(y))
-        divider = next(y for y in range(h) if "Game Master" in scr.row_text(y))
-        assert log_row < divider < gm_row
-        assert scr._cells[log_row][1].color == LOG_COLOR
-        assert scr._cells[gm_row][1].color == "yellow"
+        engine = GameEngine(state, rules, scr, settings=settings)
+        engine.render()
+        state.add_message("You pick up the Spirit Tonic.")
+        engine.narrator._push_chat_commentary(state, f"Iron groans at {w}.")
+        state.add_message("Hungry Ghoul falls! (+36 XP)")
+        engine.render()
+        rows = [scr.row_text(y) for y in range(h)]
+        assert not any("[M] history" in row or " Log " in row for row in rows)
+        header, item, gm, ghoul = (
+            max(y for y, row in enumerate(rows) if needle in row)
+            for needle in ("Game Master", "> You pick up", f"GM: Iron groans at {w}", "> Hungry")
+        )
+        assert header < item < gm < ghoul, "Everything stands in the order it happened"
+        assert "[/] chat" in rows[header]
+        assert scr._cells[item][1].color == LOG_COLOR
+        assert scr._cells[gm][1].color == "yellow"
         assert state.unread_messages == []
+
+
+def test_minimized_chat_gets_the_comments_of_the_gm() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=80, offline_mode=True)
+    scr = BufferScreen(130, 35)
+    engine = GameEngine(state, rules, scr, settings={"gm_chat_pinned": False})
+    engine.render()
+    assert state.gm_commentary
+    assert "GM: " in scr.render_text()
+    engine._toggle_gm_chat_pinned()
+    told = [m["text"] for m in state.gm_chat_history if m.get("kind") == "narrator"]
+    assert told.count(state.gm_commentary) == 1
 
 
 def test_engine_render_has_no_top_message_bar_and_keeps_map() -> None:
@@ -371,29 +384,6 @@ def test_narrator_congratulates_victory_and_advises_on_visible_map() -> None:
     assert state.gm_commentary == ""
 
 
-def test_console_without_gm_renders_log_only() -> None:
-    from udom.ui.views.console import console_height, console_rows, render_console
-
-    rules = InProcessRules()
-    state = new_game(rules, seed=96, offline_mode=True)
-    state.messages.clear()
-    state.unread_messages = []
-    state.add_message("You descend into the dark.")
-    state.gm_commentary = "Should not appear when big chat is open."
-
-    assert console_rows(35, include_gm=False) == (7, 0)
-    assert console_height(35, include_gm=False) == 9
-    scr = BufferScreen(80, 25)
-    render_console(scr, state, top=10, log_rows=3, gm_rows=0)
-    text = scr.render_text()
-    assert "Log" in text
-    assert "[M] history" in text
-    assert "> You descend into the dark." in text
-    assert "Game Master" not in text
-    assert "Should not appear" not in text
-    assert "[/] chat" not in text
-
-
 def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     tmp_path, monkeypatch
 ) -> None:
@@ -492,6 +482,35 @@ def _themed_walk(provider: Any = None) -> tuple[Any, Any, GMNarrator, Any]:
         return narrator.observe(state, rules, provider=provider, stream_to_chat=True)
 
     return state, rules, narrator, walk
+
+
+def test_narrator_is_told_how_the_fight_went() -> None:
+    prompts: list[str] = []
+
+    class _Recorder:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            prompts.append(req.prompt)
+            return AIResponse(data={"commentary": "Done."}, raw="{}", model="m", latency_s=0.1)
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=80, offline_mode=True)
+    state.add_message("An old rumor.")
+    state.turn += 30
+    state.add_message("Master Gremlin's shot hits Wanderer for 2.")
+    state.add_message("Wanderer hits Master Gremlin for 9.")
+    state.add_message("d20 18+4=22 vs 15 | 9 dmg =9", importance="math")
+    state.add_message("Master Gremlin falls! (+18 XP)")
+    for i in range(15):
+        state.add_message(f"God {i} approves (+3 favor).")
+    narrator = GMNarrator()
+    narrator._spawn_ai_upgrade(state, "Victory: defeated Master Gremlin", _Recorder(), None, "m")
+    deadline = time.monotonic() + 5
+    while narrator._ai_busy and time.monotonic() < deadline:
+        time.sleep(0.01)
+    prompt = prompts[0]
+    assert "shot hits Wanderer for 2" in prompt and "Wanderer hits Master Gremlin for 9" in prompt
+    for noise in ("An old rumor", "d20 18+4", "approves"):
+        assert noise not in prompt
 
 
 def test_ambient_line_is_not_repeated() -> None:

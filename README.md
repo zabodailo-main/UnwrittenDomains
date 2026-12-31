@@ -204,7 +204,7 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 
 The mouse wheel scrolls the pinned GM chat, also while you play on the map or the hero walks by himself. A new message brings you back to the end. On terminals wider than 120 columns, the map pane first grows from 70 to 80 columns, which fits a whole dungeon level and spreads out the status rows. The chat gets all the width after that. 
 
-The log stands in the pinned chat too, in the order in which things happen. `M` still shows the log alone. If you unpin the chat with `\`, or the terminal is narrower than 106 columns, the map screen looks as before.
+The log stands in the chat, in the order in which things happen, so there is no separate log section. `M` still shows the log alone. `\` minimizes the chat to a strip below the map, with the same log lines, GM comments and replies; pictures are only named there. The strip grows with the window. While the map has to scroll, it gets 40% of the height; once the whole level fits, it takes all rows that are left.
 
 The map takes the rows it needs first. If at least four are left below it, they show what is in sight, with distance and direction, and the current quest with its next step. With more rows, your supplies and gear follow. This costs no tokens.
 

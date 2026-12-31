@@ -38,7 +38,7 @@ def test_gear_comes_only_with_enough_rows() -> None:
     assert "In sight" in small and "Quest" in small and "Gear" not in small
 
 
-def test_unpinned_chat_has_no_panel_and_keeps_the_log_on_the_map() -> None:
+def test_unpinned_chat_has_no_panel_and_keeps_the_log() -> None:
     from udom.engine.game import GameEngine
 
     for pinned in (True, False):
@@ -49,7 +49,7 @@ def test_unpinned_chat_has_no_panel_and_keeps_the_log_on_the_map() -> None:
         text = scr.render_text()
         assert "Rain falls." in text
         assert ("In sight" in text) is pinned
-        assert ("[M] history" in text) is not pinned
+        assert "[M] history" not in text
 
 
 def test_docked_view_shows_no_panel_without_room() -> None:
