@@ -925,6 +925,50 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A springy dueling blade tipped with enchanted plume, sharp in steel and wit.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv17_1",
+      "name": "Gryphon-Quill Rapier",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 17,
+        "dmg_min": 10,
+        "int_bonus": 5,
+        "to_hit": 5,
+        "value": 290
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A chunky iron tube that lobs grapeshot by day and pokes foes by night.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv17_2",
+      "name": "Bracada Mortar-Lance",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 15,
+        "dmg_min": 9,
+        "int_bonus": 4,
+        "range": 7,
+        "skill_melee_bonus": 4,
+        "to_hit": 5,
+        "value": 290
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:scatter_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2301,6 +2345,67 @@
       },
       "tags": [
         "beast"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "grey",
+      "danger": 17,
+      "desc": "Giggling grave-robbers in mismatched boots who swarm foes in noisy packs.",
+      "faction": "hostile",
+      "glyph": "r",
+      "id": "foe_lv17_1",
+      "name": "Rattlebone Footpad",
+      "stats": {
+        "armor": 8,
+        "atk": 28,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 105,
+        "hp_max": 105,
+        "int": 11,
+        "level": 17,
+        "speed": 96,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "undead",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 18,
+      "desc": "Jolly brutes waving rusty cleavers, always hunting in messy, toothy squads.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv17_2",
+      "name": "Chuckle-Jawed Ogre",
+      "stats": {
+        "armor": 8,
+        "atk": 29,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 104,
+        "hp_max": 104,
+        "int": 12,
+        "level": 18,
+        "speed": 103,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "giant",
+        "pack",
+        "bleed"
       ]
     }
   ],
