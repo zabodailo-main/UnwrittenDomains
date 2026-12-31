@@ -1202,6 +1202,38 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A jaunty silver bell that chimes faster whenever you dodge.",
+      "glyph": "\"",
+      "id": "relic_lv25_1",
+      "name": "Tumble-Bell Locket",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 5,
+        "value": 418
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A shiny copper hoop that makes Steadwick hawkers nod and grin.",
+      "glyph": "=",
+      "id": "relic_lv25_2",
+      "name": "Merchant's Wink Band",
+      "slot": "ring_r",
+      "stats": {
+        "skill_persuasion_bonus": 1,
+        "value": 418
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2997,6 +3029,66 @@
       },
       "tags": [
         "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 20,
+      "desc": "A creaky brass mortar that hops backward between belching sparks.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv25_1",
+      "name": "Brass Bellows Mortar",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 86,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "ranged",
+        "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A plump beetle in royal gold that bolts the instant it is scratched.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv25_2",
+      "name": "Gilded Skitter-Beetle",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 112,
+        "hp_max": 112,
+        "int": 12,
+        "level": 20,
+        "speed": 97,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect"
       ]
     }
   ],
