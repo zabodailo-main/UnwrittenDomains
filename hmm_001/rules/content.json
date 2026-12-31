@@ -357,6 +357,51 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A curved bow that sings a haunting tune when notched.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv10_1",
+      "name": "Whistle-Pipe Longbow",
+      "slot": "ranged",
+      "stats": {
+        "cha_bonus": 5,
+        "dmg_max": 10,
+        "dmg_min": 6,
+        "int_bonus": 1,
+        "range": 6,
+        "to_hit": 3,
+        "value": 178
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:arrow_ammo"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "green",
+      "desc": "A sturdy blade forged from enchanted iron and forest sap.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv10_2",
+      "name": "Broad-Leafed Gladius",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 2,
+        "dmg_max": 12,
+        "dmg_min": 7,
+        "skill_melee_bonus": 3,
+        "to_hit": 4,
+        "value": 178
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -838,6 +883,65 @@
         "mutant",
         "pack",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 10,
+      "desc": "A jagged-antlered beast that screams to alert the pack.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv10_1",
+      "name": "Whistling Thorn-Buck",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 59,
+        "hp_max": 59,
+        "int": 9,
+        "level": 10,
+        "speed": 104,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "grey",
+      "danger": 11,
+      "desc": "A brass-plated automaton firing jagged bolts from a distance.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv10_2",
+      "name": "Clockwork Harpooner",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 69,
+        "hp_max": 69,
+        "int": 9,
+        "level": 11,
+        "speed": 99,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "machine",
+        "ranged"
       ]
     }
   ],
