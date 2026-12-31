@@ -627,6 +627,45 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Polished steel boots built for marching past dragons without flinching.",
+      "glyph": "[",
+      "id": "relic_lv9_1_1",
+      "name": "Steadwick Parade Sabatons",
+      "slot": "feet",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 2,
+        "value": 162
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A gilded royal wrist-sling that charms nobles while pelting goblins.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv9_2_1",
+      "name": "Gryphonheart Toy Sling",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 5,
+        "dmg_max": 11,
+        "dmg_min": 6,
+        "skill_small_guns_bonus": 3,
+        "to_hit": 4,
+        "value": 162,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1527,6 +1566,67 @@
       },
       "tags": [
         "other"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 9,
+      "desc": "A plump Erathian tusk-pig that hunts in loud, mud-flinging sounders.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv9_1_1",
+      "name": "Truffle-Snout Boar",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 61,
+        "hp_max": 61,
+        "int": 9,
+        "level": 9,
+        "speed": 88,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "beast",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 10,
+      "desc": "A twitchy Eofol spark-critter whose sneezes singe nearby boots.",
+      "faction": "hostile",
+      "glyph": "f",
+      "id": "foe_lv9_2_1",
+      "name": "Brimstone Flibbertigibbet",
+      "stats": {
+        "armor": 5,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 68,
+        "hp_max": 68,
+        "int": 9,
+        "level": 10,
+        "speed": 111,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "mutant",
+        "pack",
+        "fire"
       ]
     }
   ],
