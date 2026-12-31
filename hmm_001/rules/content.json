@@ -783,6 +783,40 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "A dented royal soup-kettle lid blessed to shrug off blades and bolster nerve.",
+      "glyph": ")",
+      "id": "relic_lv13_1_1",
+      "name": "Steadwick Kettle-Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 6,
+        "value": 226,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "A snug bronze band humming with stubborn luck and springy courier energy.",
+      "glyph": "=",
+      "id": "relic_lv13_2_1",
+      "name": "Sprinter's Signet Loop",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 3,
+        "skill_athletics_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1921,6 +1955,66 @@
       },
       "tags": [
         "mutant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "brown",
+      "danger": 13,
+      "desc": "A jovial hill giant who skips boulders like pond pebbles and giggles at every dent.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv13_1_1",
+      "name": "Pebble-Tosser Ogre",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 80,
+        "hp_max": 80,
+        "int": 10,
+        "level": 13,
+        "speed": 119,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "giant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 14,
+      "desc": "A cheerful swamp tangle that regrows noses, tails, and bad jokes faster than you slice.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv13_2_1",
+      "name": "Bog-Patch Chimera",
+      "stats": {
+        "armor": 7,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 89,
+        "hp_max": 89,
+        "int": 10,
+        "level": 14,
+        "speed": 119,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "mutant",
+        "regen"
       ]
     }
   ],
