@@ -456,7 +456,27 @@ def test_attack_shoot_and_ability_actions() -> None:
     if engine.state.entities.get(foe.id) is not None:
         atk_order = order_from_ai(engine.state, RDEF, {"action": "attack", "target": foe.id})
         assert atk_order is not None
+        foe.ai = "peaceful"  # A bite while the blade is drawn would stop the order.
         assert "Attacked Cave Rat" in engine._run_autopilot(atk_order, lambda _s: None)
+
+
+def test_an_attack_with_a_bow_in_hand_draws_the_blade_and_still_strikes() -> None:
+    engine = _engine(ROOM)
+    state, player = engine.state, engine.state.player()
+    blade, bow = _give(engine, "short_sword"), _give(engine, "short_bow")
+    player.equipment = {"ranged": bow.id}
+    _, x, y = player.pos
+    foe = _add(engine, "actor", "cave_rat", x + 1, y)
+    foe.stats["hp"] = foe.stats["hp_max"] = 500.0
+    foe.ai = "peaceful"  # A bite while the blade is drawn would stop the order.
+    update_fov(state, RDEF)
+    order = order_from_ai(state, RDEF, {"action": "attack", "target": foe.id})
+    assert order is not None
+    turn = state.turn
+    assert "Attacked Cave Rat" in engine._run_autopilot(order, lambda _s: None)
+    assert "ranged" not in player.equipment and "main_hand" in player.equipment
+    assert blade.id in player.inventory
+    assert state.turn == turn + 2, "One turn to draw, one to strike"
 
 
 def test_buy_then_equip_and_sell_with_visible_merchant() -> None:

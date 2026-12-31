@@ -75,6 +75,10 @@ class ActionResult:
     transitioned: bool = False
 
 
+# The reason in the result of a bump that only changed to the melee weapon.
+DREW_WEAPON = "drew melee weapon"
+
+
 def terrain_map(rules_def: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Build a ``terrain_id -> terrain_def`` lookup dict."""
     return {t["id"]: t for t in rules_def.get("terrain", ())}
@@ -322,7 +326,10 @@ def move_or_bump(
     *,
     edge_transition: Callable[[GameState, Entity, int, int, dict[str, Any]], bool] | None = None,
 ) -> ActionResult:
-    """Move ``actor_id`` by ``(dx, dy)``, open closed doors, or melee-attack hostile actors."""
+    """Move ``actor_id`` by ``(dx, dy)``, open closed doors, or melee-attack hostile actors.
+
+    A hero with a ranged weapon in hand first changes to the melee set, if there is one.
+    """
     actor = state.entities.get(actor_id)
     if actor is None or actor.pos is None:
         return ActionResult(False, 0, "actor not on a level")
@@ -340,6 +347,12 @@ def move_or_bump(
     target = state.entities.actor_at(level.id, nx, ny)
     if target is not None and target.id != actor.id:
         if _is_hostile(actor, target):
+            if actor.id == state.player_id and "ranged" in actor.equipment:
+                # Drawing the melee weapon takes the turn, as it does with the swap key.
+                if weapon_to_swap_to(actor, state.entities, rdef, "main_hand") is not None:
+                    res = swap_weapon(state, actor.id, rdef, rules=rules, to_slot="main_hand")
+                    if res.ok:
+                        return ActionResult(True, res.cost, DREW_WEAPON)
             a_snap = snapshot_entity(actor, state.entities)
             t_snap = snapshot_entity(target, state.entities)
             weapon_id = actor.equipment.get("main_hand")

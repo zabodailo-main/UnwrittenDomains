@@ -428,7 +428,7 @@ Press `/` on an item's page to talk to the GM about it. The GM knows which item 
 
 ### Weapons and ammo
 
-You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
+You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Walking into an enemy with a ranged weapon in hand does the same change for you, also for one turn, and the next step strikes. Without a melee weapon in the pack, you strike with the ranged one. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
 
 `t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `j`, or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `e` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
 

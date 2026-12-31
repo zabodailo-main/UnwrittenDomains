@@ -7,6 +7,7 @@ import pytest
 from udom.engine.actions import (
     ActionResult,
     equip,
+    move_or_bump,
     pickup,
     swap_weapon,
     throw_or_shoot,
@@ -368,6 +369,33 @@ def test_clubbing_is_weak_and_shooting_up_close_is_hard() -> None:
     assert "-2 clubbing" in _math("melee", near)
     assert "-4 too close" in _math("ranged", near)
     assert "too close" not in _math("ranged", far)
+
+
+def test_walking_into_an_enemy_draws_the_melee_set_for_a_turn() -> None:
+    rules, rdef, state = _arena()
+    pid = state.player_id
+    foe = _foe(state, rdef, 1)
+    foe.stats["hp"] = foe.stats["hp_max"] = 500
+    sword_set = _worn(state)
+    equip(state, pid, _give(state, rdef, "short_bow").id, rdef, rules=rules)
+
+    res = move_or_bump(state, pid, 1, 0, rules)
+    assert (res.ok, res.cost, _worn(state)) == (True, 100, sword_set)
+    assert foe.stats["hp"] == 500, "Drawing the weapon is the whole turn"
+    for _ in range(20):
+        move_or_bump(state, pid, 1, 0, rules)
+    assert foe.stats["hp"] < 500
+
+    # Without a melee weapon the bow is the club.
+    swap_weapon(state, pid, rdef, rules=rules)
+    player = state.player()
+    player.inventory = [
+        i for i in player.inventory if state.entities.require(i).template_id != "short_sword"
+    ]
+    before = foe.stats["hp"]
+    for _ in range(40):
+        move_or_bump(state, pid, 1, 0, rules)
+    assert _worn(state) == {"ranged": "short_bow"} and foe.stats["hp"] < before
 
 
 class _Shots(BufferScreen):

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.actions import (
+    DREW_WEAPON,
     _is_hostile,
     ascend_or_leave,
     descend_or_enter,
@@ -3007,6 +3008,8 @@ class Autopilot:
         res = move_or_bump(state, state.player_id, foe.pos[1] - px, foe.pos[2] - py, rules)
         if not res.ok:
             return self._abort(state, rules, f"Cannot attack {foe.name}. {ASK}")
+        if res.reason == DREW_WEAPON:
+            return res.cost
         self._finish_step(f"Attacked {foe.name}")
         return res.cost
 
