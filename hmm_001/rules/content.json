@@ -748,6 +748,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "A silver signet buzzing with cheeky Steadwick court riddles.",
+      "glyph": "=",
+      "id": "relic_lv12_1",
+      "name": "Loop of Erathian Wit",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 3,
+        "int_bonus": 5,
+        "value": 210
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A dented steel pot topped with outrageously jaunty royal feathers.",
+      "glyph": "[",
+      "id": "relic_lv12_2",
+      "name": "Runed Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "dex_bonus": 1,
+        "skill_melee_bonus": 5,
+        "value": 210
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1827,6 +1862,65 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "magenta",
+      "danger": 12,
+      "desc": "A Nighon experiment with a bad sinus habit that pelts foes from afar.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv12_1",
+      "name": "Chimaera Fizz-Spitter",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 12,
+        "speed": 94,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "mutant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "red",
+      "danger": 13,
+      "desc": "A plump, misfired Eofol mutant that charges headlong while giggling.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv12_2",
+      "name": "Warty Kreegan Brawler",
+      "stats": {
+        "armor": 7,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 13,
+        "speed": 105,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "mutant"
       ]
     }
   ],
