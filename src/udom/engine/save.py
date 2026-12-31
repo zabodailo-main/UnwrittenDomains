@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from udom import __version__
+from udom.ai.call_log import CALLS_FILE
 from udom.ai.sessions import SESSIONS_DIR
 from udom.config import graveyard_dir as default_graveyard_dir
 from udom.config import saves_dir as default_saves_dir
@@ -263,6 +264,8 @@ def archive_dead_run(
     sessions = active / SESSIONS_DIR
     if sessions.is_dir():
         shutil.copytree(sessions, dest / SESSIONS_DIR, dirs_exist_ok=True)
+    if (active / CALLS_FILE).is_file():
+        shutil.copyfile(active / CALLS_FILE, dest / CALLS_FILE)
     if active.is_dir():
         shutil.rmtree(active)
     return dest

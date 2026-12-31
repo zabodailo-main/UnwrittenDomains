@@ -13,6 +13,7 @@ from typing import Any
 from udom import __version__
 from udom.ai.budget import BudgetManager
 from udom.ai.cache import CachedAIProvider
+from udom.ai.call_log import CallLog
 from udom.ai.cli_backend import CliBackend, is_agy_available
 from udom.ai.ollama_backend import (
     OllamaBackend,
@@ -226,6 +227,7 @@ def _prepare_live_backend(
             ollama_backend=ollama_backend,
             role_config=settings["roles"],
             local_settings=lai,
+            calls=CallLog(sessions.root.parent) if sessions is not None else None,
         ),
         note,
     )
@@ -688,6 +690,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             dest = archive_dead_run(dead)
             if sessions is not None:
                 sessions.root = dest / SESSIONS_DIR
+            if live_backend is not None and live_backend.calls is not None:
+                live_backend.calls.root = dest
 
         if live_backend is not None:
             live_backend.reset_cancel()

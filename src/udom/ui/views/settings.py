@@ -44,11 +44,13 @@ from udom.ui.deco import all_deco_themes, deco_label, resolve_world_deco, set_ac
 from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, all_themes, theme_label
+from udom.ui.views.ai_log import run_ai_log
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import run_model_picker
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
+    from udom.ai.call_log import CallLog
     from udom.engine.game import GameState
 
 _SMART_DEFAULT_ID = "__smart_default__"
@@ -56,6 +58,7 @@ _WIDTH = 92
 _NAME_WIDTH = 14
 _HINTS = (
     "[ENTER] model",
+    "[i] AI log",
     "[d] default",
     "[c/x] clear",
     "[s] save",
@@ -334,8 +337,12 @@ def run_settings_view(
     models_catalog: Sequence[tuple[str, str]] | None = None,
     local_models: Sequence[str] | None = None,
     state: GameState | None = None,
+    calls: CallLog | None = None,
 ) -> dict[str, Any]:
-    """Run the settings loop. With ``state``, "auto" decorations are those of its world."""
+    """Run the settings loop. With ``state``, "auto" decorations are those of its world.
+
+    ``calls`` is the log of AI calls that ``i`` opens.
+    """
     pulled_local = (
         list(local_models) if local_models is not None else _probe_local_models(settings)
     )
@@ -406,6 +413,11 @@ def run_settings_view(
                 default = "(default) " if picked == _SMART_DEFAULT_ID else ""
                 name = model_display_name(chosen, cloud_catalog)
                 note = f"{role_label(role)} -> {default}{name}"
+        elif key == "i":
+            if calls is not None:
+                run_ai_log(screen, calls, role=roles[sel_idx], models_catalog=cloud_catalog)
+            else:
+                note = "No AI log here."
         elif key == "d":
             apply_model_preset(settings, DEFAULT_PRESET, eff_local)
             note = _preset_note(settings, eff_local)

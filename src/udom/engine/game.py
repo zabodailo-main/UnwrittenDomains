@@ -1347,6 +1347,8 @@ class GameEngine:
     def _run_settings(self) -> None:
         from udom.ai.agy_info import model_quota_group
         from udom.ai.budget import BudgetManager
+        from udom.ai.call_log import CallLog
+        from udom.config import saves_dir
 
         budget = (
             self.budget
@@ -1361,6 +1363,8 @@ class GameEngine:
             budget=budget,
             models_catalog=models_catalog,
             state=self.state,
+            calls=getattr(self.ai_provider, "calls", None)
+            or CallLog(saves_dir() / self.state.run_id),
         )
         if budget is not None:
             self.state.budget = budget.to_dict()

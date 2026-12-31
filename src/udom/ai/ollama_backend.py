@@ -21,9 +21,11 @@ import urllib.request
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from udom.ai.call_log import CallLog, make_call
 from udom.ai.cli_backend import ImageResult
 from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse, run_in_daemon_thread
 from udom.ai.schemas import load_schema
@@ -776,7 +778,9 @@ class RoutingAIProvider:
         ollama_backend: OllamaBackend | None = None,
         role_config: Mapping[str, Mapping[str, Any]] | None = None,
         local_settings: Mapping[str, Any] | None = None,
+        calls: CallLog | None = None,
     ) -> None:
+        self.calls = calls
         self.agy_backend = agy_backend
         self.ollama_backend = ollama_backend
         self.role_config = dict(role_config or {})
@@ -861,14 +865,56 @@ class RoutingAIProvider:
         if self.agy_backend is not None and callable(
             getattr(self.agy_backend, "generate_image", None)
         ):
-            return self.agy_backend.generate_image(prompt, **kwargs)
+            started, t0 = time.time(), time.monotonic()
+            image = self.agy_backend.generate_image(prompt, **kwargs)
+            if self.calls is not None:
+                rcfg = self.role_config.get("illustration") or {}
+                self.calls.add(
+                    make_call(
+                        "illustration",
+                        "picture",
+                        prompt,
+                        started,
+                        model=str(rcfg.get("model") or ""),
+                        seconds=time.monotonic() - t0,
+                        raw=f"A picture of {len(image.data) // 1024} KB." if image.data else "",
+                        usage=image.usage,
+                        error=image.error,
+                    )
+                )
+            return image
         return ImageResult(
             data=None,
             error="Local LLM cannot generate images; agy is required for illustrations.",
         )
 
     async def generate(self, req: AIRequest) -> AIResponse:
-        """Route ``req`` to local Ollama or cloud ``agy`` with graceful fallback."""
+        """Route ``req`` to local Ollama or cloud ``agy``, and note the call in the log."""
+        model = self._effective_model(req)
+        if self.calls is None or model == MODEL_OFF:
+            return await self._route(req)
+        note = partial(make_call, req.role, req.kind, req.prompt, time.time())
+        t0 = time.monotonic()
+        try:
+            resp = await self._route(req)
+        except BaseException as exc:
+            error = f"{type(exc).__name__}: {exc}".rstrip(": ")
+            self.calls.add(note(model=model, seconds=time.monotonic() - t0, error=error))
+            raise
+        self.calls.add(
+            note(
+                model=resp.model,
+                seconds=time.monotonic() - t0,
+                data=resp.data,
+                raw=resp.raw,
+                usage=resp.usage,
+                error=resp.error,
+            )
+        )
+        return resp
+
+    async def _route(self, req: AIRequest) -> AIResponse:
+        """Send ``req`` to the backend of its model, with graceful fallback."""
         model = self._effective_model(req)
         if model == MODEL_OFF:
             return AIResponse(

@@ -18,7 +18,7 @@ class AIProvider(Protocol):
 | `CliBackend` | default live backend | Runs `agy -p "<prompt>" --output-format json --json-schema <schema.json> --model <id> --effort <lvl> --print-timeout <s>` in an **empty scratch working dir**. These flags were checked with `agy --help`. How to disable agent tools is an open item (spike M0.5). **Never** pass `--dangerously-skip-permissions` |
 | `SdkBackend` | optional, later | PyPI package `google-antigravity`, async `Agent`. Per the bundled offline reference it needs `GEMINI_API_KEY`. Not yet checked against the live docs |
 
-Each call's `agy` session is moved to the run's `agy_sessions/` (D-30). Every request and response is stored in the run's `ai_cache/`. The cache key is `sha256(kind, schema_id, prompt, context, model)`.
+Each call's `agy` session is moved to the run's `agy_sessions/` (D-30). `RoutingAIProvider` notes every finished call, local or online, in the run's `ai_calls.jsonl`, which Settings shows with `i` (D-181). Answers from the cache are not calls. Every request and response is stored in the run's `ai_cache/`. The cache key is `sha256(kind, schema_id, prompt, context, model)`.
 
 ## 2. Roles, models and default budgets
 

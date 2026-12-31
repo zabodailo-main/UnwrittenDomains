@@ -77,6 +77,7 @@ UnwrittenDomains/
     │   ├── provider.py       # AIProvider protocol, Request/Response, roles
     │   ├── cli_backend.py    # agy print mode
     │   ├── sessions.py       # files finished agy sessions with the run
+    │   ├── call_log.py       # every call with request and answer, for Settings
     │   ├── sdk_backend.py    # google-antigravity SDK (optional, later)
     │   ├── replay_backend.py
     │   ├── cache.py          # request-hash → response, stored in the save
@@ -154,6 +155,7 @@ Overworld
 | `rules/v{N}/` | `manifest.json`, optional `content.json`, `laws/law_*.json`. Versions created by prayer are stored in `~/.local/share/udom/runs/<run_id>/rules/` |
 | `ai_cache/` | `<request_hash>.json` with request, response, model, latency, accepted flag |
 | `agy_sessions/` | transcripts of the run's `agy` calls, plus `index.json` (D-30) |
+| `ai_calls.jsonl` | every AI call of the run with request and answer, at most 8 MB (D-181) |
 | `queue.json` | pending generation requests |
 
 - Permadeath: the run directory moves to `graveyard/` (kept for the Legends export and debugging), and play from it is refused.
