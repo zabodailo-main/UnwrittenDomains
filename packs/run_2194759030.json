@@ -33,6 +33,30 @@
     ],
     "width": 0.25
    },
+   "cave beetle scuttle": {
+    "color": [
+     1900.0,
+     2600.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.09,
+    "index": 1.6,
+    "len": 0.05,
+    "level": 0.45,
+    "loose": 0.8,
+    "noise": 0.7,
+    "pitch": [
+     820.0,
+     640.0
+    ],
+    "ratio": 1.73,
+    "repeat": 5,
+    "step": -0.8,
+    "width": 0.4
+   },
    "cave cricket chirp": {
     "attack": 0.25,
     "color": [
@@ -150,6 +174,40 @@
     "step": -2.0,
     "width": 0.35
    },
+   "clumsy chick sneeze": {
+    "attack": 0.1,
+    "color": [
+     2400.0,
+     3800.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.4,
+    "len": 0.14,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.65,
+    "pitch": [
+     1100.0,
+     1950.0,
+     900.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": 3.0,
+    "trem": [
+     8.0,
+     0.2
+    ],
+    "vib": [
+     6.0,
+     0.5
+    ],
+    "width": 0.45
+   },
    "distant dragon snore": {
     "attack": 0.35,
     "color": [
@@ -221,6 +279,41 @@
     ],
     "width": 0.15
    },
+   "distant perch creak": {
+    "attack": 0.3,
+    "color": [
+     520.0,
+     780.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.4,
+    "index": 2.1,
+    "len": 0.65,
+    "level": 0.5,
+    "loose": 0.65,
+    "noise": 0.45,
+    "pitch": [
+     260.0,
+     310.0,
+     240.0
+    ],
+    "ratio": 1.42,
+    "repeat": 2,
+    "step": -1.5,
+    "trem": [
+     5.0,
+     0.3
+    ],
+    "vib": [
+     3.0,
+     0.4
+    ],
+    "width": 0.3
+   },
    "distant wing flap": {
     "attack": 0.3,
     "color": [
@@ -251,6 +344,30 @@
      0.4
     ],
     "width": 0.5
+   },
+   "eggshell crack": {
+    "color": [
+     1800.0,
+     3200.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.35,
+    "index": 2.2,
+    "len": 0.06,
+    "level": 0.5,
+    "loose": 0.75,
+    "noise": 0.55,
+    "pitch": [
+     950.0,
+     620.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.35
    },
    "gold coin clink": {
     "color": [
@@ -306,6 +423,41 @@
      0.35
     ],
     "width": 0.6
+   },
+   "hanging lantern sway": {
+    "attack": 0.15,
+    "color": [
+     2200.0,
+     2600.0
+    ],
+    "fade": 0.65,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.7,
+    "index": 1.2,
+    "len": 0.9,
+    "level": 0.4,
+    "loose": 0.7,
+    "noise": 0.35,
+    "pitch": [
+     880.0,
+     910.0,
+     870.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": 0.5,
+    "trem": [
+     1.2,
+     0.35
+    ],
+    "vib": [
+     1.5,
+     0.3
+    ],
+    "width": 0.2
    },
    "hollow bone clatter": {
     "color": [
@@ -534,6 +686,30 @@
     ],
     "width": 0.3
    },
+   "soft beak clack": {
+    "color": [
+     1200.0,
+     2100.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 2.0,
+    "len": 0.08,
+    "level": 0.55,
+    "loose": 0.45,
+    "noise": 0.4,
+    "pitch": [
+     680.0,
+     520.0
+    ],
+    "ratio": 1.62,
+    "repeat": 2,
+    "step": 2.0,
+    "width": 0.28
+   },
    "stalactite ring": {
     "color": [
      1100.0,
@@ -562,6 +738,86 @@
     ],
     "width": 0.2
    },
+   "stone dust trickle": {
+    "attack": 0.25,
+    "color": [
+     2800.0,
+     3400.0,
+     2600.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.2,
+    "len": 1.8,
+    "level": 0.6,
+    "loose": 0.6,
+    "noise": 0.95,
+    "pitch": [
+     1200.0
+    ],
+    "repeat": 1,
+    "trem": [
+     4.0,
+     0.25
+    ],
+    "width": 0.55
+   },
+   "subterranean bubble bloop": {
+    "attack": 0.15,
+    "color": [
+     600.0,
+     1100.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.32,
+    "index": 0.4,
+    "len": 0.18,
+    "level": 0.55,
+    "loose": 0.65,
+    "noise": 0.15,
+    "pitch": [
+     290.0,
+     540.0,
+     780.0
+    ],
+    "repeat": 3,
+    "step": 2.5,
+    "vib": [
+     4.0,
+     0.3
+    ],
+    "width": 0.25
+   },
+   "talon tap": {
+    "color": [
+     1400.0,
+     900.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 1.8,
+    "len": 0.07,
+    "level": 0.5,
+    "loose": 0.6,
+    "noise": 0.5,
+    "pitch": [
+     740.0,
+     510.0
+    ],
+    "ratio": 2.41,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.3
+   },
    "tiny mushroom pop": {
     "color": [
      600.0,
@@ -586,6 +842,36 @@
     "repeat": 2,
     "step": 3.0,
     "width": 0.25
+   },
+   "warm updraft sigh": {
+    "attack": 0.5,
+    "color": [
+     320.0,
+     680.0,
+     820.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 3.6,
+    "level": 0.85,
+    "loose": 0.5,
+    "noise": 0.98,
+    "pitch": [
+     380.0,
+     460.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.8,
+     0.25
+    ],
+    "vib": [
+     0.5,
+     0.2
+    ],
+    "width": 0.35
    }
   },
   "dungeon": {
