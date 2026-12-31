@@ -60,13 +60,13 @@ def test_it_asks_when_there_are_several_things() -> None:
 def test_look_mode_walks_to_a_spot_and_fetches_an_item() -> None:
     rules, rdef, state = _arena()
     lid, x, y = state.player().pos
-    engine, screen = _play(state, rules, "RIGHT", "RIGHT", "RIGHT", "j", "ESC")
+    engine, screen = _play(state, rules, "c", "RIGHT", "RIGHT", "RIGHT", "j", "ESC")
     engine.handle_player_key("x")
     assert state.player().pos == (lid, x + 3, y)
-    assert "[j] Go there" in screen.seen[3]
+    assert "[j] Go there" in screen.seen[4]
 
     sword = _drop(state, rdef, -3)
-    engine, screen = _play(state, rules, "LEFT", "LEFT", "LEFT", "5", "ESC")
+    engine, screen = _play(state, rules, "c", "LEFT", "LEFT", "LEFT", "5", "ESC")
     engine.handle_player_key("x")
     assert sword.id in state.player().inventory
 
@@ -75,7 +75,7 @@ def test_look_mode_walks_to_an_unexplored_spot() -> None:
     rules, _, state = _arena()
     level = state.current_level()
     lid, x, y = state.player().pos
-    engine, _ = _play(state, rules, *["RIGHT"] * 4, "j", "ESC")
+    engine, _ = _play(state, rules, "c", *["RIGHT"] * 4, "j", "ESC")
     level.memory.clear()
     level.visible.clear()
     level.mark_visible({(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)})
@@ -87,7 +87,7 @@ def test_look_mode_walks_to_an_unexplored_spot() -> None:
 def test_look_mode_goes_for_an_enemy_with_what_is_in_hand() -> None:
     rules, rdef, state = _arena()
     foe = _foe(state, rdef, 5)
-    engine, _ = _play(state, rules, *["RIGHT"] * 5, "j", "ESC", "ESC")
+    engine, _ = _play(state, rules, "c", *["RIGHT"] * 5, "j", "ESC", "ESC")
     engine.handle_player_key("x")
     assert _away(state, foe) <= 1
     assert any(foe.name in m.text for m in state.messages[-6:])
@@ -97,9 +97,9 @@ def test_look_mode_goes_for_an_enemy_with_what_is_in_hand() -> None:
     bow = _give(state, rdef, "short_bow")
     arrows = _give(state, rdef, "iron_arrow", 9)
     state.player().equipment = {"ranged": bow.id}
-    engine, screen = _play(state, rules, *["RIGHT"] * 5, "j")
+    engine, screen = _play(state, rules, "c", *["RIGHT"] * 5, "j")
     assert engine.handle_player_key("x") > 0
-    assert arrows.qty == 8 and "Shoot" in screen.seen[5]
+    assert arrows.qty == 8 and "Shoot" in screen.seen[6]
 
 
 def test_look_mode_comes_within_reach_and_opens_the_aim() -> None:
@@ -110,10 +110,10 @@ def test_look_mode_comes_within_reach_and_opens_the_aim() -> None:
     state.player().equipment = {"ranged": bow.id}
     foe = _foe(state, rdef, 7)
     foe.stats["speed"] = 1.0
-    engine, screen = _play(state, rules, *["RIGHT"] * 7, "j", "j")
+    engine, screen = _play(state, rules, "c", *["RIGHT"] * 7, "j", "j")
     engine.handle_player_key("x")
-    assert "Go within reach" in screen.seen[7]
-    assert f"Fire Short Bow (9 left) at {foe.name}" in screen.seen[8]
+    assert "Go within reach" in screen.seen[8]
+    assert f"Fire Short Bow (9 left) at {foe.name}" in screen.seen[9]
     assert arrows.qty == 8 and 1 < _away(state, foe) <= 4
 
 
@@ -126,7 +126,7 @@ def test_a_walk_stops_when_an_enemy_comes_into_view() -> None:
             level.set_tile(x + 2, row, "wall")
     level.set_tile(x + 2, y, "door_closed")
     foe = _foe(state, rdef, 5)
-    engine, _ = _play(state, rules, *["RIGHT"] * 7, "j", "ESC", "ESC")
+    engine, _ = _play(state, rules, "c", *["RIGHT"] * 7, "j", "ESC", "ESC")
     assert (foe.pos[1], foe.pos[2]) not in level.visible
     level.memory.update(level.index(x + dx, y) for dx in range(8))
     engine.handle_player_key("x")

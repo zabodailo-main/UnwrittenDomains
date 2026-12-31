@@ -482,7 +482,7 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     assert km.resolve("X") == "look"
     assert km.resolve("x") == "look"
     assert km.resolve(";") is None
-    assert "[X] look" in _MAIN_SCREEN_HINTS
+    assert "[x] look" in _MAIN_SCREEN_HINTS
     assert ("Look", "X") in dict(RADIAL_CATEGORIES)["Actions"]
 
     rules = InProcessRules()
@@ -544,10 +544,10 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
             shots.append(self.render_text())
             return super().get_key()
 
-    # 1. Pinned wide screen (130x35): Tab jumps to Goblin, picture renders live in GM chat,
+    # 1. Pinned wide screen (130x35): the cursor starts on Goblin, picture renders live in GM chat,
     #    then 'z' lists ONLY remote abilities (no Power Strike / Second Wind / Mend Wounds)
     #    and zaps immediately without re-aiming.
-    scr_z = _CaptureScreen(130, 35, keys=["\t", "z", "a"])
+    scr_z = _CaptureScreen(130, 35, keys=["z", "a"])
     eng_z = GameEngine(state, rules, scr_z, settings={"gm_chat_pinned": True})
     eng_z.illustrator._gallery_dir = tmp_path / "gal"
     eng_z.illustrator._gallery = {"goblin scout": thumb}
@@ -556,10 +556,10 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     assert cost_z > 0
     assert foe.stats["hp"] < 25.0
     assert "[t] shoot" in shots[0] and "[z] zap" in shots[0] and "[ESC] done" in shots[0]
-    assert "Goblin Raider" in shots[1]
-    assert "d=2, LOS" in shots[1]
-    assert "Illustration:" not in shots[1] and "Goblin Scout" in shots[1]
-    ability_screen = shots[2]
+    assert "Goblin Raider" in shots[0]
+    assert "d=2, LOS" in shots[0]
+    assert "Illustration:" not in shots[0] and "Goblin Scout" in shots[0]
+    ability_screen = shots[1]
     assert "Remote Abilities" in ability_screen
     assert "Arcane Bolt" in ability_screen
     assert "Power Strike" not in ability_screen
@@ -568,10 +568,10 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     art_entries = [m for m in state.gm_chat_history if m.get("kind") == "art"]
     assert len(art_entries) == 1
 
-    # 2. Unpinned 80x25: Tab jumps to Goblin, 't' shoots it with the bow in hand.
+    # 2. Unpinned 80x25: 't' shoots it with the bow in hand.
     foe.stats["hp"] = 25.0
     shots.clear()
-    scr_t = _CaptureScreen(80, 25, keys=["\t", "t"])
+    scr_t = _CaptureScreen(80, 25, keys=["t"])
     eng_t = GameEngine(state, rules, scr_t, settings={"gm_chat_pinned": False})
     eng_t.illustrator._gallery_dir = tmp_path / "gal"
     eng_t.illustrator._gallery = {"goblin scout": thumb}
@@ -579,7 +579,7 @@ def test_look_mode_rebind_actions_remote_zap_and_live_picture(tmp_path) -> None:
     cost_t = eng_t.handle_player_key("X")
     assert cost_t > 0
     assert "[t] shoot" in shots[0] and "[z] zap" in shots[0] and "[ESC] done" in shots[0]
-    assert len(shots) == 2
+    assert len(shots) == 1
     # Still only 1 art entry because Goblin was already the most recent art entry.
     assert len([m for m in state.gm_chat_history if m.get("kind") == "art"]) == 1
 

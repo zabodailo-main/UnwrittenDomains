@@ -2,7 +2,7 @@
 
 Everything here comes from the state of the game, so it costs no tokens::
 
-    .. In sight .................. [X] look .... Quest ........... [J] all ..
+    .. In sight .................. [x] look .... Quest ........... [J] all ..
      Z Barrow Wight    ███░░░    3 NE           Bring the Iron Shield to Tom.
      / Rusty Spear               5 S            Go north-east, about 40 steps.
      > Stairs down               9 W
@@ -197,7 +197,7 @@ def render_surroundings_column(
     y = top
     for label, hint, part, height in (
         ("Quest", "[J] all", quest, len(quest)),
-        ("In sight", "[X] look", _in_sight(state, rules_def, text_w, sight), sight),
+        ("In sight", "[x] look", _in_sight(state, rules_def, text_w, sight), sight),
         *((label, hint, part, len(part)) for label, hint, part in lower),
     ):
         put_rule(screen, left, y, ruler(width, label, hint, deco), deco=deco, god=state.god_mode)
@@ -244,7 +244,7 @@ def render_surroundings(
         rows -= lower + 1
     _part(
         top,
-        ("In sight", "[X] look", "Quest", "[J] all"),
+        ("In sight", "[x] look", "Quest", "[J] all"),
         _in_sight(state, rules_def, left_w - 1, rows - 1),
         _quest(state, text_w, rows - 1),
     )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tests.gm.test_illustrations import RULES, _state
 
+from udom.engine.game import GameEngine
 from udom.ui.screen import BufferScreen
 from udom.ui.views.gm_chat import render_gm_chat
 from udom.ui.views.surroundings import render_surroundings
@@ -76,3 +77,29 @@ def test_column_right_of_the_map_keeps_its_parts_apart() -> None:
             for label in ("Quest", "In sight")
         ]
         assert heads[0] == 1 and heads[1] - heads[0] >= 2
+
+
+def test_look_walks_through_what_is_in_sight(monkeypatch) -> None:
+    state = _state()
+    lid, x, y = state.player().pos
+    level = state.current_level()
+    level.visible = {(x, y), (x + 1, y), (x + 2, y), (x + 3, y)}
+    for name, dx in (("Rat", 1), ("Bat", 2), ("Cat", 3)):
+        state.entities.create(
+            kind="actor", name=name, glyph="r", color="red", pos=(lid, x + dx, y)
+        )
+    screen = BufferScreen(106, 30)
+    engine = GameEngine(state, RULES, screen)
+    seen: list[int] = []
+    monkeypatch.setattr(engine, "_render_cursor", lambda pos, *_: seen.append(pos[0] - x))
+
+    # Forward and around, back and around, then a free step off the list and back to its start.
+    screen.push_keys("x", "x", "x", "X", "X", "RIGHT", "RIGHT", "x", "c", "ESC")
+    assert engine._run_look() == 0
+    assert seen == [1, 2, 3, 1, 3, 2, 3, 4, 1, 0]
+
+    level.visible = {(x, y)}
+    seen.clear()
+    screen.push_keys("x", "LEFT", "ESC")
+    engine._run_look()
+    assert seen == [0, 0, -1]

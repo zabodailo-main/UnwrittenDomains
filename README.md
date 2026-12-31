@@ -74,7 +74,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `w` | Swap between melee and ranged weapon |
 | `Z` | Sleep |
 | `z` / `a` | Class ability: aims at the closest enemy in range, `ENTER` or `j` uses it |
-| `x` / `X` | Look mode, where `j` also [walks, fetches and attacks](#one-key-for-everything) |
+| `x` / `X` | Look mode: starts on the first thing in the "In sight" list, and `x` / `X` go to the next / previous one. The movement keys aim at any tile, `c` returns to you, `ESC` ends it. `j` also [walks, fetches and attacks](#one-key-for-everything) |
 | `@` | Character & skills sheet (spend level-up stat/skill points), with a [turning picture](#your-hero) of you |
 | `/` | Docked Game Master AI chat, autopilot & God Mode (`/draw`, `/model`, `/think`, `/god`) |
 | `&` | Free-text GM action (engine-rolled skill checks) |

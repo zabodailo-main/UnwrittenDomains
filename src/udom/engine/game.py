@@ -490,7 +490,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "Z                      : sleep until rested",
         "t                      : shoot the closest enemy (j or ENTER fires)",
         "z / a                  : use class ability",
-        "X / x                  : look: j goes there, picks up, attacks, shoots",
+        "x / X                  : look: next / last thing in sight; j acts on it",
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
         "\\                      : GM chat beside the map, or folded below it",
@@ -563,7 +563,7 @@ _ITEM_ACTIONS: dict[str, tuple[str, str]] = {
     "throw": ("Throw", "throw"),
 }
 _DETAIL_KEYS = {"e": "equip", "q": "use", "t": "throw", "d": "drop"}
-_NO_ENEMY = "No enemy in sight. Look mode [X] can aim at any tile."
+_NO_ENEMY = "No enemy in sight. Look mode [x] can aim at any tile."
 _SLEEP_MS = 25
 
 
@@ -1118,7 +1118,7 @@ class GameEngine:
         if player.pos is None:
             return 0
         px, py = player.pos[1], player.pos[2]
-        cx, cy = px, py
+        cx, cy = next(iter(look_targets(self.state, rdef)), (px, py))
         level = self.state.current_level()
         last_pic_pos: tuple[int, int] | None = None
         note = ""
@@ -1140,7 +1140,7 @@ class GameEngine:
             choices = self._choices_at((cx, cy))
             act_hint = choices[0].label if len(choices) == 1 else "actions"
             hint_items = [f"[j] {act_hint}"] if choices else []
-            hint_items += ["[t] shoot", "[z] zap", "[Tab] next", "[ESC] done"]
+            hint_items += ["[t] shoot", "[z] zap", "[x/X] next/back", "[ESC] done"]
             hint_items += ["[d] draw", "[/] ask GM"]
             if (cx, cy) != (px, py):
                 hint_items.append("[c] center")
@@ -1161,14 +1161,15 @@ class GameEngine:
                     return cost
                 note = self.state.messages[-1].text if len(self.state.messages) > seen else ""
                 continue
-            if menu_key(key) == "ENTER" or key in ("ESC", "q", "X", "x"):
+            if menu_key(key) == "ENTER" or key in ("ESC", "q"):
                 return 0
-            if key == "\t":
+            if key == "\t" or self.keymap.resolve(key) == "look":
                 targets = look_targets(self.state, rdef)
                 if not targets:
                     note = "Nothing visible to target."
                 elif (cx, cy) in targets:
-                    cx, cy = targets[(targets.index((cx, cy)) + 1) % len(targets)]
+                    step = -1 if key == "X" else 1
+                    cx, cy = targets[(targets.index((cx, cy)) + step) % len(targets)]
                     note = ""
                 else:
                     cx, cy = targets[0]
