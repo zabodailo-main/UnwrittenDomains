@@ -1,0 +1,23 @@
+{
+  "yawn": {"need": "sleep", "lowpass": [2600, 5200], "level": 0.95, "phases": [
+    {"len": [0.7, 1.1], "breath": 1, "pitch": [1], "f1": [420, 780], "f2": [1900, 1350], "attack": 0.75, "gain": 0.2},
+    {"len": [1.0, 1.6], "voice": 1, "breath": 0.12, "pitch": [1.25, 1.65, 1.45, 1.1, 0.8], "f1": [650, 820, 760, 560, 380], "f2": [1500, 1250, 1150, 950, 780], "attack": 0.15, "index": [9, 20], "waver": 0.25, "gain": 1, "longer": 0.6},
+    {"len": [0.3, 0.55], "breath": 1, "pitch": [1], "f1": [450, 350], "f2": [1100, 900], "attack": 0.2, "gain": 0.12}]},
+  "stomach": {"need": "food", "bubbles": true, "lowpass": [380, 850], "level": 1.0,
+    "len": [0.6, 1.3], "pitch": [75, 185], "index": [1.5, 3.5], "pulse": [0.03, 0.11], "grit": [0.03, 0.1]},
+  "smack": {"need": "water", "until": 1, "lowpass": [3000, 6000], "level": 0.7, "phases": [
+    {"len": [0.025, 0.045], "breath": 1, "pitch": [1], "f1": [700, 1300], "f2": [1900, 2600], "attack": 0.1, "gain": 1, "repeat": [2, 3], "gap": [0.13, 0.26]}]},
+  "swallow": {"need": "water", "until": 2, "lowpass": [1400, 2800], "level": 0.8, "phases": [
+    {"len": [0.02, 0.035], "breath": 1, "pitch": [1], "f1": [600, 900], "f2": [1500, 1900], "attack": 0.1, "gain": 0.6, "gap": [0.05, 0.1]},
+    {"len": [0.09, 0.15], "voice": 1, "breath": 0.35, "pitch": [1.3, 0.7, 1.7], "f1": [280, 420], "f2": [700, 1000], "attack": 0.3, "index": [2, 6], "gain": 1, "gap": [0.03, 0.07]},
+    {"len": [0.02, 0.03], "breath": 1, "pitch": [1], "f1": [900], "f2": [2100], "attack": 0.1, "gain": 0.4}]},
+  "throat": {"need": "water", "lowpass": [2200, 4200], "level": 0.9, "phases": [
+    {"len": [0.16, 0.26], "voice": 0.7, "breath": 0.5, "pitch": [0.8, 0.95], "f1": [430, 560], "f2": [1150, 1300], "attack": 0.15, "index": [12, 30], "rough": [18, 30], "gain": 0.8, "gap": [0.05, 0.1]},
+    {"len": [0.24, 0.42], "voice": 0.7, "breath": 0.5, "pitch": [1.05, 0.75], "f1": [580, 420], "f2": [1300, 1100], "attack": 0.1, "index": [12, 30], "rough": [18, 30], "gain": 1}]},
+  "cough": {"need": "water", "from": 2, "lowpass": [3800, 7000], "level": 1.1, "phases": [
+    {"len": [0.14, 0.22], "breath": 1, "pitch": [1], "f1": [500, 700], "f2": [1700, 1500], "attack": 0.7, "gain": 0.1, "gap": [0.02, 0.05]},
+    {"len": [0.2, 0.3], "voice": 0.25, "breath": 1, "pitch": [1.5, 1.2, 0.9], "f1": [950, 750, 480], "f2": [1750, 1400, 1100], "attack": 0.02, "decay": 2.2, "index": [8, 16], "gain": 1, "repeat": [1, 2], "gap": [0.09, 0.2], "more": 1}]},
+  "rasp": {"need": "water", "from": 2, "lowpass": [2600, 5000], "level": 0.75, "phases": [
+    {"len": [0.45, 0.7], "breath": 1, "voice": 0.08, "pitch": [1.2, 1.4], "f1": [450, 650], "f2": [1700, 1500], "attack": 0.6, "index": [12, 30], "rough": [28, 45], "gain": 0.6, "gap": [0.08, 0.16]},
+    {"len": [0.5, 0.9], "breath": 1, "voice": 0.15, "pitch": [0.9, 0.7], "f1": [650, 420], "f2": [1300, 1000], "attack": 0.25, "index": [12, 30], "rough": [28, 45], "gain": 1}]}
+}

@@ -23,6 +23,7 @@ from udom.rules.client import InProcessRules
 from udom.sound import shelf
 from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard, system_player
+from udom.sound.body import body_sounds, render_body
 from udom.sound.library import (
     MADE_KEY,
     VOICES_KEY,
@@ -554,3 +555,69 @@ def test_without_permission_nothing_is_uploaded(tmp_path: Path) -> None:
         ["git", f"--git-dir={remote}", "for-each-ref"], capture_output=True, text=True, check=True
     )
     assert not refs.stdout
+
+
+def _needy(state: GameState, **left: float) -> None:
+    state.player().state["needs"] = {"food": 100.0, "water": 100.0, "sleep": 100.0, **left}
+
+
+def test_the_body_complains_more_often_the_worse_it_gets(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("udom.sound.board._BODY_PAUSE_S", 0.0)
+    heard: list[str] = []
+    monkeypatch.setattr(SoundBoard, "body", lambda self, name, urge=0.5: heard.append(name))
+
+    def _hear(turns: int = 600, **left: float) -> list[str]:
+        heard.clear()
+        board, _, _ = make_board()
+        state = _hall({})
+        _needy(state, **left)
+        for state.turn in range(turns):
+            board.look(state, RDEF)
+        board.close()
+        return list(heard)
+
+    assert _hear(sleep=31, food=31, water=31) == []
+    tired, exhausted = _hear(sleep=29), _hear(sleep=1)
+    assert set(tired + exhausted) == {"yawn"}
+    assert len(exhausted) > 2 * len(tired) > 0
+    assert set(_hear(food=5)) == {"stomach"}
+    assert "cough" not in _hear(water=25)
+    assert {"cough", "rasp"} & set(_hear(water=0)) and "smack" not in heard
+
+
+def test_nobody_yawns_asleep_or_at_an_enemy(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("udom.sound.board._BODY_PAUSE_S", 0.0)
+    heard: list[str] = []
+    monkeypatch.setattr(SoundBoard, "body", lambda self, name, urge=0.5: heard.append(name))
+    board, _, _ = make_board()
+    state = _hall({})
+    for state.turn in range(1, 50):
+        _needy(state, sleep=state.turn / 2)
+        board.look(state, RDEF)
+    heard.clear()  # The first look can't know that the hero sleeps.
+    for state.turn in range(50, 58):
+        _needy(state, sleep=state.turn / 2)
+        board.look(state, RDEF)
+    assert heard == []
+    foe = _hidden_foe(state)
+    state.current_level().visible.add(foe.pos[1:])
+    _needy(state, sleep=5)
+    for state.turn in range(60, 160):
+        board.look(state, RDEF)
+    assert heard == []
+    state.current_level().visible.discard(foe.pos[1:])
+    for state.turn in range(160, 260):
+        board.look(state, RDEF)
+    assert "yawn" in heard
+
+
+def test_every_sound_of_the_body_is_a_new_one() -> None:
+    for name in body_sounds():
+        takes = [render_body(name, seed=n) for n in range(6)]
+        assert len({tuple(t) for t in takes}) == len(takes)
+        assert all(0.1 < max(map(abs, t)) <= 0.9 for t in takes)
+    assert len(render_body("yawn", urge=1, seed=1)) > len(render_body("yawn", urge=0, seed=1))

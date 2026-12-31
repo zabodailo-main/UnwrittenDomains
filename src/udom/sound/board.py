@@ -23,7 +23,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from udom.engine.cues import listen
+from udom.engine.needs import levels
 from udom.rules.api import chebyshev
+from udom.sound.body import (
+    body_choices,
+    body_sounds,
+    hero_pitch,
+    render_body,
+    urges,
+    wait_turns,
+)
 from udom.sound.library import (
     Scene,
     builtin_voice,
@@ -54,6 +63,7 @@ _MOST_EVENTS = 4
 _MOST_OF_PLACE = 3
 _STAGGER_S = 0.09  # Sounds of one moment start one after another.
 _STALE_S = 0.8  # What is this late no longer fits what the screen shows.
+_BODY_PAUSE_S = 8.0  # While many turns pass at once, the body still takes its time.
 _FORGET_TURNS = 40  # A creature out of sight for longer makes itself heard again.
 _VARIANTS = 3
 _CACHE = 120
@@ -122,6 +132,9 @@ class SoundBoard:
         self._level_id = ""
         self._state: GameState | None = None
         self._seen: dict[int, int] = {}
+        self._due: dict[str, int] = {}  # The turn in which a need is heard next.
+        self._rest = 0.0  # What was left of sleep. It rises while the hero sleeps.
+        self._body_at = -_BODY_PAUSE_S
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._cache: dict[tuple[str, str, int], array.array[float]] = {}
         self._playing: list[tuple[str, Playing, Path]] = []
@@ -223,16 +236,53 @@ class SoundBoard:
             before, self.scene = self.place, scene_of(state, rules_def)
             if before != self.place:
                 self._changed.set()
-        level = state.current_level()
+        level, threatened = state.current_level(), False
         for who in state.entities.actors_on(level.id):
             if who.faction != "hostile" or who.pos is None:
                 continue
             if (who.pos[1], who.pos[2]) not in level.visible:
                 continue
+            threatened = True
             last = self._seen.get(who.id)
             self._seen[who.id] = state.turn
             if last is None or state.turn - last > _FORGET_TURNS:
                 self._voice(state, who, "call")
+        self._feel(state, hero, threatened)
+
+    def _feel(self, state: GameState, hero: Entity, threatened: bool) -> None:
+        """Let a tired, hungry or thirsty body be heard, the more often the worse it is."""
+        rest = levels(hero)["sleep"]
+        asleep, self._rest = rest > self._rest > 0, rest
+        felt = urges(hero) if state.alive else {}
+        self._due = {need: turn for need, turn in self._due.items() if need in felt}
+        for need in felt:
+            # A need that got worse, or another game, must not wait for a turn far away.
+            soon = state.turn + random.randint(0, 3)
+            if need not in self._due or self._due[need] > state.turn + 70:
+                self._due[need] = soon
+        now = time.monotonic()
+        if asleep or now - self._body_at < _BODY_PAUSE_S:
+            return
+        ready = [n for n in felt if self._due[n] <= state.turn]
+        if threatened:  # Nobody yawns at an enemy.
+            ready = [n for n in ready if n != "sleep"]
+        if ready:
+            need = max(ready, key=felt.__getitem__)
+            self._due[need] = state.turn + wait_turns(felt[need])
+            self._body_at = now
+            self.body(random.choice(body_choices(need, felt[need])), felt[need])
+
+    def body(self, name: str, urge: float = 0.5) -> None:
+        """Play a sound of the hero's body. It is close, so the place adds only a trace."""
+        hero = self._state.entities.get(self._state.player_id) if self._state else None
+        hz = hero_pitch(hero) if hero is not None else 150.0
+        echo = close_echo(self.scene.echo) if self.scene is not None else NO_ECHO
+
+        def _make(_variant: int) -> list[float]:
+            seed = random.randrange(1 << 30)
+            return render_body(name, urge=urge, hz=hz, echo=echo, seed=seed)
+
+        self._put(_Job(None, _make, "events", time.monotonic()))
 
     def hear(self, state: GameState, name: str, who: Entity | None = None) -> None:
         """Play what belongs to a cue of the game."""
@@ -253,7 +303,10 @@ class SoundBoard:
                 self._voice(state, who, "end")
 
     def event(self, name: str, pan: float = 0.0, gain: float = 1.0) -> None:
-        """Play the sound of an event."""
+        """Play the sound of an event, or of the body."""
+        if name in body_sounds():
+            self.body(name)
+            return
         recipe = event_sounds().get(name)
         if recipe is not None:
             self._put(

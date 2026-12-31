@@ -236,7 +236,7 @@ def random_lowpass() -> LowPass:
     return cutoff, resonance
 
 
-def _filtered(buf: list[float], lowpass: LowPass) -> list[float]:
+def lowpassed(buf: list[float], lowpass: LowPass) -> list[float]:
     """Dampen what is above the cutoff by 12 dB per octave, and stress the cutoff itself."""
     cutoff, resonance = lowpass
     w = 2 * math.pi * cutoff / RATE
@@ -280,7 +280,7 @@ def render_sound(
     peak = min(0.9, 0.32 * level)
     buf = _level(buf, 0.075 * level, peak)
     if lowpass is not None:
-        buf = _level(_filtered(buf, lowpass), _loudness(buf), peak)
+        buf = _level(lowpassed(buf, lowpass), _loudness(buf), peak)
     if "delay" in p:  # Its own echo, wherever it is heard.
         gap, back, wet = p["delay"]
         return _with_echo(buf, (gap, back, wet), p.get("thin_hz", 0.0))

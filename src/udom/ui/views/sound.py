@@ -28,13 +28,13 @@ _HINTS = (
 _ROWS: tuple[tuple[str, str, str], ...] = (
     ("enabled", "Sound", "Also switched by v in the game."),
     ("volume", "Volume", "How loud everything is."),
-    ("events", "Events", "Blows, shots, spells, doors, coins, quests, meals."),
+    ("events", "Events", "Blows, shots, spells, doors, coins, quests, meals, yawns."),
     ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
     ("new_sounds", "New sounds", "The GM adds sounds of the places you visit, now and then."),
 )
-_SAMPLES = ("critical", "door", "spell", "coins", "quest_done", "drink")
+_SAMPLES = ("critical", "door", "spell", "coins", "yawn", "quest_done", "stomach", "drink", "cough")
 
 
 @dataclass(frozen=True, slots=True)

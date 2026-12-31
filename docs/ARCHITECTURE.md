@@ -71,6 +71,7 @@ UnwrittenDomains/
     │   ├── scenery.py        # asks now and then for new sounds of a place (D-194)
     │   ├── materials.py      # materials.json; what an item is made of, by its name and tags
     │   ├── struck.py         # recipe of a material -> samples: scrape, knocks, rustling, never the same
+    │   ├── body.py           # body.json; yawns, stomach, dry throat, by the needs of the hero (D-196)
     │   ├── shelf.py          # the library of sounds from all games, one pack per game (D-195)
     │   └── sync.py           # merges it with the `sounds` branch
     ├── ui/
