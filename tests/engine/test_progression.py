@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from udom.engine.actions import check_level_up
 from udom.engine.entities import EntityStore
 from udom.engine.game import GameEngine, new_game
@@ -126,6 +128,35 @@ def test_levelup_picker_and_character_sheet_ui() -> None:
 
     eng = GameEngine(state, rules, BufferScreen(80, 25, keys=["ESC"]), keymap=km)
     assert eng.handle_player_key("@") == 0
+
+
+@pytest.mark.parametrize("by_letter", [False, True])
+def test_picker_trains_the_marked_skill_despite_gear_bonuses(by_letter: bool) -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=31)
+    player = state.player()
+    player.state["skills"] = {"endurance": 2}
+    player.state["pending_skill_pts"] = 3
+    gear = next(e for e in map(state.entities.get, player.equipment.values()) if e is not None)
+    gear.stats["skill_stealth_bonus"] = 3.0
+
+    marked: list[str] = []
+
+    class _Watched(BufferScreen):
+        def get_key(self) -> str:
+            row = next(t for t in self.render_text().splitlines() if t.startswith("  > "))
+            marked.append(row.split(") ")[1].split("[")[0].strip())
+            # Below the boosted skill and the trained one.
+            if len(marked) < 3:
+                return "DOWN"
+            return row.split(")")[0].split()[-1] if by_letter else "ENTER"
+
+    run_levelup_picker(_Watched(120, 30), state, rules.define())
+    assert marked[0] == "Stealth" and marked[1] == "Toughness"
+    assert len(set(marked[2:])) == 1
+    raised = {k: v for k, v in player.state["skills"].items() if k != "endurance"}
+    names = {row["id"]: row["name"] for row in player_skill_rows(player, rules.define())}
+    assert {names[k]: v for k, v in raised.items()} == {marked[2]: 3}
 
 
 def test_upgrade_screen_shows_explanations_and_benefits() -> None:

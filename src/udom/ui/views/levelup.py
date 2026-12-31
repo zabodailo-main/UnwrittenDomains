@@ -157,11 +157,16 @@ def render_levelup_skill_step(
     rules_def: dict[str, Any],
     offset: int = 0,
     selected: int = 0,
+    rows: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Render dynamic skillset picker with live meaning & bonus inspector."""
+    """Render dynamic skillset picker with live meaning & bonus inspector.
+
+    ``rows`` are the skills in the order to show, by default the best ones first.
+    """
     player = state.player()
     stat_pts, skill_pts = pending_points(player)
-    rows = player_skill_rows(player, rules_def, state.world_concept, store=state.entities)
+    if rows is None:
+        rows = player_skill_rows(player, rules_def, state.world_concept, store=state.entities)
     gear_attrs = gear_attr_bonuses(player.equipment, state.entities)
 
     screen.clear()
@@ -273,13 +278,17 @@ def run_levelup_picker(
 
     offset = 0
     sel_global = 0
+    # The order stays while points are spent, so the cursor and the letters keep their skills.
+    order: dict[str, int] = {}
     while True:
         _, skill_pts = pending_points(player)
         if skill_pts <= 0:
             break
-        rows = player_skill_rows(player, rules_def, state.world_concept)
+        rows = player_skill_rows(player, rules_def, state.world_concept, store=state.entities)
         if not rows:
             break
+        order = order or {row["id"]: i for i, row in enumerate(rows)}
+        rows.sort(key=lambda row: order[row["id"]])
         sel_global = max(0, min(sel_global, len(rows) - 1))
         mode, _, _, dy, _, _ = _compute_panel_layout(screen.width, screen.height)
         room = (screen.height - 5) if mode == "side" else (dy - 4)
@@ -295,6 +304,7 @@ def run_levelup_picker(
             rules_def,
             offset=offset,
             selected=sel_global - offset,
+            rows=rows,
         )
         key = menu_key(screen.get_key())
         if key == "ESC":
