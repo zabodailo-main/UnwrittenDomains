@@ -60,6 +60,17 @@ def test_docked_view_shows_no_panel_without_room() -> None:
     assert "In sight" not in scr.render_text()
 
 
+def test_a_line_parts_the_panel_from_the_stats() -> None:
+    state = _state()
+    scr = BufferScreen(149, 50)
+    render_gm_chat(scr, state, RULES, focused=False)
+    lines = scr.render_text().splitlines()
+    stats = next(y for y, line in enumerate(lines) if line.startswith("HP:"))
+    rule = lines[stats - 1][:40]
+    assert len(set(rule)) == 1 and rule.strip()
+    assert "Gear" in "".join(lines[: stats - 1])
+
+
 def test_column_right_of_the_map_keeps_its_parts_apart() -> None:
     from udom.ui.views.surroundings import render_surroundings_column
 

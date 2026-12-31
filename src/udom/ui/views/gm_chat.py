@@ -1400,9 +1400,19 @@ def render_gm_chat(
                 top=mh - hud_rows(mh) - panel_h,
                 left=mx,
                 width=mw,
-                rows=panel_h,
+                rows=panel_h - 1,
                 deco=deco,
                 tick=hud_tick,
+            )
+            put_rule(
+                screen,
+                mx,
+                mh - hud_rows(mh) - 1,
+                ruler_glyph(deco) * mw,
+                deco=deco,
+                god=state.god_mode,
+                tick=hud_tick,
+                glow=True,
             )
         render_status(screen, state, rdef, max_width=mw, tick=hud_tick)
         if map_footer is not None:

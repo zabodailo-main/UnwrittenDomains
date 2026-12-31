@@ -29,8 +29,8 @@ from udom.ui.views.status import _mini_bar, _vital_color, put_seg
 if TYPE_CHECKING:
     from udom.engine.game import GameState
 
-# The ruler and three rows. With fewer rows, the map takes them.
-MIN_PANEL_ROWS = 4
+# Three rows between two rulers. With fewer rows, the map takes them.
+MIN_PANEL_ROWS = 5
 # What the upper part keeps before supplies and gear get a part of their own.
 _UPPER_ROWS = 6
 _MIN_LOWER_ROWS = 3
