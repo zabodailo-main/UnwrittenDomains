@@ -53,7 +53,13 @@ def _read_meta(u_dir: Path) -> dict[str, object]:
 
 
 class UniverseSync:
-    """Downloads shared universes, and uploads this machine's when ``share`` is set."""
+    """Downloads shared universes, and uploads this machine's when ``share`` is set.
+
+    ``SoundSync`` shares another folder on another branch the same way.
+    """
+
+    BRANCH = BRANCH
+    WHAT = "universe"
 
     def __init__(
         self,
@@ -92,7 +98,11 @@ class UniverseSync:
             except (OSError, subprocess.SubprocessError):
                 return None
             urls.append(proc.stdout.strip())
-        return cls(universes_dir(), *urls, share=share) if all(urls) else None
+        return cls(cls._folder(), *urls, share=share) if all(urls) else None
+
+    @staticmethod
+    def _folder() -> Path:
+        return universes_dir()
 
     @property
     def is_syncing(self) -> bool:
@@ -105,7 +115,9 @@ class UniverseSync:
             if self._thread is not None:
                 self._again = True
                 return
-            self._thread = threading.Thread(target=self._loop, name="universe-sync", daemon=True)
+            self._thread = threading.Thread(
+                target=self._loop, name=f"{self.WHAT}-sync", daemon=True
+            )
             self._thread.start()
 
     def wait(self, timeout_s: float = 2.0) -> None:
@@ -161,9 +173,9 @@ class UniverseSync:
             if not porcelain:
                 break
             count = len(porcelain.splitlines())
-            self._git("commit", "-q", "-m", f"Sync {count} universe file(s)")
+            self._git("commit", "-q", "-m", f"Sync {count} {self.WHAT} file(s)")
             try:
-                self._git("push", "-q", self._push_url, f"HEAD:refs/heads/{BRANCH}")
+                self._git("push", "-q", self._push_url, f"HEAD:refs/heads/{self.BRANCH}")
                 online = True
                 break
             except UniverseSyncError as exc:
@@ -179,11 +191,11 @@ class UniverseSync:
             self._git("init", "-q")
         self._write_exclude()
         try:
-            self._git("fetch", "-q", "--depth", "1", self._url, BRANCH)
+            self._git("fetch", "-q", "--depth", "1", self._url, self.BRANCH)
         except UniverseSyncError as exc:
             if "couldn't find remote ref" not in str(exc):
                 raise
-            self._git("symbolic-ref", "HEAD", f"refs/heads/{BRANCH}")
+            self._git("symbolic-ref", "HEAD", f"refs/heads/{self.BRANCH}")
             self._git("update-ref", "-d", "HEAD")
             return False
         self._merge()

@@ -58,6 +58,7 @@ from udom.gm.picture_sync import PictureSync
 from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.sound.board import SoundBoard, system_player
+from udom.sound.sync import SoundSync
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.keymap import DECK_KEYMAP, Keymap
@@ -248,6 +249,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     illustrator: Illustrator | None = None
     sync: PictureSync | None = None
     universe_sync: UniverseSync | None = None
+    sound_sync: SoundSync | None = None
     live_budget: BudgetManager | None = None
     settings = load_settings()
     if args.ollama_host:
@@ -305,6 +307,11 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             )
             if universe_sync is not None:
                 universe_sync.start()
+            sound_sync = SoundSync.for_this_install(
+                share=bool(settings.get("share_universes", True))
+            )
+            if sound_sync is not None:
+                sound_sync.start()
         if args.universe:
             selected_universe = find_universe(args.universe)
             if selected_universe is None and universe_sync is not None:
@@ -713,6 +720,8 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         )
         if sync is not None:
             engine.illustrator.sync = sync
+        if sound_sync is not None:
+            engine.scenery.on_new = sound_sync.start
         engine.run()
         return 0
     except KeyboardInterrupt:

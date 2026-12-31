@@ -561,7 +561,7 @@ def pickup(
         else:
             state.add_message(f"You pick up the {format_item_label(stored)}.")
         study(state, stored, rules_def or {})
-        cue(state, "pickup")
+        cue(state, "pickup", stored)
         item_taken(state, stored.name)
     return ActionResult(True, 100)
 

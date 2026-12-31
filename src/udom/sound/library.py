@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.rules.api import chebyshev
 from udom.rules.content import infer_tech_era
+from udom.sound import shelf
 from udom.sound.synth import NO_ECHO, Echo, clean_sound, clean_voice
 
 if TYPE_CHECKING:
@@ -48,28 +49,29 @@ _GREAT = ("dragon", "wyrm", "behemoth", "titan", "leviathan", "colossus", "drake
 
 
 @cache
-def _data(name: str) -> dict[str, Any]:
+def builtin(name: str) -> dict[str, Any]:
+    """Return a file of the sounds that come with the game."""
     return json.loads((Path(__file__).parent / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def event_sounds() -> dict[str, dict[str, Any]]:
     """Return the sound of every event."""
-    return _data("events")
+    return builtin("events")
 
 
 def place_names() -> list[str]:
     """Return the kinds of places."""
-    return list(_data("places"))
+    return list(builtin("places"))
 
 
 def place_sounds(place: str) -> dict[str, dict[str, Any]]:
     """Return the ten sounds of a kind of place."""
-    return _data("places")[place]["sounds"]
+    return builtin("places")[place]["sounds"]
 
 
 def place_echo(place: str) -> Echo:
     """Return the echo of a kind of place. Open land has none."""
-    gap, back, wet = _data("places")[place]["delay"]
+    gap, back, wet = builtin("places")[place]["delay"]
     return gap, back, wet
 
 
@@ -134,7 +136,7 @@ def _echo_between(usual: Echo, share: float, dist: float) -> Echo:
 
 def sound_choices(scene: Scene, place: str) -> dict[str, float]:
     """Return the names of the sounds that suit the scene, and how often each should come."""
-    pool = {**place_sounds(place), **_made(scene.made, place)}
+    pool = {**shelf.sounds(place), **place_sounds(place), **_made(scene.made, place)}
     modern = scene.era in _TECH_ERAS
     out: dict[str, float] = {}
     for name, recipe in pool.items():
@@ -149,7 +151,8 @@ def sound_choices(scene: Scene, place: str) -> dict[str, float]:
 def sound_in(scene: Scene, place: str, name: str) -> dict[str, Any]:
     """Return the recipe of one of the ``sound_choices``."""
     made = clean_sound(_made(scene.made, place).get(name))
-    return made or place_sounds(place).get(name) or next(iter(place_sounds(place).values()))
+    own = made or place_sounds(place).get(name) or shelf.sounds(place).get(name)
+    return own or next(iter(place_sounds(place).values()))
 
 
 def _made(made: Mapping[str, Any], place: str) -> dict[str, Any]:
@@ -210,7 +213,7 @@ def _pick(text: str, count: int) -> int:
 
 def builtin_voice(template_id: str, name: str, tags: Sequence[str]) -> dict[str, Any]:
     """Return a voice of the family that a creature belongs to, always the same one."""
-    families = _data("creatures")
+    families = builtin("creatures")
     great = any(w in name.lower() for w in _GREAT)
     kind = "great" if great else next((t for t in tags if t in families), "other")
     family = list(families[kind].values())

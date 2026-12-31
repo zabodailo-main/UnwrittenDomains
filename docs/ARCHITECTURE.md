@@ -68,7 +68,11 @@ UnwrittenDomains/
     │   ├── board.py          # listens to engine/cues.py, plays in background threads (D-189)
     │   ├── ai.py             # the only way to the AI for sounds: one request at a time, own token count
     │   ├── voices.py         # asks for the voices of the creatures of a world
-    │   └── scenery.py        # asks now and then for new sounds of a place (D-194)
+    │   ├── scenery.py        # asks now and then for new sounds of a place (D-194)
+    │   ├── materials.py      # materials.json; what an item is made of, by its name and tags
+    │   ├── struck.py         # recipe of a material -> samples: scrape, knocks, rustling, never the same
+    │   ├── shelf.py          # the library of sounds from all games, one pack per game (D-195)
+    │   └── sync.py           # merges it with the `sounds` branch
     ├── ui/
     │   ├── screen.py         # Screen protocol + BufferScreen (tests)
     │   ├── curses_screen.py
@@ -170,4 +174,5 @@ Overworld
 - Pictures of all runs stay in `gallery/` in the data folder, also after death (D-34).
 - `gallery/library/<folder>/<name>-<color>-<traits>_<n>.webp` holds one picture per file, with its description in the EXIF data. `run_<seed>.json` only lists which pictures a run uses, by an ID made from the pixels, so files can be renamed (D-43).
 - `gm/picture_sync.py` merges that folder with the `pictures` branch in a background thread. It only adds files, and uploads only if `share_pictures` is on (D-44).
+- `sounds/packs/<run_id>.json` holds the sounds the AI made in one game. `sound/sync.py` merges the folder with the `sounds` branch the way universes are shared, and joins two packs of the same game. It uploads if `share_universes` is on (D-195).
 - XDG paths: `$XDG_DATA_HOME` (default `~/.local/share/udom`) and `$XDG_CONFIG_HOME` (default `~/.config/udom/settings.json`).

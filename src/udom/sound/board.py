@@ -35,7 +35,9 @@ from udom.sound.library import (
     sound_in,
     voice_of,
 )
-from udom.sound.synth import Echo, random_lowpass, render_sound, render_voice, write_wav
+from udom.sound.materials import material_of, material_recipe
+from udom.sound.struck import close_echo, render_struck
+from udom.sound.synth import NO_ECHO, Echo, random_lowpass, render_sound, render_voice, write_wav
 
 if TYPE_CHECKING:
     from udom.engine.entities import Entity
@@ -57,6 +59,8 @@ _VARIANTS = 3
 _CACHE = 120
 _FAILURES = 3
 # These are always heard, however much else is going on.
+# On these, a thing makes less noise. Everything else is as hard as a floor.
+_SOFT_GROUND = frozenset({"grass", "forest", "swamp", "sand", "hills", "water"})
 _IMPORTANT = frozenset({"death", "level_up", "quest_done", "low_health"})
 
 
@@ -235,6 +239,9 @@ class SoundBoard:
         # Rules are also tried out on copies of the game, which nobody should hear.
         if state is not self._state or not self.on:
             return
+        if name == "pickup" and who is not None:
+            self._thing(state, who)
+            return
         spot = self._spot(state, who)
         if spot is None:
             return
@@ -260,6 +267,24 @@ class SoundBoard:
                     name in _IMPORTANT,
                 )
             )
+
+    def _thing(self, state: GameState, item: Entity) -> None:
+        """Play the material of an item that the hero takes, never twice the same way."""
+        material, size = material_of(item.name, item.template_id, item.tags)
+        hero = state.player()
+        ground = state.current_level().tile_at(*hero.pos[1:]) if hero.pos else ""
+        self.material(material, size, hard=ground not in _SOFT_GROUND)
+
+    def material(self, material: str, size: float = 0.5, *, hard: bool = True) -> None:
+        """Play a thing of a material. It is close, so the place adds only a trace."""
+        recipe = material_recipe(material)
+        echo = close_echo(self.scene.echo) if self.scene is not None else NO_ECHO
+
+        def _make(_variant: int) -> list[float]:
+            seed = random.randrange(1 << 30)
+            return render_struck(recipe, size=size, hard=hard, echo=echo, seed=seed)
+
+        self._put(_Job(None, _make, "events", time.monotonic()))
 
     def sample_voice(self, number: int) -> None:
         """Play the voice of a creature the hero has met, or else any voice."""

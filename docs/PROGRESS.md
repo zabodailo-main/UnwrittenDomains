@@ -35,7 +35,8 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|
 | Synth, events, creature voices, places | ✅ | A sound takes 1-25 ms to make; tests in `tests/test_sound.py` |
 | Switch, levels, Sound screen, AI voices | ✅ | `v`, and `=` then `f` |
-| Flavors, echo of the walls, new sounds from the GM | ✅ | D-194; one call took 6-7 s and 15,000 tokens with `helium-low` |
+| Flavors, echo of the walls, new sounds from the GM | ✅ | D-194; one call for four sounds took 6-7 s and 15,000 tokens with `helium-low`; it asks for ten now |
+| Materials of things picked up, shared library, long echo of a new level | ✅ | D-195; a sound takes up to 40 ms. A model that listened to single files named blade, wood, bone, cloth and leather; it mixes up glass with metal, stone with bone, and plastic with anything soft. The AI doesn't make materials yet |
 | Check on Linux and SteamOS | ⬜ | Only `afplay` on macOS was tried |
 
 ## GM chat illustrations (D-28)

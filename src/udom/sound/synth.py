@@ -23,6 +23,7 @@ _RESONANCE = (0.7, 9.0)  # From none to a clear whistle at the cutoff.
 
 _SINE = [math.sin(2 * math.pi * i / 1024) for i in range(1024)]
 _LONGEST_VOICE_S = 3.5
+_LONGEST_TAIL_S = 6.0
 # What a voice may say: the lowest, the highest and the usual number.
 _LIMITS: dict[str, tuple[float, float, float]] = {
     "len": (0.05, 2.5, 0.4),
@@ -40,7 +41,8 @@ _LIMITS: dict[str, tuple[float, float, float]] = {
 }
 
 
-def _number(value: Any) -> float | None:
+def number(value: Any) -> float | None:
+    """Return a finite number, or ``None``."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     try:
@@ -49,8 +51,9 @@ def _number(value: Any) -> float | None:
         return None
 
 
-def _numbers(raw: Any, low: float, high: float, most: int) -> list[float]:
-    found = [_number(x) for x in raw] if isinstance(raw, (list, tuple)) else []
+def numbers(raw: Any, low: float, high: float, most: int) -> list[float]:
+    """Return the numbers of a list, each within the limits."""
+    found = [number(x) for x in raw] if isinstance(raw, (list, tuple)) else []
     return [min(high, max(low, x)) for x in found if x is not None][:most]
 
 
@@ -58,14 +61,14 @@ def clean_voice(raw: Any) -> dict[str, Any] | None:
     """Return a voice with every number in its limits, or ``None`` if it has no pitch."""
     if not isinstance(raw, Mapping):
         return None
-    pitch = _numbers(raw.get("pitch"), 25, 4000, 6)
+    pitch = numbers(raw.get("pitch"), 25, 4000, 6)
     if not pitch:
         return None
     out: dict[str, Any] = {"pitch": pitch}
-    if mouth := _numbers(raw.get("mouth"), 150, 5000, 4):
+    if mouth := numbers(raw.get("mouth"), 150, 5000, 4):
         out["mouth"] = mouth
     for key, (low, high, usual) in _LIMITS.items():
-        value = _number(raw.get(key))
+        value = number(raw.get(key))
         if value is not None and value != usual:
             out[key] = min(high, max(low, value))
     return out
@@ -93,19 +96,19 @@ def clean_sound(raw: Any) -> dict[str, Any] | None:
     """Return a sound of a place with every number in its limits, or ``None`` if it is useless."""
     if not isinstance(raw, Mapping):
         return None
-    pitch = _numbers(raw.get("pitch"), 25, 5000, 6)
+    pitch = numbers(raw.get("pitch"), 25, 5000, 6)
     if not pitch:
         return None
     out: dict[str, Any] = {"pitch": pitch}
-    out["color"] = _numbers(raw.get("color"), 100, 8000, 4) or [1000.0]
+    out["color"] = numbers(raw.get("color"), 100, 8000, 4) or [1000.0]
     for key, (low, high, usual) in _SOUND_LIMITS.items():
-        value = _number(raw.get(key))
+        value = number(raw.get(key))
         if value is None and usual is None:
             value = {"len": 0.5, "noise": 0.2, "width": 0.2}[key]
         if value is not None and value != usual:
             out[key] = min(high, max(low, value))
     for key, fastest, deepest in (("trem", 60, 1), ("vib", 20, 6)):
-        found = _numbers(raw.get(key), 0, 60, 2)
+        found = numbers(raw.get(key), 0, 60, 2)
         if len(found) == 2 and all(found):
             out[key] = [min(fastest, found[0]), min(deepest, found[1])]
     once = out["len"] + out.get("gap", 0)
@@ -278,20 +281,33 @@ def render_sound(
     buf = _level(buf, 0.075 * level, peak)
     if lowpass is not None:
         buf = _level(_filtered(buf, lowpass), _loudness(buf), peak)
+    if "delay" in p:  # Its own echo, wherever it is heard.
+        gap, back, wet = p["delay"]
+        return _with_echo(buf, (gap, back, wet), p.get("thin_hz", 0.0))
     return _with_echo(buf, echo) if echo[0] else buf
 
 
-def _with_echo(buf: list[float], echo: Echo) -> list[float]:
-    """Repeat a sound until it has faded to a hundredth. Every echo is duller than the last."""
+def finish(buf: list[float], level: float, echo: Echo) -> list[float]:
+    """Bring an event to its loudness and let it echo."""
+    buf = _level(buf, 0.075 * level, min(0.9, 0.32 * level))
+    return _with_echo(buf, echo) if echo[0] else buf
+
+
+def _with_echo(buf: list[float], echo: Echo, thin_hz: float = 0.0) -> list[float]:
+    """Repeat a sound until it has faded to a hundredth. Every echo is duller than the last.
+
+    With ``thin_hz``, a high-pass filter in the feedback makes every echo thinner instead.
+    """
     gap, back, wet = echo
     d = int(RATE * gap)
-    tail = d * math.ceil(math.log(0.01) / math.log(back))
+    tail = min(d * math.ceil(math.log(0.01) / math.log(back)), int(RATE * _LONGEST_TAIL_S))
     out = buf + [0.0] * tail
     line = list(out)
     low = 0.0
+    pull = 1 - math.exp(-2 * math.pi * thin_hz / RATE) if thin_hz else 0.45
     for i in range(d, len(line)):
-        low += 0.45 * (line[i - d] - low)
-        line[i] += low * back
+        low += pull * (line[i - d] - low)
+        line[i] += (line[i - d] - low if thin_hz else low) * back
         out[i] += (line[i] - out[i]) * wet / back
     for i in range(1, min(800, tail)):
         out[-i] *= i / 800

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import random
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from udom.sound import shelf
 from udom.sound.ai import SoundAI
 from udom.sound.library import FLAVORS, MADE_KEY, Scene, made_sounds, sound_choices
 from udom.sound.synth import clean_sound
@@ -13,10 +15,12 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 KIND = "place_sounds"
-MOST_PER_PLACE = 12  # Made by the AI, beside the built-in ones.
+MOST_PER_PLACE = 40  # Made by the AI in one world, beside the built-in ones.
+# With the shared ones. A place that has so many costs no more tokens.
+ENOUGH = 80
+_NAMED = 60  # So many known sounds are listed in the prompt.
 FIRST_TURNS = 20  # So that a short look at a place costs nothing.
 PAUSE_TURNS = 250
-_NAME = 40
 
 
 class Scenery:
@@ -26,6 +30,7 @@ class Scenery:
         self.ai = ai
         self._due: dict[str, int] = {}  # When to ask next, by run.
         self._asked_for = ""
+        self.on_new: Callable[[], None] | None = None  # Called when the library has grown.
 
     @property
     def pending(self) -> bool:
@@ -44,6 +49,9 @@ class Scenery:
         due = self._due.setdefault(state.run_id, state.turn + FIRST_TURNS)
         known = made_sounds(state, scene.place)
         if state.turn < due or len(known) >= MOST_PER_PLACE or not self.ai.ready(state):
+            return
+        heard = list(dict.fromkeys([*sound_choices(scene, scene.place), *known]))
+        if len(heard) >= ENOUGH:
             return
         self._due[state.run_id] = state.turn + PAUSE_TURNS
         self._asked_for = scene.place
@@ -65,7 +73,7 @@ class Scenery:
             walls=scene.walls,
             creatures=", ".join(sorted(seen)[:8]) or "nobody",
             flavors=", ".join(FLAVORS),
-            known=", ".join(dict.fromkeys([*sound_choices(scene, scene.place), *known])),
+            known=", ".join(random.sample(heard, min(_NAMED, len(heard)))),
         )
 
     def collect(self, state: GameState) -> int:
@@ -77,7 +85,7 @@ class Scenery:
         fresh: dict[str, Any] = {}
         for entry in entries:
             recipe = clean_sound(entry)
-            name = " ".join(str(entry.get("name") or "").split())[:_NAME] if recipe else ""
+            name = shelf.clean_name(entry.get("name")) if recipe else ""
             if recipe and name:
                 fresh[name] = recipe
         if not fresh:
@@ -86,6 +94,9 @@ class Scenery:
             state.world_concept = {}
         room = dict(list({**made_sounds(state, place), **fresh}.items())[:MOST_PER_PLACE])
         state.world_concept[MADE_KEY] = {**_stored(state), place: room}
+        shelf.add(state.run_id, place, fresh)
+        if self.on_new is not None:
+            self.on_new()
         return len(fresh)
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import subprocess
 import time
 import wave
 from collections.abc import Callable, Iterator
@@ -19,12 +20,14 @@ from udom.engine.cues import cue
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.rules.client import InProcessRules
+from udom.sound import shelf
 from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard, system_player
 from udom.sound.library import (
     MADE_KEY,
     VOICES_KEY,
     Scene,
+    event_sounds,
     place_echo,
     place_names,
     place_sounds,
@@ -33,7 +36,10 @@ from udom.sound.library import (
     sound_in,
     voice_of,
 )
+from udom.sound.materials import material_names, material_of, material_recipe
 from udom.sound.scenery import FIRST_TURNS, PAUSE_TURNS, Scenery
+from udom.sound.struck import clean_struck, render_struck
+from udom.sound.sync import SoundSync
 from udom.sound.synth import NO_ECHO, RATE, clean_sound, clean_voice, render_sound, render_voice
 from udom.sound.voices import CreatureVoices
 from udom.ui.screen import BufferScreen
@@ -402,3 +408,149 @@ def test_a_wild_sound_of_a_place_is_tamed() -> None:
 def test_older_settings_give_the_sounds_the_model_that_made_the_voices() -> None:
     save_settings({"roles": {"autopilot": {}, "content": {"model": "gemini-4-neon-low"}}})
     assert load_settings()["roles"]["sound"]["model"] == "gemini-4-neon-low"
+
+
+@pytest.mark.parametrize(
+    ("name", "tags", "material"),
+    [
+        ("Leather-Wrapped Iron Sword", ["weapon"], "blade"),
+        ("Glass Longsword", ["weapon"], "glass"),
+        ("Bonemold Fletcher's Dirk", ["weapon"], "bone"),
+        ("Steel-Toe Combat Boots", ["armor"], "leather"),
+        ("Dwemer Boots", ["armor"], "metal"),
+        ("Singing Ashwood Longbow", ["ranged", "weapon"], "wood"),
+        ("Ash-Stalker Cuirass", ["armor"], "metal"),
+        ("Coil-Spring Launcher", ["ranged", "weapon"], "metal"),
+        ("Ring of Stone Skin", ["jewelry"], "metal"),
+        ("Scroll of Iron Skin", ["consumable"], "paper"),
+        ("Tin-Varnish Draught", ["buff", "consumable"], "bottle"),
+        ("Purified Water Can", ["consumable", "drink"], "metal"),
+        ("Trueflame", ["fire", "weapon"], "blade"),
+    ],
+)
+def test_a_name_tells_the_material(name: str, tags: list[str], material: str) -> None:
+    assert material_of(name, "", tags)[0] == material
+
+
+def _ring_s(samples: list[float]) -> float:
+    """Return when a sound has faded to a tenth of its peak for good."""
+    top = max(map(abs, samples))
+    return max(i for i, x in enumerate(samples) if abs(x) > top / 10) / RATE
+
+
+def test_every_take_sounds_different_but_metal_rings_and_wood_does_not() -> None:
+    takes = {
+        m: [render_struck(material_recipe(m), seed=n) for n in range(8)] for m in material_names()
+    }
+    for made in takes.values():
+        assert len({tuple(t) for t in made}) == len(made)
+        assert all(0.05 < max(map(abs, t)) <= 0.9 for t in made)
+    # A single blow, because several of them would blur the comparison.
+    once = {"knocks": [1, 1], "drag_chance": 0}
+    ring = {
+        m: [_ring_s(render_struck({**material_recipe(m), **once}, seed=n)) for n in range(8)]
+        for m in ("blade", "metal", "wood", "stone")
+    }
+    assert min(ring["blade"]) > max(ring["wood"]) > max(ring["stone"])
+    assert sum(ring["metal"]) > 1.5 * sum(ring["wood"])
+
+
+def test_a_thing_taken_sounds_close_even_between_walls(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    heard: list[dict[str, Any]] = []
+    takes: list[dict[str, Any]] = []
+
+    def _render(recipe: Any, **how: Any) -> list[float]:
+        heard.append({"recipe": recipe, **how})
+        return [0.1] * 50
+
+    monkeypatch.setattr("udom.sound.board.render_struck", _render)
+    for floor, walls in (("floor", _ring(3, "wall")), ("grass", {})):
+        heard.clear()
+        board, _, _ = make_board()
+        state = _hall(walls, floor=floor)
+        state.current_level().kind = "dungeon" if walls else "overworld_chunk"
+        board.look(state, RDEF)
+        sword = state.entities.create(
+            "item", "Iron Sword", "/", "white", pos=None, template_id="sword", tags=["weapon"]
+        )
+        cue(state, "pickup", sword)
+        assert _soon(lambda: bool(heard))
+        board.close()
+        takes += heard
+    inside, outside = takes
+    assert inside["recipe"] == material_recipe("blade")
+    assert inside["hard"] and 0 < inside["echo"][0] <= 0.03 and inside["echo"][2] <= 0.12
+    assert not outside["hard"] and outside["echo"] == NO_ECHO
+    assert inside["seed"] != outside["seed"]
+
+
+def test_the_echo_of_a_new_level_is_long_and_gets_thinner() -> None:
+    recipe = event_sounds()["level_up"]
+    samples = render_sound(recipe)
+    gap = int(RATE * recipe["delay"][0])
+
+    def _brightness(part: list[float]) -> float:
+        steps = sum((b - a) ** 2 for a, b in zip(part, part[1:], strict=False))
+        return steps / sum(x * x for x in part)
+
+    # The melody itself ends within the first two echoes.
+    parts = [samples[k * gap : (k + 1) * gap] for k in range(2, 7)]
+    loud = [math.sqrt(sum(x * x for x in p) / len(p)) for p in parts]
+    assert loud == sorted(loud, reverse=True) and loud[-1] > 0.002
+    assert _brightness(parts[-1]) > 1.3 * _brightness(parts[0])
+
+
+def test_wild_materials_are_tamed_and_useless_ones_refused() -> None:
+    wild = {"hz": [1e9, -5], "modes": [1] * 99, "ring": [99, 99], "knocks": [1e6, 1e6]}
+    recipe = clean_struck({**wild, "level": 50, "rustles": [1e9, 1e9], "rustle_hz": [500, 900]})
+    assert recipe is not None
+    assert len(render_struck(recipe)) < RATE and max(map(abs, render_struck(recipe))) <= 1
+    for raw in (None, 3, {}, {"hz": [100, 200]}, {"hz": "loud", "ring": [1, 2]}):
+        assert clean_struck(raw) is None
+
+
+DRIP = {"pitch": [900], "len": 0.1}
+
+
+def test_machines_share_sounds_and_lose_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+
+    def _at(machine: str) -> SoundSync:
+        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / machine))
+        return SoundSync(shelf.folder(), str(remote))
+
+    sync = _at("a")
+    shelf.add("run_1", "cave", {"drip": DRIP})
+    material = {"words": ["Moonsilk"], "recipe": material_recipe("cloth")}
+    shelf.write_pack(shelf.folder() / "packs" / "own.json", {"materials": {"moonsilk": material}})
+    sync.run()
+    assert sync.status == "up to date"
+
+    sync = _at("b")  # It has played the same game, and a file that can't be read.
+    shelf.add("run_1", "cave", {"tiny wings": DRIP})
+    (shelf.folder() / "packs" / "bad.json").write_text("{", encoding="utf-8")
+    sync.run()
+    assert sync.status == "up to date"
+    assert set(shelf.sounds("cave")) == {"drip", "tiny wings"}
+    assert material_of("Moonsilk Robe", "", ["armor"])[0] == "moonsilk"
+    assert "tiny wings" in sound_choices(Scene("cave", {"cave": 1.0}), "cave")
+
+    sync = _at("a")
+    sync.run()
+    assert set(shelf.sounds("cave")) == {"drip", "tiny wings"}
+
+
+def test_without_permission_nothing_is_uploaded(tmp_path: Path) -> None:
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+    shelf.add("run_1", "cave", {"drip": DRIP})
+    SoundSync(shelf.folder(), str(remote), share=False).run()
+    refs = subprocess.run(
+        ["git", f"--git-dir={remote}", "for-each-ref"], capture_output=True, text=True, check=True
+    )
+    assert not refs.stdout

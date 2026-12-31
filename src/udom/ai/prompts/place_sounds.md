@@ -1,4 +1,4 @@
-Invent 4 new background sounds for a place in a roguelike, as settings of a small synthesizer that mixes an FM tone with filtered noise.
+Invent 10 new background sounds for a place in a roguelike, as settings of a small synthesizer that mixes an FM tone with filtered noise.
 
 World: {{world}}
 Technology: {{tech_era}}

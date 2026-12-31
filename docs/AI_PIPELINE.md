@@ -59,7 +59,7 @@ These are the models of the preset *Online light*. `ai/presets.py` holds what th
 | `pantheon` | gods: id, name, domain, alignment, temperament, likes, dislikes, law affinities, altar glyph and color |
 | `genesis_content` | themed names and descriptions for numbered slots, in four parallel calls: people, items, monsters, places (D-29) |
 | `creature_voices` | per creature: id, pitch curve, length, repeats and tone of its voice (D-189) |
-| `place_sounds` | four sounds of the place around the hero: name, flavors, pitch and color curves, noise, repeats (D-194) |
+| `place_sounds` | ten sounds of the place around the hero: name, flavors, pitch and color curves, noise, repeats (D-194) |
 | `character_backstory` | backstory, starting situation, 2–3 initial thread seeds, starting location concept |
 | `overworld_chunk` | width, height, rows[], legend{glyph: terrain_id}, locations[{pos, kind, name, brief}], edge notes, description |
 | `level` | rows[], legend, features[], exits[], entity placements[{pos, template_ref or inline template}], description, level feeling |

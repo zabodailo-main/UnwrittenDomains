@@ -104,6 +104,8 @@ In Settings, `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `
 The game makes all its sounds itself, from short recipes. There are no sound files to download and no background tune.
 
 - **Events:** blows, misses, shots, spells, doors, locks, coins, picking up and using things, quests, levels, low health and death.
+- **Things you pick up:** you hear what they are made of. Blades scrape over the stone and ring, other metal clanks, wood thuds, glass clinks, bottles slosh, books rustle; stone, bone, leather, cloth, plastic and food have sounds of their own. The name of the thing decides, then its kind. No two takes are the same: pitch, its curve, fading and the number of knocks change each time. Big things sound lower, and soft ground muffles them. They are short and close, with only a trace of the room.
+- **Levels:** a new level has a long echo of its own that gets thinner with every repeat.
 - **Creatures:** each kind has its own voice. You hear it when an enemy comes into sight, gets hurt or dies, from its side and quieter when far away.
 - **Places:** barely audible sounds at random moments, each at a random 0-10% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. The walls around you make the echo: near walls answer soon, far ones late, and open land not at all. Next to another kind of land you hear that too, such as waves from a forest at the sea. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
 
@@ -113,7 +115,9 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 
 **Flavors:** every sound of a place is labeled as technological, epic, heroic, awkward, eerie or peaceful, by two AI models that listened to it. What sounds like an engine or a machine is only heard in modern, sci-fi and mixed worlds. Grim worlds prefer eerie sounds, heroic ones epic and heroic sounds, whimsical ones awkward and peaceful sounds.
 
-**New sounds from the GM:** after 20 turns, and then at most once every 250 turns, the GM invents four sounds that suit the place, the land and walls around you and the world. It makes up to 12 for each kind of place, and they stay with the universe. One call costs about 15,000 tokens. *New sounds* in the Sound screen switches this off.
+**New sounds from the GM:** after 20 turns, and then at most once every 250 turns, the GM invents ten sounds that suit the place, the land and walls around you and the world. It makes up to 40 for each kind of place, and they stay with the universe. One call costs about 17,000 tokens, most of it whatever the number of sounds. *New sounds* in the Sound screen switches this off.
+
+**Shared library:** sounds the GM makes also go into a library that all your games use, `~/.local/share/udom/sounds/packs/`, with one small file per game (hundreds of sounds take about 100 KB, because only the recipes are kept). A place that knows 80 sounds needs no more calls, so later games cost less. At the start, the game downloads the library from the `sounds` branch of this repository. It uploads yours if `share_universes` in `settings.json` is on, which it is unless you change it; that needs push rights. **Everything uploaded is as public as the repository**, and unlike universes, sounds don't wait for `U`. You can add materials of your own there: a file `{"materials": {"moonsilk": {"words": ["moonsilk"], "recipe": {...}}}}` with a recipe as in `src/udom/sound/materials.json`.
 
 All AI calls for sound belong to the task *Sounds* in the Settings, with its own model, its own limit of 60 calls per run and its own token count. The Sound screen shows what they have used so far.
 

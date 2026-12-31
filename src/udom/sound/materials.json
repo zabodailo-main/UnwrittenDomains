@@ -1,0 +1,59 @@
+{
+  "blade": {
+    "kinds": ["sword", "longsword", "shortsword", "greatsword", "broadsword", "dagger", "knife", "axe", "hatchet", "gladius", "dirk", "cleaver", "saber", "sabre", "scimitar", "rapier", "katana", "machete", "blade", "switchblade", "halberd", "glaive", "scythe", "sickle", "stiletto", "claymore", "falchion", "shishkebab", "razor", "scissors", "shears"],
+    "recipe": {"hz": [620, 1900], "modes": [1, 2.76, 5.4, 8.93], "ring": [0.28, 0.5], "bend": 0.03, "click": 0.3, "click_hz": 4200, "knocks": [1, 2], "gap": [0.05, 0.11], "drag": 0.7, "drag_chance": 0.85, "drag_len": [0.08, 0.19], "drag_hz": [2500, 5400], "shimmer": 1}
+  },
+  "metal": {
+    "words": ["iron", "steel", "metal", "brass", "bronze", "copper", "tin", "lead", "gold", "golden", "gilded", "silver", "chrome", "alloy", "titanium", "mithril", "adamant", "adamantine", "orichalcum", "ironclad", "riveted", "rebar", "aluminum", "aluminium", "platinum", "dwemer", "dwarven", "daedric", "ebony", "orcish", "chain", "tungsten", "nickel", "hubcap", "scrap"],
+    "kinds": ["mace", "hammer", "warhammer", "sledge", "maul", "flail", "morningstar", "wrench", "prybar", "crowbar", "poker", "prod", "spade", "shovel", "pickaxe", "helm", "helmet", "shield", "buckler", "aegis", "cuirass", "breastplate", "plate", "mail", "chainmail", "hauberk", "greaves", "sabatons", "gauntlets", "pauldrons", "ring", "amulet", "necklace", "pendant", "locket", "signet", "band", "torc", "brooch", "bracelet", "circlet", "crown", "medallion", "bell", "chime", "key", "lockpick", "pistol", "rifle", "shotgun", "carbine", "revolver", "launcher", "gun", "culverin", "cannon", "bolt", "dart", "spike", "rivet", "shot", "cartridge", "round", "bullet", "grenade", "cell", "charge", "emitter", "beacon", "seal", "tuning", "baton", "chain", "anvil", "lantern", "coin", "can", "canned"],
+    "recipe": {"hz": [260, 2600], "modes": [1, 1.47, 2.09, 2.56, 3.4, 4.3], "ring": [0.16, 0.34], "bend": 0.04, "click": 0.45, "click_hz": 2800, "knocks": [1, 2], "gap": [0.04, 0.09], "drag": 0.5, "drag_chance": 0.45, "drag_len": [0.05, 0.14], "drag_hz": [1600, 4000], "shimmer": 1}
+  },
+  "wood": {
+    "words": ["wood", "wooden", "oak", "ashwood", "yew", "pine", "birch", "maple", "willow", "cedar", "ironwood", "bamboo", "rowan", "hickory", "elm", "timber", "log", "twig", "branch"],
+    "kinds": ["bow", "longbow", "shortbow", "crossbow", "arbalest", "staff", "quarterstaff", "club", "cudgel", "wand", "rod", "crozier", "nightstick", "stick", "arrow", "spear", "javelin", "pike", "lance", "harpoon", "stake", "pipe", "flute", "lute", "drum", "bowl", "box", "torch"],
+    "recipe": {"hz": [140, 340], "modes": [1, 2.57, 4.2, 6.1], "ring": [0.09, 0.17], "bend": 0.2, "click": 0.15, "click_hz": 700, "knocks": [1, 2], "gap": [0.05, 0.11]}
+  },
+  "glass": {
+    "words": ["glass", "crystal", "crystalline", "obsidian", "porcelain", "ceramic", "mirror"],
+    "kinds": ["lens", "loupe", "gem", "gemstone", "jewel", "ruby", "emerald", "sapphire", "diamond", "orb", "prism", "bulb", "goggles"],
+    "recipe": {"hz": [2000, 3800], "modes": [1, 2.32], "ring": [0.12, 0.24], "bend": 0.01, "click": 0.12, "click_hz": 5000, "knocks": [1, 2], "gap": [0.04, 0.09], "drag": 0.15, "drag_chance": 0.0, "drag_len": [0.05, 0.14], "drag_hz": [3500, 6000]}
+  },
+  "bottle": {
+    "kinds": ["potion", "vial", "flask", "bottle", "elixir", "draught", "tonic", "ampoule", "philter", "phial", "oil", "ale", "beer", "wine", "mead", "cola", "soda", "water", "tea"],
+    "recipe": {"hz": [1200, 2600], "modes": [1, 2.32, 4.25], "ring": [0.13, 0.25], "bend": 0.02, "click": 0.2, "click_hz": 4000, "knocks": [2, 3], "gap": [0.04, 0.09], "blobs": [2, 4], "blob": 0.7}
+  },
+  "stone": {
+    "words": ["stone", "basalt", "granite", "marble", "flint", "slate", "jade", "rock", "clay", "brick", "concrete", "runestone", "limestone", "amber"],
+    "kinds": ["pebble", "boulder", "tablet", "rune", "idol", "statuette", "urn"],
+    "recipe": {"hz": [320, 800], "modes": [1, 1.83, 2.9, 4.4], "ring": [0.04, 0.08], "bend": 0.1, "click": 0.9, "click_hz": 1300, "knocks": [2, 3], "gap": [0.04, 0.09], "drag": 0.45, "drag_chance": 0.5, "drag_len": [0.07, 0.18], "drag_hz": [450, 1100]}
+  },
+  "bone": {
+    "words": ["bone", "chitin", "bonemold", "dreugh", "dragonbone", "carapace", "ivory", "horn", "antler", "tusk", "skull", "tooth", "fang", "claw", "scale", "coral", "seashell"],
+    "kinds": ["totem", "dice"],
+    "recipe": {"hz": [380, 900], "modes": [1, 2.2, 3.6], "ring": [0.04, 0.08], "bend": 0.12, "click": 0.4, "click_hz": 1500, "knocks": [2, 4], "gap": [0.035, 0.09], "drag": 0.3, "drag_chance": 0.3, "drag_len": [0.06, 0.16], "drag_hz": [1200, 2600]}
+  },
+  "plastic": {
+    "words": ["plastic", "polymer", "kevlar", "rubber", "vinyl", "acrylic", "nylon"],
+    "kinds": ["syringe", "stimpak", "inhaler", "injector", "dose", "holotape", "hardhat", "radio", "battery", "chip", "datapad", "keycard", "disk"],
+    "recipe": {"hz": [600, 1300], "modes": [1, 1.4, 2.3, 3.1], "ring": [0.02, 0.04], "bend": 0.15, "click": 0.8, "click_hz": 2300, "knocks": [2, 4], "gap": [0.04, 0.1], "level": 0.9}
+  },
+  "leather": {
+    "words": ["leather", "hide", "fur", "netch", "guar", "suede", "pelt", "snakeskin", "sinew", "wolfskin", "bearskin", "deerskin"],
+    "kinds": ["boots", "shoes", "sandals", "jerkin", "sling", "belt", "gloves", "bracers", "saddle", "quiver", "pouch", "bag", "satchel", "backpack", "whip", "waterskin", "strap", "harness"],
+    "recipe": {"hz": [85, 160], "modes": [1, 1.6], "ring": [0.07, 0.13], "bend": 0.4, "click": 0.08, "click_hz": 400, "knocks": [1, 1], "gap": [0.09, 0.2], "rustles": [1, 2], "rustle_len": [0.08, 0.17], "rustle_hz": [250, 600], "rustle": 0.25, "drag": 0.5, "drag_chance": 0.8, "drag_len": [0.12, 0.3], "drag_hz": [200, 480]}
+  },
+  "cloth": {
+    "words": ["cloth", "canvas", "silk", "velvet", "wool", "woolen", "linen", "cotton", "woven", "quilted", "padded", "denim", "felt", "burlap", "lace"],
+    "kinds": ["robe", "robes", "hood", "cowl", "cloak", "cape", "mantle", "jumpsuit", "slippers", "sneakers", "coat", "raincoat", "slicker", "jacket", "doublet", "vestment", "surplice", "tunic", "shirt", "dress", "trousers", "pants", "hat", "cap", "scarf", "sash", "bandage", "rope", "blanket", "banner", "flag", "rag"],
+    "recipe": {"rustles": [2, 3], "rustle_len": [0.1, 0.2], "rustle_hz": [350, 1000], "rustle": 0.6, "level": 0.8}
+  },
+  "paper": {
+    "words": ["paper", "parchment", "papyrus", "vellum", "cardboard"],
+    "kinds": ["book", "tome", "manual", "scroll", "scripture", "secrets", "map", "letter", "note", "blueprint", "journal", "diary", "grimoire", "codex", "magazine", "poster", "deed", "contract", "chits"],
+    "recipe": {"hz": [90, 160], "modes": [1, 1.7], "ring": [0.03, 0.06], "bend": 0.3, "knocks": [0, 1], "rustles": [9, 16], "rustle_len": [0.005, 0.03], "rustle_hz": [3000, 7500], "rustle": 0.6, "level": 0.8}
+  },
+  "food": {
+    "kinds": ["bread", "loaf", "cake", "honeycake", "biscuit", "wafer", "cheese", "meat", "jerky", "egg", "apple", "fruit", "berries", "mushroom", "herb", "root", "pie", "fish"],
+    "recipe": {"hz": [95, 180], "modes": [1, 1.5], "ring": [0.05, 0.1], "bend": 0.35, "click": 0.2, "click_hz": 600, "knocks": [1, 2], "gap": [0.05, 0.1], "rustles": [5, 9], "rustle_len": [0.006, 0.02], "rustle_hz": [1000, 2800], "rustle": 0.6, "level": 0.8}
+  }
+}
