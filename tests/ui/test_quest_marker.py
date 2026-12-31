@@ -221,7 +221,8 @@ def test_marker_finds_deeper_floors_pulses_on_hero_and_falls_back_to_merchants(
     monkeypatch.setattr(quest_marker, "glitter_frame_index", lambda _s: 0)
     scr0, marker0 = _draw(state, 100, 40)
     assert marker0 is not None and marker0.on_hero is True
-    assert scr0._cells[marker0.y][marker0.x].ch == "@"
+    hero_cell = scr0._cells[marker0.y][marker0.x]
+    assert (hero_cell.ch, hero_cell.color) == ("@", "cursor:white")  # Unlike any wall.
 
     monkeypatch.setattr(quest_marker, "glitter_frame_index", lambda _s: 2)
     scr2, marker2 = _draw(state, 100, 40)

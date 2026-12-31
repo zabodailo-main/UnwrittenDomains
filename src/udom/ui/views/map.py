@@ -141,7 +141,8 @@ def render_map(
                     left + wx - cam_x,
                     top + (wy - cam_y),
                     actor.glyph,
-                    actor.color,
+                    # A lit block, as many walls have the color of the hero.
+                    f"cursor:{actor.color}" if is_player else actor.color,
                     bold=is_player,
                 )
 

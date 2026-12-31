@@ -166,7 +166,7 @@ def test_themes_and_ascii_unicode_glyph_toggle() -> None:
         (c.ch, c.color, c.bold, c.dim) for row in buf_classic._cells for c in row
     ]
     non_blank_mono = [c.color for row in buf_mono._cells for c in row if c.ch != " "]
-    assert non_blank_mono and all(col == "white" for col in non_blank_mono)
+    assert non_blank_mono and set(non_blank_mono) <= {"white", "cursor:white"}
 
 
 def test_message_log_history_and_engine_bindings() -> None:
