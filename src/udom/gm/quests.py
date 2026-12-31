@@ -1,6 +1,7 @@
 """Quests: delivery, boss bounty, altar sacrifice, prisoner rescue, consecration, and hunt.
 
-What people tell as rumors is a kind of quest too, see ``rumors.py``.
+All kinds share one list with one limit: a new quest pushes out the oldest. What people tell as
+rumors is one of these kinds, see ``rumors.py``.
 
 The game picks real people, places, altars, bosses, and items and checks completion itself.
 The AI only words the conversations.
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
     from udom.gods.prayer import PrayerResult
     from udom.rules.client import RulesInterface
 
-MAX_OPEN = 3
+MAX_OPEN = 6
 CONSECRATE_FAVOR = 8
 QUEST_KINDS: tuple[str, ...] = (
     "deliver",
@@ -92,7 +93,7 @@ def _is_quest_valid(state: GameState, quest: dict[str, Any]) -> tuple[bool, str]
 
 
 def open_quests(state: GameState) -> list[dict[str, Any]]:
-    """Return the open quests, rumors last, after closing those that can't be finished."""
+    """Return the open quests, oldest first, after closing those that can't be finished."""
     for quest in state.quests:
         if quest["status"] != "open":
             continue
@@ -101,13 +102,17 @@ def open_quests(state: GameState) -> list[dict[str, Any]]:
             quest["status"] = "failed"
             if reason:
                 state.add_message(reason, "important")
-    mine = [q for q in state.quests if q["status"] == "open"]
-    return sorted(mine, key=lambda q: quest_kind(q) == "rumor")
+    return [q for q in state.quests if q["status"] == "open"]
 
 
-def open_errands(state: GameState) -> list[dict[str, Any]]:
-    """Return the open quests that somebody asked for, so without the rumors."""
-    return [q for q in open_quests(state) if quest_kind(q) != "rumor"]
+def add(state: GameState, quest: dict[str, Any]) -> None:
+    """Put a new quest on the list. If that is full, the oldest one that isn't followed goes."""
+    state.quests.append(quest)
+    mine = open_quests(state)
+    others = [q for q in mine if q is not quest and not q.get("chosen")]
+    for old in others[: max(0, len(mine) - MAX_OPEN)]:
+        old["status"] = "faded"
+        state.add_message(f"Your quest list is full. You let the oldest go: {goal(old)}.")
 
 
 def world_spot(state: GameState, level_id: str, pos: Spot | None = None) -> Spot | None:
@@ -172,16 +177,9 @@ def _hero_spot(state: GameState) -> Spot | None:
 
 
 def current_quest(state: GameState) -> dict[str, Any] | None:
-    """Return the quest that the map points to: the chosen one, or else the newest.
-
-    A rumor comes last, so that hearing one doesn't move the marker of an errand.
-    """
+    """Return the quest that the map points to: the chosen one, or else the newest."""
     mine = [q for q in state.quests if q["status"] == "open" and _is_quest_valid(state, q)[0]]
-    return max(
-        mine,
-        key=lambda q: (bool(q.get("chosen")), quest_kind(q) != "rumor", q["id"]),
-        default=None,
-    )
+    return max(mine, key=lambda q: (bool(q.get("chosen")), q["id"]), default=None)
 
 
 def choose(state: GameState, quest: dict[str, Any]) -> None:
@@ -990,14 +988,14 @@ def offer(
     kind: str | None = None,
 ) -> dict[str, Any] | None:
     """Create a quest from ``giver``, or return ``None`` if there is nothing to do."""
-    if giver.faction != "peaceful" or len(open_errands(state)) >= MAX_OPEN:
+    if giver.faction != "peaceful":
         return None
     rng = state.rng.stream("quests")
     if kind is not None:
         builder = _BUILDERS.get(kind)
         quest = builder(state, giver, rules_def, rng) if builder is not None else None
         if quest is not None:
-            state.quests.append(quest)
+            add(state, quest)
         return quest
 
     open_kinds = {quest_kind(q) for q in state.quests if q["status"] == "open"}
@@ -1008,7 +1006,7 @@ def offer(
     for cand_kind in (*fresh_kinds, *used_kinds):
         quest = _BUILDERS[cand_kind](state, giver, rules_def, rng)
         if quest is not None:
-            state.quests.append(quest)
+            add(state, quest)
             return quest
     return None
 
@@ -1506,16 +1504,15 @@ def on_altar_consecrated(
 
 
 def announce(state: GameState) -> None:
-    """Point the way for open quests when the hero arrives on another map."""
+    """Point the way when the hero arrives on another map.
+
+    Outside that is for the current quest, and elsewhere for those that end on this very map.
+    """
     level = state.current_level()
+    current = current_quest(state)
     for quest in open_quests(state):
-        kind = quest_kind(quest)
-        if kind == "rumor" and quest is not current_quest(state):
-            continue
-        target_lvl = quest.get("level") or quest.get("altar_level") or ""
-        if level.kind == "overworld_chunk" or level.id == target_lvl:
-            state.add_message(f"Quest: {next_step(state, quest)}")
-        elif kind == "rescue" and level.id == quest.get("cell_level"):
+        targets = (quest.get("level"), quest.get("altar_level"), quest.get("cell_level"))
+        if level.id in targets or (quest is current and level.kind == "overworld_chunk"):
             state.add_message(f"Quest: {next_step(state, quest)}")
 
 
@@ -1685,7 +1682,7 @@ def quest_talk(
         line = completion_line(done)
         note = f"The hero just completed your quest: {goal(done)}. Thank them."
         return note, f"'{line}'", False
-    mine = open_errands(state)
+    mine = open_quests(state)
     wait = waiting_line(state, npc.id)
     waiting = next((q for q in mine if q.get("to_id") == npc.id), None)
     if wait is not None and waiting is not None:
@@ -1693,11 +1690,10 @@ def quest_talk(
         state.add_message(f"Quest: {step}")
         note = f"You wait for the hero to finish: {goal(waiting)}."
         return note, f"'{wait}'", False
-    given = next((q for q in mine if q["from_id"] == npc.id), None)
+    given = next(
+        (q for q in mine if q["from_id"] == npc.id and quest_kind(q) in QUEST_KINDS), None
+    )
     if given is None and asks_for_work(text):
-        if len(mine) >= MAX_OPEN:
-            note = f"The hero has {MAX_OPEN} open errands. Say they should finish one first."
-            return note, "'You have enough to do already. Finish something first.'", False
         given = offer(state, npc, rules.define())
         if given is None:
             note = "You have no work for the hero. Say so plainly and invent none."

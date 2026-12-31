@@ -145,10 +145,11 @@ def test_abilities_aim_at_the_closest_enemy(save: Path, tmp_path: Path) -> None:
 def test_people_know_rumors_that_can_be_followed(save: Path, tmp_path: Path) -> None:
     state, rules = _open(save, tmp_path)
     rdef = rules.define()
-    for teller in range(5):
+    for teller in range(quests.MAX_OPEN + 2):
         rumors.hear(state, f"Teller {teller}", 900_000 + teller, rdef)
+    assert len(quests.open_quests(state)) == quests.MAX_OPEN
     mine = [q for q in quests.open_quests(state) if rumors.is_rumor(q)]
-    assert len(mine) == rumors.MAX_RUMORS
+    assert mine
     for quest in mine:
         assert quests._goal_tile(state, quest) is not None and quests.next_step(state, quest)
         assert quest["item"] in quest["story"] and quest["place"] in quest["story"]

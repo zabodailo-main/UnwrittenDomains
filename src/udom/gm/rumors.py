@@ -1,4 +1,4 @@
-"""Rumors: gossip about a unique item nearby and about who has it, kept as a side quest.
+"""Rumors: gossip about a unique item nearby and about who has it, kept as a quest.
 
 Rumors are true and create no extra loot. Every dungeon has one boss with one unique item, and the
 merchant at its entrance has another, so a rumor only settles early what these will have.
@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from udom.engine.rng import Rng
     from udom.rules.client import RulesInterface
 
-MAX_RUMORS = 3
 _NEAREST = 4  # A rumor is about one of so many items.
 _BOSS_DEPTH = 2  # How much more dangerous the lower floors of a dungeon are than its first.
 _BOSS_POWER = 7  # What a boss adds to the danger of its dungeon, for the strength of its item.
@@ -255,17 +254,8 @@ def hear(
     if trades:
         money = stat_name(rules_def, "gold").lower()
         quest["price"] = f"{int(item.state['asking'])} {money}"
-    state.quests.append(quest)
-    _forget_oldest(state)
+    quests.add(state, quest)
     return quest
-
-
-def _forget_oldest(state: GameState) -> None:
-    """Keep the latest rumors only, but never forget the one the hero follows."""
-    mine = _open(state)
-    for quest in [q for q in mine if not q.get("chosen")][: max(0, len(mine) - MAX_RUMORS)]:
-        quest["status"] = "faded"
-        state.add_message(f"You forget an older rumor: {goal(quest)}.")
 
 
 # --- How it is told -----------------------------------------------------------------------

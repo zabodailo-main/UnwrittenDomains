@@ -1,4 +1,4 @@
-"""The quest screen: errands and rumors, and which way they lead."""
+"""The quest screen: all open quests in one list, and which way they lead."""
 
 from __future__ import annotations
 
@@ -49,8 +49,6 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
         if lines:
             lines.append(("", "white", False))
         start = len(lines)
-        if rumor and (number == 1 or quests.quest_kind(mine[number - 2]) != "rumor"):
-            lines.append(("Rumors", "magenta", True))
         _add(
             f"{text[0].upper()}{text[1:]}.",
             "yellow" if chosen else "white",

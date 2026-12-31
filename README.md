@@ -352,10 +352,11 @@ on the map: on the exact spot of the dungeon, item or person, even in the dark, 
 map if the way leads further. On a dungeon floor that you have to leave, it marks the stairs up. With
 several quests, `UP`/`DOWN` or the number keys choose the current one; otherwise it is the newest.
 
-`/quests` in the chat lists open quests, `/quests drop <number>` gives one up. You can have three at
-a time, one from each person. It all works offline too.
+`/quests` in the chat lists open quests, `/quests drop <number>` gives one up. All kinds share one list,
+which holds six. A new quest pushes out the oldest, but never the one you chose to follow. It all works
+offline too.
 
-**Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss, or a merchant who sells it. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a side quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it. The last three rumors are kept besides your three quests, and the one you follow is never forgotten.
+**Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss, or a merchant who sells it. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it.
 
 #### Walking to the goal
 

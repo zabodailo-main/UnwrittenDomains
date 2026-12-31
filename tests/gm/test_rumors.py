@@ -91,19 +91,31 @@ def test_buying_the_item_settles_a_rumor_about_a_trader() -> None:
     assert quest["status"] == "done"
 
 
-def test_only_the_last_three_are_kept_but_never_without_the_one_being_followed() -> None:
+def test_all_quests_share_one_list_and_the_oldest_goes_but_not_the_followed_one() -> None:
     state = new_game(RULES, seed=5, offline_mode=True)
     first = _hear(state)
     quests.choose(state, first)
-    for teller in range(5):
+    giver = state.entities.create(
+        "actor", "Zed", "@", "white", pos=state.player().pos, tags={"npc"}, faction="peaceful"
+    )
+    errand = quests.offer(state, giver, RDEF, kind="hunt")
+    assert errand is not None and quests.current_quest(state) is first
+    for teller in range(quests.MAX_OPEN - 2):
         assert rumors.hear(state, "Orin", 910_000 + teller, RDEF) is not None
-    mine = [q for q in quests.open_quests(state) if rumors.is_rumor(q)]
-    assert len(mine) == rumors.MAX_RUMORS and first in mine
-    assert [q["status"] for q in state.quests].count("faded") == 3
-    assert len({q["item_id"] for q in mine}) == rumors.MAX_RUMORS
-    assert not quests.open_errands(state)  # They leave room for real work.
-    last = mine[-1]
-    assert rumors.hear(state, "Orin", last["from_id"], RDEF) is last
+    assert errand["status"] == "open"  # The list is just full.
+    last = rumors.hear(state, "Orin", 920_000, RDEF)
+    assert last is not None and errand["status"] == "faded"
+    mine = quests.open_quests(state)
+    assert len(mine) == quests.MAX_OPEN and mine[0] is first and mine[-1] is last
+    assert rumors.hear(state, "Orin", 920_000, RDEF) is last
+    # A full list is no reason to refuse work.
+    assert quests.offer(state, giver, RDEF, kind="hunt") in quests.open_quests(state)
+    assert len(quests.open_quests(state)) == quests.MAX_OPEN
+
+    # Without a choice the map follows the newest quest of any kind.
+    first.pop("chosen")
+    newer = rumors.hear(state, "Orin", 930_000, RDEF)
+    assert quests.current_quest(state) is newer
 
 
 class _Gossip:

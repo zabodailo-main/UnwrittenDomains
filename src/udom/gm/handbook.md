@@ -23,7 +23,7 @@ Stand on an altar, press j, then p, and write the wish. The god needs favor of 0
 
 ## Quests
 words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip
-Ask for one with j next to a person. At most {{max_quests}} are open at once. J lists them; choose one there with the arrows or its number, and the map points to it. g walks to its goal, through gates and stairs, and stops for enemies and wounds; G walks on past enemies and stops only for low life, a heavy blow, hunger, thirst, tiredness or a harmful effect. "/quests drop 1" in this chat gives one up.
+Ask for one with j next to a person. The list holds {{max_quests}} of any kind, rumors included; a new one pushes out the oldest, never the one being followed. J lists them; choose one there with the arrows or its number, and the map points to it. g walks to its goal, through gates and stairs, and stops for enemies and wounds; G walks on past enemies and stops only for low life, a heavy blow, hunger, thirst, tiredness or a harmful effect. "/quests drop 1" in this chat gives one up.
 Deliver: bring the item and press j next to the person. A bought or found copy counts too. A worn item must be taken off first.
 Sacrifice: offer the named item (j, then s) at the named altar, while that altar belongs to the named god. If it belongs to another god now, consecrate it to the named god first. The reward is a World Law.
 Consecrate: stand on the named altar and consecrate it (j, then c) to exactly the god the quest names. Another god does not count, but that can be put right at once: j, then c, and the right god. The altar menu marks the right choice with "quest". Reward: experience and +{{quest_favor}} favor with that god.
@@ -31,7 +31,7 @@ Rescue: find the locked cell, open the door with a lockpick or a kick (j asks wh
 Bounty: kill the boss on the lowest floor, then go back to the giver and press j.
 Hunt: kill the named number of creatures, then go back and press j.
 A delivery fails if the person it is for dies.
-Rumor: ask a person with j "Heard any rumors?". Each knows one, about a unique item nearby: a boss on the lowest floor of a dungeon has it, or a merchant sells it. It is listed in J besides the errands and ends when the hero has the item. Only the last {{max_rumors}} are kept, and the one being followed. An errand has the map marker first; choose the rumor in J to follow it.
+Rumor: ask a person with j "Heard any rumors?". Each knows one, about a unique item nearby: a boss on the lowest floor of a dungeon has it, or a merchant sells it. It is a quest like any other and ends when the hero has the item.
 
 ## Unknown items
 words: recogni, identif, unknown, unidentified, apprais, strange
