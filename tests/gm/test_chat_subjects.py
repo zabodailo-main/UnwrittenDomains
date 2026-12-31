@@ -227,16 +227,17 @@ def test_a_requested_picture_is_full_size(tmp_path) -> None:
     art = _art(tmp_path)
     art._gallery = {"cave rat": _solid(40, 60), "wide map": _solid(110, 40)}
 
-    def _size() -> tuple[int, int]:
-        lines = _wrap_history(state, 120, art_rows=40, beside_rows=15)
+    def _size(art_rows: int = 40) -> tuple[int, int]:
+        lines = _wrap_history(state, 120, art_rows=art_rows, beside_rows=15)
         rows = [line.art for line in lines if line.art]
         return max(sum(len(text) for text, _ in row) for row in rows), len(rows)
 
     assert art.show_look_picture(state, RDEF, "Cave Rat")
-    assert _size() == (20, 15)
+    # Without room for its full size, one that was not asked for stays small.
+    assert _size() == (40, 30) and _size(22) == (20, 15)
     # Asking for it replaces the small one.
     art.request(state, RDEF, "Cave Rat")
-    assert _size() == (40, 30)
+    assert _size() == (40, 30) and _size(22) == (29, 22)
     assert len(state.gm_chat_history) == 1
 
     state.gm_chat_history.clear()

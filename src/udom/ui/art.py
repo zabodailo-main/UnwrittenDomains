@@ -835,6 +835,23 @@ def poll_key_or_art(
     return (poll(left) if left > 0 else None), False
 
 
+def art_size(thumb: Any, max_cols: int, max_rows: int) -> tuple[int, int]:
+    """Return the columns and rows of a picture within these limits, or zeros if it has none.
+
+    It is never larger than its pixels.
+    """
+    if not isinstance(thumb, dict):
+        return 0, 0
+    width, height = thumb.get("w"), thumb.get("h")
+    if not (isinstance(width, int) and isinstance(height, int)):
+        return 0, 0
+    if width < 1 or height < 1 or max_cols < 1 or max_rows < 1:
+        return 0, 0
+    cell_h = height / 2.0 if int(thumb.get("pixel_aspect", 2)) == 1 else float(height)
+    scale = min(1.0, max_cols / width, max_rows / cell_h)
+    return max(1, int(width * scale)), max(1, int(cell_h * scale))
+
+
 def render_art(
     thumb: Any,
     max_cols: int,
@@ -850,13 +867,10 @@ def render_art(
     Without ``wait``, a picture that is not ready is rendered in the background, and blank
     rows of its size are returned until then.
     """
-    if not isinstance(thumb, dict):
+    cols, rows = art_size(thumb, max_cols, max_rows)
+    if not cols:
         return ()
-    width, height = thumb.get("w"), thumb.get("h")
-    if not (isinstance(width, int) and isinstance(height, int)):
-        return ()
-    if width < 1 or height < 1 or max_cols < 1 or max_rows < 1:
-        return ()
+    width, height = thumb["w"], thumb["h"]
     img, rgb, more = thumb.get("img"), thumb.get("rgb"), thumb.get("frames")
     pixels: tuple[Any, ...]
     if isinstance(img, str):
@@ -866,11 +880,6 @@ def render_art(
         pixels = (rgb, *(f for f in more if isinstance(f, str)))
     else:
         return ()
-    pixel_aspect = int(thumb.get("pixel_aspect", 2))
-    cell_h = height / 2.0 if pixel_aspect == 1 else float(height)
-    scale = min(1.0, max_cols / width, max_rows / cell_h)
-    cols = max(1, int(width * scale))
-    rows = max(1, int(cell_h * scale))
     job = (pixels, width, height, cols, rows, style)
     frames = _painter.paint(job, thumb) if wait else _painter.request(job, thumb)
     if frames is None:

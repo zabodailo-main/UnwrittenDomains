@@ -1075,20 +1075,40 @@ def test_gm_message_wraps_around_its_picture() -> None:
         assert not any(line.text and line.art for line in body)
 
 
-@pytest.mark.parametrize(("w", "h"), [(154, 41), (184, 45), (240, 70)])
-def test_chat_picture_takes_at_most_half_the_chat(w: int, h: int) -> None:
+@pytest.mark.parametrize(
+    ("w", "h", "art_w", "shown"),
+    [
+        (154, 41, 80, None),  # Not enough columns.
+        (240, 32, 80, None),  # Not enough rows.
+        (184, 56, 80, 72),  # Nearly full.
+        (184, 56, 60, 60),
+        (240, 70, 80, 80),
+    ],
+)
+def test_chat_picture_is_full_if_text_fits_beside_it(
+    w: int, h: int, art_w: int, shown: int | None
+) -> None:
     rules, state, _ = sample_world()
+    words = [f"word{i}" for i in range(60)]
     state.gm_chat_history = [
-        {"role": "gm", "kind": "narrator", "text": "A chest stands here."},
-        _art_message(80, 80),
+        {"role": "gm", "kind": "narrator", "text": " ".join(words)},
+        _art_message(art_w, 80),
     ]
     scr = BufferScreen(w, h)
     render_gm_chat(scr, state, rules, focused=False, pinned=True)
     _, _, (cx, cy, _, ch) = compute_chat_layout(w, h)
-    rows = [y for y in range(cy, cy + ch) if "█" * 20 in scr.row_text(y)[cx:]]
-    assert 14 <= len(rows) <= min(20, ch // 2)
-    # The message stands beside it.
-    assert any("A chest stands here." in scr.row_text(y) for y in rows)
+    pane = [scr.row_text(y)[cx:] for y in range(cy, cy + ch)]
+    rows = [row for row in pane if "█" * 20 in row]
+    if shown is None:
+        assert 14 <= len(rows) <= min(20, ch // 2)
+    else:
+        assert max(row.count("█") for row in rows) == shown
+        assert len(rows) == shown * 40 // art_w
+    # The text stands beside it, whole and in a column of its own.
+    told = " ".join(row.split("█")[0] for row in pane).split()
+    assert [word for word in told if word.startswith("word")] == words
+    assert "word59" in "".join(rows)
+    assert all(row.index("█") >= 28 for row in rows)
 
 
 def test_a_picture_without_text_beside_it_keeps_its_size() -> None:

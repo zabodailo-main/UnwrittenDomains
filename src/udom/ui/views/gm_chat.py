@@ -77,6 +77,7 @@ from udom.rules.content import stat_name
 from udom.ui.art import (
     ART_FRAME_MS,
     ArtRow,
+    art_size,
     art_wait,
     current_frame,
     is_moving,
@@ -141,6 +142,8 @@ _PLAYING = "GM decides... [any key] stop"
 # Below this pane height an inline picture is too small to recognize.
 _MIN_INLINE_ART_ROWS = 14
 _MAX_INLINE_ART_ROWS = 20  # /view shows the whole size.
+# From this share of its full size on, a picture beside text may take the height of the chat.
+_NEARLY_FULL = 0.75
 # Text and picture share the rows only if both keep at least this many columns.
 _MIN_TEXT_BESIDE_ART = 28
 _MIN_ART_BESIDE_TEXT = 40
@@ -649,7 +652,10 @@ def _goes_beside(msg: dict[str, Any]) -> bool:
 
 
 def _beside_art_rows(body_h: int) -> int:
-    """Return the most rows a picture gets beside text: half of the chat, within limits."""
+    """Return the most rows of a picture beside text if there is no room for its full size.
+
+    That is half of the chat, within limits.
+    """
     half = max(_MIN_INLINE_ART_ROWS, min(_MAX_INLINE_ART_ROWS, body_h // 2))
     return min(body_h - 1, half)
 
@@ -795,8 +801,8 @@ def _wrap_history(
 
     With ``log``, the messages of the game stand in it too.
 
-    Pictures get up to ``art_rows`` rows, or ``beside_rows`` where text stands beside them and
-    the player did not ask for them.
+    Pictures get up to ``art_rows`` rows. Where text stands beside them, those that would be
+    much smaller than their full size, and that the player did not ask for, get ``beside_rows``.
     Without ``wait``, those that are not ready are left blank.
     """
     # The GM thread may add a message meanwhile.
@@ -823,7 +829,11 @@ def _wrap_history(
         if msg.get("full"):
             art = _art(msg, width)
         else:
-            art = _art(msg, beside_cols, art_rows if beside_rows is None else beside_rows)
+            rows = art_rows
+            cols, _ = art_size(msg["art"], beside_cols, rows)
+            if beside_rows is not None and cols and cols < msg["art"]["w"] * _NEARLY_FULL:
+                rows = beside_rows
+            art = _art(msg, beside_cols, rows)
         cols = max((sum(len(text) for text, _ in row) for row in art), default=0)
         return (art, width - cols) if cols <= beside_cols else ((), 0)
 
