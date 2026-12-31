@@ -37,6 +37,7 @@ from udom.rules.content import (
 )
 from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
+from udom.sound.library import VOICES_KEY
 from udom.ui.cursor_glitter import fallback_cursor_glitter, normalize_cursor_glitter
 from udom.ui.deco import (
     resolve_world_deco,
@@ -498,6 +499,7 @@ async def run_genesis(
 
     tech_era = infer_tech_era(world_concept, effective_theme)
     world_concept["tech_era"] = tech_era
+    world_concept[VOICES_KEY] = {}  # Creatures get their voices once the game has begun.
     if normalize_cursor_glitter(world_concept.get("cursor_glitter")) is None:
         raw_aes = world_concept.get("aesthetic")
         aes = raw_aes if isinstance(raw_aes, dict) else {}

@@ -1,0 +1,182 @@
+{
+  "forest": {
+    "delay": [0.085, 0.35, 0.5],
+    "sounds": {
+      "wind in the leaves": {"len": 5, "pitch": [200], "noise": 1, "color": [900, 2200, 1100], "attack": 0.5, "width": 0.5, "trem": [0.7, 0.4]},
+      "songbird": {"len": 0.13, "pitch": [2600, 3400, 2900], "noise": 0.08, "color": [3000], "attack": 0.3, "repeat": 5, "gap": 0.09, "loose": 0.5, "level": 0.5},
+      "cuckoo": {"len": 0.32, "pitch": [660, 640], "noise": 0.1, "color": [900], "attack": 0.15, "repeat": 2, "gap": 0.22, "step": -4, "level": 0.7},
+      "woodpecker": {"len": 0.035, "pitch": [420, 300], "noise": 0.5, "color": [1300], "ratio": 1.4, "index": 2, "repeat": 11, "gap": 0.035, "level": 0.6},
+      "creaking trunk": {"len": 1.6, "pitch": [95, 130, 88], "noise": 0.3, "color": [600, 900], "ratio": 0.5, "index": 5, "attack": 0.4, "trem": [23, 0.8]},
+      "snapping twig": {"len": 0.05, "pitch": [900, 300], "noise": 0.85, "color": [2400], "repeat": 2, "gap": 0.12, "loose": 0.9, "level": 0.6},
+      "distant owl": {"len": 0.5, "pitch": [370, 390, 350], "noise": 0.12, "color": [500], "attack": 0.3, "vib": [6, 0.2], "repeat": 3, "gap": 0.25, "loose": 0.5, "level": 0.7},
+      "rustle in the brush": {"len": 0.22, "pitch": [200], "noise": 1, "color": [3000, 1800], "attack": 0.4, "width": 0.6, "repeat": 5, "gap": 0.06, "loose": 0.9, "level": 0.7},
+      "dove": {"len": 0.55, "pitch": [430, 520, 440], "noise": 0.1, "color": [600], "attack": 0.3, "trem": [24, 0.5], "repeat": 3, "gap": 0.12, "loose": 0.3, "level": 0.6},
+      "falling acorn": {"len": 0.06, "pitch": [700, 420], "noise": 0.3, "color": [1500], "ratio": 2.3, "index": 1.5, "repeat": 4, "gap": 0.13, "loose": 0.6, "fade": 0.6, "level": 0.5}
+    }
+  },
+  "swamp": {
+    "delay": [0.11, 0.3, 0.35],
+    "sounds": {
+      "frog": {"len": 0.2, "pitch": [150, 175], "noise": 0.15, "color": [700], "ratio": 0.5, "index": 4, "attack": 0.2, "trem": [38, 0.9], "repeat": 3, "gap": 0.25, "loose": 0.4, "level": 0.7},
+      "small frogs": {"len": 0.07, "pitch": [1500, 1750], "noise": 0.05, "color": [1600], "attack": 0.3, "repeat": 8, "gap": 0.11, "loose": 0.4, "level": 0.4},
+      "bubbles": {"len": 0.09, "pitch": [240, 620], "noise": 0.12, "color": [500], "attack": 0.2, "repeat": 6, "gap": 0.12, "loose": 0.9, "level": 0.7},
+      "gas belch": {"len": 0.9, "pitch": [70, 55, 95], "noise": 0.4, "color": [300, 500], "ratio": 0.5, "index": 3, "attack": 0.3, "trem": [17, 0.8]},
+      "midges": {"len": 3.5, "pitch": [720, 790, 700, 760], "noise": 0.1, "color": [1500], "index": 0.8, "attack": 0.5, "vib": [5, 0.4], "trem": [9, 0.5], "level": 0.35},
+      "slow ripple": {"len": 1.8, "pitch": [160], "noise": 0.95, "color": [500, 900, 400], "attack": 0.4, "width": 0.35, "trem": [3.5, 0.8], "level": 0.8},
+      "bittern boom": {"len": 0.9, "pitch": [105, 125, 100], "noise": 0.15, "color": [250], "attack": 0.4, "repeat": 2, "gap": 0.7, "level": 0.9},
+      "reeds": {"len": 4, "pitch": [200], "noise": 1, "color": [2600, 3600, 2500], "attack": 0.5, "width": 0.4, "trem": [1.3, 0.6], "level": 0.6},
+      "splash": {"len": 0.4, "pitch": [300, 120], "noise": 0.85, "color": [1600, 500], "attack": 0.05, "width": 0.5},
+      "sucking mud": {"len": 0.7, "pitch": [90, 210], "noise": 0.5, "color": [350, 1100], "ratio": 0.7, "index": 2, "attack": 0.75, "repeat": 2, "gap": 0.3, "loose": 0.4, "level": 0.8}
+    }
+  },
+  "field": {
+    "delay": [0, 0, 0],
+    "sounds": {
+      "crickets": {"len": 0.05, "pitch": [3900], "noise": 0.1, "color": [3900], "attack": 0.3, "trem": [60, 0.7], "repeat": 14, "gap": 0.07, "loose": 0.15, "level": 0.3},
+      "breeze in the grass": {"len": 5, "pitch": [200], "noise": 1, "color": [1800, 3000, 1600], "attack": 0.5, "width": 0.5, "trem": [0.5, 0.4], "level": 0.8},
+      "skylark": {"len": 0.09, "pitch": [2500, 3700], "noise": 0.06, "color": [3000], "attack": 0.3, "vib": [18, 2], "repeat": 12, "gap": 0.03, "loose": 0.8, "level": 0.4},
+      "bumblebee": {"len": 2.8, "pitch": [150, 190, 140], "noise": 0.15, "color": [600], "ratio": 1, "index": 2.5, "attack": 0.55, "vib": [7, 0.5], "level": 0.6},
+      "quail": {"len": 0.09, "pitch": [1500, 2100], "noise": 0.08, "color": [2000], "attack": 0.3, "repeat": 3, "gap": 0.12, "loose": 0.3, "level": 0.5},
+      "far cow": {"len": 1.5, "pitch": [135, 180, 125], "noise": 0.15, "color": [500, 800], "ratio": 1, "index": 2.2, "attack": 0.3, "level": 0.6},
+      "grasshopper": {"len": 0.5, "pitch": [3000], "noise": 0.8, "color": [4600], "attack": 0.4, "width": 0.3, "trem": [34, 0.95], "repeat": 3, "gap": 0.25, "loose": 0.3, "level": 0.35},
+      "crow": {"len": 0.32, "pitch": [560, 480], "noise": 0.4, "color": [1300, 1000], "ratio": 0.5, "index": 4, "attack": 0.15, "repeat": 3, "gap": 0.25, "loose": 0.3, "level": 0.5},
+      "swaying ears": {"len": 2.2, "pitch": [200], "noise": 1, "color": [4000, 2800], "attack": 0.45, "width": 0.4, "trem": [5, 0.5], "level": 0.45},
+      "wings taking off": {"len": 0.06, "pitch": [130], "noise": 0.9, "color": [900, 500], "attack": 0.4, "width": 0.5, "repeat": 10, "gap": 0.05, "loose": 0.2, "fade": 0.8, "level": 0.6}
+    }
+  },
+  "steppe": {
+    "delay": [0, 0, 0],
+    "sounds": {
+      "long wind": {"len": 6, "pitch": [200], "noise": 1, "color": [450, 950, 600, 380], "attack": 0.5, "width": 0.25, "trem": [0.4, 0.5]},
+      "whistling gust": {"len": 3.5, "pitch": [620, 880, 700], "noise": 0.75, "color": [900, 1500, 800], "attack": 0.5, "width": 0.15, "vib": [1.3, 0.5], "level": 0.6},
+      "far hooves": {"len": 0.07, "pitch": [95, 60], "noise": 0.5, "color": [320], "repeat": 12, "gap": 0.12, "loose": 0.35, "fade": 0.8, "level": 0.8},
+      "eagle": {"len": 0.55, "pitch": [2500, 2900, 1900], "noise": 0.15, "color": [2500], "index": 0.8, "attack": 0.2, "repeat": 2, "gap": 0.3, "level": 0.4},
+      "dry stalks": {"len": 0.12, "pitch": [200], "noise": 1, "color": [3800], "attack": 0.3, "width": 0.35, "repeat": 8, "gap": 0.09, "loose": 0.9, "level": 0.45},
+      "marmot whistle": {"len": 0.12, "pitch": [2900, 3200], "noise": 0.08, "color": [3000], "attack": 0.2, "repeat": 4, "gap": 0.22, "loose": 0.3, "level": 0.35},
+      "far wolf": {"len": 2.4, "pitch": [320, 540, 520, 380], "noise": 0.1, "color": [600], "index": 0.5, "attack": 0.35, "vib": [4, 0.2], "level": 0.5},
+      "low hum of the earth": {"len": 5, "pitch": [58, 63, 57], "noise": 0.3, "color": [160], "ratio": 1.01, "index": 0.8, "attack": 0.5, "trem": [0.8, 0.4]},
+      "locusts": {"len": 3, "pitch": [200], "noise": 0.95, "color": [4200, 5000], "attack": 0.5, "width": 0.25, "trem": [27, 0.7], "level": 0.35},
+      "rolling weed": {"len": 0.16, "pitch": [200], "noise": 1, "color": [1100, 700], "attack": 0.5, "width": 0.4, "repeat": 9, "gap": 0.1, "loose": 0.5, "level": 0.5}
+    }
+  },
+  "desert": {
+    "delay": [0, 0, 0],
+    "sounds": {
+      "hissing sand": {"len": 5, "pitch": [200], "noise": 1, "color": [4200, 5600, 4000], "attack": 0.5, "width": 0.5, "trem": [0.9, 0.5], "level": 0.5},
+      "singing dune": {"len": 5.5, "pitch": [88, 98, 90], "noise": 0.25, "color": [260], "ratio": 1, "index": 1.6, "attack": 0.5, "trem": [5, 0.25], "level": 0.9},
+      "hot wind": {"len": 6, "pitch": [200], "noise": 1, "color": [350, 700, 420], "attack": 0.5, "width": 0.3, "trem": [0.35, 0.5]},
+      "rattle": {"len": 1.1, "pitch": [200], "noise": 0.95, "color": [5200], "attack": 0.3, "width": 0.3, "trem": [29, 0.95], "level": 0.4},
+      "vulture": {"len": 0.7, "pitch": [420, 300], "noise": 0.6, "color": [1100, 700], "ratio": 0.5, "index": 5, "attack": 0.25, "level": 0.45},
+      "stone cracking in the heat": {"len": 0.05, "pitch": [1100, 500], "noise": 0.5, "color": [2600], "ratio": 1.7, "index": 3, "repeat": 2, "gap": 0.35, "loose": 0.9, "level": 0.5},
+      "shimmer": {"len": 4.5, "pitch": [1240, 1250, 1235], "noise": 0.25, "color": [2500], "ratio": 1.5, "index": 0.4, "attack": 0.5, "trem": [3, 0.5], "level": 0.25},
+      "scuttling": {"len": 0.02, "pitch": [900], "noise": 0.8, "color": [3400], "repeat": 16, "gap": 0.045, "loose": 0.5, "level": 0.4},
+      "dust devil": {"len": 3.8, "pitch": [200], "noise": 1, "color": [700, 2200, 900], "attack": 0.55, "width": 0.25, "trem": [7, 0.5], "level": 0.8},
+      "far thud of a dune": {"len": 1.6, "pitch": [62, 38], "noise": 0.45, "color": [140], "attack": 0.08, "level": 1}
+    }
+  },
+  "shore": {
+    "delay": [0, 0, 0],
+    "sounds": {
+      "wave": {"len": 5.5, "pitch": [200], "noise": 1, "color": [500, 1700, 900, 2600], "attack": 0.4, "width": 0.6},
+      "small wave": {"len": 3, "pitch": [200], "noise": 1, "color": [900, 2300, 3200], "attack": 0.35, "width": 0.5, "level": 0.7},
+      "gull": {"len": 0.38, "pitch": [1150, 1650, 1200], "noise": 0.15, "color": [1700], "index": 1.6, "attack": 0.25, "repeat": 4, "gap": 0.12, "loose": 0.3, "fade": 0.3, "level": 0.45},
+      "lapping": {"len": 0.3, "pitch": [260, 180], "noise": 0.8, "color": [700, 1100], "attack": 0.4, "width": 0.4, "repeat": 5, "gap": 0.3, "loose": 0.6, "level": 0.7},
+      "pebbles": {"len": 0.03, "pitch": [1600, 1100], "noise": 0.5, "color": [2800], "ratio": 1.9, "index": 1.5, "repeat": 15, "gap": 0.05, "loose": 0.9, "fade": 0.6, "level": 0.4},
+      "sea wind": {"len": 5, "pitch": [200], "noise": 1, "color": [600, 1000, 650], "attack": 0.5, "width": 0.3, "trem": [0.6, 0.5]},
+      "jumping fish": {"len": 0.16, "pitch": [500, 220], "noise": 0.75, "color": [1400, 700], "width": 0.5, "repeat": 2, "gap": 0.3, "loose": 0.4, "level": 0.7},
+      "creaking boat": {"len": 1.1, "pitch": [180, 240, 170], "noise": 0.25, "color": [800], "ratio": 0.5, "index": 5, "attack": 0.5, "trem": [19, 0.7], "repeat": 2, "gap": 0.5, "level": 0.5},
+      "foam": {"len": 3.2, "pitch": [200], "noise": 1, "color": [5200, 4000], "attack": 0.15, "width": 0.6, "level": 0.4},
+      "buoy bell": {"len": 1.8, "pitch": [520], "noise": 0.06, "color": [1500], "ratio": 2.76, "index": 1.8, "repeat": 2, "gap": 0.2, "loose": 0.4, "level": 0.4}
+    }
+  },
+  "mountains": {
+    "delay": [0.62, 0.45, 0.5],
+    "sounds": {
+      "peak wind": {"len": 6, "pitch": [200], "noise": 1, "color": [500, 1300, 700], "attack": 0.5, "width": 0.2, "trem": [0.5, 0.5]},
+      "falling stones": {"len": 0.06, "pitch": [420, 240], "noise": 0.6, "color": [1300], "ratio": 1.6, "index": 2, "repeat": 9, "gap": 0.12, "loose": 0.9, "fade": 0.7},
+      "far avalanche": {"len": 5, "pitch": [48, 42], "noise": 0.9, "color": [220, 130], "attack": 0.3, "width": 0.5, "trem": [8, 0.4]},
+      "raven": {"len": 0.4, "pitch": [440, 360], "noise": 0.4, "color": [1100, 850], "ratio": 0.5, "index": 5, "attack": 0.2, "repeat": 2, "gap": 0.35, "level": 0.55},
+      "goat bell": {"len": 0.5, "pitch": [1050], "noise": 0.08, "color": [2500], "ratio": 1.41, "index": 1.6, "repeat": 4, "gap": 0.25, "loose": 0.8, "level": 0.35},
+      "ice cracking": {"len": 0.35, "pitch": [1900, 300], "noise": 0.4, "color": [3000, 900], "ratio": 2.1, "index": 4, "level": 0.6},
+      "falcon": {"len": 0.14, "pitch": [2700, 3200, 2600], "noise": 0.1, "color": [2900], "index": 0.6, "attack": 0.2, "repeat": 6, "gap": 0.1, "level": 0.4},
+      "whistling crevice": {"len": 4, "pitch": [480, 560, 470], "noise": 0.6, "color": [560, 700], "attack": 0.5, "width": 0.12, "vib": [0.9, 0.4], "level": 0.6},
+      "brook below": {"len": 4, "pitch": [420], "noise": 0.95, "color": [1500, 1900, 1500], "attack": 0.5, "width": 0.5, "trem": [11, 0.4], "level": 0.5},
+      "thunder far away": {"len": 4.5, "pitch": [55, 38], "noise": 0.85, "color": [170, 90], "attack": 0.12, "width": 0.5, "trem": [5, 0.6], "level": 1.1}
+    }
+  },
+  "town": {
+    "delay": [0.36, 0.42, 0.45],
+    "sounds": {
+      "church bell": {"len": 3.5, "pitch": [294], "noise": 0.05, "color": [1200], "ratio": 2.76, "index": 2.4, "repeat": 2, "gap": 0.1, "level": 0.6},
+      "smith's hammer": {"len": 0.35, "pitch": [1180], "noise": 0.15, "color": [3200], "ratio": 1.93, "index": 2.5, "repeat": 5, "gap": 0.2, "loose": 0.12, "level": 0.45},
+      "dog": {"len": 0.16, "pitch": [420, 300], "noise": 0.35, "color": [900], "ratio": 0.5, "index": 4, "attack": 0.15, "repeat": 3, "gap": 0.2, "loose": 0.6, "level": 0.55},
+      "creaking shutter": {"len": 1, "pitch": [330, 460, 310], "noise": 0.2, "color": [1300], "ratio": 0.5, "index": 4, "attack": 0.5, "trem": [26, 0.7], "level": 0.4},
+      "murmur": {"len": 3.5, "pitch": [130, 150, 120, 140], "noise": 0.45, "color": [500, 800, 550], "ratio": 1.5, "index": 2, "attack": 0.5, "trem": [4.3, 0.7], "level": 0.5},
+      "rooster": {"len": 0.3, "pitch": [700, 980, 900], "noise": 0.15, "color": [1500], "index": 2, "attack": 0.2, "repeat": 4, "gap": 0.05, "step": 1.5, "loose": 0.2, "level": 0.45},
+      "cart": {"len": 0.18, "pitch": [85, 65], "noise": 0.75, "color": [420, 300], "ratio": 1.4, "index": 2, "attack": 0.3, "repeat": 11, "gap": 0.08, "loose": 0.4, "level": 0.6},
+      "well bucket": {"len": 0.4, "pitch": [230, 160], "noise": 0.45, "color": [700], "ratio": 1.6, "index": 1.5, "repeat": 2, "gap": 0.35, "loose": 0.4, "level": 0.6},
+      "chickens": {"len": 0.09, "pitch": [620, 780, 560], "noise": 0.25, "color": [1300], "index": 2.5, "attack": 0.3, "repeat": 7, "gap": 0.16, "loose": 0.8, "level": 0.4},
+      "door": {"len": 0.22, "pitch": [110, 70], "noise": 0.6, "color": [380], "ratio": 1.3, "index": 1.5, "level": 0.9}
+    }
+  },
+  "city": {
+    "delay": [0.54, 0.52, 0.55],
+    "sounds": {
+      "great bell": {"len": 4.5, "pitch": [147], "noise": 0.05, "color": [700], "ratio": 2.76, "index": 3, "level": 0.8},
+      "crowd": {"len": 5, "pitch": [165, 180, 160], "noise": 0.7, "color": [650, 950, 700], "ratio": 1.5, "index": 2, "attack": 0.5, "trem": [5.5, 0.5], "level": 0.6},
+      "horse on cobbles": {"len": 0.05, "pitch": [560, 380], "noise": 0.45, "color": [1500], "ratio": 1.5, "index": 2, "repeat": 10, "gap": 0.17, "loose": 0.2, "level": 0.5},
+      "peddler's call": {"len": 0.75, "pitch": [300, 390, 370, 260], "noise": 0.15, "color": [900, 1200], "ratio": 1, "index": 1.8, "attack": 0.25, "vib": [5, 0.3], "repeat": 2, "gap": 0.3, "level": 0.4},
+      "clock tower": {"len": 1.3, "pitch": [392], "noise": 0.05, "color": [1500], "ratio": 2.4, "index": 2, "repeat": 4, "gap": 0.05, "step": -3, "level": 0.45},
+      "iron gate": {"len": 1.8, "pitch": [140, 95], "noise": 0.35, "color": [700, 400], "ratio": 1.37, "index": 5, "attack": 0.25, "trem": [14, 0.5], "level": 0.6},
+      "pigeons": {"len": 0.4, "pitch": [330, 400, 340], "noise": 0.15, "color": [600], "attack": 0.35, "trem": [22, 0.7], "repeat": 4, "gap": 0.12, "loose": 0.5, "level": 0.5},
+      "far workshop": {"len": 0.12, "pitch": [240, 180], "noise": 0.5, "color": [900], "ratio": 2.2, "index": 2.5, "repeat": 8, "gap": 0.33, "loose": 0.08, "level": 0.5},
+      "lute in a tavern": {"len": 0.45, "pitch": [294], "noise": 0.05, "color": [900], "ratio": 2, "index": 1.3, "repeat": 6, "gap": 0, "loose": 0.1, "tune": [0, 3, 7, 10, 7, 3], "level": 0.4},
+      "rumbling wagon": {"len": 4, "pitch": [70, 78, 66], "noise": 0.75, "color": [260, 340, 240], "ratio": 1.4, "index": 2, "attack": 0.5, "trem": [9, 0.5], "level": 0.8}
+    }
+  },
+  "dungeon": {
+    "delay": [0.24, 0.55, 0.5],
+    "sounds": {
+      "drip": {"len": 0.12, "pitch": [1500, 900], "noise": 0.08, "color": [1500], "repeat": 3, "gap": 0.8, "loose": 0.7, "level": 0.5},
+      "chain": {"len": 0.09, "pitch": [1400, 1250], "noise": 0.3, "color": [3200], "ratio": 1.83, "index": 3, "repeat": 7, "gap": 0.07, "loose": 0.8, "level": 0.35},
+      "cold draft": {"len": 5.5, "pitch": [200], "noise": 1, "color": [320, 560, 350], "attack": 0.5, "width": 0.18, "trem": [0.5, 0.5]},
+      "far heavy door": {"len": 1, "pitch": [75, 48], "noise": 0.5, "color": [240], "ratio": 1.4, "index": 2.5, "level": 1},
+      "rats": {"len": 0.07, "pitch": [2700, 3300], "noise": 0.2, "color": [3200], "index": 1, "attack": 0.3, "repeat": 6, "gap": 0.08, "loose": 0.8, "level": 0.3},
+      "stone settling": {"len": 1.3, "pitch": [90, 60], "noise": 0.8, "color": [500, 260], "attack": 0.2, "width": 0.5, "trem": [21, 0.8], "level": 0.8},
+      "far moan": {"len": 2.8, "pitch": [150, 185, 130], "noise": 0.25, "color": [480, 640, 420], "ratio": 1, "index": 1.2, "attack": 0.45, "vib": [3.5, 0.3], "level": 0.5},
+      "guttering torch": {"len": 2.5, "pitch": [200], "noise": 1, "color": [700, 1100, 600], "attack": 0.4, "width": 0.5, "trem": [13, 0.8], "level": 0.5},
+      "steps above": {"len": 0.12, "pitch": [80, 55], "noise": 0.6, "color": [260], "repeat": 6, "gap": 0.45, "loose": 0.12, "fade": 0.5, "level": 0.9},
+      "deep drone": {"len": 6, "pitch": [55, 58, 54], "noise": 0.2, "color": [150], "ratio": 1.5, "index": 1.4, "attack": 0.5, "trem": [0.6, 0.4], "level": 0.9}
+    }
+  },
+  "cave": {
+    "delay": [0.42, 0.6, 0.55],
+    "sounds": {
+      "single drop": {"len": 0.18, "pitch": [1150, 700], "noise": 0.06, "color": [1200], "level": 0.6},
+      "falling drops": {"len": 0.1, "pitch": [1900, 1300], "noise": 0.08, "color": [1900], "repeat": 6, "gap": 0.3, "loose": 0.95, "level": 0.4},
+      "bats": {"len": 0.05, "pitch": [3800, 3000], "noise": 0.25, "color": [3900], "attack": 0.3, "repeat": 11, "gap": 0.06, "loose": 0.8, "level": 0.25},
+      "underground stream": {"len": 5, "pitch": [380], "noise": 0.96, "color": [900, 1200, 850], "attack": 0.5, "width": 0.45, "trem": [9, 0.4], "level": 0.6},
+      "breath of the cave": {"len": 6, "pitch": [200], "noise": 1, "color": [220, 420, 230], "attack": 0.5, "width": 0.2},
+      "pebble": {"len": 0.05, "pitch": [800, 600], "noise": 0.35, "color": [1700], "ratio": 1.7, "index": 1.8, "repeat": 5, "gap": 0.16, "loose": 0.6, "fade": 0.8, "level": 0.5},
+      "low rumble": {"len": 4, "pitch": [44, 40, 47], "noise": 0.6, "color": [120], "attack": 0.45, "width": 0.5, "trem": [6, 0.5], "level": 1},
+      "ringing crystal": {"len": 2.8, "pitch": [1320], "noise": 0.06, "color": [2600], "ratio": 1.41, "index": 0.9, "attack": 0.08, "level": 0.25},
+      "something shifts": {"len": 0.7, "pitch": [120, 80], "noise": 0.8, "color": [600, 350], "attack": 0.4, "width": 0.4, "trem": [16, 0.7], "repeat": 2, "gap": 0.5, "loose": 0.5, "level": 0.6},
+      "wings in the dark": {"len": 0.09, "pitch": [90], "noise": 0.95, "color": [480], "attack": 0.45, "width": 0.4, "repeat": 9, "gap": 0.06, "loose": 0.2, "fade": 0.8, "level": 0.6}
+    }
+  },
+  "shrine": {
+    "delay": [0.19, 0.66, 0.5],
+    "sounds": {
+      "singing bowl": {"len": 5, "pitch": [220, 219], "noise": 0.05, "color": [700], "ratio": 2.71, "index": 0.9, "attack": 0.06, "trem": [2.2, 0.3], "level": 0.5},
+      "low chant": {"len": 5, "pitch": [110, 110, 123, 110], "noise": 0.2, "color": [450, 650, 450], "ratio": 1, "index": 1.7, "attack": 0.4, "vib": [4.5, 0.15], "level": 0.6},
+      "high chant": {"len": 4, "pitch": [330, 370, 330], "noise": 0.15, "color": [900, 1100], "ratio": 1, "index": 0.8, "attack": 0.45, "vib": [5, 0.2], "level": 0.35},
+      "wind chimes": {"len": 0.9, "pitch": [1050], "noise": 0.05, "color": [3000], "ratio": 3.5, "index": 0.8, "repeat": 6, "gap": -0.6, "loose": 0.8, "tune": [0, 7, 3, 10, 5, 12], "level": 0.3},
+      "candles": {"len": 1.8, "pitch": [200], "noise": 1, "color": [1500, 2300], "attack": 0.4, "width": 0.5, "trem": [15, 0.8], "level": 0.3},
+      "whispers": {"len": 0.28, "pitch": [200], "noise": 1, "color": [2200, 3400, 1800], "attack": 0.4, "width": 0.25, "repeat": 7, "gap": 0.05, "loose": 0.6, "level": 0.4},
+      "small gong": {"len": 4, "pitch": [165, 160], "noise": 0.1, "color": [900], "ratio": 1.41, "index": 3, "attack": 0.02, "level": 0.6},
+      "holy shimmer": {"len": 5, "pitch": [880, 882], "noise": 0.15, "color": [2600], "ratio": 1.5, "index": 0.5, "attack": 0.5, "trem": [4, 0.4], "level": 0.22},
+      "robe on stone": {"len": 0.7, "pitch": [200], "noise": 1, "color": [1600, 2400, 1300], "attack": 0.5, "width": 0.4, "repeat": 3, "gap": 0.35, "loose": 0.3, "level": 0.35},
+      "hum of the altar": {"len": 6, "pitch": [73, 73.6], "noise": 0.15, "color": [220], "ratio": 2, "index": 1.1, "attack": 0.5, "trem": [1.1, 0.4], "level": 0.8}
+    }
+  }
+}

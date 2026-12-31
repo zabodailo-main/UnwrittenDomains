@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.cues import cue
 from udom.engine.priests import god_of
 from udom.engine.rng import Rng, derive_seed
 from udom.gm import roles
@@ -133,6 +134,7 @@ def open_quests(state: GameState) -> list[dict[str, Any]]:
 def add(state: GameState, quest: dict[str, Any]) -> None:
     """Put a new quest on the list. If that is full, the oldest one that isn't followed goes."""
     state.quests.append(quest)
+    cue(state, "quest")
     mine = open_quests(state)
     others = [q for q in mine if q is not quest and not q.get("chosen")]
     for old in others[: max(0, len(mine) - MAX_OPEN)]:
@@ -1852,6 +1854,7 @@ def _grant_quest_xp(
     whole = level_xp(rdef, level)
     xp = max(1, round(whole * percent * scale / 100))
     state.add_message(f"{done_msg} (+{xp} XP)", "important")
+    cue(state, "quest_done")
     scale_note = f" x{scale:g}" if scale != 1.0 else ""
     state.add_message(
         f"Reward: 1d10 = {roll} -> {percent}% of a level ({whole} XP){scale_note}", "math"

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from udom.engine import difficulty
+from udom.engine.cues import cue
 from udom.engine.entities import Entity
 from udom.engine.level import Level
 
@@ -216,6 +217,13 @@ def _tell_scaled(state: GameState, message: Any, before: float, after: float) ->
         state.unread_messages[-1] = message.text
 
 
+def _cue_damage(state: GameState, op: dict[str, Any], target_id: int, critical: bool) -> None:
+    if target_id == state.player_id:
+        cue(state, "ache" if op.get("kind") in ("poison", "bleed") else "hurt")
+    else:
+        cue(state, "critical" if critical else "hit", state.entities.get(target_id))
+
+
 def apply_ops(
     state: GameState,
     ops_list: Sequence[Any],
@@ -291,6 +299,9 @@ def apply_ops(
                                 )
                             pending_status_tag = ""
             elif op_name == "damage":
+                if result.damaged and result.damaged[-1][1] > 0:
+                    critical = last_batch_msg is not None and "critical" in last_batch_msg.text
+                    _cue_damage(state, raw_op, result.damaged[-1][0], critical)
                 if (
                     result.damaged
                     and result.damaged[-1][0] == state.player_id

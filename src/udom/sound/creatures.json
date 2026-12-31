@@ -1,0 +1,53 @@
+{
+  "beast": {
+    "Hell Hound": {"attack": 0.05, "echo": 0.25, "gap": 0.12, "growl": 0.7, "growl_hz": 32, "index": 6.5, "len": 0.32, "mouth": [600, 1400, 500], "noise": 0.35, "pitch": [280, 160, 110], "ratio": 0.52, "repeat": 2},
+    "Truffle-Snout Boar": {"attack": 0.08, "echo": 0.15, "gap": 0.09, "growl": 0.5, "growl_hz": 30, "index": 3.5, "len": 0.24, "mouth": [420, 980, 450], "noise": 0.35, "pitch": [220, 380, 190], "ratio": 1.18, "repeat": 3},
+    "Basilisk": {"attack": 0.18, "echo": 0.2, "growl": 0.5, "growl_hz": 22, "index": 4.5, "len": 0.9, "mouth": [600, 2600, 1400], "noise": 0.65, "pitch": [110, 160, 125, 85], "ratio": 1.23}
+  },
+  "person": {
+    "Pyre-Bound Zealot": {"attack": 0.15, "echo": 0.3, "growl": 0.35, "growl_hz": 34, "index": 4.4, "len": 0.7, "mouth": [550, 1600, 650], "noise": 0.55, "pitch": [260, 440, 320, 210], "ratio": 1.33, "vibrato": 0.5, "vibrato_hz": 8},
+    "Wolf Rider": {"attack": 0.1, "echo": 0.25, "growl": 0.55, "growl_hz": 32, "index": 4.2, "len": 0.65, "mouth": [450, 1200, 600], "noise": 0.35, "pitch": [280, 420, 240, 180], "ratio": 1.41, "repeat": 2},
+    "Lizardman": {"attack": 0.05, "echo": 0.15, "gap": 0.12, "index": 2.8, "len": 0.22, "mouth": [900, 1800, 700], "noise": 0.55, "pitch": [380, 620, 290], "ratio": 1.5, "repeat": 2}
+  },
+  "machine": {
+    "Iron Golem": {"attack": 0.02, "echo": 0.38, "gap": 0.25, "index": 7, "len": 0.55, "mouth": [450, 1200, 350], "noise": 0.15, "pitch": [140, 95, 70], "ratio": 3.14, "repeat": 2},
+    "Clockwork Harrier": {"attack": 0.05, "echo": 0.15, "gap": 0.08, "index": 5.8, "len": 0.16, "mouth": [1400, 2900, 1100], "noise": 0.35, "pitch": [880, 1320, 960], "ratio": 3.11, "repeat": 3, "vibrato": 0.4, "vibrato_hz": 20},
+    "Clockwork Harpooner": {"attack": 0.01, "echo": 0.22, "gap": 0.09, "index": 6, "len": 0.12, "mouth": [800, 2200, 1000], "noise": 0.25, "pitch": [320, 240, 180], "ratio": 2.95, "repeat": 4}
+  },
+  "insect": {
+    "Serpent Fly": {"attack": 0.04, "echo": 0.1, "gap": 0.03, "index": 6.5, "len": 0.09, "mouth": [1800, 3500, 2200], "noise": 0.45, "pitch": [1100, 1600, 1250, 1450], "ratio": 3.17, "repeat": 5, "vibrato": 0.6, "vibrato_hz": 28},
+    "Venomous Weaver": {"echo": 0.12, "gap": 0.04, "growl": 0.4, "growl_hz": 45, "index": 5.5, "len": 0.06, "mouth": [2200, 3800, 2500], "noise": 0.5, "pitch": [1900, 1100, 1600], "ratio": 3.7, "repeat": 6},
+    "Spore-Snip Beetle": {"attack": 0.04, "echo": 0.1, "gap": 0.07, "index": 4.4, "len": 0.11, "mouth": [1200, 2700, 1300], "noise": 0.4, "pitch": [920, 1480, 820], "ratio": 2.53, "repeat": 3},
+    "Gilded Wasp-Bailiff": {"attack": 0.03, "echo": 0.12, "gap": 0.04, "index": 6.2, "len": 0.08, "mouth": [1700, 3600, 2000], "noise": 0.3, "pitch": [1250, 1750, 1150], "ratio": 3.03, "repeat": 5, "vibrato": 0.5, "vibrato_hz": 26}
+  },
+  "plant": {
+    "Bramble Pipkin": {"attack": 0.04, "echo": 0.15, "gap": 0.07, "index": 3.6, "len": 0.1, "mouth": [1300, 2500, 1100], "noise": 0.25, "pitch": [1200, 1750, 950], "ratio": 2.11, "repeat": 6, "vibrato": 0.6, "vibrato_hz": 16},
+    "Snapdragon Spore": {"attack": 0.05, "echo": 0.2, "index": 4.2, "len": 0.32, "mouth": [700, 2600, 900], "noise": 0.65, "pitch": [260, 520, 140], "ratio": 1.93}
+  },
+  "spirit": {
+    "Cinder Wraith": {"attack": 0.3, "echo": 0.5, "index": 4, "len": 1.4, "mouth": [700, 2600, 1200], "noise": 0.55, "pitch": [340, 520, 410, 220], "ratio": 1.41, "vibrato": 1, "vibrato_hz": 9},
+    "Ice Elemental": {"attack": 0.25, "echo": 0.45, "index": 3.2, "len": 0.9, "mouth": [1600, 3200, 2000], "noise": 0.4, "pitch": [680, 920, 780, 620], "ratio": 2.41, "vibrato": 0.6, "vibrato_hz": 14}
+  },
+  "mutant": {
+    "Harpy Hag": {"attack": 0.1, "echo": 0.3, "index": 4.5, "len": 0.65, "mouth": [900, 2400, 1500], "noise": 0.25, "pitch": [480, 920, 1100, 760], "ratio": 2.13, "vibrato": 1.2, "vibrato_hz": 12},
+    "Imp": {"attack": 0.08, "echo": 0.18, "gap": 0.07, "index": 3.5, "len": 0.14, "mouth": [1200, 2600, 1800], "noise": 0.2, "pitch": [1200, 1800, 1400, 950], "ratio": 1.5, "repeat": 3, "vibrato": 0.8, "vibrato_hz": 18}
+  },
+  "giant": {
+    "Minotaur": {"attack": 0.12, "echo": 0.35, "growl": 0.7, "growl_hz": 24, "index": 4.8, "len": 1.1, "mouth": [320, 950, 350], "noise": 0.3, "pitch": [90, 145, 120, 70], "ratio": 0.52},
+    "Troll": {"attack": 0.2, "echo": 0.28, "growl": 0.65, "growl_hz": 18, "index": 5.5, "len": 1.2, "mouth": [300, 650, 280], "noise": 0.2, "pitch": [85, 110, 70, 55], "ratio": 0.5}
+  },
+  "undead": {
+    "Skeleton": {"echo": 0.15, "gap": 0.05, "index": 5, "len": 0.035, "noise": 0.3, "pitch": [1500, 700], "ratio": 2.73, "repeat": 8},
+    "Zombie": {"attack": 0.35, "echo": 0.2, "growl": 0.55, "growl_hz": 22, "index": 2.8, "len": 1.1, "mouth": [350, 500, 280], "noise": 0.45, "pitch": [140, 115, 95, 80], "ratio": 0.99},
+    "Vampire Lord": {"attack": 0.3, "echo": 0.5, "index": 2.2, "len": 1.1, "mouth": [450, 1200, 500], "noise": 0.35, "pitch": [220, 310, 270, 180], "ratio": 1.01, "vibrato": 0.5, "vibrato_hz": 5}
+  },
+  "other": {
+    "Imp": {"attack": 0.08, "echo": 0.18, "gap": 0.07, "index": 3.5, "len": 0.14, "mouth": [1200, 2600, 1800], "noise": 0.2, "pitch": [1200, 1800, 1400, 950], "ratio": 1.5, "repeat": 3, "vibrato": 0.8, "vibrato_hz": 18},
+    "Ice Elemental": {"attack": 0.25, "echo": 0.45, "index": 3.2, "len": 0.9, "mouth": [1600, 3200, 2000], "noise": 0.4, "pitch": [680, 920, 780, 620], "ratio": 2.41, "vibrato": 0.6, "vibrato_hz": 14},
+    "Basilisk": {"attack": 0.18, "echo": 0.2, "growl": 0.5, "growl_hz": 22, "index": 4.5, "len": 0.9, "mouth": [600, 2600, 1400], "noise": 0.65, "pitch": [110, 160, 125, 85], "ratio": 1.23}
+  },
+  "great": {
+    "Red Dragon": {"attack": 0.15, "echo": 0.42, "growl": 0.65, "growl_hz": 24, "index": 8, "len": 2.2, "mouth": [350, 1200, 320], "noise": 0.38, "pitch": [75, 125, 90, 45], "ratio": 0.51},
+    "Ancient Behemoth": {"attack": 0.18, "echo": 0.4, "growl": 0.8, "growl_hz": 18, "index": 6.8, "len": 1.5, "mouth": [280, 800, 260], "noise": 0.4, "pitch": [65, 115, 85, 48], "ratio": 0.51}
+  }
+}

@@ -47,6 +47,7 @@ from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, all_themes, theme_label
 from udom.ui.views.ai_log import run_ai_log
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import run_model_picker
+from udom.ui.views.sound import SoundMenu, run_sound_view, sound_label
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -69,6 +70,7 @@ _HINTS = (
     "[v] deco",
     "[g] glyphs",
     "[l] local",
+    "[f] sound",
     "[L] local model",
     "[n] narrator",
     "[p] chat",
@@ -249,12 +251,14 @@ def render_settings(
         f"[v] Deco Theme    : {deco_label(str(settings.get('deco_theme', 'auto')))}",
         f"[g] Glyph Mode    : {settings.get('glyph_mode', 'ascii')}",
         f"[r] Pixel Art     : {'ON' if settings.get('art_style', 'blocks') == 'blocks' else 'OFF'}",
+        f"[f] Sound         : {sound_label(settings)}",
     )
     right = (
         f"[p] GM Chat       : {'sided' if settings.get('gm_chat_pinned', True) else 'folded'}",
         f"[a] Auto Pictures : {_on('auto_illustrate_mentions')}",
         f"[n] Narrator AI   : {_on('gm_narrator_ai')}",
         f"[+/-] Mists Limit : {float(settings.get('mists_timeout_s', 20.0)):.1f} s",
+        "",
     )
     roles = list(ROLE_DEFAULTS)
     selected = max(0, min(selected_role_idx, max(0, len(roles) - 1)))
@@ -338,10 +342,11 @@ def run_settings_view(
     local_models: Sequence[str] | None = None,
     state: GameState | None = None,
     calls: CallLog | None = None,
+    sound: SoundMenu | None = None,
 ) -> dict[str, Any]:
     """Run the settings loop. With ``state``, "auto" decorations are those of its world.
 
-    ``calls`` is the log of AI calls that ``i`` opens.
+    ``calls`` is the log of AI calls that ``i`` opens, ``sound`` what the Sound screen plays with.
     """
     pulled_local = (
         list(local_models) if local_models is not None else _probe_local_models(settings)
@@ -418,6 +423,8 @@ def run_settings_view(
                 run_ai_log(screen, calls, role=roles[sel_idx], models_catalog=cloud_catalog)
             else:
                 note = "No AI log here."
+        elif key == "f":
+            run_sound_view(screen, settings, sound, path=path)
         elif key == "d":
             apply_model_preset(settings, DEFAULT_PRESET, eff_local)
             note = _preset_note(settings, eff_local)

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.books import book_problem, read_book
 from udom.engine.bosses import drop_unique
+from udom.engine.cues import cue
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
 from udom.engine.items import (
@@ -194,6 +195,7 @@ def handle_post_effects(
                     continue
                 if state.alive:
                     state.alive = False
+                    cue(state, "death")
                     killer = state.entities.get(killer_id) if killer_id is not None else None
                     if killer is not None:
                         cause = f"Slain by {killer.name}"
@@ -253,12 +255,14 @@ def handle_post_effects(
             from udom.gm.quests import on_monster_killed
 
             on_monster_killed(state, victim, rdef)
+            cue(state, "kill", victim)
             state.entities.remove(victim.id)
         elif victim.id == state.player_id:
             hp = float(victim.stats.get(life_stat, 0.0))
             hp_max = max(1.0, float(victim.stats.get(f"{life_stat}_max", hp)))
             if hp <= hp_max * 0.2 and not state.near_death_warned:
                 state.near_death_warned = True
+                cue(state, "low_health")
                 _record_chronicle(
                     state,
                     "near_death",
@@ -301,6 +305,8 @@ def check_level_up(
                 )
         else:
             break
+    if gained and "player" in actor.tags:
+        cue(state, "level_up")
     return gained
 
 
@@ -349,6 +355,8 @@ def move_or_bump(
             )
             res = apply_ops(state, out, rdef)
             damaged = [d[0] for d in res.damaged]
+            if not damaged:
+                cue(state, "miss", target)
             handle_post_effects(state, rules, actor.id, damaged)
             return ActionResult(True, 100)
         if actor.id == state.player_id and "merchant" in target.tags:
@@ -365,6 +373,7 @@ def move_or_bump(
     tid = level.tile_at(nx, ny)
     if tid == "door_closed":
         level.set_tile(nx, ny, "door_open")
+        cue(state, "door", actor)
         if actor.id == state.player_id:
             state.add_message("You open the door.")
         return ActionResult(True, 100)
@@ -539,6 +548,7 @@ def pickup(
         else:
             state.add_message(f"You pick up the {format_item_label(stored)}.")
         study(state, stored, rules_def or {})
+        cue(state, "pickup")
         item_taken(state, stored.name)
     return ActionResult(True, 100)
 
@@ -612,6 +622,7 @@ def equip(
         delta_txt = format_equip_stat_changes(before, after, rules=rules)
         aside = f" and put away the {' and the '.join(e.name for e in away)}" if away else ""
         state.add_message(f"You equip the {item.name}{detail}{aside} | {delta_txt}.")
+        cue(state, "equip")
     return ActionResult(True, 100)
 
 
@@ -711,6 +722,18 @@ def _read_well(state: GameState, stats: dict[str, float]) -> dict[str, float]:
     return {k: v if k == "value" else float(round(v * better)) for k, v in stats.items()}
 
 
+def _sound_of_use(item: Entity, rules_def: dict[str, Any]) -> str:
+    from udom.engine.needs import drink_value, food_value
+
+    if reading_rank(item, rules_def):
+        return "read"
+    if food_value(item):
+        return "eat"
+    if drink_value(item) or item.tags & {"drink", "potion"}:
+        return "drink"
+    return "spell" if "aoe_dmg" in item.stats else "equip"
+
+
 def use_item(
     state: GameState,
     actor_id: int,
@@ -751,12 +774,14 @@ def use_item(
                 state.add_message(why)
                 return ActionResult(False, 0, "nothing to learn")
             read_book(state, item, rdef)
+            cue(state, "read")
             actor.inventory.remove(item.id)
             state.entities.remove(item.id)
             return ActionResult(True, 100)
         ware = _item_dict(item)
         if reading_rank(item, rdef):
             ware["stats"] = _read_well(state, ware["stats"])
+        cue(state, _sound_of_use(item, rdef))
     a_snap = snapshot_entity(actor, state.entities)
     targets = ()
     if target_id is not None:
@@ -962,6 +987,7 @@ def throw_or_shoot(
 
     target = state.entities.actor_at(level.id, tx, ty)
     hit_actor = target is not None and target.id != actor.id
+    cue(state, "shot", actor)
     if hit_actor and target is not None:
         out = rules.ranged(
             Ctx(
@@ -974,6 +1000,8 @@ def throw_or_shoot(
             )
         )
         res = apply_ops(state, out, rdef)
+        if not res.damaged:
+            cue(state, "miss", target)
         handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
     elif actor.id == state.player_id:
         subj = ammo if ammo is not None else item
@@ -1061,6 +1089,7 @@ def use_ability(
     )
     # World laws give energy back, but never more than half of what the ability cost.
     refund = {cost_stat: cost_amt / 2}
+    cue(state, "spell", actor)
     out = _cap_heals(rules.ability(ctx), actor.id, refund)
     res = apply_ops(state, out, rdef)
     handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged], refund=refund)
@@ -1114,6 +1143,7 @@ def descend_or_enter(
         state.add_message(f"You enter {state.levels[dest_lvl].name}.")
         if ex.pop("unseen", False):
             _record_entry(state, actor)
+        cue(state, "stairs")
         announce(state)
         return ActionResult(True, 100, transitioned=True)
 
@@ -1125,6 +1155,7 @@ def descend_or_enter(
             state.current_level_id = dest_lvl
             state.add_message(f"You enter {state.levels[dest_lvl].name}.")
             _record_entry(state, actor)
+            cue(state, "stairs")
             announce(state)
             return ActionResult(True, 100, transitioned=True)
 
@@ -1163,6 +1194,7 @@ def ascend_or_leave(
     actor.pos = (dest_lvl, int(dx), int(dy))
     state.current_level_id = dest_lvl
     state.add_message(f"You return to {state.levels[dest_lvl].name}.")
+    cue(state, "stairs")
     announce(state)
     return ActionResult(True, 100, transitioned=True)
 

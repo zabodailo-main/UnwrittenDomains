@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.cues import cue
 from udom.engine.items import _effective_attr, item_qty
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import pick_multiplier, skill_ranks
@@ -150,6 +151,7 @@ def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     opened = _picks(roll, mult, strength)
     if opened:
         _open(state, level, tile, "The lock clicks open.")
+        cue(state, "unlock")
     else:
         left = lockpicks(state) - 1
         if item_qty(tool) > 1:
@@ -159,6 +161,7 @@ def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
             state.entities.remove(tool.id)
         rest = f"{left} left" if left else "it was your last one, so kick it instead"
         state.add_message(f"The {tool.name} breaks in the lock ({rest}).")
+        cue(state, "snap")
     state.add_message(
         f"Lockpicking: d100 {roll} x{mult:.2f} = {roll * mult:.0f} vs lock {strength}"
         f"{' (100 always opens)' if roll == 100 else ''} -> {'open' if opened else 'broken pick'}",
@@ -171,6 +174,7 @@ def kick(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     opens, hurts = kick_chances(state, _strength_at(state, level, tile))
     noun = _noun(state, level, tile)
     roll, slip = rng.randint(1, 100), rng.randint(1, 100)
+    cue(state, "kick")
     if roll <= opens:
         _open(state, level, tile, f"You kick the {noun} {'in' if noun == 'door' else 'open'}!")
     else:

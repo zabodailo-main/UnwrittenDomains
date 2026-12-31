@@ -12,8 +12,10 @@ from udom.config import (
     OVERWORLD_CHUNK_HEIGHT,
     OVERWORLD_CHUNK_WIDTH,
     ROLE_DEFAULTS,
+    SOUND_DEFAULTS,
     load_settings,
     save_settings,
+    save_sound,
 )
 from udom.engine.actions import (
     ascend_or_leave,
@@ -35,6 +37,7 @@ from udom.engine.actions import (
     use_item,
     wait,
 )
+from udom.engine.cues import cue
 from udom.engine.entities import Entity, EntityStore
 from udom.engine.fov import compute_fov
 from udom.engine.interact import Interaction, interactions
@@ -93,6 +96,7 @@ from udom.gm.autopilot import (
 )
 from udom.gm.chat import compact_gm_session
 from udom.gm.chat_subjects import message_subject
+from udom.gm.creature_voices import CreatureVoices
 from udom.gm.dialogue import (
     DialogueResponse,
     Line,
@@ -121,6 +125,7 @@ from udom.rules.api import chebyshev
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.rules.content import stat_name
 from udom.rules.gifts import gift, sync_gifts
+from udom.sound.board import SoundBoard
 from udom.story.chronicle import append_event
 from udom.story.epilogue import Epilogue
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
@@ -173,6 +178,7 @@ from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
+from udom.ui.views.sound import SoundMenu
 from udom.ui.views.status import (
     format_hint_bar,
 )
@@ -513,6 +519,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "M                      : view Message Log history",
         "Tab                    : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
+        "v                      : sound on / off (levels: =, then f)",
         "S                      : save and quit",
         "U                      : save this world as a reusable universe",
         "Q                      : quit without saving",
@@ -593,8 +600,10 @@ class GameEngine:
         on_death: Any = None,
         illustrator: Illustrator | None = None,
         universe_sync: Any = None,
+        sound: SoundBoard | None = None,
     ) -> None:
         self.state = state
+        self.sound = sound
         self.rules = rules
         self.screen = screen
         self.keymap = keymap or Keymap.load()
@@ -636,6 +645,7 @@ class GameEngine:
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
         self.cursor_glitter = CursorGlitterGenerator(ai_provider, budget)
         self.weapon_hands = WeaponHands(ai_provider, budget)
+        self.creature_voices = CreatureVoices(ai_provider, budget)
         self.universe_growth = UniverseGrowth(ai_provider, budget)
         add_extra = getattr(self.rules, "add_extra_templates", None)
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -718,6 +728,39 @@ class GameEngine:
         return chat_shows_pictures(
             self.screen, self.state, self.rules.define(), folded=self._chat_folded
         )
+
+    def _switch_sound(self) -> None:
+        """Turn the sound on or off, and remember it."""
+        if self.sound is None or not self.sound.available:
+            self.state.add_message("There is no way to play sound here.")
+            return
+        config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
+        config["enabled"] = not config.get("enabled")
+        save_sound(self.settings)
+        self.sound.settle()
+        self.state.add_message(
+            f"Sound {'on' if config['enabled'] else 'off'}. Settings (=, then f) has the levels."
+        )
+
+    def _follow_sound(self) -> None:
+        """Let the sound know what the hero sees, and get the voices this world wants."""
+        if self.sound is None:
+            return
+        self.sound.look(self.state)
+        if self.sound.on:
+            self.creature_voices.ensure_started(
+                self.state, self.rules, model=self._content_model()
+            )
+        self.creature_voices.collect(self.state)
+
+    def _ask_for_voices(self) -> str:
+        return self.creature_voices.request(
+            self.state, self.rules, model=self._content_model()
+        )
+
+    def _voices_label(self) -> str:
+        self.creature_voices.collect(self.state)
+        return self.creature_voices.label(self.state, self.rules)
 
     def _switch_chat(self) -> None:
         """Move the GM chat from the side to below the map, or back."""
@@ -1382,7 +1425,10 @@ class GameEngine:
             state=self.state,
             calls=getattr(self.ai_provider, "calls", None)
             or CallLog(saves_dir() / self.state.run_id),
+            sound=SoundMenu(self.sound, self._voices_label, self._ask_for_voices),
         )
+        if self.sound is not None:
+            self.sound.settle()
         if budget is not None:
             self.state.budget = budget.to_dict()
         roles = self.settings.get("roles")
@@ -2078,6 +2124,7 @@ class GameEngine:
         )
         if choice == "cancel":
             return 0
+        cue(self.state, "prayer")
         if choice == "sacrifice":
             sac_item = self.state.entities.get(int(payload))
             sac_tpl = sac_item.template_id if sac_item is not None else ""
@@ -2237,6 +2284,9 @@ class GameEngine:
             return 0
         if action == "gm_chat":
             return self._run_gm_chat()
+        if action == "sound":
+            self._switch_sound()
+            return 0
         if action == "toggle_gm_chat":
             self._switch_chat()
             return 0
@@ -2325,9 +2375,14 @@ class GameEngine:
         """Execute the main interactive loop until quit, save, or permadeath."""
         if not art_wait(self.screen):
             self.illustrator.preload(self.state)
+        if self.sound is not None:
+            self.sound.open()
+            self._follow_sound()
         try:
             return self._run_loop()
         finally:
+            if self.sound is not None:
+                self.sound.close()
             self.illustrator.cancel()
             GLOW.follow(None)
 
@@ -2421,6 +2476,7 @@ class GameEngine:
             if not self.state.alive:
                 break
             self.piety_tracker.observe_new_events(self.state)
+            self._follow_sound()
             self.render()
             self._maybe_flash_red_hp()
             self.illustrator.checks.ensure_started(self.state, self._minor_model())

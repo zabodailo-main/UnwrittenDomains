@@ -1,0 +1,407 @@
+"""Play the game's sounds in the background.
+
+The game reports what happens and never waits: one thread makes and starts the sounds of events
+and creatures, another one those of the place, at random moments. Trouble with sound, like a
+missing player, means silence and nothing else.
+"""
+
+from __future__ import annotations
+
+import array
+import atexit
+import os
+import queue
+import random
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol
+
+from udom.engine.cues import listen
+from udom.rules.api import chebyshev
+from udom.sound.library import (
+    builtin_voice,
+    event_sounds,
+    place_echo,
+    place_of,
+    place_sounds,
+    voice_of,
+)
+from udom.sound.synth import render_sound, render_voice, write_wav
+
+if TYPE_CHECKING:
+    from udom.engine.entities import Entity
+    from udom.engine.game import GameState
+
+# Every system has one of these: macOS, PipeWire, PulseAudio, ALSA.
+PLAYERS: tuple[tuple[str, ...], ...] = (("afplay",), ("pw-play",), ("paplay",), ("aplay", "-q"))
+PAUSE_S = (2.0, 8.0)  # Between the starts of two sounds of a place.
+
+_USUAL = 7  # The level at which a sound is as loud as it was made.
+_MOST_EVENTS = 4
+_MOST_OF_PLACE = 3
+_STAGGER_S = 0.09  # Sounds of one moment start one after another.
+_STALE_S = 0.8  # What is this late no longer fits what the screen shows.
+_FORGET_TURNS = 40  # A creature out of sight for longer makes itself heard again.
+_VARIANTS = 3
+_CACHE = 120
+_FAILURES = 3
+# These are always heard, however much else is going on.
+_IMPORTANT = frozenset({"death", "level_up", "quest_done", "low_health"})
+
+
+class Playing(Protocol):
+    """A sound that has been started. ``subprocess.Popen`` is one."""
+
+    def poll(self) -> int | None: ...
+    def terminate(self) -> None: ...
+
+
+Start = Callable[[Path], Playing]
+
+
+def system_player() -> Start | None:
+    """Return a way to play a file with a program of this computer, if it has one."""
+    if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
+        return None  # The player sits at another computer.
+    command = next((c for c in PLAYERS if shutil.which(c[0])), None)
+    if command is None:
+        return None
+
+    def _start(path: Path) -> Playing:
+        return subprocess.Popen(
+            [*command, str(path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    return _start
+
+
+@dataclass(slots=True)
+class _Job:
+    key: tuple[str, str]
+    make: Callable[[int], list[float]]  # Takes the number of the variant.
+    group: str  # The level in the settings that it belongs to.
+    at: float
+    pan: float = 0.0
+    gain: float = 1.0
+    important: bool = False
+
+
+class SoundBoard:
+    """Listens to the game and plays. ``settings`` is the live dictionary of the game."""
+
+    def __init__(
+        self,
+        settings: Mapping[str, Any],
+        start: Start | None = None,
+        *,
+        pause: tuple[float, float] = PAUSE_S,
+    ) -> None:
+        self._settings = settings
+        self._start = start
+        self._pause = pause
+        self.place = ""
+        self._level_id = ""
+        self._state: GameState | None = None
+        self._seen: dict[int, int] = {}
+        self._jobs: queue.Queue[_Job | None] = queue.Queue()
+        self._cache: dict[tuple[str, str, int], array.array[float]] = {}
+        self._playing: list[tuple[str, Playing, Path]] = []
+        self._lock = threading.Lock()
+        self._closed = threading.Event()
+        self._changed = threading.Event()
+        self._failures = 0
+        self._count = 0
+        self._dir: Path | None = None
+        self._threads: list[threading.Thread] = []
+
+    @property
+    def available(self) -> bool:
+        """Whether this computer can play sounds, as far as is known."""
+        return self._start is not None and self._failures < _FAILURES
+
+    @property
+    def on(self) -> bool:
+        """Whether the player wants sounds and can get them."""
+        return self.available and bool(self._config.get("enabled")) and not self._closed.is_set()
+
+    @property
+    def _config(self) -> Mapping[str, Any]:
+        found = self._settings.get("sound")
+        return found if isinstance(found, Mapping) else {}
+
+    def _gain(self, group: str) -> float:
+        config = self._config
+        return int(config.get("volume", 0)) * int(config.get(group, 0)) / _USUAL**2
+
+    def open(self) -> None:
+        """Start to listen to the game."""
+        if not self.available or self._threads:
+            return
+        try:
+            self._dir = Path(tempfile.mkdtemp(prefix="udom-sound-"))
+        except OSError:
+            self._start = None
+            return
+        atexit.register(self.close)
+        for work in (self._play_jobs, self._play_place):
+            thread = threading.Thread(target=work, name="udom-sound", daemon=True)
+            self._threads.append(thread)
+            thread.start()
+        listen(self.hear)
+
+    def close(self) -> None:
+        """Stop everything and remove the files."""
+        if self._closed.is_set():
+            return
+        self._closed.set()
+        listen(None)
+        self._changed.set()
+        self._jobs.put(None)
+        self.hush()
+        for thread in self._threads:
+            thread.join(timeout=1.0)
+        self.hush()  # A sound may have started in the meantime.
+        if self._dir is not None:
+            shutil.rmtree(self._dir, ignore_errors=True)
+        atexit.unregister(self.close)
+
+    def hush(self, group: str = "") -> None:
+        """Stop every sound that can be heard, or those of one ``group``."""
+        with self._lock:
+            for kind, sound, path in self._playing:
+                if group in ("", kind):
+                    try:
+                        sound.terminate()
+                    except OSError:
+                        pass
+                    path.unlink(missing_ok=True)
+            self._playing = [entry for entry in self._playing if group not in ("", entry[0])]
+
+    def settle(self) -> None:
+        """Follow a change of the settings."""
+        if not self.on:
+            self.hush()
+        self._changed.set()
+
+    def look(self, state: GameState) -> None:
+        """Follow the hero: to another place, and to creatures that come into sight."""
+        self._state = state
+        if not self.on or state.entities.get(state.player_id) is None:
+            return
+        place = place_of(state)
+        if state.current_level_id != self._level_id:
+            if self._level_id:
+                self.hush("places")
+            self._level_id = state.current_level_id
+        if place != self.place:
+            self.place = place
+            self._changed.set()
+        level = state.current_level()
+        for who in state.entities.actors_on(level.id):
+            if who.faction != "hostile" or who.pos is None:
+                continue
+            if (who.pos[1], who.pos[2]) not in level.visible:
+                continue
+            last = self._seen.get(who.id)
+            self._seen[who.id] = state.turn
+            if last is None or state.turn - last > _FORGET_TURNS:
+                self._voice(state, who, "call")
+
+    def hear(self, state: GameState, name: str, who: Entity | None = None) -> None:
+        """Play what belongs to a cue of the game."""
+        # Rules are also tried out on copies of the game, which nobody should hear.
+        if state is not self._state or not self.on:
+            return
+        spot = self._spot(state, who)
+        if spot is None:
+            return
+        self.event(name, *spot)
+        if who is not None and who.id != state.player_id:
+            if name in ("hit", "critical") and random.random() < 0.6:
+                self._voice(state, who, "pain")
+            elif name == "kill":
+                self._voice(state, who, "end")
+
+    def event(self, name: str, pan: float = 0.0, gain: float = 1.0) -> None:
+        """Play the sound of an event."""
+        recipe = event_sounds().get(name)
+        if recipe is not None:
+            self._put(
+                _Job(
+                    ("event", name),
+                    lambda n: render_sound(recipe, seed=n + 1),
+                    "events",
+                    time.monotonic(),
+                    pan,
+                    gain,
+                    name in _IMPORTANT,
+                )
+            )
+
+    def sample_voice(self, number: int) -> None:
+        """Play the voice of a creature the hero has met, or else any voice."""
+        state = self._state
+        met = [state.entities.get(i) for i in self._seen] if state is not None else []
+        known = [who for who in met if who is not None]
+        if state is not None and known:
+            who = known[number % len(known)]
+            voice = voice_of(state, who.template_id, who.name, sorted(who.tags))
+        else:
+            voice = builtin_voice(f"sample {number}", "", ())
+        self._speak("sample", voice, "call", 0.0, 1.0)
+
+    def sound_of_place(self, place: str) -> None:
+        """Play one of the sounds of a kind of place."""
+        name = random.choice(list(place_sounds(place)))
+        self._put(
+            _Job(
+                (place, name),
+                lambda n: render_sound(place_sounds(place)[name], place_echo(place), n + 1),
+                "places",
+                time.monotonic(),
+            )
+        )
+
+    def _voice(self, state: GameState, who: Entity, mood: str) -> None:
+        spot = self._spot(state, who)
+        if spot is not None:
+            voice = voice_of(state, who.template_id, who.name, sorted(who.tags))
+            self._speak(who.template_id, voice, mood, *spot)
+
+    def _speak(
+        self, tid: str, voice: Mapping[str, Any], mood: str, pan: float, gain: float
+    ) -> None:
+        said = _in_mood(voice, mood)
+        self._put(
+            _Job(
+                (mood, f"{tid} {sorted(said.items())}"),
+                lambda n: render_voice(said, n + 1),
+                "creatures",
+                time.monotonic(),
+                pan,
+                gain,
+            )
+        )
+
+    @staticmethod
+    def _spot(state: GameState, who: Entity | None) -> tuple[float, float] | None:
+        """Return the side and the loudness of somebody, or ``None`` if the hero can't tell."""
+        if who is None or who.id == state.player_id:
+            return 0.0, 1.0
+        hero = state.entities.get(state.player_id)
+        if hero is None or hero.pos is None or who.pos is None or who.pos[0] != hero.pos[0]:
+            return None
+        here, there = (hero.pos[1], hero.pos[2]), (who.pos[1], who.pos[2])
+        if there not in state.current_level().visible:
+            return None
+        side = max(-0.8, min(0.8, (there[0] - here[0]) / 8))
+        return side, max(0.35, 1 - 0.07 * (chebyshev(here, there) - 1))
+
+    def _put(self, job: _Job) -> None:
+        if self.on and self._gain(job.group) > 0:
+            self._jobs.put(job)
+
+    def _play_jobs(self) -> None:
+        free_at = 0.0
+        while (job := self._jobs.get()) is not None:
+            try:
+                if not self.on or (not job.important and time.monotonic() - job.at > _STALE_S):
+                    continue
+                if not job.important and self._heard("events", "creatures") >= _MOST_EVENTS:
+                    continue
+                samples = self._samples(job)
+                if (early := free_at - time.monotonic()) > 0:
+                    time.sleep(early)
+                self._play(job.group, samples, job.pan, job.gain)
+                free_at = time.monotonic() + _STAGGER_S
+            except Exception:  # Sound must never disturb the game.
+                self._failures += 1
+
+    def _samples(self, job: _Job) -> array.array[float]:
+        variant = random.randrange(_VARIANTS)
+        key = (*job.key, variant)
+        if key not in self._cache:
+            if len(self._cache) >= _CACHE:
+                del self._cache[next(iter(self._cache))]
+            self._cache[key] = array.array("f", job.make(variant))
+        return self._cache[key]
+
+    def _play_place(self) -> None:
+        recent: list[str] = []
+        while not self._closed.is_set():
+            self._changed.clear()
+            place = self.place
+            if not place or not self.on or self._gain("places") <= 0:
+                self._changed.wait()
+                continue
+            # A change of place starts the wait again, so that the new place is heard next.
+            if self._changed.wait(random.uniform(*self._pause)):
+                continue
+            if self._heard("places") >= _MOST_OF_PLACE:
+                continue
+            try:
+                sounds = place_sounds(place)
+                name = random.choice([n for n in sounds if n not in recent])
+                recent = [*recent, name][-4:]
+                seed = random.randrange(1 << 30)
+                samples = render_sound(sounds[name], place_echo(place), seed)
+                if place == self.place:
+                    side, far = random.uniform(-0.8, 0.8), random.uniform(0.55, 1)
+                    self._play("places", samples, side, far)
+            except Exception:  # Sound must never disturb the game.
+                self._failures += 1
+
+    def _play(
+        self, group: str, samples: array.array[float] | list[float], pan: float, gain: float
+    ) -> None:
+        gain *= self._gain(group)
+        start, folder = self._start, self._dir
+        if start is None or folder is None or gain <= 0:
+            return
+        with self._lock:
+            self._count += 1
+            path = folder / f"{self._count}.wav"
+        write_wav(path, samples, pan, gain)
+        with self._lock:
+            if self.on:
+                self._playing.append((group, start(path), path))
+            else:
+                path.unlink(missing_ok=True)
+
+    def _heard(self, *groups: str) -> int:
+        """Return how many sounds can be heard, and forget the finished ones."""
+        with self._lock:
+            still = []
+            for entry in self._playing:
+                code = entry[1].poll()
+                if code is None:
+                    still.append(entry)
+                    continue
+                entry[2].unlink(missing_ok=True)
+                # A negative code means that the sound was stopped, which is no failure.
+                self._failures = self._failures + 1 if code > 0 else 0
+            self._playing = still
+            return sum(group in groups for group, _, _ in still)
+
+
+def _in_mood(voice: Mapping[str, Any], mood: str) -> dict[str, Any]:
+    """Bend a voice: shorter and higher in pain, and sinking at the end."""
+    out = dict(voice)
+    pitch = list(voice.get("pitch") or [200.0])
+    if mood == "pain":
+        times = min(2, int(voice.get("repeat", 1)))
+        out.update(
+            pitch=[hz * 1.25 for hz in pitch], len=voice.get("len", 0.4) * 0.5, repeat=times
+        )
+    elif mood == "end":
+        out.update(pitch=[*pitch, pitch[-1] * 0.5], len=voice.get("len", 0.4) * 1.3)
+    return out

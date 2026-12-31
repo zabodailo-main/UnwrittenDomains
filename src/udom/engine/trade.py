@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.actions import _item_dict, _merge_or_append
 from udom.engine.books import books_for_sale, scripture
 from udom.engine.bosses import forge_unique
+from udom.engine.cues import cue
 from udom.engine.entities import Entity
 from udom.engine.items import (
     _effective_attr,
@@ -319,6 +320,7 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
     _merge_or_append(state, player, item, rules.define())
     label = f"{qty} {name}" if qty > 1 else name
     text = f"You buy {label} for {cost} {money}."
+    cue(state, "coins")
     state.add_message(text)
     from udom.gm.quests import settle
 
@@ -342,6 +344,7 @@ def sell(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface
     name = item.name
     player.inventory.remove(item_id)
     merchant.inventory.append(item_id)
+    cue(state, "coins")
     player.stats["gold"] = float(player.stats.get("gold", 0)) + paid
     label = f"{qty} {name}" if qty > 1 else name
     text = f"You sell {label} for {paid} {stat_name(rules.define(), 'gold').lower()}."

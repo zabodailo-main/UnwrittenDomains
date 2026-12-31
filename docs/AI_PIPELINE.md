@@ -30,7 +30,7 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 | `autopilot` | Autopilot | decisions while the GM plays the hero | `gemini-helium-low` | `gemini-4-hydrogen-low` | none |
 | `flavor` | Narrator | narration of moments, rumors, epilogue | `gemini-4-hydrogen-low` | — | 600 calls |
 | `genesis` | World building | world concept, laws, pantheon, themed content, loading scene | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 20 calls |
-| `content` | World growth | new monsters, items and places while playing | `gemini-helium-low` | `gemini-4-hydrogen-low` | 100 calls |
+| `content` | World growth | new monsters, items and places while playing, voices of creatures | `gemini-helium-low` | `gemini-4-hydrogen-low` | 100 calls |
 | `law_patch` | Prayers | prayer patches | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 40 calls |
 | `minor` | Small jobs | theme ideas, backstory, mists, picture checks, cursor colors | `gemini-4-hydrogen-low` | `gemini-helium-low` | 100 calls |
 | `illustration` | Pictures | GM chat pictures, up to 100 per call | `gemini-4-hydrogen-low` | `gemini-4-neon-low` | 40 calls |
@@ -57,6 +57,7 @@ These are the models of the preset *Online light*. `ai/presets.py` holds what th
 | `ruleset_code` | `{"laws": [<JSON law>], "design_notes": str}` (law format: RULES_API.md §5) |
 | `pantheon` | gods: id, name, domain, alignment, temperament, likes, dislikes, law affinities, altar glyph and color |
 | `genesis_content` | themed names and descriptions for numbered slots, in four parallel calls: people, items, monsters, places (D-29) |
+| `creature_voices` | per creature: id, pitch curve, length, repeats and tone of its voice (D-189) |
 | `character_backstory` | backstory, starting situation, 2–3 initial thread seeds, starting location concept |
 | `overworld_chunk` | width, height, rows[], legend{glyph: terrain_id}, locations[{pos, kind, name, brief}], edge notes, description |
 | `level` | rows[], legend, features[], exits[], entity placements[{pos, template_ref or inline template}], description, level feeling |

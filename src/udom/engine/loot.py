@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.books import book_in_container
+from udom.engine.cues import cue
 from udom.engine.entities import Entity
 from udom.engine.items import (
     is_ammo_item,
@@ -263,6 +264,7 @@ def take_from_floor(state: GameState, rules_def: dict[str, Any]) -> None:
         elif item.stats.get("gold_amount"):
             amount = int(item.stats["gold_amount"])
             _add_gold(state, amount)
+            cue(state, "coins")
             state.entities.remove(item.id)
             item_taken(state, item.name)
             state.add_message(f"You pick up {amount} {stat_name(rules_def, 'gold').lower()}.")

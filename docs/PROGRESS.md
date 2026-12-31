@@ -29,6 +29,14 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Docs | ✅ | Updated for D-27 (JSON laws, no `bwrap`) |
 | Re-test on SteamOS | ⬜ | These changes were only run on macOS. Checklist: [TESTING.md](TESTING.md) |
 
+## Sound (D-189)
+
+| Task | Status | Notes |
+|---|---|---|
+| Synth, events, creature voices, places | ✅ | A sound takes 1-25 ms to make; tests in `tests/test_sound.py` |
+| Switch, levels, Sound screen, AI voices | ✅ | `v`, and `=` then `f` |
+| Check on Linux and SteamOS | ⬜ | Only `afplay` on macOS was tried |
+
 ## GM chat illustrations (D-28)
 
 | Task | Status | Notes |

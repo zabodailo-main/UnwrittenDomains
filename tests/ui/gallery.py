@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from udom.ai.budget import BudgetManager
-from udom.config import ROLE_DEFAULTS
+from udom.config import ROLE_DEFAULTS, SOUND_DEFAULTS
 from udom.engine.game import new_game, render_help, run_character_creation
 from udom.gm.dialogue import Line
 from udom.gods.codex import Codex
@@ -27,6 +27,7 @@ from udom.ui.views.mists import render_mists
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import render_radial_menu
+from udom.ui.views.sound import render_sound
 from udom.ui.views.story import show_story
 
 STORY = (
@@ -172,6 +173,7 @@ def gallery() -> dict[str, Callable[[Screen], Any]]:
         "mists": lambda s: render_mists(s, "The Old Mine", 3.0),
         "quick menu": lambda s: render_radial_menu(s),
         "help": lambda s: render_help(s),
+        "sound": lambda s: render_sound(s, {"sound": SOUND_DEFAULTS}, None),
         "inventory": lambda s: render_inventory(
             s, state, rules_def=rdef, cursor=0, pane=ItemPane(rules)
         ),

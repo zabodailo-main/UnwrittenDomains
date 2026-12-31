@@ -1,0 +1,148 @@
+"""The Sound screen of the settings: what is heard, and how loud."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from udom.config import SOUND_DEFAULTS, save_sound
+from udom.ui.keymap import menu_key
+from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.status import format_hint_bar
+
+if TYPE_CHECKING:
+    from udom.sound.board import SoundBoard
+    from udom.ui.screen import Screen
+
+_BAR = 10
+_HINTS = (
+    "[UP/DOWN] row",
+    "[LEFT/RIGHT] change",
+    "[ENTER] try",
+    "[v] on/off",
+    "[ESC] back",
+)
+_ROWS: tuple[tuple[str, str, str], ...] = (
+    ("enabled", "Sound", "Also switched by v in the game."),
+    ("volume", "Volume", "How loud everything is."),
+    ("events", "Events", "Blows, shots, spells, doors, coins, quests, meals."),
+    ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
+    ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
+    ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
+)
+_SAMPLES = ("critical", "door", "spell", "coins", "quest_done", "drink")
+
+
+@dataclass(frozen=True, slots=True)
+class SoundMenu:
+    """What the screen needs from a running game."""
+
+    board: SoundBoard | None
+    voices: Callable[[], str]  # Says where the voices of the world come from.
+    ask: Callable[[], str]  # Asks the AI for voices and says what comes of it.
+
+
+def sound_label(settings: dict[str, Any]) -> str:
+    """Return the state of the sound in a few words."""
+    config = settings.get("sound") or SOUND_DEFAULTS
+    return f"ON, volume {config['volume']}" if config["enabled"] else "OFF"
+
+
+def render_sound(
+    screen: Screen,
+    settings: dict[str, Any],
+    menu: SoundMenu | None,
+    *,
+    selected: int = 0,
+    note: str = "",
+    tick: int = 0,
+) -> None:
+    """Draw the switch, the levels and the origin of the voices."""
+    config = settings.get("sound") or SOUND_DEFAULTS
+    frame = render_fairy_frame(
+        screen,
+        "Sound",
+        tick=tick,
+        motif="lantern",
+        footer=format_hint_bar(_HINTS, screen.width),
+    )
+    rows = []
+    for idx, (key, label, _) in enumerate(_ROWS):
+        if key == "enabled":
+            value = "ON" if config["enabled"] else "OFF"
+        elif key == "voices":
+            value = menu.voices() if menu is not None else "built in"
+        else:
+            level = int(config[key])
+            value = f"{'#' * level}{'.' * (_BAR - level)} {level}"
+        rows.append(f"{'>' if idx == selected else ' '} {label:<16} {value}")
+    box = frame.centered(max(map(len, rows)), len(rows) + 3)
+    for idx, row in enumerate(rows):
+        chosen = idx == selected
+        screen.put(
+            box.left,
+            box.top + idx,
+            row[: box.width],
+            "yellow" if chosen else "white" if config["enabled"] else "grey",
+            bold=chosen,
+        )
+    silent = menu is None or menu.board is None or not menu.board.available
+    hint = "No player for sounds was found here." if silent else _ROWS[selected][2]
+    text = (note or hint)[: frame.width]
+    line = frame.centered(len(text), 1)
+    screen.put(line.left, box.top + len(rows) + 1, text, "green" if note else "grey")
+    screen.refresh()
+
+
+def run_sound_view(
+    screen: Screen, settings: dict[str, Any], menu: SoundMenu | None, *, path: Path | None = None
+) -> None:
+    """Change the sound settings. They count and are saved at once."""
+    config = settings.setdefault("sound", dict(SOUND_DEFAULTS))
+    board = menu.board if menu is not None else None
+    selected = tick = tried = 0
+    note = ""
+
+    def _changed() -> None:
+        save_sound(settings, path)
+        if board is not None:
+            board.settle()
+
+    def _try(key: str) -> None:
+        nonlocal tried
+        if board is None:
+            return
+        tried += 1
+        if key == "places":
+            board.sound_of_place(board.place or "forest")
+        elif key == "creatures":
+            board.sample_voice(tried)
+        else:
+            board.event(_SAMPLES[tried % len(_SAMPLES)])
+
+    while True:
+        draw = partial(render_sound, screen, settings, menu, selected=selected, note=note)
+        key, tick = wait_animated_key(screen, lambda t, _draw=draw: _draw(tick=t), start_tick=tick)
+        key = menu_key(key)
+        note = ""
+        row = _ROWS[selected][0]
+        if key in ("ESC", "q", "f"):
+            return
+        if key in ("UP", "SCROLL_UP", "DOWN", "SCROLL_DOWN"):
+            selected = (selected + (1 if key.endswith("DOWN") else -1)) % len(_ROWS)
+        elif key == "v" or (row == "enabled" and key in ("LEFT", "RIGHT", "ENTER", " ")):
+            config["enabled"] = not config["enabled"]
+            _changed()
+            _try("events")
+        elif row == "voices":
+            if key == "ENTER":
+                note = menu.ask() if menu is not None else "Only in a running game."
+        elif key in ("LEFT", "RIGHT"):
+            config[row] = max(0, min(_BAR, config[row] + (1 if key == "RIGHT" else -1)))
+            _changed()
+            _try(row)
+        elif key in ("ENTER", " "):
+            _try(row)

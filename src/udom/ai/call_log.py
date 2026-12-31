@@ -37,6 +37,7 @@ JOBS: dict[str, tuple[str, str]] = {
     "loading_scene": ("Loading scene", "genesis"),
     "visual_theme": ("Look of the world", "genesis"),
     "level_growth": ("Monsters and items", "content"),
+    "creature_voices": ("Voices of creatures", "content"),
     "law_patch": ("Answered prayer", "law_patch"),
     "flavor": ("Names of places", "minor"),
     "theme_ideas": ("Theme ideas", "minor"),

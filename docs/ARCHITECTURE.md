@@ -58,9 +58,14 @@ UnwrittenDomains/
     │   ├── scheduler.py      # energy-based turn order
     │   ├── actions.py        # player and monster actions → rule calls → ops
     │   ├── ops.py            # closed op set + applier/validator
+    │   ├── cues.py           # reports moments of play to one listener, e.g. the sound
     │   ├── monster_ai.py     # tag-driven behaviors
     │   ├── game.py           # main loop, event bus, background-result draining
     │   └── save.py           # save/load (JSON + rules dirs), state hash
+    ├── sound/
+    │   ├── synth.py          # recipe -> samples (FM, noise, echo) -> WAV; cleans AI voices
+    │   ├── library.py        # events.json, creatures.json, places.json; place and voice of the moment
+    │   └── board.py          # listens to engine/cues.py, plays in background threads (D-189)
     ├── ui/
     │   ├── screen.py         # Screen protocol + BufferScreen (tests)
     │   ├── curses_screen.py

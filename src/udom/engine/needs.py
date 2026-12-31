@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.actions import _is_hostile, handle_post_effects
+from udom.engine.cues import cue
 from udom.engine.entities import Entity
 from udom.engine.items import FOOD_VALUES, drink_value, food_value
 from udom.engine.ops import apply_ops
@@ -243,6 +244,7 @@ def drink(state: GameState, rules: RulesInterface) -> bool:
         _change(player, water=FULL)
         player.state["waterskin"] = SKIN_SIPS
         state.add_message("You drink your fill and top up your waterskin.")
+        cue(state, "drink")
         return True
     if left == 0:
         state.add_message(f"Your waterskin is empty. {_where_to_refill(state, rdef)}")
@@ -251,6 +253,7 @@ def drink(state: GameState, rules: RulesInterface) -> bool:
         state.add_message("You aren't thirsty.")
         return False
     now = _change(player, water=SIP_VALUE)
+    cue(state, "drink")
     player.state["waterskin"] = left - 1
     state.add_message(
         f"You drink from your waterskin ({left - 1}/{SKIN_SIPS} left). "

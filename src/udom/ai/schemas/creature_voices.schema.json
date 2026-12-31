@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "properties": {
+    "voices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pitch": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "mouth": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "len": {
+            "type": "number"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "index": {
+            "type": "number"
+          },
+          "noise": {
+            "type": "number"
+          },
+          "growl_hz": {
+            "type": "number"
+          },
+          "growl": {
+            "type": "number"
+          },
+          "vibrato_hz": {
+            "type": "number"
+          },
+          "vibrato": {
+            "type": "number"
+          },
+          "attack": {
+            "type": "number"
+          },
+          "repeat": {
+            "type": "integer"
+          },
+          "gap": {
+            "type": "number"
+          },
+          "echo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "pitch",
+          "mouth",
+          "len",
+          "ratio",
+          "index",
+          "noise",
+          "growl_hz",
+          "growl",
+          "vibrato_hz",
+          "vibrato",
+          "attack",
+          "repeat",
+          "gap",
+          "echo"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "voices"
+  ],
+  "additionalProperties": false
+}

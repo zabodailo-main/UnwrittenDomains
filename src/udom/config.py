@@ -132,6 +132,28 @@ def universes_dir() -> Path:
     return data_dir() / "universes"
 
 
+# Levels go from 0 to 10. "places" is what is heard around the hero.
+SOUND_DEFAULTS: dict[str, Any] = {
+    "enabled": True,
+    "volume": 5,
+    "events": 7,
+    "creatures": 7,
+    "places": 7,
+}
+
+
+def _clean_sound(raw: Any) -> dict[str, Any]:
+    out = dict(SOUND_DEFAULTS)
+    if isinstance(raw, dict):
+        for key, usual in SOUND_DEFAULTS.items():
+            value = raw.get(key)
+            if isinstance(usual, bool):
+                out[key] = value if isinstance(value, bool) else usual
+            elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                out[key] = int(max(0, min(10, value)))
+    return out
+
+
 def config_dir() -> Path:
     """Return the XDG config directory for Unwritten Domains."""
     base = os.environ.get("XDG_CONFIG_HOME")
@@ -166,6 +188,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "art_style": "blocks",
         "share_pictures": False,
         "share_universes": True,
+        "sound": dict(SOUND_DEFAULTS),
         "model_preset": "balanced",
         "local_ai": {
             **LOCAL_AI_DEFAULTS,
@@ -212,6 +235,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["model_preset"] = "custom"
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
+            out["sound"] = _clean_sound(raw.get("sound"))
             user_local = raw.get("local_ai")
             if isinstance(user_local, dict):
                 lai = out["local_ai"]
@@ -355,3 +379,14 @@ def save_settings(settings: dict[str, Any], path: Path | None = None) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(settings, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return target
+
+
+def save_sound(settings: dict[str, Any], path: Path | None = None) -> None:
+    """Save the sound settings and leave everything else in the file as it is."""
+    target = settings_path() if path is None else Path(path)
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+        if isinstance(raw, dict):
+            save_settings({**raw, "sound": settings["sound"]}, target)
+    except (OSError, ValueError):
+        pass  # The choice still counts until the game ends.

@@ -144,7 +144,7 @@ UI_CONTROLS_SUMMARY: str = (
     "Any other action in plain words: '&'. "
     "Character sheet, level-up points: '@'. Codex (laws, gods, races, classes): 'K'. "
     "Message log: 'M'. Chronicle: 'C'. Hall of Legends: 'H'. "
-    "Action menu: Tab. Settings and AI models: '='. Help: '?'. "
+    "Action menu: Tab. Settings and AI models: '='. Sound on or off: 'v'. Help: '?'. "
     "Save and quit: 'S'. Quit without saving: 'Q'. Save the world as a universe: 'U'. "
     "GM chat: '/' to type, Tab or ESC back to the map, '\\' beside or below the map, "
     "PgUp/PgDn or wheel to scroll, Up/Down for earlier messages, Ctrl+W deletes a word."

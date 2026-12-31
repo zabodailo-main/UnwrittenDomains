@@ -84,6 +84,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `C` / `K` / `H` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
+| `v` | [Sound](#sound) on / off |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |
 
 Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors, animated border, rulers and status bar animation. The start screens use the chosen theme too.
@@ -96,7 +97,21 @@ Every new universe adds a theme of its own to this list: colors, animated border
 
 The moving glyphs of the border show your health in every theme: red when nearly dead, through orange and yellow to green. The line between the GM chat and the rest of the screen has the same color, also when the chat is folded. The color changes softly after a hit or a potion. Healing up to full health gives the brightest green for five turns, then a calmer one. The inner border, titles and menus keep the colors of the theme.
 
-`v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
+In Settings, `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
+
+### Sound
+
+The game makes all its sounds itself, from short recipes. There are no sound files to download and no background tune.
+
+- **Events:** blows, misses, shots, spells, doors, locks, coins, picking up and using things, quests, levels, low health and death.
+- **Creatures:** each kind has its own voice. You hear it when an enemy comes into sight, gets hurt or dies, from its side and quieter when far away.
+- **Places:** quiet sounds at random moments, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. Forests have a short echo, towns and cities a long one, open land none.
+
+`v` switches the sound on or off at any time, and the game remembers it. For the levels, open Settings (`=`) and press `f`: the up and down arrows pick a row, left and right change it, `ENTER` plays a sample. Changes are saved at once.
+
+**Voices made by the AI:** in a new universe, the AI invents voices that suit its creatures. This is one call per session at most, only while the sound is on and only if creatures still lack a voice. It costs about 13,000 tokens plus 200 per creature. Older universes keep the built-in voices until you press `ENTER` on *Creature voices* in the Sound screen.
+
+Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures` and `places` from 0 to 10.
 
 ### Difficulty
 
