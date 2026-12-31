@@ -247,7 +247,7 @@ class SelfPlay:
     def request(self, model: str) -> AIRequest:
         local = is_local_model(model)
         return AIRequest(
-            role="gm",
+            role="autopilot",
             kind="gm_order",
             schema_id="gm_self_play" if local else "gm_self_play_flat",
             prompt=render_prompt(
@@ -263,13 +263,13 @@ class SelfPlay:
     def decide(
         self, provider: AIProvider, budget: BudgetManager | None, model: str
     ) -> dict[str, Any]:
-        """Ask the GM model what to do next. The result holds a ``Decision``."""
+        """Ask the model what to do next. The result holds a ``Decision``."""
         try:
             resp = _call_provider(provider, self.request(model))
         except Exception as exc:  # a failed call must not end the game
             return {"decision": Decision(error=str(exc) or type(exc).__name__)}
         if budget is not None:
-            budget.record("gm", resp.usage)
+            budget.record("autopilot", resp.usage)
             self.state.budget = budget.to_dict()
         data = resp.data
         if resp.error is not None or not isinstance(data, dict):

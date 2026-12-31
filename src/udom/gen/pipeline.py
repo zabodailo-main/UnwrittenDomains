@@ -12,7 +12,7 @@ from typing import Any
 
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
-from udom.ai.provider import AIProvider, AIRequest, role_is_off
+from udom.ai.provider import AIProvider, AIRequest, role_is_off, works_online
 from udom.engine.rng import Rng
 from udom.gen.scene_store import load_scene, save_scene
 from udom.gen.validators.ruleset import (
@@ -294,6 +294,10 @@ def _install_content(
     write_manifest(rules_dir, build_manifest(rules_dir, version=1, created_by=created_by))
 
 
+# Better models draw no better scene in the time that the player waits.
+_SCENE_MODEL = "gemini-4-neon-low"
+
+
 async def _generate_scene(
     provider: AIProvider,
     budget: BudgetManager,
@@ -307,20 +311,21 @@ async def _generate_scene(
     if saved is not None:
         emit("scene_done", scene=saved, reused=True)
         return
-    if role_is_off(provider, "loading_art") or not budget.can_spend("loading_art"):
+    if not works_online(provider, "genesis") or not budget.can_spend("genesis"):
         return
     req = AIRequest(
-        role="loading_art",
+        role="genesis",
         kind="loading_scene",
         schema_id="loading_scene",
         prompt=render_prompt(
             "loading_scene", theme=theme, width=width, height=height, sky=height // 4
         ),
         context={"theme": theme},
+        model=_SCENE_MODEL,
         max_latency_s=60.0,
     )
     resp = await provider.generate(req)
-    budget.record("loading_art", resp.usage)
+    budget.record("genesis", resp.usage)
     if resp.error is None and check_content_ceiling(json.dumps(resp.data))[0]:
         scene = parse_scene(resp.data, width, height)
         if scene is not None:
@@ -840,7 +845,7 @@ async def generate_backstory(
         ],
         "starting_location_concept": "Starting Reach",
     }
-    if provider is None or budget is None or not budget.can_spend("flavor"):
+    if provider is None or budget is None or not budget.can_spend("minor"):
         return fallback
 
     prompt = render_prompt(
@@ -853,7 +858,7 @@ async def generate_backstory(
         class_desc=class_def.get("desc", ""),
     )
     req = AIRequest(
-        role="flavor",
+        role="minor",
         kind="character_backstory",
         schema_id="character_backstory",
         prompt=prompt,
@@ -861,7 +866,7 @@ async def generate_backstory(
         max_latency_s=30.0,
     )
     resp = await provider.generate(req)
-    budget.record("flavor", resp.usage)
+    budget.record("minor", resp.usage)
     if resp.error is None and isinstance(resp.data, dict):
         ok_text, _ = check_content_ceiling(json.dumps(resp.data))
         if ok_text and resp.data.get("backstory"):

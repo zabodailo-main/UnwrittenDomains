@@ -107,16 +107,16 @@ def test_ai_brainstorm_generates_filters_and_falls_back_offline() -> None:
         {"name": "Debt Moon", "desc": "Creditors mine oxygen from sleeping craters."},
     ]
     provider = _FakeThemeProvider(ai_themes)
-    budget = BudgetManager(caps={"flavor": 10}, offline=False)
+    budget = BudgetManager(caps={"minor": 10}, offline=False)
     scr = BufferScreen(80, 25, keys=["i", "b", "1", "1"])
     cfg = run_genesis_wizard(scr, default_seed=5, provider=provider, budget=budget)
 
     assert len(provider.requests) == 1
     req = provider.requests[0]
-    assert req.role == "flavor"
+    assert req.role == "minor"
     assert req.kind == "theme_ideas"
     assert req.schema_id == "theme_ideas"
-    assert budget.used["flavor"] == 1
+    assert budget.used["minor"] == 1
     # Flagged entry was removed, so 'b' selects "Paper Citadel".
     assert cfg.theme == "Paper Citadel"
 

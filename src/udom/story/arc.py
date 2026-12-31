@@ -1,14 +1,7 @@
-"""Emergent 5-phase story arc, convergence score, climax trigger, and epilogue (M6.6)."""
+"""Emergent 5-phase story arc, convergence score, and climax trigger (M6.6)."""
 
 from __future__ import annotations
 
-import json
-from typing import Any
-
-from udom.ai.budget import BudgetManager
-from udom.ai.prompts import render_prompt
-from udom.ai.provider import AIProvider, AIRequest, role_is_off
-from udom.story.chronicle import top_highlights
 from udom.story.state import StoryState
 
 ARC_PHASES: tuple[str, ...] = ("awakening", "rising", "convergence", "climax", "epilogue")
@@ -65,53 +58,3 @@ def advance_arc(
         arc["phase"] = "climax"
         arc["climax_place"] = arc.get("climax_place") or "special:climax"
     return str(arc["phase"])
-
-
-async def generate_epilogue(
-    story_state: StoryState,
-    chronicle: list[dict[str, Any]],
-    provider: AIProvider | None = None,
-    budget: BudgetManager | None = None,
-) -> dict[str, str]:
-    """Generate a closing epilogue for a completed arc, with template fallback."""
-    deeds = top_highlights(chronicle, limit=6)
-    fallback = {
-        "title": f"End of {story_state.world_name}",
-        "epilogue": (
-            f"The silence settles over {story_state.world_name}. "
-            "Every law bent and every oath kept now lingers only in song."
-        ),
-        "legend_summary": "; ".join(str(d.get("summary", "")) for d in deeds[:3])
-        or "A quiet legend.",
-    }
-    if (
-        provider is None
-        or role_is_off(provider, "arc")
-        or budget is None
-        or not budget.can_spend("arc")
-    ):
-        return fallback
-    prompt = render_prompt(
-        "epilogue",
-        world_name=story_state.world_name,
-        premise=story_state.premise,
-        deeds=json.dumps([d.get("summary", "") for d in deeds]),
-    )
-    resp = await provider.generate(
-        AIRequest(
-            role="arc",
-            kind="epilogue",
-            schema_id="epilogue",
-            prompt=prompt,
-            context={"world": story_state.world_name},
-            max_latency_s=45.0,
-        )
-    )
-    budget.record("arc", resp.usage)
-    if resp.error is None and isinstance(resp.data, dict) and resp.data.get("epilogue"):
-        return {
-            "title": str(resp.data.get("title", fallback["title"])),
-            "epilogue": str(resp.data["epilogue"]),
-            "legend_summary": str(resp.data.get("legend_summary", fallback["legend_summary"])),
-        }
-    return fallback

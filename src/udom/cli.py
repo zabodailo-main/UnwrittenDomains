@@ -24,6 +24,7 @@ from udom.ai.presets import LOCAL_ONLY, PRESET_IDS, apply_model_preset
 from udom.ai.sessions import SESSIONS_DIR, SessionArchive
 from udom.config import (
     DEFAULT_LOCAL_MODEL,
+    SMART_LOCAL_ROLES,
     apply_hybrid_local_defaults,
     load_settings,
     load_user_pinned_roles,
@@ -194,7 +195,7 @@ def _prepare_live_backend(
             if args.local_gm is not None:
                 local_id = format_local_model_id(args.local_gm)
                 lai["model"] = args.local_gm
-                for rname in ("gm", "flavor"):
+                for rname in SMART_LOCAL_ROLES:
                     rcfg = settings["roles"].get(rname)
                     if isinstance(rcfg, dict):
                         rcfg["model"] = local_id

@@ -1847,8 +1847,8 @@ class Illustrator:
         """Return the picture of somebody in a conversation, without using the chat.
 
         If nothing fits and ``draw`` is set, it is drawn in the background, once per game. Until
-        then the closest picture of a person or of one of the ``stand_ins`` is returned. With
-        ``own``, a picture of somebody similar is no reason not to draw.
+        then it is the ``likeness``. With ``own``, a picture of somebody similar is no reason not
+        to draw, and one of the ``stand_ins`` comes before the closest person.
         """
         key = subject_key(subject)
         if not own or key in self._load_gallery(state) or self._library.count(key):
@@ -1859,10 +1859,22 @@ class Illustrator:
             self._auto_attempted.add(key)
             self._library_keys = frozenset(self._start_for(state, rules_def, subject, silent=True))
             self._quiet = True
-        found = self.peek_picture(state, rules_def, stand_ins)
-        if found is None:
-            found = self._find_borrowed(state, subject, loose=True)
+        found = self.peek_picture(state, rules_def, stand_ins) if own else None
+        found = found or self.likeness(state, rules_def, subject, *stand_ins)
         return found[0] if found is not None else None
+
+    def likeness(
+        self, state: GameState, rules_def: dict[str, Any], subject: str, *stand_ins: str
+    ) -> tuple[dict[str, Any], str] | None:
+        """Return ``(thumb, label)`` of somebody: the same picture that the chat shows.
+
+        One of the ``stand_ins`` is used only if there is no picture of a similar person.
+        """
+        return (
+            self.peek_picture(state, rules_def, [subject])
+            or self._find_borrowed(state, subject, loose=True)
+            or self.peek_picture(state, rules_def, stand_ins)
+        )
 
     def _show_borrowed(
         self,

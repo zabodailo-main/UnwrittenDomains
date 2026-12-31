@@ -8,7 +8,7 @@ import pytest
 from tests.gm.test_autopilot import RDEF, ROOM, RULES, _add, _engine, _tile
 from tests.gm.test_quests import _ask, _beside, _in_town
 
-from udom.ai.provider import AIRequest, AIResponse
+from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse
 from udom.ai.schemas import load_schema
 from udom.engine.game import GameEngine, update_fov
 from udom.gm.autopilot import OrderError, parse_order_from_ai
@@ -157,6 +157,25 @@ def test_gm_plays_until_the_goal_is_reached() -> None:
 def test_a_key_stops_the_gm_and_the_player_takes_over() -> None:
     engine = _engine(ROOM, _Player(press_after=12), ai_provider=_Script())
     assert "You took over" in _go(engine, "/autopilot go")
+
+
+def test_the_autopilot_has_its_own_model_and_counter() -> None:
+    provider = _Script([{"action": "wait", "steps": 4}])
+    engine = _engine(ROOM, ai_provider=provider)
+    engine.settings["roles"] = {
+        "gm": {"model": "gemini-4-neon-high"},
+        "autopilot": {"model": "ollama:gemma4:12b"},
+    }
+    _go(engine, "/autopilot go turns 4")
+    assert [(r.role, r.model) for r in provider.requests] == [("autopilot", "ollama:gemma4:12b")]
+    assert engine.budget is None or engine.budget.used["autopilot"] == 1
+
+    engine.settings["roles"]["autopilot"]["model"] = MODEL_OFF
+    engine.screen.push_keys(*"/autopilot go turns 4", "ENTER")
+    with pytest.raises(EOFError):  # The chat stays open.
+        engine._run_gm_chat()
+    assert "Off is set for it" in engine.state.gm_chat_history[-1]["text"]
+    assert len(provider.requests) == 1
 
 
 def test_a_key_stops_the_gm_while_it_thinks() -> None:

@@ -209,7 +209,7 @@ def format_role_models(
     probe: bool = True,
 ) -> str:
     """Format a compact per-aspect model routing table showing ``[LOCAL]`` vs ``[AGY]``."""
-    from udom.config import ROLE_DEFAULTS
+    from udom.config import ROLE_DEFAULTS, role_label
 
     roles = (settings or {}).get("roles")
     if not isinstance(roles, dict):
@@ -219,22 +219,11 @@ def format_role_models(
         str(lai.get("host") or DEFAULT_LOCAL_HOST) if isinstance(lai, dict) else DEFAULT_LOCAL_HOST
     )
     lines: list[str] = ["Model routing by aspect:"]
-    for rname in (
-        "gm",
-        "flavor",
-        "genesis",
-        "law_patch",
-        "arc",
-        "map",
-        "content",
-        "summarize",
-        "illustration",
-        "loading_art",
-    ):
+    for rname in ROLE_DEFAULTS:
         rcfg = roles.get(rname) if isinstance(roles.get(rname), dict) else {}
         mid = str(rcfg.get("model") or (ROLE_DEFAULTS.get(rname) or {}).get("model", ""))
         tag = "LOCAL" if is_local_model(mid) else "OFF  " if mid == MODEL_OFF else "AGY  "
-        lines.append(f"  {rname:<12} [{tag}] {mid}")
+        lines.append(f"  {rname:<12} [{tag}] {mid} ({role_label(rname)})")
     if probe:
         ok, pulled, err = check_ollama_health(host, timeout_s=0.6)
         if ok:

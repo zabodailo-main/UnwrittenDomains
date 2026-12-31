@@ -26,6 +26,7 @@ from udom.ai.presets import (
     LOCAL_ONLY,
     PRESET_IDS,
     apply_model_preset,
+    compute_preset_models,
     match_model_preset,
     preset_label,
     preset_summary,
@@ -34,7 +35,8 @@ from udom.ai.provider import MODEL_OFF
 from udom.config import (
     LOCAL_AI_DEFAULTS,
     ROLE_DEFAULTS,
-    compute_smart_role_models,
+    ROLE_LABELS,
+    role_label,
     save_settings,
 )
 from udom.engine.universe import refresh_world_themes
@@ -89,12 +91,6 @@ def _short_model_tag(model_id: str, catalog: Sequence[tuple[str, str]] = ()) -> 
             .replace("Claude ", "Cl ")
         )
     return short if len(short) <= 16 else short[:15] + "~"
-
-
-def _role_list(budget: BudgetManager | None) -> list[str]:
-    if budget is not None:
-        return sorted(set(budget.caps.keys()) | set(ROLE_DEFAULTS.keys()))
-    return sorted(ROLE_DEFAULTS.keys())
 
 
 def _probe_local_models(settings: dict[str, Any]) -> list[str]:
@@ -159,10 +155,12 @@ def _next_local_model(
             for field in ("model", "fallback_model"):
                 if is_local_model(cfg.get(field)):
                     cfg[field] = format_local_model_id(tag)
-    users = [r for r, c in settings.get("roles", {}).items() if is_local_model(c.get("model"))]
+    roles = settings.get("roles") or {}
+    local = [r for r in ROLE_DEFAULTS if is_local_model((roles.get(r) or {}).get("model"))]
+    users = [role_label(r) for r in local]
     if not users:
         return f"Local model: {tag}. No task uses it now; o picks a local preset."
-    return f"Local model: {tag}, for {', '.join(sorted(users))}. Press s to save."
+    return f"Local model: {tag}, for {', '.join(users)}. Press s to save."
 
 
 def _preset_note(settings: dict[str, Any], pulled_local: Sequence[str]) -> str:
@@ -186,7 +184,7 @@ def _task_line(
     width: int,
 ) -> str:
     """Return one row of the task list, in the longest form that fits ``width``."""
-    head = f"{'>' if selected else ' '} {role:<{_NAME_WIDTH}}"
+    head = f"{'>' if selected else ' '} {role_label(role):<{_NAME_WIDTH}}"
     if budget is None:
         return f"{head} {model_tag}"[:width]
     cap = int(budget.caps.get(role, (ROLE_DEFAULTS.get(role) or {}).get("cap", 0)))
@@ -241,7 +239,7 @@ def render_settings(
     host = str(local_ai.get("host", DEFAULT_LOCAL_HOST)).split("://")[-1]
     local_state = "ON" if local_ai.get("enabled", True) else "OFF"
     roles_cfg = settings.get("roles") if isinstance(settings.get("roles"), dict) else {}
-    defaults = smart_map if smart_map is not None else compute_smart_role_models(settings, ())
+    defaults = smart_map or compute_preset_models(settings, DEFAULT_PRESET)
 
     left = (
         f"[t] Color Theme   : {theme_label(theme)}",
@@ -255,7 +253,7 @@ def render_settings(
         f"[n] Narrator AI   : {_on('gm_narrator_ai')}",
         f"[+/-] Mists Limit : {float(settings.get('mists_timeout_s', 20.0)):.1f} s",
     )
-    roles = _role_list(budget)
+    roles = list(ROLE_DEFAULTS)
     selected = max(0, min(selected_role_idx, max(0, len(roles) - 1)))
     totals = ""
     if budget is not None and (budget.total_tokens_all() or budget.total_local_tokens_all()):
@@ -323,7 +321,7 @@ def render_settings(
         _put(f"  {totals}", "cyan")
         y += 1
     y += gaps >= 3
-    _put(status_note or preset_summary(preset), "green" if status_note else "grey")
+    _put(status_note or ROLE_LABELS[roles[selected]][1], "green" if status_note else "grey")
     screen.refresh()
 
 
@@ -367,13 +365,11 @@ def run_settings_view(
     local_enabled = bool((settings.get("local_ai") or {}).get("enabled", True))
     _relabel(pulled_local if local_enabled else [])
 
+    roles = list(ROLE_DEFAULTS)
     while True:
-        roles = _role_list(budget)
-        if roles:
-            sel_idx = max(0, min(sel_idx, len(roles) - 1))
         lai = settings.get("local_ai") if isinstance(settings.get("local_ai"), dict) else {}
         eff_local = pulled_local if bool(lai.get("enabled", True)) else []
-        smart_map = compute_smart_role_models(settings, eff_local)
+        smart_map = compute_preset_models(settings, DEFAULT_PRESET, eff_local)
         draw = partial(
             render_settings,
             screen,
@@ -389,11 +385,11 @@ def run_settings_view(
         note = ""
         if key in ("ESC", "q", "="):
             return settings
-        if key in ("DOWN", "SCROLL_DOWN") and roles:
+        if key in ("DOWN", "SCROLL_DOWN"):
             sel_idx = (sel_idx + 1) % len(roles)
-        elif key in ("UP", "SCROLL_UP") and roles:
+        elif key in ("UP", "SCROLL_UP"):
             sel_idx = (sel_idx - 1) % len(roles)
-        elif key == "ENTER" and roles:
+        elif key == "ENTER":
             role = roles[sel_idx]
             roles_cfg = settings.setdefault("roles", {})
             rcfg = roles_cfg.setdefault(role, dict(ROLE_DEFAULTS.get(role) or {}))
@@ -401,16 +397,15 @@ def run_settings_view(
             smart_mid = smart_map.get(role, cur_mid)
             picker_items = _picker_entries_for_role(role, smart_mid, eff_local, cloud_catalog)
             picked = run_model_picker(
-                screen, picker_items, cur_mid, role_label=role
+                screen, picker_items, cur_mid, role_label=role_label(role)
             )
             if picked is not None:
                 chosen = smart_mid if picked == _SMART_DEFAULT_ID else picked
                 rcfg["model"] = chosen
                 _relabel(eff_local)
-                if picked == _SMART_DEFAULT_ID:
-                    note = f"{role} -> (default) {model_display_name(chosen, cloud_catalog)}"
-                else:
-                    note = f"{role} -> {model_display_name(chosen, cloud_catalog)}"
+                default = "(default) " if picked == _SMART_DEFAULT_ID else ""
+                name = model_display_name(chosen, cloud_catalog)
+                note = f"{role_label(role)} -> {default}{name}"
         elif key == "d":
             apply_model_preset(settings, DEFAULT_PRESET, eff_local)
             note = _preset_note(settings, eff_local)
@@ -430,11 +425,11 @@ def run_settings_view(
                 note = "Cleared all AI usage counters."
             else:
                 note = "No active AI budget counters to clear."
-        elif key == "x" and roles:
+        elif key == "x":
             role = roles[sel_idx]
             if budget is not None:
                 budget.reset_counters(role)
-                note = f"Cleared counters for '{role}'."
+                note = f"Cleared the counters of {role_label(role)}."
             else:
                 note = "No active AI budget counters to clear."
         elif key == "t":

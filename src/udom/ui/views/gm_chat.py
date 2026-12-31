@@ -33,14 +33,16 @@ from udom.ai.ollama_backend import (
     strip_local_prefix,
 )
 from udom.ai.presets import match_model_preset
-from udom.ai.provider import ROLES, AIProvider
+from udom.ai.provider import MODEL_OFF, ROLES, AIProvider
 from udom.config import (
     DEFAULT_LOCAL_MODEL,
     MIN_CHAT_PANE_WIDTH,
     MIN_TERM_WIDTH,
     PANE_DIVIDER_WIDTH,
+    RETIRED_ROLES,
     ROLE_DEFAULTS,
     ROOMY_MAP_PANE_WIDTH,
+    role_label,
     save_settings,
 )
 from udom.engine.entities import Entity
@@ -1766,7 +1768,8 @@ def _apply_role_model_change(
         _append_chat(
             state,
             "gm",
-            f"Switched {role} model to {model_display_name(resolved, catalog)} ({resolved}).",
+            f"Switched the model for {role_label(role)} to "
+            f"{model_display_name(resolved, catalog)} ({resolved}).",
             kind="system",
         )
     if is_local_model(resolved):
@@ -2112,6 +2115,12 @@ def run_gm_chat(
 
         Returns whether the player has to take over on the map.
         """
+        cfg = ((settings or {}).get("roles") or {}).get("autopilot") or {}
+        play_model = str(cfg.get("model") or active_model)
+        if play_model == MODEL_OFF:
+            words = "The autopilot has no AI model: Off is set for it in Settings (=)."
+            _append_chat(state, "gm", words, kind="system")
+            return False
         no_ai = provider is None or state.offline_mode
         if no_ai or walk is None or autopilot is None:
             words = "The GM needs an AI model to play for you, and none is available now."
@@ -2127,8 +2136,8 @@ def run_gm_chat(
         _append_chat(state, "gm", start, kind="system")
         while not over:
             view.offset = 0
-            if budget is not None and not budget.can_spend("gm"):
-                over = "The GM's calls are used up."
+            if budget is not None and not budget.can_spend("autopilot"):
+                over = "The calls for the autopilot are used up."
                 break
             buckets, models = (
                 status_cache.snapshot() if status_cache is not None else ({}, list(FALLBACK_MODELS))
@@ -2140,7 +2149,7 @@ def run_gm_chat(
                 rules,
                 provider=provider,
                 budget=budget,
-                model=active_model,
+                model=play_model,
                 view=view,
                 on_cancel=on_cancel,
                 context_tokens=est_ctx,
@@ -2152,7 +2161,7 @@ def run_gm_chat(
                 can_illustrate=False,
                 folded=folded,
                 art_style=art_style,
-                job=partial(game.decide, provider, budget, active_model),
+                job=partial(game.decide, provider, budget, play_model),
                 any_key_cancels=True,
             )
             if answer.get("cancelled"):
@@ -2306,6 +2315,11 @@ def run_gm_chat(
                     _append_chat(state, "gm", format_role_models(settings), kind="system")
                     view.offset = 0
                     continue
+                if args and args[0].lower() in RETIRED_ROLES:
+                    words = f"There is no task '{args[0]}' any more. /model roles lists them all."
+                    _append_chat(state, "gm", words, kind="system")
+                    view.offset = 0
+                    continue
                 valid_aspects = set(ROLES) | {"all"}
                 if args and args[0].lower() in valid_aspects:
                     target_role = args[0].lower()
@@ -2340,7 +2354,7 @@ def run_gm_chat(
                     lbl = (
                         "All Text"
                         if target_role == "all"
-                        else target_role.replace("_", " ").title()
+                        else role_label(target_role)
                     )
                     picked = run_model_picker(
                         screen, merged_catalog, cur_role_model, role_label=lbl

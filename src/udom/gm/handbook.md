@@ -85,7 +85,7 @@ j is the key for everything here: it picks up, talks, trades, turns to an altar,
 
 ## Autopilot: the GM plays
 words: autopilot, autoplay, self-play, plays itself, play for me, play by itself, take over
-Type "/autopilot go" in this chat and the GM plays: explores, fights, does quests, trades, spends points, and keeps the hero fed, rested and healed. A goal may follow: level 10, level up, quest, quests, gold 500, depth 3, explore, surface, turns 200, or any wish in plain words. Without a goal it goes on until stopped. Any key stops it, and the keys then go to the map at once. Each decision is one AI call, and death is final, so save first. It ends by itself at the goal, at death, when the model stops answering, or when nothing comes of its decisions. "/autopilot" alone lists the single orders.
+Type "/autopilot go" in this chat and the GM plays: explores, fights, does quests, trades, spends points, and keeps the hero fed, rested and healed. A goal may follow: level 10, level up, quest, quests, gold 500, depth 3, explore, surface, turns 200, or any wish in plain words. Without a goal it goes on until stopped. Any key stops it, and the keys then go to the map at once. Each decision is one AI call, made by the model for Autopilot in the settings, and death is final, so save first. It ends by itself at the goal, at death, when the model stops answering, or when nothing comes of its decisions. "/autopilot" alone lists the single orders.
 
 ## Exploring and travel
 words: explor, travel, walk, move, moving, movement, stair, floor, dungeon, town, entrance, exit, leave, enter, climb, descend, ascend, surface, loot, pick up
@@ -103,8 +103,8 @@ The lines beside the map and the border have the color of the hero's health, gre
 
 ## Settings, AI models and quota
 words: setting, option, theme, color, colour, border, glyph, model, gemini, claude, ollama, local, offline, online, quota, budget, token, credit, slow, reasoning, thinking, narrator, preset
-= opens the settings. t changes the color theme, v the border ("/deco" too), g the glyphs, p the chat (sided or folded), a automatic pictures, r pixel art, n the narrator. o picks a set of AI models for all tasks, from local only to full throttle. The arrows and ENTER choose the model of one task. l turns local models (Ollama) on or off, L picks the local model. s saves the settings for later games; ESC closes.
-In this chat: "/model" picks the GM's model, "/model roles" lists the model of each task, "/context" shows the size of the talk and the tokens used, "/think" shows or hides the GM's reasoning. A smaller or local model saves quota. Without AI the game goes on with its stock texts, and simple orders still work.
+= opens the settings. t changes the color theme, v the border ("/deco" too), g the glyphs, p the chat (sided or folded), a automatic pictures, r pixel art, n the narrator. o picks a set of AI models for all tasks, from local only to full throttle. The arrows and ENTER choose the model of one task: Chat and story, Autopilot, Narrator, World building, World growth, Prayers, Small jobs, Pictures. l turns local models (Ollama) on or off, L picks the local model. s saves the settings for later games; ESC closes.
+In this chat: "/model" picks the GM's model, "/model roles" lists the model of each task, "/model autopilot local" changes one, "/context" shows the size of the talk and the tokens used, "/think" shows or hides the GM's reasoning. A smaller or local model saves quota. Without AI the game goes on with its stock texts, and simple orders still work.
 
 ## Pictures
 words: picture, image, illustrat, artwork, draw, portrait, gallery, library, pixel, animat, nano, import, download

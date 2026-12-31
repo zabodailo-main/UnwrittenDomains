@@ -1,14 +1,12 @@
-"""Tests for the emergent 5-phase story arc, convergence score, and epilogue."""
+"""Tests for the emergent 5-phase story arc, and convergence score."""
 
 from __future__ import annotations
 
-import asyncio
-
-from udom.story.arc import advance_arc, compute_convergence_score, generate_epilogue
+from udom.story.arc import advance_arc, compute_convergence_score
 from udom.story.state import StoryState
 
 
-def test_full_arc_progression_and_epilogue_fallback() -> None:
+def test_full_arc_progression() -> None:
     st = StoryState(
         world_name="Drowned Kingdom",
         premise="Sunken spires rise.",
@@ -24,9 +22,3 @@ def test_full_arc_progression_and_epilogue_fallback() -> None:
     assert advance_arc(st, player_danger=5, run_length="short") == "convergence"
     assert advance_arc(st, player_danger=6, run_length="short") == "climax"
     assert advance_arc(st, player_danger=6, run_length="short", climax_completed=True) == "epilogue"
-
-    ep = asyncio.run(
-        generate_epilogue(st, [{"turn": 100, "weight": 1.0, "summary": "Seals broken."}])
-    )
-    assert "Drowned Kingdom" in ep["title"]
-    assert ep["epilogue"]

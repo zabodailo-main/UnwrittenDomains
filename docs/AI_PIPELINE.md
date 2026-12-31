@@ -24,18 +24,27 @@ Each call's `agy` session is moved to the run's `agy_sessions/` (D-30). Every re
 
 Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `config.py` and are overridable in `settings.json`. Tune them after spike M0.5 measures latency.
 
-| Role | Used for | Default model | Fallback model | Per-run cap |
-|---|---|---|---|---|
-| `genesis` | world concept, laws, pantheon, themed content | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 20 calls |
-| `law_patch` | prayer patches | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 40 calls |
-| `arc` | Director arc planning, climax, epilogue | `gemini-4-neon-medium` | `gemini-helium-high` | 60 calls |
-| `map` | overworld chunks, levels, towns | `gemini-helium-medium` | `gemini-4-hydrogen-medium` | 400 calls |
-| `content` | monsters, items, NPCs | `gemini-helium-low` | `gemini-4-hydrogen-low` | 400 calls |
-| `summarize` | chronicle to story state | `gemini-4-hydrogen-low` | — | 300 calls |
-| `gm` | free-text adjudication, dialogue | `gemini-helium-low` | `gemini-4-hydrogen-low` | 600 calls |
-| `flavor` | descriptions, names, rumors | `gemini-4-hydrogen-low` | — | 600 calls |
-| `loading_art` | Animated scene for the world-creation screen | `gemini-4-neon-low` | `gemini-helium-low` | 3 calls |
-| `illustration` | GM chat pictures, up to 100 per call | `gemini-4-hydrogen-low` | `gemini-4-neon-low` | 40 calls |
+| Role | Name in Settings | Used for | Default model | Fallback model | Per-run cap |
+|---|---|---|---|---|---|
+| `gm` | Chat and story | GM chat, free-text actions, dialogue | `gemini-helium-low` | `gemini-4-hydrogen-low` | none |
+| `autopilot` | Autopilot | decisions while the GM plays the hero | `gemini-helium-low` | `gemini-4-hydrogen-low` | none |
+| `flavor` | Narrator | narration of moments, rumors, epilogue | `gemini-4-hydrogen-low` | — | 600 calls |
+| `genesis` | World building | world concept, laws, pantheon, themed content, loading scene | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 20 calls |
+| `content` | World growth | new monsters, items and places while playing | `gemini-helium-low` | `gemini-4-hydrogen-low` | 100 calls |
+| `law_patch` | Prayers | prayer patches | `gemini-4-neon-medium` | `gemini-4-carbon-medium` | 40 calls |
+| `minor` | Small jobs | theme ideas, backstory, mists, picture checks, cursor colors | `gemini-4-hydrogen-low` | `gemini-helium-low` | 100 calls |
+| `illustration` | Pictures | GM chat pictures, up to 100 per call | `gemini-4-hydrogen-low` | `gemini-4-neon-low` | 40 calls |
+
+These are the models of the preset *Online light*. `ai/presets.py` holds what the other presets change. The loading scene always uses `gemini-4-neon-low`, because the player waits for it. Settings from before 2026-12-31 had ten roles; `config.py` maps them when it loads the file.
+
+**Measured on 2026-12-31** (seconds per call, few samples):
+
+| Task | Results |
+|---|---|
+| Autopilot | `helium-low` 5-6, `helium-medium` 5-7, `hydrogen-medium` 7-9, `neon-low` 9, `neon-medium` 11-14, local `gemma4:12b` 4-5 once loaded. The five online models gave valid orders in all 20 tries. |
+| Narrator | `hydrogen-low` 7, `helium-low` 7, `hydrogen-medium` 10 with no better text |
+| World concept | `helium-medium` 11, `neon-low` 16, `neon-medium` 17, `neon-high` 37 |
+| Epilogue | `helium-low` 6, `hydrogen-low` 7, `neon-low` 9, `neon-medium` 14 |
 
 - Neon and Carbon availability depends on the user's plan, according to the bundled Antigravity guide. If a model call fails with an availability error, the backend switches to that role's fallback model for the rest of the session.
 - When a role's cap is reached, that role uses the offline fallback generators and templates. The UI shows the **"divine attention"** meter: the remaining budget across roles.
@@ -52,12 +61,11 @@ Model ids come from `agy models` on this machine (2026-12-26). Defaults go in `c
 | `overworld_chunk` | width, height, rows[], legend{glyph: terrain_id}, locations[{pos, kind, name, brief}], edge notes, description |
 | `level` | rows[], legend, features[], exits[], entity placements[{pos, template_ref or inline template}], description, level feeling |
 | `entity_batch` | monster, item and NPC templates that conform to the ruleset's `define()` schema |
-| `story_update` | thread deltas, new pinned facts, faction deltas, NPC memory deltas, arc-phase proposal |
 | `director_brief` | what the next frontier location should be: theme, purpose, threads advanced, danger |
 | `gm_outcome` | outcome ops (see STORY_AND_GODS §4) plus narration |
 | `dialogue_turn` | NPC line, options, outcome ops |
 | `law_patch` | `{"action": "add|remove|replace", "law_id", "py"?, "codex_text", "cost": {...}, "god_reaction"}` |
-| `epilogue` | text, legend summary |
+| `epilogue` | title and text for the death screen |
 
 Each prompt template contains:
 1. A role preamble.

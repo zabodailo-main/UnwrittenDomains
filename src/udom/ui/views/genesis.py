@@ -1496,14 +1496,14 @@ def _brainstorm_themes_ai(
     start_tick: int,
 ) -> tuple[list[tuple[str, str]] | None, str, int]:
     """Call the AI provider on demand to brainstorm up to 8 brand-new seed themes."""
-    if budget is not None and not budget.can_spend("flavor"):
+    if budget is not None and not budget.can_spend("minor"):
         return None, "AI budget reached — keeping current themes.", start_tick
 
     avoid_list = sorted(avoid)[:24]
     avoid_text = ", ".join(avoid_list) if avoid_list else "none"
     prompt = render_prompt("theme_ideas", seed=seed, roll=roll, avoid=avoid_text)
     req = AIRequest(
-        role="flavor",
+        role="minor",
         kind="theme_ideas",
         schema_id="theme_ideas",
         prompt=prompt,
@@ -1551,7 +1551,7 @@ def _brainstorm_themes_ai(
     if resp is None:
         return None, "AI returned no themes.", tick
     if budget is not None and getattr(resp, "usage", None):
-        budget.record("flavor", resp.usage)
+        budget.record("minor", resp.usage)
     if getattr(resp, "error", None):
         return None, f"AI brainstorm unavailable: {resp.error}", tick
     data = getattr(resp, "data", None)

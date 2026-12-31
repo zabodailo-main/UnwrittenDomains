@@ -35,56 +35,50 @@ LOCAL_AI_DEFAULTS: dict[str, Any] = {
     "model": DEFAULT_LOCAL_MODEL,
     "timeout_s": 15.0,
     "num_ctx": 8192,
-    "default_roles": ["gm", "flavor"],
+    "default_roles": ["gm", "autopilot", "flavor"],
 }
 
-SMART_LOCAL_ROLES: tuple[str, ...] = ("flavor", "gm", "summarize", "content", "map")
+# Talk that comes often and needs a quick answer, so it goes to a local model if there is one.
+SMART_LOCAL_ROLES: tuple[str, ...] = ("gm", "autopilot", "flavor")
+# What a local model can do as well, if the player wants to stay off the net.
+LOCAL_ROLES: tuple[str, ...] = (*SMART_LOCAL_ROLES, "content", "minor")
 
+# In the order of the list in Settings.
 ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
-    "genesis": {
-        "model": "gemini-4-neon-medium",
-        "fallback_model": "gemini-4-carbon-medium",
-        "cap": 20,
-    },
-    "law_patch": {
-        "model": "gemini-4-neon-medium",
-        "fallback_model": "gemini-4-carbon-medium",
-        "cap": 40,
-    },
-    "arc": {
-        "model": "gemini-4-neon-medium",
-        "fallback_model": "gemini-helium-high",
-        "cap": 60,
-    },
-    "map": {
-        "model": "gemini-helium-medium",
-        "fallback_model": "gemini-4-hydrogen-medium",
-        "cap": 400,
-    },
-    "content": {
-        "model": "gemini-helium-low",
-        "fallback_model": "gemini-4-hydrogen-low",
-        "cap": 400,
-    },
-    "summarize": {
-        "model": "gemini-4-hydrogen-low",
-        "fallback_model": None,
-        "cap": 300,
-    },
     "gm": {
         "model": "gemini-helium-low",
         "fallback_model": "gemini-4-hydrogen-low",
-        "cap": 0,  # Unlimited per-run GM chat/adjudication calls.
+        "cap": 0,  # Unlimited.
+    },
+    "autopilot": {
+        "model": "gemini-helium-low",
+        "fallback_model": "gemini-4-hydrogen-low",
+        "cap": 0,
     },
     "flavor": {
         "model": "gemini-4-hydrogen-low",
         "fallback_model": None,
         "cap": 600,
     },
-    "loading_art": {
-        "model": "gemini-4-neon-low",
+    "genesis": {
+        "model": "gemini-4-neon-medium",
+        "fallback_model": "gemini-4-carbon-medium",
+        "cap": 20,
+    },
+    "content": {
+        "model": "gemini-helium-low",
+        "fallback_model": "gemini-4-hydrogen-low",
+        "cap": 100,
+    },
+    "law_patch": {
+        "model": "gemini-4-neon-medium",
+        "fallback_model": "gemini-4-carbon-medium",
+        "cap": 40,
+    },
+    "minor": {
+        "model": "gemini-4-hydrogen-low",
         "fallback_model": "gemini-helium-low",
-        "cap": 3,
+        "cap": 100,
     },
     "illustration": {
         "model": "gemini-4-hydrogen-low",
@@ -92,6 +86,27 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
         "cap": 40,
     },
 }
+
+# Name of each task, and what it does.
+ROLE_LABELS: dict[str, tuple[str, str]] = {
+    "gm": ("Chat and story", "Answers you in the GM chat and speaks for people and gods."),
+    "autopilot": ("Autopilot", "Decides what the hero does while the GM plays (/autopilot go)."),
+    "flavor": ("Narrator", "Comments on what happens, and tells the end of a fallen hero."),
+    "genesis": ("World building", "Creates a new world: its laws, gods, people and places."),
+    "content": ("World growth", "Adds monsters and items to your world as you gain levels."),
+    "law_patch": ("Prayers", "Turns an answered prayer into a new law of the world."),
+    "minor": ("Small jobs", "Theme ideas, your backstory, names of places, checks of pictures."),
+    "illustration": ("Pictures", "Draws pictures for the chat. They have a quota of their own."),
+}
+
+RETIRED_ROLES: frozenset[str] = frozenset({"arc", "map", "summarize", "loading_art"})
+# Tasks that were part of another one before 2026-12-31.
+SPLIT_ROLES: dict[str, str] = {"autopilot": "gm", "minor": "flavor"}
+
+
+def role_label(role: str) -> str:
+    """Return the name of an AI task, as shown to the player."""
+    return ROLE_LABELS[role][0] if role in ROLE_LABELS else role
 
 
 def data_dir() -> Path:
@@ -222,6 +237,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                         for r in user_local["default_roles"]
                         if isinstance(r, str) and r in out["roles"]
                     ]
+                    if "gm" in valid_roles and _is_older(raw):
+                        valid_roles.append("autopilot")
                     if valid_roles:
                         lai["default_roles"] = valid_roles
             user_roles = raw.get("roles")
@@ -229,7 +246,34 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 for rname, rcfg in user_roles.items():
                     if rname in out["roles"] and isinstance(rcfg, dict):
                         out["roles"][rname].update(rcfg)
+                if _is_older(raw):
+                    _split_roles(out, user_roles)
     return out
+
+
+def _is_older(raw: dict[str, Any]) -> bool:
+    """Return whether the settings are from before the tasks were split."""
+    roles = raw.get("roles")
+    return isinstance(roles, dict) and not any(role in roles for role in SPLIT_ROLES)
+
+
+def _split_roles(settings: dict[str, Any], saved: dict[str, Any]) -> None:
+    """Give the new tasks the models of the old ones, or those of the player's preset."""
+    from udom.ai.ollama_backend import is_local_model
+    from udom.ai.presets import PRESET_IDS, apply_model_preset
+
+    roles = settings["roles"]
+    for role, source in SPLIT_ROLES.items():
+        cfg = saved.get(source)
+        if isinstance(cfg, dict) and cfg.get("model"):
+            roles[role]["model"] = cfg["model"]
+            if is_local_model(cfg["model"]) and "fallback_model" in cfg:
+                roles[role]["fallback_model"] = cfg["fallback_model"]
+    # Only the game writes the retired tasks. In a file by hand, the models are a choice.
+    if settings["model_preset"] in PRESET_IDS and set(saved) >= RETIRED_ROLES:
+        local = any(is_local_model(cfg.get("model")) for cfg in roles.values())
+        tag = str(settings["local_ai"]["model"])
+        apply_model_preset(settings, settings["model_preset"], [tag] if local else [])
 
 
 def load_user_pinned_roles(path: Path | None = None) -> set[str]:
@@ -244,11 +288,14 @@ def load_user_pinned_roles(path: Path | None = None) -> set[str]:
     user_roles = raw.get("roles") if isinstance(raw, dict) else None
     if not isinstance(user_roles, dict):
         return set()
-    return {
+    pinned = {
         str(rname)
         for rname, rcfg in user_roles.items()
         if isinstance(rcfg, dict) and isinstance(rcfg.get("model"), str) and rcfg["model"].strip()
     }
+    if _is_older(raw):
+        pinned |= {role for role, source in SPLIT_ROLES.items() if source in pinned}
+    return pinned
 
 
 def apply_hybrid_local_defaults(
@@ -257,7 +304,7 @@ def apply_hybrid_local_defaults(
     *,
     user_pinned_roles: set[str] | None = None,
 ) -> str | None:
-    """Route default local roles (``gm``, ``flavor``) to Ollama when unpinned."""
+    """Route the ``default_roles`` of the local settings to Ollama when unpinned."""
     from udom.ai.ollama_backend import format_local_model_id, pick_default_local_model
 
     lai = settings.get("local_ai")
@@ -269,7 +316,7 @@ def apply_hybrid_local_defaults(
     pinned = user_pinned_roles or set()
     roles = settings.setdefault("roles", {})
     if isinstance(roles, dict):
-        for rname in lai.get("default_roles", ("gm", "flavor")):
+        for rname in lai.get("default_roles", SMART_LOCAL_ROLES):
             if rname in pinned or rname not in roles or not isinstance(roles[rname], dict):
                 continue
             default_model = str((ROLE_DEFAULTS.get(rname) or {}).get("model", ""))

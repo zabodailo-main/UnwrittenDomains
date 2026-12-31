@@ -11,7 +11,7 @@ flowchart TD
     RC --> CORE["rules.stock.core (trusted)"]
     RC --> LAWS["rules.laws: rules/vN/laws/*.json"]
     GAME --> CHR["story.chronicle"]
-    CHR --> SUM["story.summarizer"] --> SST["story.state"]
+    CHR --> SST["story.state"]
     SST --> DIR["story.director"] --> Q["gen.queue (background)"]
     Q --> AI["ai.provider: cli / sdk / replay"]
     AI --> PIPE["gen.pipeline: validate, repair, tune"]
@@ -92,7 +92,7 @@ UnwrittenDomains/
     ├── story/
     │   ├── chronicle.py
     │   ├── state.py
-    │   ├── summarizer.py
+    │   ├── epilogue.py
     │   ├── director.py
     │   └── arc.py
     ├── gm/

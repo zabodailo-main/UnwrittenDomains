@@ -249,7 +249,7 @@ class CursorGlitterGenerator:
         can_call_ai = (
             not state.offline_mode
             and self.provider is not None
-            and (self.budget is None or self.budget.can_spend("flavor"))
+            and (self.budget is None or self.budget.can_spend("minor"))
         )
         if not can_call_ai:
             state.world_concept["cursor_glitter"] = fallback
@@ -268,7 +268,7 @@ class CursorGlitterGenerator:
             palette=", ".join(str(c) for c in info["palette"]) or "cyan, yellow, white",
         )
         req = AIRequest(
-            role="flavor",
+            role="minor",
             kind="cursor_glitter",
             schema_id="cursor_glitter",
             prompt=prompt,
@@ -284,7 +284,7 @@ class CursorGlitterGenerator:
             try:
                 resp = asyncio.run(provider.generate(req))
                 if budget is not None:
-                    budget.record("flavor", resp.usage)
+                    budget.record("minor", resp.usage)
                 if resp.error is None:
                     norm = normalize_cursor_glitter(resp.data)
                     if norm is not None:

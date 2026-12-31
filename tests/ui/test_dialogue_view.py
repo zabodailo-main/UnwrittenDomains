@@ -295,3 +295,21 @@ def test_full_size_character_portraits_flank_the_conversation(w: int, h: int) ->
     assert [r[bubble_right + 1 : w - 3] for r in rows[3 : h - 3]] == [
         r[bubble_right + 1 : w - 3] for r in rows1[3 : h - 3]
     ]
+
+
+def test_a_merchant_looks_the_same_in_chat_talk_and_trade(tmp_path: Path) -> None:
+    from tests.gm.test_picture_library import _unique
+
+    _, state, _ = sample_world()
+    here = state.player().pos
+    ivor = state.entities.create("actor", "Ivor the Merchant", "t", "red", pos=here)
+    ivor.tags.add("merchant")
+    engine = GameEngine(state, RULES, BufferScreen(100, 30))
+    art = engine.illustrator = Illustrator(None, gallery_dir=tmp_path)
+    for name, letter in (("Merchant", "m"), ("Corvin the Merchant", "c")):
+        about = {"name": name, "desc": "", "group": "other", "type": ""}
+        art._library.add(_unique(letter, "red"), {**about, "key": name.lower()})
+    assert art._show_borrowed(state, ivor.name, loose=True)
+    shown = state.gm_chat_history[-1]["art"]
+    assert engine._portraits(ivor)()[0] == shown
+    assert engine._merchant_picture(ivor)[0] == shown

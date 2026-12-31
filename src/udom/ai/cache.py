@@ -34,6 +34,10 @@ class CachedAIProvider:
     def role_is_off(self, role: str) -> bool:
         return role_is_off(self.inner, role)
 
+    def role_is_local(self, role: str) -> bool:
+        check = getattr(self.inner, "role_is_local", None)
+        return callable(check) and check(role) is True
+
     async def generate(self, req: AIRequest) -> AIResponse:
         model = self._effective_model(req)
         key = request_hash(req, model=model)

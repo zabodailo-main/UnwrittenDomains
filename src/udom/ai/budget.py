@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from udom.config import ROLE_DEFAULTS
+from udom.config import RETIRED_ROLES, ROLE_DEFAULTS
 
 
 class BudgetManager:
@@ -138,8 +138,12 @@ class BudgetManager:
     def from_dict(cls, data: dict[str, Any] | None) -> BudgetManager:
         if not data:
             return cls()
+        caps = {str(k): int(v) for k, v in data.get("caps", {}).items()}
+        if caps:
+            for role, cfg in ROLE_DEFAULTS.items():
+                caps.setdefault(role, int(cfg["cap"]))
         mgr = cls(
-            caps={str(k): int(v) for k, v in data.get("caps", {}).items()} or None,
+            caps={k: v for k, v in caps.items() if k not in RETIRED_ROLES} or None,
             offline=bool(data.get("offline", False)),
         )
         for k, v in data.get("used", {}).items():

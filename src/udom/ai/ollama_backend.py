@@ -27,7 +27,7 @@ from typing import Any
 from udom.ai.cli_backend import ImageResult
 from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse, run_in_daemon_thread
 from udom.ai.schemas import load_schema
-from udom.config import DEFAULT_LOCAL_MODEL
+from udom.config import DEFAULT_LOCAL_MODEL, ROLE_DEFAULTS
 
 _DEFAULT_URLOPEN = urllib.request.urlopen
 
@@ -37,17 +37,8 @@ DEFAULT_LOCAL_MODELS: tuple[str, ...] = (DEFAULT_LOCAL_MODEL, "phi4-mini", "gemm
 DEFAULT_LOCAL_CTX = 8192
 # The first start after an install took over 8 seconds on an M3 Pro, mostly to detect the GPU.
 SETUP_START_WAIT_S = 30.0
-TEXT_ROLES: tuple[str, ...] = (
-    "gm",
-    "flavor",
-    "law_patch",
-    "genesis",
-    "arc",
-    "map",
-    "content",
-    "summarize",
-)
-IMAGE_ROLES: frozenset[str] = frozenset({"illustration", "loading_art"})
+IMAGE_ROLES: frozenset[str] = frozenset({"illustration"})
+TEXT_ROLES: tuple[str, ...] = tuple(r for r in ROLE_DEFAULTS if r not in IMAGE_ROLES)
 _MAX_SESSION_MESSAGES = 10
 _OFF_ERROR = "AI is switched off for this task. Change it in Settings (=)."
 _THINK_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
@@ -57,9 +48,10 @@ _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 _ROLE_NUM_PREDICT: dict[str, int] = {
     "flavor": 160,
     "gm": 1536,
-    "summarize": 256,
+    "autopilot": 1536,
     "law_patch": 768,
 }
+_KIND_NUM_PREDICT: dict[str, int] = {"epilogue": 512}
 
 
 def is_local_model(model_id: str | None) -> bool:
@@ -643,7 +635,7 @@ class OllamaBackend:
             )
         messages: list[dict[str, str]] = [*history, {"role": "user", "content": req.prompt}]
         fmt: dict[str, Any] | str = self._load_format_schema(req.schema_id)
-        num_predict = _ROLE_NUM_PREDICT.get(req.role, 1024)
+        num_predict = _KIND_NUM_PREDICT.get(req.kind) or _ROLE_NUM_PREDICT.get(req.role, 1024)
         timeout_s = max(self.timeout_s, float(req.max_latency_s or self.timeout_s))
 
         payload: dict[str, Any] = {
@@ -826,6 +818,10 @@ class RoutingAIProvider:
     def role_is_off(self, role: str) -> bool:
         """Return whether the player switched the AI off for ``role``."""
         return str((self.role_config.get(role) or {}).get("model") or "") == MODEL_OFF
+
+    def role_is_local(self, role: str) -> bool:
+        """Return whether a local model does ``role``."""
+        return is_local_model((self.role_config.get(role) or {}).get("model"))
 
     def _non_local_fallback(self, role: str) -> str:
         rcfg = self.role_config.get(role) or {}

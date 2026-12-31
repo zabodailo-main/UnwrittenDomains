@@ -11,6 +11,7 @@ from udom.config import (
     DEFAULT_FOV_RADIUS,
     OVERWORLD_CHUNK_HEIGHT,
     OVERWORLD_CHUNK_WIDTH,
+    ROLE_DEFAULTS,
     load_settings,
     save_settings,
 )
@@ -120,6 +121,7 @@ from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_en
 from udom.rules.content import stat_name
 from udom.rules.gifts import gift, sync_gifts
 from udom.story.chronicle import append_event
+from udom.story.epilogue import Epilogue
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
 from udom.ui.deco import (
@@ -683,6 +685,12 @@ class GameEngine:
         if isinstance(roles, dict) and isinstance(roles.get("flavor"), dict):
             return str(roles["flavor"].get("model", "gemini-4-hydrogen-low"))
         return "gemini-4-hydrogen-low"
+
+    def _minor_model(self) -> str:
+        if self.ai_provider is None or self.state.offline_mode:
+            return "offline"
+        roles = self.settings.get("roles") or {}
+        return str((roles.get("minor") or ROLE_DEFAULTS["minor"])["model"])
 
     def _content_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -1776,7 +1784,7 @@ class GameEngine:
             draft_buf=self._gm_chat_draft,
             input_history=self._gm_chat_input_history,
             cursor_glitter_gen=self.cursor_glitter,
-            flavor_model=self._flavor_model(),
+            flavor_model=self._minor_model(),
             autopilot=self.autopilot,
             walk=self._run_autopilot,
             universe_sync=self.universe_sync,
@@ -1861,8 +1869,8 @@ class GameEngine:
 
     def _merchant_picture(self, merchant: Entity) -> tuple[dict[str, Any] | None, str]:
         self._collect_pictures()
-        found = self.illustrator.peek_picture(
-            self.state, self.rules.define(), (merchant.name, "Merchant", "Trader")
+        found = self.illustrator.likeness(
+            self.state, self.rules.define(), merchant.name, "Merchant", "Trader"
         )
         return (found[0], f"Picture: {found[1]} (library)") if found is not None else (None, "")
 
@@ -2372,7 +2380,7 @@ class GameEngine:
                 flash("red")
 
     def _run_loop(self) -> GameState:
-        self.weapon_hands.ensure_started(self.state, self.rules, model=self._flavor_model())
+        self.weapon_hands.ensure_started(self.state, self.rules, model=self._minor_model())
         while self.running and self.state.alive:
             if self.weapon_hands.collect(self.state):
                 self._settle_hands()
@@ -2385,7 +2393,7 @@ class GameEngine:
             self.piety_tracker.observe_new_events(self.state)
             self.render()
             self._maybe_flash_red_hp()
-            self.illustrator.checks.ensure_started(self.state, self._flavor_model())
+            self.illustrator.checks.ensure_started(self.state, self._minor_model())
             try:
                 key = self._wait_for_key()
             except EOFError:
@@ -2417,16 +2425,23 @@ class GameEngine:
             if self.on_death is not None:
                 self.on_death(self.state)
             money = stat_name(self.rules.define(), "gold").title()
+            epilogue = Epilogue(self.ai_provider, self.budget)
+            if self.settings.get("gm_narrator_ai", True):
+                epilogue.start(self.state)
             try:
                 tick = 0
                 while True:
                     key, tick = wait_animated_key(
                         self.screen,
-                        lambda t: render_death(self.screen, self.state, money, tick=t),
+                        lambda t: render_death(
+                            self.screen, self.state, money, tick=t, epilogue=epilogue
+                        ),
                         start_tick=tick,
                     )
                     if key not in ("SCROLL_UP", "SCROLL_DOWN"):
                         break
             except EOFError:
                 pass
+            if epilogue.pending and self.on_ai_cancel is not None:
+                self.on_ai_cancel()
         return self.state

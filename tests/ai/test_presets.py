@@ -21,7 +21,7 @@ from udom.ai.presets import (
     match_model_preset,
 )
 from udom.ai.provider import ROLES, AIRequest, AIResponse
-from udom.config import SMART_LOCAL_ROLES, load_settings
+from udom.config import LOCAL_ROLES, load_settings, load_user_pinned_roles
 from udom.engine.game import new_game
 from udom.gen.pipeline import GenesisConfig, run_genesis
 from udom.gm.illustrator import Illustrator
@@ -148,9 +148,9 @@ def test_local_switch_reapplies_the_current_preset(tmp_path: Path) -> None:
     settings = load_settings(tmp_path / "none.json")
     apply_model_preset(settings, "local_only", LOCAL)
     _view(settings, ["l"], tmp_path, LOCAL)
-    assert {settings["roles"][r]["model"] for r in SMART_LOCAL_ROLES} == {"off"}
+    assert {settings["roles"][r]["model"] for r in LOCAL_ROLES} == {"off"}
     _view(settings, ["l"], tmp_path, LOCAL)
-    assert all(is_local_model(settings["roles"][r]["model"]) for r in SMART_LOCAL_ROLES)
+    assert all(is_local_model(settings["roles"][r]["model"]) for r in LOCAL_ROLES)
     assert settings["model_preset"] == "local_only"
 
 
@@ -234,3 +234,59 @@ def test_prayers_use_the_model_from_the_settings(tmp_path: Path) -> None:
     # An empty model means the one configured for the role.
     assert [(c.model, c.max_latency_s) for c in agy.calls] == [("", 60.0)]
     assert compute_preset_models(settings, "full_throttle")["law_patch"] == "gemini-4-neon-high"
+
+
+def _older_file(path: Path, preset: str, **models: str) -> dict:
+    """Settings as the game wrote them when there were still ten tasks."""
+    local = "ollama:gemma4:12b"
+    roles = {
+        **dict.fromkeys(("gm", "flavor", "content", "map", "summarize"), local),
+        **dict.fromkeys(("genesis", "law_patch", "arc"), "gemini-4-neon-medium"),
+        **dict.fromkeys(("illustration", "loading_art"), "gemini-4-hydrogen-low"),
+        **models,
+    }
+    raw = {
+        "model_preset": preset,
+        "local_ai": {"model": "gemma4:12b", "default_roles": ["gm", "flavor"]},
+        "roles": {r: {"model": m, "fallback_model": None, "cap": 7} for r, m in roles.items()},
+    }
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    return load_settings(path)
+
+
+@pytest.mark.parametrize("preset", PRESET_IDS)
+def test_older_settings_keep_their_preset(preset: str, tmp_path: Path) -> None:
+    online = {} if preset in ("local_only", "mostly_local", "balanced") else {
+        role: "gemini-helium-low" for role in ("gm", "flavor", "content", "map", "summarize")
+    }
+    settings = _older_file(tmp_path / "old.json", preset, **online)
+    assert set(settings["roles"]) == set(ROLES)
+    assert match_model_preset(settings) == preset
+    assert settings["roles"]["genesis"]["cap"] == 7, "limits set by hand stay"
+    assert is_local_model(settings["roles"]["autopilot"]["model"]) is not bool(online)
+
+
+def test_older_custom_choice_is_split_and_not_replaced(tmp_path: Path) -> None:
+    settings = _older_file(tmp_path / "old.json", "custom", gm="gemini-4-neon-high")
+    models = {role: cfg["model"] for role, cfg in settings["roles"].items()}
+    assert models["gm"] == models["autopilot"] == "gemini-4-neon-high"
+    assert models["flavor"] == models["minor"] == models["content"] == "ollama:gemma4:12b"
+    assert settings["local_ai"]["default_roles"] == ["gm", "flavor", "autopilot"]
+    pinned = load_user_pinned_roles(tmp_path / "old.json")
+    assert {"autopilot", "minor"} <= pinned
+
+    by_hand = tmp_path / "hand.json"
+    by_hand.write_text(
+        '{"model_preset": "balanced", "roles": {"gm": {"model": "gemini-4-neon-low"}}}',
+        encoding="utf-8",
+    )
+    roles = load_settings(by_hand)["roles"]
+    assert roles["gm"]["model"] == roles["autopilot"]["model"] == "gemini-4-neon-low"
+
+
+def test_old_saves_count_only_the_tasks_that_exist() -> None:
+    old = BudgetManager.from_dict(
+        {"caps": {"gm": 0, "flavor": 600, "arc": 60, "map": 400}, "used": {"flavor": 600}}
+    )
+    assert set(old.caps) == set(ROLES)
+    assert old.used["flavor"] == 600 and not old.can_spend("flavor") and old.can_spend("minor")

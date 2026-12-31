@@ -58,7 +58,7 @@ class PictureChecks:
     def _model(self, model: str) -> str:
         if is_local_model(model):  # Small models guess here.
             handover = getattr(self._provider, "handover_model", None)
-            return str(handover("flavor")) if callable(handover) else ""
+            return str(handover("minor")) if callable(handover) else ""
         return "" if model in (MODEL_OFF, "offline") else model
 
     def ensure_started(self, state: GameState, model: str) -> None:
@@ -71,7 +71,7 @@ class PictureChecks:
             or self._failures >= _MAX_FAILURES
             or time.monotonic() < self._next
             or (self.thread is not None and self.thread.is_alive())
-            or (budget is not None and not budget.can_spend("flavor"))
+            or (budget is not None and not budget.can_spend("minor"))
             or not (model := self._model(model))
         ):
             return
@@ -86,7 +86,7 @@ class PictureChecks:
                 for n, (pair, want) in enumerate(zip(pairs, wanted, strict=True), 1)
             ]
             req = AIRequest(
-                role="flavor",
+                role="minor",
                 kind=KIND,
                 schema_id=KIND,
                 prompt=render_prompt(KIND, pairs="\n".join(lines)),
@@ -96,7 +96,7 @@ class PictureChecks:
             try:
                 resp = asyncio.run(provider.generate(req))
                 if budget is not None:
-                    budget.record("flavor", resp.usage)
+                    budget.record("minor", resp.usage)
             except Exception:
                 self._failures += 1
                 return

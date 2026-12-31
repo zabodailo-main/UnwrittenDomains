@@ -11,6 +11,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
+from udom.config import ROLE_DEFAULTS
+
 
 async def run_in_daemon_thread[T](
     func: Callable[..., T],
@@ -54,18 +56,7 @@ async def run_in_daemon_thread[T](
     threading.Thread(target=_runner, name=name, daemon=True).start()
     return await fut
 
-ROLES: tuple[str, ...] = (
-    "genesis",
-    "law_patch",
-    "arc",
-    "map",
-    "content",
-    "summarize",
-    "gm",
-    "flavor",
-    "illustration",
-    "loading_art",
-)
+ROLES: tuple[str, ...] = tuple(ROLE_DEFAULTS)
 
 MODEL_OFF = "off"
 """Model id of a task that must not call any AI."""
@@ -75,6 +66,12 @@ def role_is_off(provider: Any, role: str) -> bool:
     """Return whether the player switched the AI off for ``role``."""
     check = getattr(provider, "role_is_off", None)
     return callable(check) and check(role) is True
+
+
+def works_online(provider: Any, role: str) -> bool:
+    """Return whether ``role`` is neither switched off nor done by a local model."""
+    check = getattr(provider, "role_is_local", None)
+    return not role_is_off(provider, role) and not (callable(check) and check(role) is True)
 
 
 @dataclass(frozen=True, slots=True)

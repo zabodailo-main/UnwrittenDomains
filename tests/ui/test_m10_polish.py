@@ -192,7 +192,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert settings["art_style"] == "blocks"
     assert settings["deco_theme"] == "auto"
     assert settings["gm_narrator_ai"] is True
-    budget = BudgetManager(caps={"gm": 10, "map": 5}, offline=False)
+    budget = BudgetManager(caps={"gm": 10, "content": 5}, offline=False)
     budget.record("gm", {"total_tokens": 350, "cache_read_tokens": 250})
 
     # Render dashboard check.
@@ -257,7 +257,7 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
     cfg_path = tmp_path / "settings.json"
     settings = load_settings(cfg_path)
     budget = BudgetManager(caps={k: int(v["cap"]) for k, v in ROLE_DEFAULTS.items()})
-    budget.record("arc", {"total_tokens": 400})
+    budget.record("content", {"total_tokens": 400})
     budget.record("flavor", {"total_tokens": 900, "cache_read_tokens": 300})
     budget.record("gm", {"total_tokens": 500})
 
@@ -265,17 +265,17 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
     smart_map = compute_smart_role_models(settings, ["phi4-mini:latest"])
     for r in SMART_LOCAL_ROLES:
         assert smart_map[r] == "ollama:phi4-mini:latest"
-    for r in ("genesis", "law_patch", "arc", "illustration", "loading_art"):
+    for r in ("genesis", "law_patch", "content", "minor", "illustration"):
         assert smart_map[r] == ROLE_DEFAULTS[r]["model"]
 
-    # Press 'd' to apply smart defaults, 'x' to clear 'arc' (first sorted role),
-    # 'ENTER' + 'b' to switch 'arc' to a custom model (the preset becomes custom),
+    # Press 'd' to apply smart defaults, 'x' to clear 'gm' (the first task),
+    # 'ENTER' + 'c' to switch 'gm' to a custom model (the preset becomes custom),
     # then 'c' to clear all counters and 's' to save.
     catalog = [
         ("gemini-4-neon-medium", "Gemini Neon (Medium)"),
         ("gemini-4-carbon-medium", "Gemini Carbon (Medium)"),
     ]
-    scr = _FakeScreen(["d", "x", "ENTER", "b", "c", "s", "ESC"])
+    scr = _FakeScreen(["d", "x", "ENTER", "c", "c", "s", "ESC"])
     run_settings_view(
         scr,
         settings,
@@ -285,9 +285,9 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
         local_models=["phi4-mini:latest"],
     )
     assert settings["roles"]["flavor"]["model"] == "ollama:phi4-mini:latest"
-    assert settings["roles"]["gm"]["model"] == "ollama:phi4-mini:latest"
+    assert settings["roles"]["autopilot"]["model"] == "ollama:phi4-mini:latest"
     assert settings["roles"]["genesis"]["model"] == ROLE_DEFAULTS["genesis"]["model"]
-    assert settings["roles"]["arc"]["model"] == "ollama:phi4-mini:latest"
+    assert settings["roles"]["gm"]["model"] == "gemini-4-neon-medium"
     assert settings["model_preset"] == "custom"
     assert budget.total_tokens_all() == 0
 
@@ -315,7 +315,7 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
         assert settings["roles"][r]["model"] == cfg["model"]
 
     # Verify per-task 'x' clears only the selected role.
-    budget.record("arc", {"total_tokens": 250})
+    budget.record("flavor", {"total_tokens": 250})
     budget.record("gm", {"total_tokens": 600})
     run_settings_view(
         _FakeScreen(["x", "ESC"]),
@@ -325,8 +325,8 @@ def test_settings_per_task_model_smart_defaults_and_clear_counters(tmp_path: Pat
         models_catalog=catalog,
         local_models=[],
     )
-    assert budget.tokens["arc"] == 0
-    assert budget.tokens["gm"] == 600
+    assert budget.tokens["gm"] == 0
+    assert budget.tokens["flavor"] == 250
 
 
 def test_cli_version_and_legends(

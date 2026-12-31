@@ -53,14 +53,14 @@ class WeaponHands:
             or state.run_id in self._asked
             or state.offline_mode
             or provider is None
-            or (budget is not None and not budget.can_spend("flavor"))
+            or (budget is not None and not budget.can_spend("minor"))
         ):
             return
         run_id = state.run_id
         self._asked.add(run_id)
         concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
         req = AIRequest(
-            role="flavor",
+            role="minor",
             kind=KEY,
             schema_id=KEY,
             prompt=render_prompt(
@@ -80,7 +80,7 @@ class WeaponHands:
             try:
                 resp = asyncio.run(provider.generate(req))
                 if budget is not None:
-                    budget.record("flavor", resp.usage)
+                    budget.record("minor", resp.usage)
             except Exception:
                 return
             entries = resp.data.get("weapons") if isinstance(resp.data, dict) else None

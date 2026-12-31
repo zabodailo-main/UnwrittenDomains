@@ -80,7 +80,7 @@ async def blend_fallback_flavor(
     from udom.ai.provider import AIRequest
     from udom.ui.views.genesis import check_content_ceiling
 
-    if provider is None or budget is None or not budget.can_spend("flavor"):
+    if provider is None or budget is None or not budget.can_spend("minor"):
         return False
     prompt = render_prompt(
         "flavor",
@@ -91,7 +91,7 @@ async def blend_fallback_flavor(
     )
     resp = await provider.generate(
         AIRequest(
-            role="flavor",
+            role="minor",
             kind="flavor",
             schema_id="flavor",
             prompt=prompt,
@@ -99,7 +99,7 @@ async def blend_fallback_flavor(
             max_latency_s=15.0,
         )
     )
-    budget.record("flavor", resp.usage)
+    budget.record("minor", resp.usage)
     if resp.error is None and isinstance(resp.data, dict):
         name = str(resp.data.get("name", "")).strip()
         feeling = str(resp.data.get("feeling", "")).strip()

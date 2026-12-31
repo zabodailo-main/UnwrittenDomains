@@ -16,8 +16,8 @@ from udom.ai.ollama_backend import (
 from udom.ai.provider import MODEL_OFF
 from udom.config import (
     DEFAULT_LOCAL_MODEL,
+    LOCAL_ROLES,
     ROLE_DEFAULTS,
-    SMART_LOCAL_ROLES,
     compute_smart_role_models,
 )
 
@@ -35,6 +35,8 @@ class ModelPreset:
     summary: str
     models: Mapping[str, str] = field(default_factory=dict)
     local_text: bool = False
+    online: tuple[str, ...] = ()
+    """Tasks that stay online although a local model could do them."""
 
 
 PRESETS: tuple[ModelPreset, ...] = (
@@ -42,54 +44,50 @@ PRESETS: tuple[ModelPreset, ...] = (
         LOCAL_ONLY,
         "Local only",
         "No online AI: worlds use The Old Law, stock boons, no new pictures.",
-        {role: MODEL_OFF for role in ROLE_DEFAULTS if role not in SMART_LOCAL_ROLES},
+        {role: MODEL_OFF for role in ROLE_DEFAULTS if role not in LOCAL_ROLES},
         local_text=True,
     ),
     ModelPreset(
         "mostly_local",
         "Mostly local",
-        "Chat and narrator local. Online AI only builds worlds and answers prayers.",
-        {role: MODEL_OFF for role in ("arc", *sorted(IMAGE_ROLES))},
+        "Online AI only builds worlds and answers prayers. No new pictures.",
+        {role: MODEL_OFF for role in IMAGE_ROLES},
         local_text=True,
     ),
     ModelPreset(
         DEFAULT_PRESET,
         "Balanced",
-        "Chat and narrator local. Worlds, prayers, epilogues and pictures online.",
+        "Chat, autopilot and narrator local. The rare tasks and pictures online.",
         local_text=True,
+        online=("content", "minor"),
     ),
     ModelPreset(
         "online_light",
         "Online light",
-        "Everything online, with small quick models for chat and narrator.",
+        "Everything online, with quick models for all that comes often.",
     ),
     ModelPreset(
         "online_strong",
         "Online strong",
-        "Stronger models for chat, narrator and worlds. Uses more of your quota.",
+        "Stronger models for chat, world building and growth. Uses more quota.",
         {
-            "genesis": "gemini-4-neon-high",
-            "map": "gemini-helium-high",
-            "content": "gemini-helium-medium",
             "gm": "gemini-helium-medium",
-            "flavor": "gemini-4-hydrogen-medium",
-            "summarize": "gemini-4-hydrogen-medium",
+            "flavor": "gemini-helium-low",
+            "genesis": "gemini-4-neon-high",
+            "content": "gemini-helium-medium",
         },
     ),
     ModelPreset(
         "full_throttle",
         "Full throttle",
-        "The strongest usable model for every task. Slowest, most quota.",
+        "The strongest model that still pays off in each task. Slowest, most quota.",
         {
-            "genesis": "gemini-4-neon-high",
-            "law_patch": "gemini-4-neon-high",
-            "arc": "gemini-4-neon-high",
-            "map": "gemini-4-neon-medium",
-            "content": "gemini-4-neon-medium",
             "gm": "gemini-4-neon-medium",
+            "autopilot": "gemini-helium-medium",
             "flavor": "gemini-helium-medium",
-            "summarize": "gemini-helium-medium",
-            "loading_art": "gemini-4-neon-medium",
+            "genesis": "gemini-4-neon-high",
+            "content": "gemini-4-neon-medium",
+            "law_patch": "gemini-4-neon-high",
         },
     ),
 )
@@ -129,12 +127,14 @@ def compute_preset_models(
         out = {role: str(cfg["model"]) for role, cfg in ROLE_DEFAULTS.items()}
     else:
         out = compute_smart_role_models(settings, available_local)
+        if is_local_model(out["gm"]):
+            out.update({r: out["gm"] for r in LOCAL_ROLES if r not in preset.online})
     if preset_id == LOCAL_ONLY:
         lai = _local_settings(settings)
         preferred = str(lai.get("model") or DEFAULT_LOCAL_MODEL)
         tag = pick_default_local_model(available_local, preferred)
         local = format_local_model_id(tag) if lai.get("enabled", True) else MODEL_OFF
-        out.update({role: local for role in SMART_LOCAL_ROLES})
+        out.update({role: local for role in LOCAL_ROLES})
     out.update(preset.models)
     return out
 
@@ -149,7 +149,7 @@ def apply_model_preset(
         cfg["model"] = model
         if preset_id == LOCAL_ONLY:
             # Otherwise an online model takes over what the local one can't do.
-            if role in SMART_LOCAL_ROLES:
+            if role in LOCAL_ROLES:
                 cfg["fallback_model"] = None
         elif not cfg.get("fallback_model"):
             cfg["fallback_model"] = ROLE_DEFAULTS[role]["fallback_model"]

@@ -26,7 +26,9 @@ def test_budget_caps_tokens_and_serialization() -> None:
     assert mgr.divine_attention_bar(6) == "Div:[###---]"
 
     rebuilt = BudgetManager.from_dict(mgr.to_dict())
-    assert rebuilt.to_dict() == mgr.to_dict()
+    for name, saved in mgr.to_dict().items():
+        now = rebuilt.to_dict()[name]
+        assert ({k: now[k] for k in saved} if isinstance(saved, dict) else now) == saved
 
     # Older serialized budgets without cached_tokens load cleanly with 0 cached.
     legacy = mgr.to_dict()
@@ -43,16 +45,16 @@ def test_status_line_shows_old_law_or_divine_meter() -> None:
     assert "[Old Law]" in meta_off
 
     state.offline_mode = False
-    state.budget = BudgetManager(caps={"map": 10}).to_dict()
+    state.budget = BudgetManager(caps={"content": 10}).to_dict()
     _, meta_on = format_status_lines(state, rules.define())
     assert "Div:[######]" in meta_on
 
 
 def test_budget_reset_counters_single_and_all() -> None:
-    mgr = BudgetManager(caps={"gm": 10, "flavor": 10, "map": 10})
+    mgr = BudgetManager(caps={"gm": 10, "flavor": 10, "content": 10})
     mgr.record("gm", {"total_tokens": 500, "cache_read_tokens": 200})
     mgr.record("flavor", {"total_tokens": 300, "cache_read_tokens": 100})
-    mgr.record("map", {"total_tokens": 150})
+    mgr.record("content", {"total_tokens": 150})
 
     # Per-role reset leaves other roles intact.
     mgr.reset_counters("flavor")
@@ -60,7 +62,7 @@ def test_budget_reset_counters_single_and_all() -> None:
     assert mgr.tokens["flavor"] == 0
     assert mgr.cached_tokens["flavor"] == 0
     assert mgr.used["gm"] == 1 and mgr.tokens["gm"] == 500
-    assert mgr.used["map"] == 1 and mgr.tokens["map"] == 150
+    assert mgr.used["content"] == 1 and mgr.tokens["content"] == 150
     assert mgr.last_usage != {}
 
     # Full reset clears all roles and last_usage.

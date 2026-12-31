@@ -488,7 +488,7 @@ def consult_agy_for_setup_plan(
         host_specs_json=json.dumps(asdict(report.specs), sort_keys=True),
     )
     req = AIRequest(
-        role="summarize",
+        role="minor",
         kind="local_ai_plan",
         schema_id="local_ai_plan",
         prompt=prompt,
@@ -1514,7 +1514,7 @@ def consult_agy_for_troubleshoot(
         ollama_log_tail=tail or "(none)",
     )
     req = AIRequest(
-        role="summarize",
+        role="minor",
         kind="local_ai_troubleshoot",
         schema_id="local_ai_troubleshoot",
         prompt=prompt,

@@ -27,10 +27,7 @@ pinned_facts: [{id, text, source_event}]   # canonical; append-only; must never 
 arc: {phase: awakening|rising|convergence|climax|epilogue, convergence_score 0..1, antagonist_ref?, climax_place?}
 ```
 
-**Summarizer:**
-- Runs every 25 weighted-events-worth (default) or on a location change.
-- Sends the delta to the `summarize` role, which returns a `story_update`.
-- A validator checks the update against the pinned facts and the canonical world store, which holds the ids of entities that exist or died.
+There is no separate AI summarizer. The story state changes with the events themselves, and the GM reads the weightiest entries of the chronicle.
 
 ## 3. Director and emergent arc
 
@@ -43,7 +40,9 @@ arc: {phase: awakening|rising|convergence|climax|epilogue, convergence_score 0..
 2. **Rising:** threads multiply up to a maximum of 6 active ones. The Director prefers to reuse existing NPCs, places and gods over inventing new ones (the reuse ratio target is ≥ 40%).
 3. **Convergence:** reached when `convergence_score` ≥ 0.6. The score is computed from shared involved ids across threads, summed tension, and player danger level relative to the target. The Director then merges threads toward one antagonist, place or god, foreshadows, and generates rumors and omens.
 4. **Climax:** a generated climax location with a unique encounter and an arc-specific win condition. The engine verifies it through typed quest objectives.
-5. **Epilogue:** a generated epilogue, Legends entry, and run end (victory).
+5. **Epilogue:** a Legends entry and the end of the run.
+
+When a hero dies, the narrator writes a short epilogue from the chronicle (`story/epilogue.py`). It appears on the death screen when it is ready, and no key waits for it.
 
 **Quests** use typed objectives the engine can verify: `goto(place)`, `kill(entity|template)`, `fetch(item, to)`, `talk(npc)`, `survive(turns, place)`, `choose(options)`, `deliver`, `escort`. agy proposes them, and the engine tracks them.
 

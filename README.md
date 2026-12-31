@@ -33,13 +33,13 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 - **AI model presets:** in Settings (`=`), `o` or the left and right arrows pick which models do the AI's work, and `d` returns to the default. `s` saves the choice.
 - **Local model:** in Settings, `L` changes to the next model that Ollama has, such as `phi4-mini`. Every task that uses a local model changes with it, and the presets use it from then on. `l` switches local models on or off.
   - **Local only:** no online AI. New worlds use The Old Law, prayers get stock boons and no new pictures are drawn. Pictures you already have still show. If Ollama isn't running, there is no AI at all. Sharing pictures and universes has its own settings.
-  - **Mostly local:** chat and narrator are local. Online AI only builds worlds and answers prayers.
-  - **Balanced (default):** like Mostly local, plus online epilogues and pictures.
-  - **Online light:** everything online, with small, quick models for chat and narrator.
-  - **Online strong:** stronger models for chat, narrator and world building.
-  - **Full throttle:** the strongest model that answers in time for every task. The slowest, and it uses the most quota.
+  - **Mostly local:** online AI only builds worlds and answers prayers. No new pictures are drawn.
+  - **Balanced (default):** chat, autopilot and narrator are local. World building, world growth, prayers, small jobs and pictures are online: they come rarely, and their results stay in the world.
+  - **Online light:** everything online, with quick models for all that comes often.
+  - **Online strong:** stronger models for chat, narrator, world building and world growth. The autopilot keeps the quick model, because it decides often.
+  - **Full throttle:** the strongest model that still pays off in each task. The slowest, and it uses the most quota.
   - A model you pick for one task makes it **Custom**. `Off` in the model list switches the AI off for that task.
-- **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any role (`gm`, `flavor`, `genesis`, `law_patch`, etc.) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
+- **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any task (`gm`, `autopilot`, `flavor`, `genesis`, `content`, `law_patch`, `minor`, `illustration`) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
 
 ## CLI Flags
 
@@ -412,7 +412,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - You can also draw on the web. If a drawing fails, or `/draw` is refused because the picture quota is used up, the game copies a prompt for a full sheet to your clipboard. `/web <subject>` does the same at any time and uses no tokens; `/web` alone fills the sheet with what your world still lacks, also the books you found. If up to 50 things are missing, they all move, on one or two sheets; with more, each first gets a still picture. While the game can't draw, the GM tells you when pictures are missing and asks you to type `/web`. Paste the prompt into an image tool such as gemini.google.com and download the picture. If Gemini answers with text instead of a picture, for example that a sheet has too many cells, paste the prompt into a new thread. The game watches `~/Downloads` for an hour and adds the picture by itself, also after a restart.
 - After that the game stops watching. `/import` adds further pictures made from the same prompt, and `/import <file>` takes one from another folder. A picture always belongs to the last prompt of the same world. A failed automatic drawing never replaces a prompt that still waits for its picture; `/web` and `/draw` do. `/web` and `/import` also work offline.
 - Where text flows beside a picture (chats of 70 columns or more), one that appears by itself is shown at full size, or nearly, if that leaves a column for the text. The largest pictures (80 columns, 40 rows) need a terminal of 192 columns and 45 rows for that, or 172 columns to be a little smaller. Without that room it takes at most half the height and 20 rows. One you asked for (`/draw`, "show me", `d` in look mode) keeps its full size, as far as it fits. In narrower chats every picture does. `/view` shows the latest one full screen. On small terminals, pictures open full screen by themselves.
-- The animated scene on the world-creation screen is drawn for your theme and appears after about 20 seconds. For richer art that takes about 50 seconds, set the `loading_art` model to `gemini-4-neon-medium` in `settings.json`. The scene is saved, so the same theme shows it at once next time.
+- The animated scene on the world-creation screen is drawn for your theme and appears after about 20 seconds. The scene is saved, so the same theme shows it at once next time.
 - Each run allows 40 drawing calls (`illustration` role in `settings.json`). Drawing new ones needs live AI.
 - Pictures have their own Google quota, and AI credits don't cover it. When it runs out, drawing pauses until it resets and the GM chat tells you when that is.
 - If Google's picture server is busy, automatic pictures stop for 30 minutes. `/draw` still tries at once. A failed try also uses tokens, because `agy` plans the picture first.
@@ -420,7 +420,7 @@ In the GM chat (`/`), ask to see something ("show me the cave rat") or type `/dr
 - With a local GM model, the chat header shows the local tokens of this run. If there is room, a line below shows what the run used online and what is left of the Gemini quota, because pictures and world building still use Gemini. The setup check at startup is not counted.
 - Colors look best on a 256-color terminal.
 
-When a picture is borrowed under another name, the flavor model checks once in the background
+When a picture is borrowed under another name, the model for small jobs checks once in the background
 whether it can stand for the thing. A picture that doesn't fit is replaced, and the answer is kept
 for all worlds in `gallery/.checks.json`. This is a short text request, so it also works while
 drawing is paused. It is skipped offline, and local models leave it to the `agy` fallback model.
