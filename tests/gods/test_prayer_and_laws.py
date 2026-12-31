@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.actions import handle_post_effects
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, new_game
@@ -211,6 +214,52 @@ def test_pray_at_altar_commits_manifest_codex_and_rejects_bad_patch(tmp_path: Pa
     assert not (versions_root / "v2").exists()
     rem = pt.cooldown_remaining("solis", state.turn)
     assert 0 < rem < pt.default_cooldown
+
+
+@pytest.mark.parametrize(
+    ("effect", "law_id", "calls", "accepted"),
+    [
+        ({"type": "heal", "who": "actor", "stat": "pp"}, "soul_sip", 2, True),
+        ({"type": "heal", "who": "actor", "stat": "pp", "amount": 2}, "core", 1, False),
+    ],
+)
+def test_only_a_malformed_law_gets_a_second_try(
+    effect: dict, law_id: str, calls: int, accepted: bool, tmp_path: Path
+) -> None:
+    prompts: list[str] = []
+
+    class _Provider:
+        async def generate(self, req: AIRequest) -> AIResponse:
+            prompts.append(req.prompt)
+            law = {
+                "action": "add",
+                "law_id": law_id,
+                "title": "Soul sip",
+                "text": "Kills give mana.",
+                "mechanics": "Each kill gives 2 mana.",
+                "god_reply": "Drink.",
+                "rules": [
+                    {"hook": "on_kill", "effect": effect | ({"amount": 2} if prompts[1:] else {})}
+                ],
+            }
+            return AIResponse(data=law, raw="", model="fake", latency_s=0.0)
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=9, pantheon=_sample_pantheon())
+    state.offline_mode = False
+    state.piety["solis"] = 50
+    res = pray_at_altar(
+        state,
+        "solis",
+        "Let killing give me mana",
+        rules,
+        source_rules_dir=STOCK_DIR,
+        versions_root=tmp_path / "rules",
+        provider=_Provider(),
+    )
+    assert (len(prompts), res.accepted) == (calls, accepted), res.errors
+    if calls == 2:
+        assert "effect.amount" in prompts[1]
 
 
 def test_pray_patched_declarative_ruleset_loads_inprocess(tmp_path: Path) -> None:

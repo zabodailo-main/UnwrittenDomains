@@ -19,6 +19,8 @@ class PatchValidationResult:
     ok: bool
     sanitized_id: str = ""
     errors: list[str] = field(default_factory=list)
+    malformed: bool = False
+    """Whether only the form of the law is wrong, so that asking again can help."""
 
 
 def validate_law_patch(
@@ -30,6 +32,7 @@ def validate_law_patch(
 ) -> PatchValidationResult:
     """Enforce single-law, max-law-cap, great-law, affinity, and declarative schema guardrails."""
     errors: list[str] = []
+    malformed = False
     if not isinstance(patch, dict):
         return PatchValidationResult(False, errors=["patch must be a dict"])
 
@@ -74,5 +77,6 @@ def validate_law_patch(
             **({"gifts": patch["gifts"]} if patch.get("gifts") else {}),
         }
         errors.extend(validate_law_dict(candidate))
+        malformed = bool(errors)
 
-    return PatchValidationResult(ok=not errors, sanitized_id=lid, errors=errors)
+    return PatchValidationResult(not errors, lid, errors, malformed)

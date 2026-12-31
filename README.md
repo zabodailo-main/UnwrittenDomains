@@ -28,12 +28,12 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 
 - **Disk:** ~2.5 GB (`phi4-mini`) to ~4 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
 - **RAM / VRAM:** ~2.5–4 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5.5 GB total while loaded; unloads automatically after 5 min idle).
-- **Stronger choice:** `gemma4:12b` follows orders a little better and invents less, but answers take about twice as long. It needs a 7.7 GB download and about 12 GB of memory while loaded, so use it on machines with 18 GB or more. Install it with `python3 tools/dev.py local-ai --model gemma4:12b`, then pick it in Settings with `L`.
+- **Stronger choice:** `gemma4:12b` follows orders a little better and invents less, but answers take about twice as long. It is also the only local model that builds worlds and answers prayers in *Local only*. It needs a 7.7 GB download and about 12 GB of memory while loaded, so use it on machines with 18 GB or more. Install it with `python3 tools/dev.py local-ai --model gemma4:12b`, then pick it in Settings with `L`.
 - **In-game runtime setup:** on startup (when not `--offline` and local AI is enabled), `udom` checks Ollama, the configured model, and Linux/SteamOS Vulkan iGPU offload (`OLLAMA_IGPU_ENABLE=1`), consults `agy` (with a built-in fallback) to document exact steps and disk/RAM/CPU impact, shows a single in-place progress bar during install/pull, runs a live inference smoke test, and on any failure consults `agy` to diagnose, offer safe whitelisted fixes, and save Markdown code change proposals under `~/.local/share/udom/proposals/` if a code flaw is found.
 - **AI model presets:** in Settings (`=`), `o` or the left and right arrows pick which models do the AI's work, and `d` returns to the default. `s` saves the choice.
 - **AI log:** in Settings, `i` lists the jobs of the selected task, `a` those of all tasks: when, what for, which model, how long, how many tokens. `ENTER` shows the full request and answer. The log is `ai_calls.jsonl` in the run's folder and is never shared.
 - **Local model:** in Settings, `L` changes to the next model that Ollama has, such as `phi4-mini`. Every task that uses a local model changes with it, and the presets use it from then on. `l` switches local models on or off.
-  - **Local only:** no online AI. New worlds use The Old Law, prayers get stock boons and no new pictures are drawn. Pictures you already have still show. If Ollama isn't running, there is no AI at all. Sharing pictures and universes has its own settings.
+  - **Local only:** no online AI. With `gemma4:12b`, new worlds and prayers work as they do online, only slower: a world takes about 7 minutes (`s` skips the wait), a prayer about 10 seconds. The smaller models can't do this, so with them new worlds use The Old Law and prayers get stock boons. No new pictures are drawn. Pictures you already have still show. If Ollama isn't running, there is no AI at all. Sharing pictures and universes has its own settings.
   - **Mostly local:** online AI only builds worlds and answers prayers. No new pictures are drawn.
   - **Balanced (default):** chat, autopilot and narrator are local. World building, world growth, prayers, small jobs and pictures are online: they come rarely, and their results stay in the world.
   - **Online light:** everything online, with quick models for all that comes often.
@@ -127,7 +127,7 @@ Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or
 
 ### Music
 
-The same synthesizer plays music, at half the loudness of the other sounds. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause. `V` switches only the music off and on.
+The same synthesizer plays music, well behind the other sounds: at a quarter of their loudness, and the low levels of *Music volume* are much quieter still. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause. `V` switches only the music off and on.
 
 Each world has a style, in the manner of a kind of game. All melodies are new; no tune of a real game is copied.
 

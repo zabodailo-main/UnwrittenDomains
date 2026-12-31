@@ -429,6 +429,45 @@ def select_quest_boon(god: dict[str, Any], active_laws: list[dict[str, Any]]) ->
     }
 
 
+def _ask_for_law(
+    provider: AIProvider,
+    budget: BudgetManager | None,
+    prompt: str,
+    model: str,
+    active_laws: list[dict[str, Any]],
+    god_id: str,
+) -> dict[str, Any] | None:
+    """Return the law that the AI proposes. A malformed one gets a second try."""
+    patch: dict[str, Any] | None = None
+    repair = ""
+    for _ in range(2):
+        req = AIRequest(
+            role="law_patch",
+            kind="law_patch",
+            schema_id="law_patch",
+            prompt=prompt + repair,
+            model=model,
+            max_latency_s=60.0,
+        )
+        try:
+            resp = _call_provider(provider, req)
+            if budget is not None:
+                budget.record("law_patch", resp.usage)
+        except Exception:
+            break
+        if not isinstance(resp.data, dict) or not resp.data.get("action"):
+            break
+        patch = resp.data
+        guard = validate_law_patch(patch, active_laws, god_id=god_id)
+        if not guard.malformed or not (budget is None or budget.can_spend("law_patch")):
+            break
+        repair = (
+            f"\n\nYour last answer was:\n{json.dumps(patch)}\n\nIt can't be used: "
+            f"{'; '.join(guard.errors[:6])}. Return the whole law again with this corrected."
+        )
+    return patch
+
+
 def grant_quest_law(
     state: GameState,
     god_id: str,
@@ -465,23 +504,10 @@ def grant_quest_law(
             active_laws=json.dumps(active_laws, sort_keys=True),
             prayer_text=reason_text.strip(),
         )
-        req = AIRequest(
-            role="law_patch",
-            kind="law_patch",
-            schema_id="law_patch",
-            prompt=prompt,
-            model=model,
-            max_latency_s=60.0,
-        )
-        try:
-            resp = _call_provider(provider, req)
-            if budget is not None:
-                budget.record("law_patch", resp.usage)
-            if isinstance(resp.data, dict) and resp.data.get("action") == "add":
-                patch = resp.data
-                used_ai = True
-        except Exception:
+        patch = _ask_for_law(provider, budget, prompt, model, active_laws, god_id)
+        if patch is not None and patch["action"] != "add":
             patch = None
+        used_ai = patch is not None
 
     if patch is None or not validate_law_patch(patch, active_laws, god_id=god_id).ok:
         patch = select_quest_boon(god, active_laws)
@@ -601,23 +627,8 @@ def pray_at_altar(
             active_laws=json.dumps(active_laws, sort_keys=True),
             prayer_text=prayer_text.strip(),
         )
-        req = AIRequest(
-            role="law_patch",
-            kind="law_patch",
-            schema_id="law_patch",
-            prompt=prompt,
-            model=model,
-            max_latency_s=60.0,
-        )
-        try:
-            resp = _call_provider(provider, req)
-            if budget is not None:
-                budget.record("law_patch", resp.usage)
-            if isinstance(resp.data, dict) and resp.data.get("action"):
-                patch = resp.data
-                used_ai = True
-        except Exception:
-            patch = None
+        patch = _ask_for_law(provider, budget, prompt, model, active_laws, god_id)
+        used_ai = patch is not None
 
     if patch is None:
         patch = select_offline_boon(prayer_text, god_id)

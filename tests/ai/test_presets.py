@@ -178,6 +178,37 @@ def test_the_local_model_can_be_changed_for_all_its_tasks(tmp_path: Path) -> Non
     assert settings["roles"]["genesis"]["model"] == "gemini-4-neon-low"
 
 
+def test_a_capable_local_model_builds_worlds_and_answers_prayers(tmp_path: Path) -> None:
+    pulled = ["gemma4:12b", "phi4-mini:latest"]
+    settings = load_settings(tmp_path / "none.json")
+    settings["local_ai"]["model"] = pulled[0]
+
+    def rare() -> list[tuple[str, str | None]]:
+        roles = settings["roles"]
+        return [(roles[r]["model"], roles[r]["fallback_model"]) for r in ("genesis", "law_patch")]
+
+    apply_model_preset(settings, "local_only", pulled)
+    able = [("ollama:gemma4:12b", None)] * 2
+    assert rare() == able
+    assert settings["roles"]["illustration"]["model"] == "off"
+
+    _view(settings, ["L"], tmp_path, pulled)
+    assert [model for model, _ in rare()] == ["off", "off"]
+    _view(settings, ["L"], tmp_path, pulled)
+    assert rare() == able and settings["model_preset"] == "local_only"
+
+    # Local only had these tasks off, whatever the model. A choice of one's own stays.
+    path = tmp_path / "old.json"
+    for role in ("genesis", "law_patch"):
+        settings["roles"][role]["model"] = "off"
+    path.write_text(json.dumps(settings), encoding="utf-8")
+    own = {**settings, "model_preset": "custom"}
+    settings = load_settings(path)
+    assert rare() == able
+    path.write_text(json.dumps(own), encoding="utf-8")
+    assert load_settings(path)["roles"]["genesis"]["model"] == "off"
+
+
 @pytest.mark.parametrize(
     ("enabled", "pulled", "note"),
     [

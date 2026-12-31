@@ -28,6 +28,7 @@ from udom.config import ROLE_DEFAULTS, apply_hybrid_local_defaults, load_setting
 from udom.engine.game import new_game
 from udom.gm.chat import format_role_models
 from udom.rules.client import InProcessRules
+from udom.rules.laws import OPS_EFFECT_TYPES, VALUE_EFFECT_TYPES, validate_law_dict
 from udom.ui.screen import BufferScreen
 from udom.ui.views.gm_chat import render_gm_chat, run_gm_chat
 
@@ -714,3 +715,25 @@ time.sleep(0.15)
         release.set()
         server.shutdown()
         server.server_close()
+
+
+def test_a_law_can_not_leave_out_a_field_of_its_effect() -> None:
+    """Every form that the local model may fill in is a valid effect."""
+    schema = OllamaBackend()._load_format_schema("law_patch")
+    forms = schema["properties"]["rules"]["items"]["properties"]["effect"]["anyOf"]
+    samples = {"who": "actor", "amount": 2, "delta": 2, "turns": 2, "factor": 1.5, "status_dmg": 1}
+    hooks = {
+        "add_value": "speed",
+        "mult_value": "speed",
+        "skill_bonus": "skill_check",
+        "derive_add": "derive",
+    }
+    seen = set()
+    for form in forms:
+        etype = form["properties"]["type"]["enum"][0]
+        seen.add(etype)
+        effect = {k: samples.get(k, "hp") for k in form["required"]} | {"type": etype}
+        rule = {"hook": hooks.get(etype, "melee"), "effect": effect}
+        law = {"id": "a", "title": "A", "text": "A", "mechanics": "A", "rules": [rule]}
+        assert validate_law_dict(law) == [], etype
+    assert seen == OPS_EFFECT_TYPES | VALUE_EFFECT_TYPES

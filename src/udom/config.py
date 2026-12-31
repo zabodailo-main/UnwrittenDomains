@@ -289,7 +289,24 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                     out["roles"]["sound"].update(own)
                 if _is_older(raw):
                     _split_roles(out, user_roles)
+            _use_local_world_builder(out)
     return out
+
+
+def _use_local_world_builder(settings: dict[str, Any]) -> None:
+    """Switch on what Local only left off until 2026-12-31, if the local model can do it.
+
+    Whoever switches a task off by hand has no preset any more, so no choice gets lost.
+    """
+    from udom.ai.presets import LOCAL_ONLY, RARE_TEXT_ROLES, can_build_worlds
+    from udom.ai.provider import MODEL_OFF
+
+    roles = settings["roles"]
+    model = str(roles["gm"].get("model") or "")
+    if settings["model_preset"] == LOCAL_ONLY and can_build_worlds(model):
+        for role in RARE_TEXT_ROLES:
+            if roles[role].get("model") == MODEL_OFF:
+                roles[role].update(model=model, fallback_model=None)
 
 
 def _is_older(raw: dict[str, Any]) -> bool:

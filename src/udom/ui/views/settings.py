@@ -160,6 +160,9 @@ def _next_local_model(
             for field in ("model", "fallback_model"):
                 if is_local_model(cfg.get(field)):
                     cfg[field] = format_local_model_id(tag)
+    if settings.get("model_preset") == LOCAL_ONLY:
+        # Not every local model can build worlds and answer prayers.
+        apply_model_preset(settings, LOCAL_ONLY, pulled)
     roles = settings.get("roles") or {}
     local = [r for r in ROLE_DEFAULTS if is_local_model((roles.get(r) or {}).get("model"))]
     users = [role_label(r) for r in local]

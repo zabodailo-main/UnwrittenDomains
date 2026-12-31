@@ -6,9 +6,26 @@
       "enum": ["add", "remove", "replace"]
     },
     "law_id": {"type": "string"},
-    "title": {"type": "string"},
-    "text": {"type": "string"},
-    "mechanics": {"type": "string"},
+    "gifts": {
+      "type": "object",
+      "properties": {
+        "skill": {"type": "string"},
+        "ranks": {"type": "integer"},
+        "hp_max": {"type": "integer"},
+        "pp_max": {"type": "integer"},
+        "sight": {"type": "integer"},
+        "thrift": {"type": "integer"},
+        "insight": {"type": "integer"},
+        "xp_pct": {"type": "integer"},
+        "last_breath": {"type": "integer"},
+        "loot_luck": {"type": "integer"},
+        "heal_pct": {"type": "integer"},
+        "ailment_ward_pct": {"type": "integer"},
+        "pp_discount": {"type": "integer"},
+        "spell_power": {"type": "integer"}
+      },
+      "additionalProperties": false
+    },
     "rules": {
       "type": "array",
       "items": {
@@ -103,26 +120,9 @@
         "additionalProperties": false
       }
     },
-    "gifts": {
-      "type": "object",
-      "properties": {
-        "skill": {"type": "string"},
-        "ranks": {"type": "integer"},
-        "hp_max": {"type": "integer"},
-        "pp_max": {"type": "integer"},
-        "sight": {"type": "integer"},
-        "thrift": {"type": "integer"},
-        "insight": {"type": "integer"},
-        "xp_pct": {"type": "integer"},
-        "last_breath": {"type": "integer"},
-        "loot_luck": {"type": "integer"},
-        "heal_pct": {"type": "integer"},
-        "ailment_ward_pct": {"type": "integer"},
-        "pp_discount": {"type": "integer"},
-        "spell_power": {"type": "integer"}
-      },
-      "additionalProperties": false
-    },
+    "title": {"type": "string"},
+    "text": {"type": "string"},
+    "mechanics": {"type": "string"},
     "god_reply": {"type": "string"},
     "piety_cost": {"type": "integer"}
   },

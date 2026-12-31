@@ -439,7 +439,9 @@ async def run_genesis(
         "concept_start",
         detail="The AI is off for new worlds, so The Old Law applies."
         if ai_off
-        else "Envisioning theme and cosmology...",
+        else "Envisioning theme and cosmology..."
+        if works_online(provider, "genesis")
+        else "The local model needs 5 to 10 minutes for a world...",
     )
     if not _skipped() and budget.can_spend("genesis"):
         prompt_theme = (

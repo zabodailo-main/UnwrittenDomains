@@ -45,6 +45,8 @@ These are the models of the preset *Online light*. `ai/presets.py` holds what th
 | Autopilot | `helium-low` 5-6, `helium-medium` 5-7, `hydrogen-medium` 7-9, `neon-low` 9, `neon-medium` 11-14, local `gemma4:12b` 4-5 once loaded. The five online models gave valid orders in all 20 tries. |
 | Narrator | `hydrogen-low` 7, `helium-low` 7, `hydrogen-medium` 10 with no better text |
 | World concept | `helium-medium` 11, `neon-low` 16, `neon-medium` 17, `neon-high` 37 |
+| Local world | `gemma4:12b` 7-8 minutes on an M3 Pro, one request after another. Two test worlds had all parts, one after a second try for the places. |
+| Local prayer | `gemma4:12b` 6-8, all 9 valid. `qwen3.5:4b` 6-12, all 8 valid, but several did something else than asked. |
 | Epilogue | `helium-low` 6, `hydrogen-low` 7, `neon-low` 9, `neon-medium` 14 |
 
 - Neon and Carbon availability depends on the user's plan, according to the bundled Antigravity guide. If a model call fails with an availability error, the backend switches to that role's fallback model for the rest of the session.

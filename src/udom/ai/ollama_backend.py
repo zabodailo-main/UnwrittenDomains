@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import http.client
 import io
 import json
@@ -52,6 +53,55 @@ _ROLE_NUM_PREDICT: dict[str, int] = {
     "gm": 1536,
     "autopilot": 1536,
     "law_patch": 768,
+    "genesis": 3500,
+}
+# Local models are slower than the online ones that the limits of the requests are made for.
+# The requests for a new world also wait for each other.
+_ROLE_TIMEOUT_S: dict[str, float] = {"genesis": 900.0, "law_patch": 180.0}
+# Gemma never ends the drawings of a theme without these limits.
+_THEME_LIMITS: dict[str, dict[str, Any]] = {
+    "name": {"maxLength": 20},
+    "band": {"maxLength": 32},
+    "side": {"maxLength": 12},
+    "crest": {
+        "minItems": 2,
+        "maxItems": 4,
+        "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {"type": "string", "maxLength": 30},
+        },
+    },
+    "hud": {"minItems": 3, "maxItems": 6, "items": {"type": "string", "maxLength": 8}},
+}
+# The same goes for the lists of a world's places: how many entries, and how long each may be.
+_PLACE_LIMITS: dict[str, tuple[int, int]] = {
+    "towns": (16, 28),
+    "dungeons": (16, 28),
+    "regions": (16, 28),
+    "first_names": (16, 16),
+    "town_roles": (3, 20),
+    "town_feelings": (4, 120),
+    "dungeon_feelings": (4, 120),
+    "wild_feelings": (4, 120),
+    "sights": (24, 120),
+}
+_SENSE_LIMITS = (3, 80)
+# Ollama makes a model write the fields in the order of the schema. If one is skipped, there is
+# no way back, so each effect gets a form of its own with only its fields, all required.
+_EFFECT_FIELDS: dict[str, tuple[str, ...]] = {
+    "damage": ("who", "amount", "kind"),
+    "heal": ("who", "stat", "amount"),
+    "mod_stat": ("who", "stat", "delta"),
+    "add_status": ("who", "status_id", "turns", "status_dmg"),
+    "remove_status": ("who", "status_id"),
+    "grant_xp": ("who", "amount"),
+    "message": ("text",),
+    "add_value": ("delta",),
+    "mult_value": ("factor",),
+    "skill_bonus": ("delta",),
+    "derive_add": ("key", "delta"),
 }
 _KIND_NUM_PREDICT: dict[str, int] = {"epilogue": 512}
 
@@ -469,6 +519,39 @@ def _is_connection_error(err: str | None) -> bool:
     )
 
 
+def _with_place_limits(schema: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of the schema for places in which every list comes to an end."""
+    out = copy.deepcopy(schema)
+    places = out["properties"]["places"]["properties"]
+    lists = [(places[name], limits) for name, limits in _PLACE_LIMITS.items()]
+    lists += [(part, _SENSE_LIMITS) for part in places["senses"]["properties"].values()]
+    for part, (most, longest) in lists:
+        part.update(maxItems=most, items={"type": "string", "maxLength": longest})
+    return out
+
+
+def _with_effect_forms(schema: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of a law's schema in which each effect has its own required fields."""
+    out = copy.deepcopy(schema)
+    rule = out["properties"]["rules"]["items"]["properties"]
+    fields = rule["effect"]["properties"]
+    rule["effect"] = {
+        "anyOf": [
+            {
+                "type": "object",
+                "properties": {
+                    "type": {"type": "string", "enum": [etype]},
+                    **{name: fields[name] for name in names},
+                },
+                "required": ["type", *names],
+                "additionalProperties": False,
+            }
+            for etype, names in _EFFECT_FIELDS.items()
+        ]
+    }
+    return out
+
+
 class OllamaBackend:
     """``AIProvider`` calling Ollama's ``/api/chat`` REST endpoint using stdlib urllib."""
 
@@ -540,6 +623,14 @@ class OllamaBackend:
         try:
             schema = load_schema(schema_id)
             if isinstance(schema, dict) and schema:
+                if schema_id == "visual_theme":
+                    fields = {k: {**v, **_THEME_LIMITS.get(k, {})}
+                              for k, v in schema["properties"].items()}
+                    return {**schema, "properties": fields}
+                if schema_id == "content_places":
+                    return _with_place_limits(schema)
+                if schema_id == "law_patch":
+                    return _with_effect_forms(schema)
                 return schema
         except (OSError, ValueError):
             pass
@@ -638,7 +729,11 @@ class OllamaBackend:
         messages: list[dict[str, str]] = [*history, {"role": "user", "content": req.prompt}]
         fmt: dict[str, Any] | str = self._load_format_schema(req.schema_id)
         num_predict = _KIND_NUM_PREDICT.get(req.kind) or _ROLE_NUM_PREDICT.get(req.role, 1024)
-        timeout_s = max(self.timeout_s, float(req.max_latency_s or self.timeout_s))
+        timeout_s = max(
+            self.timeout_s,
+            float(req.max_latency_s or self.timeout_s),
+            _ROLE_TIMEOUT_S.get(req.role, 0.0),
+        )
 
         payload: dict[str, Any] = {
             "model": tag,

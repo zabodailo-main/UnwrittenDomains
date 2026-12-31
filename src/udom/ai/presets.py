@@ -24,6 +24,10 @@ from udom.config import (
 CUSTOM = "custom"
 DEFAULT_PRESET = "balanced"
 LOCAL_ONLY = "local_only"
+RARE_TEXT_ROLES: tuple[str, ...] = ("genesis", "law_patch")
+# In a test, phi4-mini failed nearly all worlds and prayers. qwen3.5:4b wrote valid laws that did
+# something else than the prayer asked for.
+WORLD_BUILDERS: tuple[str, ...] = ("gemma4:12b",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +47,7 @@ PRESETS: tuple[ModelPreset, ...] = (
     ModelPreset(
         LOCAL_ONLY,
         "Local only",
-        "No online AI: worlds use The Old Law, stock boons, no new pictures.",
+        "No online AI, no new pictures. Only gemma4:12b builds worlds and answers prayers.",
         {role: MODEL_OFF for role in ROLE_DEFAULTS if role not in LOCAL_ROLES},
         local_text=True,
     ),
@@ -116,13 +120,19 @@ def _local_settings(settings: Mapping[str, Any]) -> Mapping[str, Any]:
     return lai if isinstance(lai, Mapping) else {}
 
 
+def can_build_worlds(model: str) -> bool:
+    """Return whether ``model`` is a local one that can also build worlds and answer prayers."""
+    return is_local_model(model) and strip_local_prefix(model) in WORLD_BUILDERS
+
+
 def compute_preset_models(
     settings: dict[str, Any], preset_id: str, available_local: Sequence[str] = ()
 ) -> dict[str, str]:
     """Return ``role -> model id``.
 
     Without a usable local model, the local tasks go online, except in Local only. There they
-    keep the configured local model, or are off if local AI is switched off.
+    keep the configured local model, or are off if local AI is switched off. There, a local
+    model that is good enough also builds worlds and answers prayers.
     """
     preset = _BY_ID[preset_id]
     if not preset.local_text:
@@ -138,6 +148,8 @@ def compute_preset_models(
         local = format_local_model_id(tag) if lai.get("enabled", True) else MODEL_OFF
         out.update({role: local for role in LOCAL_ROLES})
     out.update(preset.models)
+    if preset_id == LOCAL_ONLY and can_build_worlds(out["gm"]):
+        out.update({role: out["gm"] for role in RARE_TEXT_ROLES})
     return out
 
 
@@ -151,7 +163,7 @@ def apply_model_preset(
         cfg["model"] = model
         if preset_id == LOCAL_ONLY:
             # Otherwise an online model takes over what the local one can't do.
-            if role in LOCAL_ROLES:
+            if role in LOCAL_ROLES or is_local_model(model):
                 cfg["fallback_model"] = None
         elif not cfg.get("fallback_model"):
             cfg["fallback_model"] = ROLE_DEFAULTS[role]["fallback_model"]
