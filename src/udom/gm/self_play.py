@@ -136,7 +136,7 @@ def closing_words(state: GameState, rules_def: dict[str, Any], goal: Goal) -> st
     if goal.kind == "quest":
         quests.open_quests(state)  # This closes a quest that can't be finished any more.
         status = next((q["status"] for q in state.quests if q["id"] == goal.quest_id), "gone")
-        if status == "done":
+        if status in ("done", "reached"):
             return reached
         return "" if status == "open" else f"That quest can't be finished ({status})."
     return ""

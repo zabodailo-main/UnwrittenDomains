@@ -203,18 +203,6 @@ def _pick(
     return None
 
 
-def _explore(state: GameState, rules_def: dict[str, Any]) -> None:
-    """Create the maps around the hero, so that there is something to talk about."""
-    from udom.engine.level import ensure_overworld_chunk
-
-    here = quests._hero_spot(state)
-    if here is None:
-        return
-    width, height = state.overworld.chunk_size
-    for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-        ensure_overworld_chunk(state, here[0] // width + dx, here[1] // height + dy, rules_def)
-
-
 def hear(
     state: GameState, teller: str, teller_id: int, rules_def: dict[str, Any]
 ) -> dict[str, Any] | None:
@@ -225,7 +213,7 @@ def hear(
     rng = state.rng.stream("rumors")
     pick = _pick(state, rng, rules_def)
     if pick is None:
-        _explore(state, rules_def)
+        quests.explore_around(state, rules_def)
         pick = _pick(state, rng, rules_def)
     if pick is None:
         return None

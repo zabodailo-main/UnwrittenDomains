@@ -101,8 +101,8 @@ from udom.gm.dialogue import (
 )
 from udom.gm.illustrator import Illustrator, hero_subject
 from udom.gm.narrator import GMNarrator
-from udom.gm.quests import choose, current_quest, open_quests
-from udom.gm.rumors import settle as settle_rumors
+from udom.gm.quests import choose, current_quest, give_up, goal, open_quests
+from udom.gm.quests import settle as settle_quests
 from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
 from udom.gods.pantheon import (
@@ -1234,10 +1234,13 @@ class GameEngine:
 
     def _run_quests(self) -> int:
         tick = 0
+        dropping = False
         while True:
             key, tick = wait_animated_key(
                 self.screen,
-                lambda t: render_quest_log(self.screen, self.state, tick=t),
+                lambda t, _drop=dropping: render_quest_log(
+                    self.screen, self.state, tick=t, dropping=_drop
+                ),
                 start_tick=tick,
             )
             key = menu_key(key, digits=False)
@@ -1249,6 +1252,10 @@ class GameEngine:
             if (action := self.keymap.resolve(key)) in ("quest_walk", "quest_run"):
                 return self._run_quest_walk(bold=action == "quest_run")
             at = next(i for i, q in enumerate(mine) if q is current_quest(self.state))
+            if dropping and key == "d":
+                give_up(mine[at])
+                self.state.add_message(f"You gave up the quest: {goal(mine[at])}.")
+            dropping = key == "d" and not dropping
             if key.isdigit() and 1 <= int(key) <= len(mine):
                 choose(self.state, mine[int(key) - 1])
             elif key in ("DOWN", "SCROLL_DOWN"):
@@ -1851,7 +1858,7 @@ class GameEngine:
         tick_actor_turn(self.state, player.id, self.rules)
         tick_needs(self.state, self.rules, asleep=asleep)
         spend_energy(player, cost)
-        settle_rumors(self.state, self.rules)
+        settle_quests(self.state, self.rules)
         if not asleep:
             roam(self.state, self.rules.define())
 
@@ -1883,8 +1890,11 @@ class GameEngine:
         merchant = merchant_at(self.state, x, y)
         if merchant is None:
             return 0
+        return ACTION_COST if self._trade_with(merchant) else 0
+
+    def _trade_with(self, merchant: Entity, *, buying: bool = False) -> bool:
         greet(self.state, merchant, self.rules.define())
-        traded = run_trade(
+        return run_trade(
             self.screen,
             self.state,
             merchant,
@@ -1892,8 +1902,8 @@ class GameEngine:
             picture_for=self._item_picture,
             merchant_picture_for=self._merchant_picture,
             art_style=self._art_style(),
+            buying=buying,
         )
-        return ACTION_COST if traded else 0
 
     def _people_nearby(self) -> list[Entity]:
         """Return who stands beside the hero, those who would rather talk than fight first."""
@@ -1988,6 +1998,7 @@ class GameEngine:
                 _say,
                 tell=lambda lines: tell_chat(self.state, npc, lines),
                 portraits=self._portraits(npc),
+                trade=lambda buying: self._trade_with(npc, buying=buying),
                 on_cancel=self.on_ai_cancel,
                 slow=self.ai_provider is not None and not self.state.offline_mode,
                 others=others,

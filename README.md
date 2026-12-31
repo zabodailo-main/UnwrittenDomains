@@ -326,6 +326,17 @@ Press `j` next to someone, or pick them in look mode. On wide terminals, full-si
 - Type what you want to say, or choose a suggested line with `UP`/`DOWN` or `1`-`6`, and press `ENTER`. A number says its line at once.
 - `PGUP`/`PGDN` scroll. `TAB` turns to the next person beside you, as long as nothing was said.
 - `ESC` leaves, which costs no time if you said nothing. While an answer is on its way, it cancels the wait and you get a simple offline answer.
+- What you ask for happens, whether you choose a line or say it in your own words:
+
+  | You ask | What happens |
+  |---|---|
+  | "What do you sell?" | A merchant opens the trade screen at Buy, without AI ("I want to sell something" opens Sell). The talk goes on afterwards. Others tell you where the nearest trader is |
+  | "Who is watching over me?" | They name the god who favors you most and what that favor gives, your other friends among the gods, and an angry one |
+  | "Where is the nearest altar?", "I'm thirsty", "Where is Ivor?" | They tell the way, and the place becomes a [quest](#quests) without a reward |
+  | "Any work?", "Heard any rumors?" | A [quest](#quests) |
+  | "Where is my quest?", "Are there dangers nearby?", "What laws should I know?" | The facts of your game |
+
+  The usual English phrases work offline too. Other wording and other languages need AI.
 - People follow the conversation and remember you the next time. Everything said is also kept in the GM chat.
 - Your portrait is drawn in the background the first time you talk to someone, unless automatic pictures are off. Until then you see a similar picture from the library or a simple sketch. `/draw me` and `/web me` also make one.
 
@@ -355,6 +366,10 @@ several quests, `UP`/`DOWN` or the number keys choose the current one; otherwise
 `/quests` in the chat lists open quests, `/quests drop <number>` gives one up. All kinds share one list,
 which holds six. A new quest pushes out the oldest, but never the one you chose to follow. It all works
 offline too.
+
+In `J`, press `d` twice to give up the selected quest.
+
+**Places.** Ask anyone the way to an altar, trader, water, town, dungeon or the stairs, or to a place, person or god's altar by name. The nearest one becomes your current quest, so the map points to it and `g` walks there. It has no reward and ends when you arrive. If you had chosen another quest, that one is current again afterwards.
 
 **Rumors.** Ask anyone "Heard any rumors?" to hear who nearby has a unique item, and how they got it. The holder is a dungeon boss, or a merchant who sells it. Rumors are true: that boss waits on the last floor and drops exactly that item. Each one becomes a quest in `J`, with the item's stats. Select it there and the map marker leads to the boss or merchant. Get the item and you earn quest XP, half as much if you bought it.
 

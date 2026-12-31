@@ -22,8 +22,8 @@ words: pray, law, miracle, gift, blessing
 Stand on an altar, press j, then p, and write the wish. The god needs favor of 0 or more and rests {{prayer_rest}} turns after a prayer, half as long after a refusal. A granted prayer costs favor, less from tier Devoted on, and rivals lose {{prayer_rival}} favor. The answer is a World Law: a new rule for the whole world, monsters included. It may also hold a gift for the hero alone, such as a skill, an attribute or an ability; that is how a beast can learn to read. A refusal says why; change the wish and ask again later. The codex (K) lists the laws in force.
 
 ## Quests
-words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip
-Ask for one with j next to a person. The list holds {{max_quests}} of any kind, rumors included; a new one pushes out the oldest, never the one being followed. J lists them; choose one there with the arrows or its number, and the map points to it. g walks to its goal, through gates and stairs, and stops for enemies and wounds; G walks on past enemies and stops only for low life, a heavy blow, hunger, thirst, tiredness or a harmful effect. "/quests drop 1" in this chat gives one up.
+words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip, directions, nearest
+Ask for one with j next to a person. The list holds {{max_quests}} of any kind, rumors included; a new one pushes out the oldest, never the one being followed. J lists them; choose one there with the arrows or its number, and the map points to it. g walks to its goal, through gates and stairs, and stops for enemies and wounds; G walks on past enemies and stops only for low life, a heavy blow, hunger, thirst, tiredness or a harmful effect. "/quests drop 1" in this chat, or d twice in J, gives one up.
 Deliver: bring the item and press j next to the person. A bought or found copy counts too. A worn item must be taken off first.
 Sacrifice: offer the named item (j, then s) at the named altar, while that altar belongs to the named god. If it belongs to another god now, consecrate it to the named god first. The reward is a World Law.
 Consecrate: stand on the named altar and consecrate it (j, then c) to exactly the god the quest names. Another god does not count, but that can be put right at once: j, then c, and the right god. The altar menu marks the right choice with "quest". Reward: experience and +{{quest_favor}} favor with that god.
@@ -32,6 +32,7 @@ Bounty: kill the boss on the lowest floor, then go back to the giver and press j
 Hunt: kill the named number of creatures, then go back and press j.
 A delivery fails if the person it is for dies.
 Rumor: ask a person with j "Heard any rumors?". Each knows one, about a unique item nearby: a boss on the lowest floor of a dungeon has it, or a merchant sells it. It is a quest like any other and ends when the hero has the item.
+Place: ask a person the way ("Where is the nearest altar?"), also to a trader, water, town, dungeon, the stairs, or a name. It becomes the current quest, has no reward and ends on arrival; then the quest chosen before is current again.
 
 ## Unknown items
 words: recogni, identif, unknown, unidentified, apprais, strange
@@ -69,7 +70,7 @@ Walk into a locked door or chest to try a lockpick; a failure breaks it. j next 
 
 ## Trade
 words: trade, merchant, buy, sell, shop, price, gold, money, caps, coin, expensive, bargain
-Walk into a merchant; one stands at every dungeon entrance. The hero now pays {{buy_now}}% of an item's value and gets {{sell_now}}%. Charisma and {{skill_persuasion}} improve that. Goods are renewed after about {{restock}} turns.
+Walk into a merchant, or ask "What do you sell?" in a talk; one stands at every dungeon entrance. The hero now pays {{buy_now}}% of an item's value and gets {{sell_now}}%. Charisma and {{skill_persuasion}} improve that. Goods are renewed after about {{restock}} turns.
 
 ## Levels and skills
 words: level up, levelup, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress
@@ -81,7 +82,7 @@ S saves and quits; the game goes on from there. Q quits without saving. U, or "/
 
 ## Talking and free actions
 words: talk, npc, speak, persuade, free-text, free text, anything, special action
-j is the key for everything here: it picks up, talks, trades, turns to an altar, takes stairs, opens, and drinks; it asks if there are several things and waits a turn if there are none. In look mode (x), j walks to the chosen spot, also an unexplored one, fetches an item, or goes for an enemy. The key & takes any action in plain words, such as "I push the statue over"; the Game Master sets a roll or refuses. In this chat (/), an order in plain words such as "loot this floor", "loot, don't stop" (which also explores the rest of the floor) or "sell the spare swords" is carried out for the player, and any key stops it.
+j is the key for everything here: it picks up, talks, trades, turns to an altar, takes stairs, opens, and drinks; it asks if there are several things and waits a turn if there are none. In look mode (x), j walks to the chosen spot, also an unexplored one, fetches an item, or goes for an enemy. In a talk (j next to a person), the hero gets what they ask for: "What do you sell?" opens the trade with a merchant, "Who is watching over me?" names the gods who favor the hero and what that gives, and work, rumors, directions, dangers and laws come from the running game. The key & takes any action in plain words, such as "I push the statue over"; the Game Master sets a roll or refuses. In this chat (/), an order in plain words such as "loot this floor", "loot, don't stop" (which also explores the rest of the floor) or "sell the spare swords" is carried out for the player, and any key stops it.
 
 ## Autopilot: the GM plays
 words: autopilot, autoplay, self-play, plays itself, play for me, play by itself, take over

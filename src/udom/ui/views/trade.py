@@ -207,13 +207,14 @@ def run_trade(
     picture_for: PictureSource | None = None,
     merchant_picture_for: Callable[[Entity], tuple[dict[str, Any] | None, str]] | None = None,
     art_style: str = "blocks",
+    buying: bool = False,
 ) -> bool:
     """Trade until the player leaves. Returns whether anything changed hands.
 
-    It starts with selling, unless the hero has nothing to sell.
+    It starts with selling, unless the hero has nothing to sell or came for ``buying``.
     """
     rdef = rules.define()
-    start = _first_choice(state, _goods(state, merchant, True, rdef))
+    start = None if buying else _first_choice(state, _goods(state, merchant, True, rdef))
     selling, cursor, tick, traded = start is not None, start or 0, 0, False
     said = f"{merchant.name} looks at your goods." if selling else "Take a look at my goods."
     if (rare := unique_offer(state, merchant)) is not None:

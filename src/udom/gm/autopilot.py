@@ -2549,6 +2549,9 @@ class Autopilot:
 
         quest = quests.current_quest(state)
         if self._quest_id is not None and (quest is None or quest["id"] != self._quest_id):
+            old = next((q for q in state.quests if q["id"] == self._quest_id), None)
+            if old is not None and old["status"] == "reached":
+                return f"Here we are: {old['name']}."
             return "That quest has moved on. What next?"
         if quest is None:
             words = "We have no open quest. Ask people for work: stand next to them, press j."

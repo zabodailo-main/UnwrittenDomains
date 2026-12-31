@@ -285,7 +285,7 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
     label = f"{qty} {name}" if qty > 1 else name
     text = f"You buy {label} for {cost} {money}."
     state.add_message(text)
-    from udom.gm.rumors import settle
+    from udom.gm.quests import settle
 
     settle(state, rules)
     return text

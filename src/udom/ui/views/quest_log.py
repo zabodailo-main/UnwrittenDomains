@@ -16,12 +16,20 @@ if TYPE_CHECKING:
 _WIDTH = 76
 
 
-def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None:
-    """Show the open quests. The current one, which the map points to, is marked."""
+def render_quest_log(
+    screen: Screen, state: GameState, *, tick: int = 0, dropping: bool = False
+) -> None:
+    """Show the open quests. The current one, which the map points to, is marked.
+
+    With ``dropping``, ask whether to give that one up.
+    """
     mine = quests.open_quests(state)
     current = quests.current_quest(state)
     hints = (f"[UP/DOWN] or [1-{len(mine)}] show on the map",) if len(mine) > 1 else ()
-    walk = ("[g/G] walk there",) if mine else ()
+    walk = ("[g/G] walk there", "[d] give up") if mine else ()
+    keys = (*hints, *walk, "[ESC/J] close")
+    if dropping:
+        keys = ("Give up the marked quest?", "[d] yes", "any other key: no")
     box = render_fairy_frame(
         screen,
         "Quests",
@@ -29,7 +37,7 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
         motif="tome",
         accent="yellow",
         show_crest=(screen.height >= 30),
-        footer=format_hint_bar((*hints, *walk, "[ESC/J] close"), screen.width),
+        footer=format_hint_bar(keys, screen.width),
     )
     width = min(_WIDTH, box.width)
     lines: list[tuple[str, str, bool]] = []
@@ -59,12 +67,12 @@ def render_quest_log(screen: Screen, state: GameState, *, tick: int = 0) -> None
             _add(f"{quest['from']}: \"{quest['story']}\"", "grey")
             _add(f"{quest['label']}.", "magenta")
         else:
-            _add(f"For {quest['from']}.", "grey")
+            _add(quests.source(quest), "grey")
         _add(quests.next_step(state, quest), "cyan" if chosen else "white")
         if chosen:
             seen, until = start, len(lines)
     if not mine:
-        text = "No open quests. Ask people for work: press j next to them. They know rumors too."
+        text = "No open quests. Press j next to people: they have work, rumors, and know the way."
         _add(text, "white", "")
     done = sum(q["status"] == "done" for q in state.quests)
     if done:

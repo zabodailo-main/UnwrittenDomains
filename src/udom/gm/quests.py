@@ -1,7 +1,8 @@
 """Quests: delivery, boss bounty, altar sacrifice, prisoner rescue, consecration, and hunt.
 
 All kinds share one list with one limit: a new quest pushes out the oldest. What people tell as
-rumors is one of these kinds, see ``rumors.py``.
+rumors is one of these kinds, see ``rumors.py``, and so is a place they showed the way to, see
+``directions.py``.
 
 The game picks real people, places, altars, bosses, and items and checks completion itself.
 The AI only words the conversations.
@@ -68,6 +69,10 @@ def _is_quest_valid(state: GameState, quest: dict[str, Any]) -> tuple[bool, str]
         from udom.gm import rumors
 
         return rumors.check(state, quest)
+    if kind == "place":
+        from udom.gm import directions
+
+        return directions.check(state, quest)
     if kind in ("deliver", "boss_bounty", "hunt"):
         if state.entities.get(quest["to_id"]) is None:
             if kind == "deliver":
@@ -294,6 +299,10 @@ def _goal_tile(state: GameState, quest: dict[str, Any]) -> tuple[str, int, int] 
         from udom.gm import rumors
 
         return rumors.goal_tile(state, quest)
+    if kind == "place":
+        from udom.gm import directions
+
+        return directions.goal_tile(state, quest)
     if kind == "deliver":
         pack, worn = _copies(state, quest)
         if pack or worn:
@@ -453,9 +462,8 @@ def _entrances(state: GameState, kind: str) -> Iterator[tuple[Level, dict[str, A
                 yield level, ex, spot
 
 
-def _ensure_dungeon_entrances(state: GameState, rules_def: dict[str, Any]) -> None:
-    if any(_entrances(state, "dungeon")):
-        return
+def explore_around(state: GameState, rules_def: dict[str, Any]) -> None:
+    """Create the maps around the hero, so that there is something to talk about."""
     from udom.engine.level import ensure_overworld_chunk
 
     here = _hero_spot(state)
@@ -465,6 +473,11 @@ def _ensure_dungeon_entrances(state: GameState, rules_def: dict[str, Any]) -> No
     cx, cy = here[0] // width, here[1] // height
     for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
         ensure_overworld_chunk(state, cx + dx, cy + dy, rules_def)
+
+
+def _ensure_dungeon_entrances(state: GameState, rules_def: dict[str, Any]) -> None:
+    if not any(_entrances(state, "dungeon")):
+        explore_around(state, rules_def)
 
 
 def _place_name(ex: dict[str, Any]) -> str:
@@ -1037,6 +1050,10 @@ def goal(quest: dict[str, Any]) -> str:
         from udom.gm import rumors
 
         return rumors.goal(quest)
+    if kind == "place":
+        from udom.gm import directions
+
+        return directions.goal(quest)
     if kind == "boss_bounty":
         return f"slay {quest['boss_name']} in {quest['dungeon_name']}"
     if kind == "sacrifice":
@@ -1164,6 +1181,10 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
         from udom.gm import rumors
 
         return rumors.next_step(state, quest)
+    if kind == "place":
+        from udom.gm import directions
+
+        return directions.next_step(state, quest)
 
     if kind == "boss_bounty":
         if quest.get("slain"):
@@ -1727,6 +1748,20 @@ def announce_new(state: GameState, quest: dict[str, Any]) -> None:
     )
 
 
+def source(quest: dict[str, Any]) -> str:
+    """Say who the quest is from."""
+    words = {"rumor": "Heard from", "place": "Directions from"}
+    return f"{words.get(quest_kind(quest), 'For')} {quest['from']}."
+
+
+def settle(state: GameState, rules: RulesInterface) -> None:
+    """Close the quests that end by themselves. Runs after every turn and purchase."""
+    from udom.gm import directions, rumors
+
+    rumors.settle(state, rules)
+    directions.settle(state)
+
+
 def describe(state: GameState) -> str:
     """List the open quests for the chat."""
     mine = open_quests(state)
@@ -1736,17 +1771,21 @@ def describe(state: GameState) -> str:
     lines = [f"Open quests ({done} done). /quests drop <number> gives one up."]
     for quest in mine:
         text = goal(quest)
-        source = "heard from" if quest_kind(quest) == "rumor" else "for"
-        lines.append(f"  {quest['id']}. {text[0].upper()}{text[1:]}, {source} {quest['from']}.")
+        lines.append(f"  {quest['id']}. {text[0].upper()}{text[1:]}. {source(quest)}")
         lines.append(f"     {next_step(state, quest)}")
     return "\n".join(lines)
+
+
+def give_up(quest: dict[str, Any]) -> None:
+    quest["status"] = "dropped"
+    quest.pop("chosen", None)
 
 
 def drop(state: GameState, number: str) -> str:
     quest = next((q for q in open_quests(state) if str(q["id"]) == number), None)
     if quest is None:
         return "There is no open quest with that number. /quests lists them."
-    quest["status"] = "dropped"
+    give_up(quest)
     return f"You gave up the quest: {goal(quest)}."
 
 

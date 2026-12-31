@@ -177,6 +177,15 @@ def test_quests_are_given_and_settled_in_the_dialog(tmp_path: Path) -> None:
     assert "kept their word" in later.seen[0] and "* Quest done:" in later.seen[0]
 
 
+def test_the_trade_opens_from_the_talk_and_the_talk_goes_on(tmp_path: Path) -> None:
+    engine, _, npc, screen = _engine(tmp_path, "b", "1", "ESC", "ESC")
+    npc.tags = {*npc.tags, "merchant"}
+    engine.handle_player_key("j")
+    trade = next(n for n, seen in enumerate(screen.seen) if "[Buy]" in seen)
+    assert "What do you sell?" in screen.seen[trade - 1]
+    assert "Take a look, and take your time" in screen.seen[-1]
+
+
 def test_tab_turns_to_the_next_person_until_something_is_said(tmp_path: Path) -> None:
     engine, state, npc, screen = _engine(tmp_path, "TAB", "ESC")
     lid, x, y = state.player().pos or ("", 0, 0)

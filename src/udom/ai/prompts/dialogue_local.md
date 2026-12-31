@@ -16,6 +16,8 @@ Rules:
 - "topics": three short questions the player could ask you next, at most six words each.
 - "memory_note": one short fact worth remembering about the player, or "".
 - "wants_work": true only if the player asks for work and you may offer some.
+- "wish": "trade" if the player wants to buy or sell, "rumor" if they want gossip, "directions" if they look for a place or person or ask the way, else "none".
+- "destination": with "directions", one of altar, trader, water, town, dungeon, stairs, or an exact name. Else "".
 
 Conversation so far:
 {{conversation}}

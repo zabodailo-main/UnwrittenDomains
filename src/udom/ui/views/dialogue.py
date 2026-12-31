@@ -8,7 +8,15 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from udom.gm.dialogue import DEFAULT_TOPICS, FAREWELL, DialogueResponse, Line
+from udom.gm.dialogue import (
+    DEFAULT_TOPICS,
+    FAREWELL,
+    DialogueResponse,
+    Line,
+    first_topics,
+    news,
+)
+from udom.gm.requests import asks_to_sell
 from udom.ui.art import art_wait, current_frame, poll_key_or_art, render_art
 from udom.ui.cursor_glitter import (
     cursor_glitter_frame,
@@ -420,6 +428,7 @@ def run_dialogue(
     tell: Callable[[Sequence[Line]], None],
     portraits: Callable[[], Portraits] = lambda: (None, None),
     on_cancel: Callable[[], None] | None = None,
+    trade: Callable[[bool], bool] | None = None,
     slow: bool = False,
     others: bool = False,
     art_style: str = "blocks",
@@ -428,8 +437,9 @@ def run_dialogue(
 
     ``say`` answers a line and gets the conversation before it. If it is ``slow``, it runs in a
     thread while the screen goes on. ``tell`` receives the finished lines for the chat history.
+    ``trade`` opens the trade screen when an answer asks for it, and is told if the hero buys.
     """
-    talk = Talk(npc.name, state.player().name, list(first), _choices(DEFAULT_TOPICS))
+    talk = Talk(npc.name, state.player().name, list(first), _choices(first_topics(npc)))
     talk.others = others
     editor = LineEditor()
     pictures: Portraits = (None, None)
@@ -509,6 +519,10 @@ def run_dialogue(
         shown = {line.text for line in talk.lines if line.who == "note"}
         talk.lines.append(Line("npc", answer.reply))
         talk.lines += [Line("note", n) for n in answer.notes if n not in shown]
+        if answer.action == "trade" and trade is not None:
+            before = list(state.messages)
+            trade(not asks_to_sell(text))
+            talk.lines += [Line("note", n) for n in news(state, before)]
         tell(talk.lines[told:])
         told = len(talk.lines)
         talk.topics, talk.choice = _choices(answer.topics), 0

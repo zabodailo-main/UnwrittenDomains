@@ -15,7 +15,9 @@
       "maxItems": 5
     },
     "end_dialogue": {"type": "boolean"},
-    "wants_work": {"type": "boolean"}
+    "wants_work": {"type": "boolean"},
+    "wish": {"type": "string", "enum": ["none", "trade", "rumor", "directions"]},
+    "destination": {"type": "string"}
   },
   "required": ["reply", "topics"],
   "additionalProperties": false

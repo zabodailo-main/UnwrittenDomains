@@ -12,7 +12,8 @@ from udom.ai.budget import BudgetManager
 from udom.ai.ollama_backend import is_local_model
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
-from udom.gm import rumors
+from udom.engine.trade import is_merchant
+from udom.gm import directions, requests, rumors
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
 from udom.gm.context import pack_gm_context
 from udom.gm.quests import (
@@ -36,10 +37,11 @@ FAREWELL = "Farewell."
 DEFAULT_TOPICS: tuple[str, ...] = (
     "Heard any rumors?",
     "Do you have any work for me?",
-    "What should I know about the laws here?",
+    "Who is watching over me?",
     "Are there dangers nearby?",
     FAREWELL,
 )
+_TRADER_TOPICS: tuple[str, ...] = (requests.TRADE_TOPIC, *DEFAULT_TOPICS)
 MAX_REPLY = 600
 _MAX_TOPIC = 60
 _MAX_SAID = 12  # Earlier lines of a conversation that the AI gets.
@@ -70,6 +72,7 @@ class DialogueResponse:
     used_ai: bool = False
     # What the log told meanwhile, such as a new quest or a reward.
     notes: list[str] = field(default_factory=list)
+    action: str = ""  # "trade" asks for the trade screen.
 
 
 @dataclass(frozen=True)
@@ -78,6 +81,11 @@ class Line:
 
     who: str
     text: str
+
+
+def first_topics(npc: Entity | None) -> tuple[str, ...]:
+    """Return what the hero can say at the start of a conversation."""
+    return _TRADER_TOPICS if npc is not None and is_merchant(npc) else DEFAULT_TOPICS
 
 
 def _is_farewell(text: str) -> bool:
@@ -90,7 +98,7 @@ def _spoken(npc_name: str, reply: str) -> str:
     return match[2] if match is not None else reply
 
 
-def _news(state: GameState, before: Sequence[Any]) -> list[str]:
+def news(state: GameState, before: Sequence[Any]) -> list[str]:
     """Return the log lines added since ``before``, without fight math."""
     known = {id(m) for m in before}
     return [m.text for m in state.messages if id(m) not in known and m.importance != "math"]
@@ -103,7 +111,7 @@ def greeting(state: GameState, npc: Entity, rules: RulesInterface) -> list[Line]
     if done is not None:
         return [
             Line("npc", completion_line(done)),
-            *(Line("note", n) for n in _news(state, before)),
+            *(Line("note", n) for n in news(state, before)),
         ]
     wait = waiting_line(state, npc.id)
     if wait is not None:
@@ -242,25 +250,36 @@ def run_dialogue_turn(
     facts, line, may_offer = ("You have no work for the hero.", "", False)
     leaving = _is_farewell(cleaned)
     if npc is not None and npc.faction == "peaceful" and not leaving:
-        facts, line, may_offer = quest_talk(state, npc, cleaned, rules)
+        # "Where is my quest?" is no wish for another one.
+        about_own = requests.asks_about_own_quest(cleaned)
+        facts, line, may_offer = quest_talk(state, npc, "" if about_own else cleaned, rules)
     # A freed prisoner is off the map already, but still has something to tell.
     rumor = None
+    wish: requests.Answer | None = None
+    friendly = ref.isdigit() and not leaving and (npc is None or npc.faction == "peaceful")
     if (
-        ref.isdigit()
-        and (npc is None or npc.faction == "peaceful")
+        friendly
         and rumors.asks_for_rumors(cleaned)
         and not asks_for_work(cleaned)
     ):
         rumor, told, line = rumors.talk(state, npc_name, int(ref), rules.define())
         facts, may_offer = f"{facts}\n{told}", False
+    elif friendly and (requests.asks_about_own_quest(cleaned) or not asks_for_work(cleaned)):
+        wish = requests.answer(state, npc, npc_name, int(ref), cleaned, rules)
+        if wish is not None:
+            facts, line, may_offer = f"{facts}\n{wish.facts}", wish.line, False
+    trading = wish is not None and wish.action == "trade"
 
     can_call_ai = (
         provider is not None
+        and not trading
         and not leaving
         and not state.offline_mode
         and (budget is None or budget.can_spend("gm"))
     )
     if can_call_ai and provider is not None:
+        if friendly:
+            facts = f"{facts}\n{requests.background(state, npc, rules)}"
         parts = {
             "npc_persona": str(rec.get("persona", npc_name)),
             "memories": "\n".join(f"- {m}" for m in memories[-6:]) or "(none yet)",
@@ -310,6 +329,8 @@ def run_dialogue_turn(
     if rumor is not None and used_ai and not rumors.keep_wording(rumor, reply):
         reply = rumor["story"]  # The AI mixed up the names.
     topics = [str(t)[:_MAX_TOPIC] for t in payload.get("topics", DEFAULT_TOPICS)][:6]
+    if npc is not None and is_merchant(npc) and not any(map(requests.asks_to_trade, topics)):
+        topics.insert(0, requests.TRADE_TOPIC)
     mem_note = str(payload.get("memory_note", "")).strip()[:120]
     disp_delta = max(-10, min(10, int(payload.get("disposition_delta", 0) or 0)))
     end_dialogue = bool(payload.get("end_dialogue", False))
@@ -331,6 +352,19 @@ def run_dialogue_turn(
             announce_new(state, quest)
         else:
             state.add_message(f"{npc_name} has no work for you after all.")
+    action = wish.action if wish is not None else ""
+    if friendly and used_ai and wish is None and rumor is None:
+        # The AI may have understood a wish that the game did not.
+        asked = str(payload.get("wish", ""))
+        if asked == "trade" and npc is not None and is_merchant(npc):
+            action = "trade"
+        elif asked == "rumor":
+            rumor, _, told = rumors.talk(state, npc_name, int(ref), rules.define())
+            reply = _spoken(npc_name, told)
+        elif asked == "directions" and (goal := str(payload.get("destination", "")).strip()):
+            place, _ = directions.find(state, goal, rules.define(), but=int(ref))
+            if place is not None:
+                directions.mark(state, place, npc_name, int(ref))
     append_event(
         state,
         "talk",
@@ -348,5 +382,6 @@ def run_dialogue_turn(
         disposition_delta=disp_delta,
         end_dialogue=end_dialogue,
         used_ai=used_ai,
-        notes=_news(state, before),
+        notes=news(state, before),
+        action=action,
     )
