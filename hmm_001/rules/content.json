@@ -513,6 +513,46 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A jaunty steel helmet whose tall feather makes peasants cheer.",
+      "glyph": "[",
+      "id": "relic_lv6_1_2",
+      "name": "Steadwick Plume-Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "cha_bonus": 4,
+        "value": 114,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A gilded polearm with a reading lens and bandage hook bolted on.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv6_2_2",
+      "name": "Apothecary Halberd",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 4,
+        "dmg_max": 9,
+        "dmg_min": 5,
+        "skill_first_aid_bonus": 4,
+        "skill_reading_bonus": 3,
+        "to_hit": 3,
+        "value": 114
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -1213,6 +1253,67 @@
       "glyph": "w",
       "id": "foe_lv6_2_1",
       "name": "Lantern-Wisp Herald",
+      "stats": {
+        "armor": 4,
+        "atk": 12,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 45,
+        "hp_max": 45,
+        "int": 8,
+        "level": 7,
+        "speed": 101,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "spirit",
+        "ranged",
+        "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 6,
+      "desc": "A pompous venomous wasp that flees once its shiny shell cracks.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv6_1_2",
+      "name": "Gilded Wasp-Bailiff",
+      "stats": {
+        "armor": 3,
+        "atk": 12,
+        "cha": 4,
+        "con": 11,
+        "danger": 6,
+        "dex": 12,
+        "hp": 37,
+        "hp_max": 37,
+        "int": 8,
+        "level": 6,
+        "speed": 114,
+        "str": 11,
+        "wil": 8,
+        "xp_value": 118
+      },
+      "tags": [
+        "insect",
+        "poison"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 7,
+      "desc": "A cheeky floating flame that flings sparks while drifting out of reach.",
+      "faction": "hostile",
+      "glyph": "e",
+      "id": "foe_lv6_2_2",
+      "name": "Candle-Wisp Herald",
       "stats": {
         "armor": 4,
         "atk": 12,
