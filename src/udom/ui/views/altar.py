@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
@@ -113,6 +114,26 @@ def _altar_line_style(row_idx: int, accent: str) -> tuple[str, bool, bool]:
     return accent, False, False
 
 
+def _god_lines(
+    state: GameState, god: dict[str, Any] | None, width: int
+) -> list[tuple[str, str]]:
+    """Return the rows with the god's domain and the hero's standing as (text, color)."""
+    god_id = str(god.get("id", "the_old_law")) if god else "the_old_law"
+    accent = str(god.get("altar_color", "yellow")) if god else "yellow"
+    favor = int(state.piety.get(god_id, 0))
+    tier = piety_tier(favor)
+    profile = resolve_domain_profile(god) if god else "wild"
+    domain = str(god.get("domain", profile)).title() if god else "Old Law"
+    effect = f"({profile}: {DOMAIN_DESCRIPTIONS[profile]})"
+    patron = " [PATRON]" if god and state.patron_god_id == god_id else ""
+    standing = f"{tier.label} {favor:+d}{patron}"
+    texts = [f"{domain} {effect} | {standing}"]
+    if len(texts[0]) > width:
+        texts = [row for part in (domain, effect, standing) for row in textwrap.wrap(part, width)]
+    color = tier.color if tier.rank else "yellow" if accent in ("black", "grey") else accent
+    return [(text, color) for text in texts]
+
+
 def render_altar_screen(
     screen: Screen,
     state: GameState,
@@ -159,7 +180,9 @@ def render_altar_screen(
 
     cur_y = box.top
     # Picture zone: use cached/library altar or god portrait when available, else animated ASCII.
-    max_art_h = max(4, min(12, box.height - 8))
+    text_w = box.centered(_TEXT_COLS).width - 2
+    favors = textwrap.wrap("Favors: " + ", ".join(raw_likes[:4]), text_w) if raw_likes else []
+    max_art_h = max(4, min(12, box.height - 7 - max(1, len(favors))))
     if thumb is not None:
         art_w = max(12, min(box.width - 8, 48))
         art_rows = render_art(
@@ -203,9 +226,10 @@ def render_altar_screen(
     meta = f"Domain: {domain}  |  Favor: {favor}"
     screen.put(box.left + 1, cur_y, meta[: box.width - 2], accent, bold=True)
     cur_y += 1
-    if raw_likes and cur_y < box.top + box.height - 3:
-        fav_line = "Favors: " + ", ".join(raw_likes[:4])
-        screen.put(box.left + 1, cur_y, fav_line[: box.width - 2], "grey")
+    for fav_line in favors:
+        if cur_y >= box.top + box.height - 3:
+            break
+        screen.put(box.left + 1, cur_y, fav_line, "grey")
         cur_y += 1
 
     prompt_y = min(cur_y + 1, box.top + box.height - 2)
@@ -217,8 +241,9 @@ def render_altar_screen(
         prompt = f"Offer a prayer to {god_name}:"
         screen.put(box.left + 1, prompt_y, prompt[: box.width - 2], "yellow", bold=True)
         input_y = min(prompt_y + 1, box.top + box.height - 1)
-        shown_in = f"> {input_buf}_"
-        screen.put(box.left + 1, input_y, shown_in[: box.width - 2], "cyan", bold=True)
+        # The end of a long prayer stays visible while typing.
+        shown_in = f"> {input_buf[-(text_w - 3):]}_"
+        screen.put(box.left + 1, input_y, shown_in, "cyan", bold=True)
 
     screen.refresh()
 
@@ -409,8 +434,6 @@ def render_altar_menu(
     if accent in ("black", "grey"):
         accent = "yellow"
     favor = int(state.piety.get(god_id, 0)) if god_id else 0
-    tier = piety_tier(favor)
-    profile = resolve_domain_profile(god) if god and not shattered else "wild"
     is_patron = bool(god_id and state.patron_god_id == god_id)
     consecrate = quest_at_altar(state, "consecrate")
     convert_mark = _QUEST_MARK if consecrate else ""
@@ -446,7 +469,11 @@ def render_altar_menu(
     )
 
     cur_y = box.top
-    body_needed = 11 if mode == "menu" else 9
+    text_w = box.centered(_TEXT_COLS).width - 2
+    about = [] if shattered else _god_lines(state, god, text_w)
+    div = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
+    odds = textwrap.wrap(f"Active odds: {div['summary']}", text_w) if div.get("summary") else []
+    body_needed = (11 if mode == "menu" else 9) + max(0, len(about) + len(odds) - 2)
     max_art_h = max(0, min(8, box.height - body_needed))
     if not shattered and max_art_h >= 4:
         cur_y = _draw_altar_picture(
@@ -473,29 +500,14 @@ def render_altar_menu(
         )
         cur_y += 2
     else:
-        patron_tag = " [PATRON]" if is_patron else ""
-        domain_lbl = str(god.get("domain", profile)).title() if god else "Old Law"
-        meta = (
-            f"{domain_lbl} ({profile}: {DOMAIN_DESCRIPTIONS[profile]}) "
-            f"| {tier.label} {favor:+d}{patron_tag}"
-        )
-        screen.put(
-            box.left + 1,
-            cur_y,
-            meta[: box.width - 2],
-            tier.color if tier.rank else accent,
-            bold=True,
-        )
-        cur_y += 1
+        for text, color in about:
+            screen.put(box.left + 1, cur_y, text, color, bold=True)
+            cur_y += 1
 
-    div = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
-    if div.get("summary") and cur_y < max_y - 2:
-        screen.put(
-            box.left + 1,
-            cur_y,
-            f"Active odds: {div['summary']}"[: box.width - 2],
-            "cyan",
-        )
+    for text in odds:
+        if cur_y >= max_y - 2:
+            break
+        screen.put(box.left + 1, cur_y, text, "cyan")
         cur_y += 1
     cur_y += 1
 

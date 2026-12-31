@@ -8,6 +8,7 @@ from tests.ui.gallery import gallery, sample_world, snapshot
 from udom.config import load_settings
 from udom.engine.game import GameEngine, new_game, render_help
 from udom.gods.codex import Codex
+from udom.gods.religion import compute_divine_effects
 from udom.legacy.legends import LegendEntry
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
@@ -1359,3 +1360,39 @@ def test_brightest_green_lasts_five_turns_after_healing() -> None:
 
     state.alive = False
     assert not glow.active
+
+
+@pytest.mark.parametrize(("w", "h"), [(80, 25), (106, 30), (149, 39), (186, 56)])
+def test_altar_never_cuts_what_it_tells_about_the_god(w: int, h: int) -> None:
+    from udom.ui.views.altar import render_altar_menu, render_altar_screen
+
+    rules = InProcessRules()
+    state = new_game(rules, seed=3)
+    likes = [f"a long deed that pleases the hive, number {i}" for i in range(4)]
+    god = {
+        "id": "hive",
+        "name": "The Kreegan Hive of Eofol",
+        "domain": "hellfire, ruin, and conquering fury of war",
+        "likes": likes,
+    }
+    state.pantheon = [god]
+    state.piety = {"hive": 60}
+    state.patron_god_id = "hive"
+
+    def words(scr: BufferScreen) -> str:
+        rows = [row[2:-2] for row in scr.render_text().splitlines()]  # Without the frame.
+        return " ".join(" ".join(rows).split())
+
+    menu = BufferScreen(w, h)
+    render_altar_menu(menu, state, rules.define(), god)
+    text = words(menu)
+    summary = compute_divine_effects(state.piety, state.pantheon, "hive")["summary"]
+    for part in ("with more critical hits)", "+60 [PATRON]", "[p] Pray", "[X] Desecrate altar"):
+        assert part in text
+    assert summary in text
+
+    prayer = BufferScreen(w, h)
+    render_altar_screen(prayer, state, rules.define(), god, input_buf="a" * 110 + " the end")
+    text = words(prayer)
+    assert "the end_" in text and "Offer a prayer to" in text
+    assert all(like in text for like in likes)
