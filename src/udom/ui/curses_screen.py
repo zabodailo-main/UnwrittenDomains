@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
+from udom.ui.health_glow import FAINT, GLOW, HEALTH, basic_color
 from udom.ui.themes import (
     is_visual_theme,
     map_color_for_theme,
@@ -55,6 +56,8 @@ _PINNED_UI_256: tuple[str, ...] = tuple(
         (
             _GREY_256,
             *_DIM_256_COLORS.values(),
+            *FAINT,
+            *FAINT.values(),
             "x230",
             "x83",
             "x77",
@@ -437,6 +440,13 @@ class CursesScreen:
             attr |= curses.A_BOLD
         return attr
 
+    def _glow_attr(self, shade: str, bold: bool, dim: bool) -> int:
+        """Health colors mean the same in every visual theme, so themes don't change them."""
+        if self.theme in ("monochrome", "high_contrast") or not self._pairs or curses.COLORS < 256:
+            return self._attr(basic_color(shade), bold, dim)
+        pair_id = self._pair_for(FAINT[shade] if dim else shade)
+        return curses.color_pair(pair_id) | (curses.A_BOLD if bold and not dim else 0)
+
     def put(
         self,
         x: int,
@@ -456,7 +466,14 @@ class CursesScreen:
         clipped = text[: max(0, max_w - x)]
         if not clipped:
             return
-        attr = self._attr(color, bold, dim)
+        if color == HEALTH and len(clipped) > 1:
+            for dx, ch in enumerate(clipped):
+                self.put(x + dx, y, ch, color, bold=bold, dim=dim)
+            return
+        if color == HEALTH:
+            attr = self._glow_attr(GLOW.color_at(x, y), bold, dim)
+        else:
+            attr = self._attr(color, bold, dim)
         try:
             self._stdscr.addstr(y, x, clipped, attr)
         except curses.error:

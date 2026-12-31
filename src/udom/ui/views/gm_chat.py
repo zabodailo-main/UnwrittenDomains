@@ -99,6 +99,7 @@ from udom.ui.deco import (
     resolve_world_deco,
     set_active_deco,
 )
+from udom.ui.health_glow import HEALTH
 from udom.ui.keymap import ROW_LETTERS, letter_row, menu_key, row_letter
 from udom.ui.line_edit import LineEditor, visible_window
 from udom.ui.screen import Screen
@@ -1121,6 +1122,8 @@ def render_gm_chat(
     # Left/Top pane: live game map (+ what is around in side mode; the log is in the chat).
     deco = get_active_deco()
     is_tech_deco = deco is not None and deco.theme == "tech"
+    # The line around the chat shows the hero's health.
+    glows = deco is not None and deco.outer_color == HEALTH
     if mode == "side":
         # The whole level and the header of look mode come first. The panel gets what is left.
         panel_h = mh - hud_rows(mh) - state.current_level().height - 1
@@ -1182,11 +1185,13 @@ def render_gm_chat(
         else:
             div_col = "cyan" if focused else "grey"
             div_ch = "|"
+        if glows:
+            div_col = HEALTH
         for row in range(screen.height):
             gch = div_ch
             col = div_col
             bold = focused
-            dim = not focused
+            dim = not focused and not glows
             if world is not None and deco is not None:
                 if row in comet:
                     gch, col, bold, dim = comet[row], deco.outer_color, True, False
@@ -1285,9 +1290,9 @@ def render_gm_chat(
                 0,
                 div_y,
                 bar,
-                deco.inner_color if focused else "grey",
+                HEALTH if glows else (deco.inner_color if focused else "grey"),
                 bold=focused,
-                dim=not focused,
+                dim=not focused and not glows,
             )
             edge = "░▒▓▒░   "
             for dx in range(min(8, screen.width)):
@@ -1314,9 +1319,9 @@ def render_gm_chat(
                 0,
                 div_y,
                 bar,
-                deco.inner_color if focused else "grey",
+                HEALTH if glows else (deco.inner_color if focused else "grey"),
                 bold=focused,
-                dim=not focused,
+                dim=not focused and not glows,
             )
             if world is not None or deco.theme in ("ashland", "castle"):
                 put_rule_motion(screen, 0, div_y, screen.width, deco, hud_tick)
@@ -1351,9 +1356,9 @@ def render_gm_chat(
                 0,
                 div_y,
                 (rule + tag + "." * screen.width)[: screen.width],
-                "cyan" if focused else "grey",
+                HEALTH if glows else ("cyan" if focused else "grey"),
                 bold=focused,
-                dim=not focused,
+                dim=not focused and not glows,
             )
 
     est_ctx = (

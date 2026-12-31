@@ -129,6 +129,7 @@ from udom.ui.deco import (
     resolve_world_deco,
     set_active_deco,
 )
+from udom.ui.health_glow import GLOW
 from udom.ui.keymap import MOVE_DELTAS, ROW_LETTERS, Keymap, letter_row, menu_key, row_letter
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
@@ -640,6 +641,7 @@ class GameEngine:
         self._hud_tick = 0
         self._last_gm_level_id: str = state.current_level_id
         self._last_seen_hp: float = self._player_hp()[0]
+        GLOW.follow(self.state)
         set_active_deco(
             resolve_world_deco(
                 self.state,
@@ -745,6 +747,7 @@ class GameEngine:
         self.illustrator.dead_keys = set()
         theme = str(self.settings.get("theme", DEFAULT_THEME))
         glyph_mode = str(self.settings.get("glyph_mode", "ascii"))
+        GLOW.follow(self.state)
         set_active_deco(
             resolve_world_deco(
                 self.state,
@@ -2382,6 +2385,7 @@ class GameEngine:
             return self._run_loop()
         finally:
             self.illustrator.cancel()
+            GLOW.follow(None)
 
     def _wait_for_key(self) -> str:
         """Wait for a key that is meant for the map. The mouse wheel scrolls the pinned chat."""
@@ -2401,7 +2405,9 @@ class GameEngine:
             damage_pulse = live and has_active_damage_alert(self.state)
             active_deco = get_active_deco()
             deco_anim = (
-                live and active_deco is not None and is_visual_deco(active_deco.theme)
+                live
+                and active_deco is not None
+                and (is_visual_deco(active_deco.theme) or GLOW.moving)
             )
             waiting = self.illustrator.pending or self.illustrator.watching
             painting = pinned and art_pending()

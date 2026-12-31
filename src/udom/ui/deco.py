@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from udom.ui.health_glow import GLOW, HEALTH
 from udom.ui.themes import known_theme
 from udom.ui.world_theme import world_theme, world_theme_ids
 
@@ -151,7 +152,12 @@ _ACTIVE_DECO: WorldDeco | None = None
 
 
 def get_active_deco() -> WorldDeco | None:
-    """Return the active run's resolved ``WorldDeco``, or ``None`` if unset."""
+    """Return the active run's ``WorldDeco``, or ``None`` if unset.
+
+    While a hero lives, the outer color is their health instead of the theme's color.
+    """
+    if _ACTIVE_DECO is not None and GLOW.active:
+        return replace(_ACTIVE_DECO, outer_color=HEALTH)
     return _ACTIVE_DECO
 
 

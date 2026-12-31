@@ -263,7 +263,8 @@ def test_rulers_use_dim_dots_and_console_colors_stay_separated() -> None:
         log_hdr_y = next(y for y in range(h) if ".. Log " in scr.row_text(y))
         gm_hdr_y = next(y for y in range(h) if ".. Game Master " in scr.row_text(y))
         assert scr._cells[log_hdr_y][0].ch == "." and scr._cells[log_hdr_y][0].dim is True
-        assert scr._cells[gm_hdr_y][0].ch == "." and scr._cells[gm_hdr_y][0].dim is True
+        # The line above the GM text shows the hero's health, so it isn't dimmed.
+        assert scr._cells[gm_hdr_y][0].ch == "." and scr._cells[gm_hdr_y][0].dim is False
 
         # Every log line stays green; every wrapped GM commentary line stays yellow.
         for y in range(log_hdr_y + 1, gm_hdr_y):
@@ -1200,3 +1201,149 @@ def test_full_screen_views_are_balanced(w: int, h: int) -> None:
         if name in centered_vertically and h >= 28:
             above, below = used[0] - top, h - 3 - used[-1]
             assert abs(above - below) <= 2, f"{name} is off at {w}x{h}: {above} / {below}"
+
+
+HEALTH_LEVELS = (0.01, 0.1, 0.25, 0.5, 0.75, 0.99, 1.0)
+
+
+def _greenness(colors: list[str]) -> float:
+    """Return how far the average hue is from red (0.0) to green (1.0), as a player sees it."""
+    from colorsys import rgb_to_hsv
+
+    from udom.ui.world_theme import spec_rgb
+
+    hues = [rgb_to_hsv(*(c / 255 for c in spec_rgb(color)))[0] * 3 for color in colors]
+    return sum(hues) / len(hues)
+
+
+def _shows_health(colors: list[str], health: float, context: str) -> float:
+    from udom.ui.health_glow import CALM, SHADES
+
+    assert colors, f"Nothing shows the health: {context}"
+    assert set(colors) <= {*SHADES, CALM}, f"Theme colors left: {context} {set(colors)}"
+    green = _greenness(colors)
+    assert abs(green - health) < 0.17, f"{health:.0%} health looks {green:.0%} green: {context}"
+    return green
+
+
+def _set_health(state: object, share: float) -> None:
+    stats = state.player().stats  # type: ignore[attr-defined]
+    stats["hp_max"] = 100
+    stats["hp"] = round(share * 100)
+
+
+def test_moving_borders_and_the_chat_divider_show_the_health() -> None:
+    from udom.ui.deco import (
+        RESOLVED_DECO_THEMES,
+        WorldDeco,
+        _outer_perimeter,
+        get_active_deco,
+        set_active_deco,
+    )
+    from udom.ui.health_glow import GLOW
+    from udom.ui.views.frame import render_fairy_frame
+    from udom.ui.world_theme import fallback_visual_theme, register_world_themes, world_theme_ids
+
+    concept = {"name": "Ember Court", "aesthetic": {"palette": ["cyan", "red"]}}
+    register_world_themes(
+        [{"universe_id": "ember", "visual_theme": fallback_visual_theme(concept, 7)}]
+    )
+    rules, state, _ = sample_world()
+    try:
+        for theme in (*RESOLVED_DECO_THEMES, *world_theme_ids()):
+            set_active_deco(WorldDeco(theme, "cyan", "magenta"))
+            for w, h in ((80, 25), (106, 30), (149, 39)):
+                last = -1.0
+                inner_before = None
+                for health in HEALTH_LEVELS:
+                    ctx = f"{theme} {w}x{h} at {health:.0%}"
+                    _set_health(state, health)
+                    GLOW.follow(None)
+                    GLOW.follow(state)
+                    assert get_active_deco() is not None
+
+                    frame = BufferScreen(w, h)
+                    render_fairy_frame(frame, "Pack", tick=3)
+                    rim = [
+                        color
+                        for _, _, ch, color in _outer_perimeter(frame, h - 2)
+                        if ch != " " and color.startswith("x")
+                    ]
+                    if len(rim) >= 20:
+                        green = _shows_health(rim, health, f"border {ctx}")
+                        assert green >= last - 0.02, f"More health looks redder: {ctx}"
+                        assert last < 0 or green - last < 0.4, f"Sudden change: {ctx}"
+                        last = green
+                    inner = [(c.ch, c.color) for c in frame._cells[1]]
+                    inner = [c for c in inner[1:-1] if not c[1].startswith("x")]
+                    assert inner_before in (None, inner), f"Inner border changed: {ctx}"
+                    inner_before = inner
+
+                    mode, (_, _, mw, mh), _ = compute_chat_layout(w, h)
+                    for focused in (True, False):
+                        chat = BufferScreen(w, h)
+                        render_gm_chat(
+                            chat, state, rules, model="offline", focused=focused, pinned=True
+                        )
+                        cells = (
+                            [chat._cells[y][mw] for y in range(h)]
+                            if mode == "side"
+                            else chat._cells[mh]
+                        )
+                        assert not any(c.dim and c.ch in ".|" for c in cells)
+                        _shows_health(
+                            [c.color for c in cells if c.ch != " "], health, f"chat {ctx}"
+                        )
+
+                    small = BufferScreen(w, h)
+                    console_top = h - 12
+                    from udom.ui.views.console import render_console
+
+                    render_console(small, state, top=console_top, log_rows=4, gm_rows=2, tick=3)
+                    for y in (console_top + 5, console_top + 8):
+                        line = [c.color for c in small._cells[y] if c.ch != " "]
+                        _shows_health(line, health, f"minimized chat {ctx} row {y}")
+                    assert not small._cells[console_top][w // 2].color.startswith("x")
+    finally:
+        register_world_themes([])
+        set_active_deco(None)
+
+
+def test_brightest_green_lasts_five_turns_after_healing() -> None:
+    from udom.ui.health_glow import BRIGHT_TURNS, CALM, SHADES, HealthGlow
+
+    _, state, _ = sample_world()
+    now = [0.0]
+    glow = HealthGlow(clock=lambda: now[0])
+    row = range(60)
+
+    def shades() -> set[str]:
+        return {glow.color_at(x, 0, soft=False) for x in row}
+
+    _set_health(state, 1.0)
+    glow.follow(state)
+    calm = {SHADES[-2], CALM}
+    assert shades() == calm, "A loaded healthy hero starts calm"
+    _set_health(state, 0.99)
+    assert SHADES[-1] not in shades()
+    _set_health(state, 1.0)
+    for _ in range(BRIGHT_TURNS):
+        assert shades() == {SHADES[-1]}
+        state.turn += 1
+    assert shades() == calm
+    state.turn += 1
+    assert shades() == calm
+
+    # A heavy hit turns the line red over several frames, never at once.
+    _set_health(state, 0.01)
+    seen = [_greenness([glow.color_at(x, 0) for x in row])]
+    while glow.moving:
+        now[0] += 0.1
+        seen.append(_greenness([glow.color_at(x, 0) for x in row]))
+        assert len(seen) < 100
+    assert len(seen) > 10
+    assert all(0 <= a - b < 0.12 for a, b in zip(seen, seen[1:], strict=False))
+    assert seen[-1] < 0.05
+
+    state.alive = False
+    assert not glow.active

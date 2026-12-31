@@ -325,13 +325,13 @@ def test_pin_toggle_and_focus_switching(tmp_path: Path, monkeypatch) -> None:
         for m in state.gm_chat_history
     )
 
-    # Focused chat renders active divider (green under default Pip-Boy theme) and cursor;
+    # Focused chat renders a bold divider in the health color, and the cursor;
     # Tab returns focus to map while pinned.
     scr_focus = BufferScreen(130, 35, keys=["\t"])
     run_gm_chat(scr_focus, state, rules, model="offline", settings=settings)
     assert settings["gm_chat_pinned"] is True
     assert "> _" in scr_focus.render_text()
-    assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].color == "green"
+    assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].color in ("x65", "x71")
     assert scr_focus._cells[5][ROOMY_MAP_PANE_WIDTH].bold is True
 
     # '/pin off' unpins and persists; ESC returns to map and restores bottom GM section.

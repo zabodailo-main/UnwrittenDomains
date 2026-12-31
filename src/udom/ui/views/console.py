@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 from udom.config import MIN_TERM_HEIGHT
 from udom.gm.narrator import sanitize_ai_prose
 from udom.ui.deco import WorldDeco, get_active_deco
+from udom.ui.health_glow import HEALTH
 from udom.ui.screen import Screen
 from udom.ui.world_theme import comet_cells, world_theme
 
@@ -380,8 +381,12 @@ def put_rule(
     deco: WorldDeco | None = None,
     god: bool = False,
     tick: int | None = None,
+    glow: bool = False,
 ) -> None:
-    """Draw a ruler with theme-specific border accents and animation when ``tick`` is given."""
+    """Draw a ruler with theme-specific border accents and animation when ``tick`` is given.
+
+    With ``glow``, the whole line shows the hero's health, not only its moving accents.
+    """
     if not 0 <= y < screen.height:
         return
     theme = deco.theme if deco is not None else "glitter"
@@ -391,7 +396,10 @@ def put_rule(
         if god
         else (deco.inner_color if deco is not None and structured else RULE_COLOR)
     )
-    screen.put(x, y, text, color, bold=structured and god, dim=not structured)
+    glow = glow and not god and deco is not None and deco.outer_color == HEALTH
+    if glow:
+        color = HEALTH
+    screen.put(x, y, text, color, bold=structured and god, dim=not structured and not glow)
     if deco is None or not structured or tick is None:
         return
     width = len(text)
@@ -616,9 +624,16 @@ def render_console(
         if text and 0 <= y < screen.height:
             screen.put(left + 1, y, text[:inner_w], color, bold=bold, dim=dim)
 
-    def _put_rule(y: int, text: str, *, parallax: bool = False) -> None:
+    def _put_rule(y: int, text: str, *, parallax: bool = False, glow: bool = False) -> None:
         put_rule(
-            screen, left, y, text[:max_w], deco=eff_deco, god=god, tick=tick if parallax else None
+            screen,
+            left,
+            y,
+            text[:max_w],
+            deco=eff_deco,
+            god=god,
+            tick=tick if parallax else None,
+            glow=glow,
         )
 
     # --- Log section ---
@@ -646,7 +661,7 @@ def render_console(
         _put_rule(dy, h * max_w, parallax=True)
         return
     right_hint = "[GOD] [/] chat" if god else "[/] chat"
-    _put_rule(dy, _rule(max_w, "Game Master", right_hint, h))
+    _put_rule(dy, _rule(max_w, "Game Master", right_hint, h), glow=True)
     text = sanitize_ai_prose(getattr(state, "gm_commentary", "") or "")
     gm_lines = textwrap.wrap(text, width=inner_w) if text else []
     if len(gm_lines) > gm_rows:
@@ -656,4 +671,4 @@ def render_console(
         _put_row(dy + 1 + i, line, GM_COLOR)
 
     # --- Bottom ruler ---
-    _put_rule(dy + 1 + gm_rows, h * max_w, parallax=True)
+    _put_rule(dy + 1 + gm_rows, h * max_w, parallax=True, glow=True)

@@ -455,9 +455,9 @@ def test_pinned_gm_chat_render_streams_narrator_and_excludes_from_prompt(
     echo_row = next(y for y in range(35) if "Cold echoes roll" in scr_wide.row_text(y))
     echo_col = scr_wide.row_text(echo_row).index("GM:")
     assert scr_wide._cells[echo_row][echo_col].color == "yellow"
-    # Vertical divider is dim grey when map has focus.
-    assert scr_wide._cells[5][ROOMY_MAP_PANE_WIDTH].color == "grey"
-    assert scr_wide._cells[5][ROOMY_MAP_PANE_WIDTH].dim is True
+    # The divider shows the hero's full health, and isn't bold when the map has focus.
+    assert scr_wide._cells[5][ROOMY_MAP_PANE_WIDTH].color in ("x65", "x71")
+    assert scr_wide._cells[5][ROOMY_MAP_PANE_WIDTH].bold is False
 
     # Narrow layout (80x25): keeps map, HP status, and pinned chat visible.
     scr_small = BufferScreen(80, 25)

@@ -93,6 +93,8 @@ Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors,
 
 Every new universe adds a theme of its own to this list: colors, animated border, crest, rulers and status bar strip, designed by the AI for that world (or mixed from its palette when the AI doesn't answer). It is never switched on by itself; pick it with `t`, or only its border with `v`. It leaves the list when you delete the universe. Universes made before this existed have none.
 
+The moving glyphs of the border show your health in every theme: red when nearly dead, through orange and yellow to green. The line between the GM chat and the rest of the screen has the same color, also when the chat is minimized. The color changes softly after a hit or a potion. Healing up to full health gives the brightest green for five turns, then a calmer one. The inner border, titles and menus keep the colors of the theme.
+
 `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
 
 ### Difficulty

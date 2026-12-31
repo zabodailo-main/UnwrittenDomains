@@ -6,6 +6,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
+from udom.ui.health_glow import GLOW, HEALTH
+
 if TYPE_CHECKING:
     from udom.ui.quest_marker import QuestMarker
 
@@ -95,7 +97,7 @@ class BufferScreen:
                 break
             cell = self._cells[y][tx]
             cell.ch = ch
-            cell.color = color
+            cell.color = GLOW.color_at(tx, y, soft=False) if color == HEALTH else color
             cell.bold = bold
             cell.dim = dim
 

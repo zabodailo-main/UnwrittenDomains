@@ -9,7 +9,7 @@ import pytest
 from udom.engine.universe_sync import UniverseSync
 from udom.gm import illustrator, picture_web
 from udom.gm.picture_sync import PictureSync
-from udom.ui import deco
+from udom.ui import deco, health_glow
 
 
 @pytest.fixture(autouse=True)
@@ -20,5 +20,6 @@ def _isolated_user_folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(illustrator, "copy_text", lambda text: True)
     monkeypatch.setattr(picture_web, "downloads_dir", lambda: tmp_path / "Downloads")
     monkeypatch.setattr(deco, "_ACTIVE_DECO", None)
+    health_glow.GLOW.follow(None)
     for sync in (PictureSync, UniverseSync):
         monkeypatch.setattr(sync, "for_this_install", classmethod(lambda cls, **_: None))

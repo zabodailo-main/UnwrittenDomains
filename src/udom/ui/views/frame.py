@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from udom.ui.art import poll_key_or_art
 from udom.ui.deco import deco_tick_ms, get_active_deco, normalize_deco_name
+from udom.ui.health_glow import HEALTH
 from udom.ui.screen import Screen
 from udom.ui.world_theme import WorldTheme, border_cells, world_theme
 
@@ -377,7 +378,7 @@ class FrameBox:
 
 
 def _sparkle_color(primary: str, phase: int, secondary: str = "cyan") -> str:
-    return primary if phase % 2 == 0 else secondary
+    return primary if phase % 2 == 0 and secondary != HEALTH else secondary
 
 
 def _render_tech_frame(
@@ -996,7 +997,8 @@ def render_fairy_frame(
             world,
             tick=tick,
             inner_color=inner_color or world.inner_color,
-            outer_color=outer_color or world.outer_color,
+            outer_color=outer_color
+            or (active.outer_color if active is not None else world.outer_color),
             show_crest=show_crest,
             footer=footer,
             footer_color=footer_color,

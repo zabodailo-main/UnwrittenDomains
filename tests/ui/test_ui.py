@@ -641,6 +641,11 @@ def test_curses_screen_map_and_quest_marker_bypass_fallout_theme(monkeypatch) ->
     assert _fg_of(scr._attr("yellow", False, False), tbl_pipboy) == 179
     assert _fg_of(scr._attr("brown", False, False), tbl_pipboy) == 173
 
+    # Health colors stay as they are: this theme would turn the brightest green (77) into 65.
+    assert _fg_of(scr._attr("x77", False, False), tbl_pipboy) != 77
+    assert _fg_of(scr._glow_attr("x77", False, False), tbl_pipboy) == 77
+    assert _fg_of(scr._glow_attr("x167", False, False), tbl_pipboy) == 167
+
     # Inside render_map: raw world colors are used for visible and dim remembered tiles.
     lvl = state.current_level()
     px, py = state.player().pos[1], state.player().pos[2]
