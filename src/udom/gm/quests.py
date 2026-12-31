@@ -1086,6 +1086,54 @@ def quest_at_altar(state: GameState, kind: str) -> dict[str, Any] | None:
     )
 
 
+def _is_done(state: GameState, quest: dict[str, Any]) -> bool:
+    """Whether only the talk with the person who waits for it is left."""
+    kind = quest_kind(quest)
+    if kind == "deliver":
+        return bool(_copies(state, quest)[0])
+    if kind == "hunt":
+        return int(quest.get("kills", 0)) >= int(quest.get("target_count", 1))
+    if kind == "rescue":
+        cell, door = state.levels.get(str(quest.get("cell_level") or "")), quest.get("cell_door")
+        return not (cell and door and cell.tile_at(int(door[0]), int(door[1])) == "door_locked")
+    return bool(quest.get("slain"))
+
+
+def business_with(state: GameState, npc_id: int) -> str:
+    """Return what an open quest has to do with this person, or ``""``."""
+    mine = [
+        q
+        for q in state.quests
+        if q["status"] == "open"
+        and quest_kind(q) not in ("sacrifice", "consecrate")  # These end at the altar.
+        and npc_id in (q.get("to_id"), q.get("prisoner_id"))
+    ]
+    if any(_is_done(state, q) for q in mine):
+        return "finish your quest"
+    return "about your quest" if mine else ""
+
+
+def needs_item(state: GameState, item: Entity) -> bool:
+    """Whether an open quest asks for such an item and the hero has none yet."""
+    return any(
+        q["status"] == "open"
+        and quest_kind(q) in ("deliver", "sacrifice")
+        and q["template"] == item.template_id
+        and _copies(state, q) == ([], False)
+        for q in state.quests
+    )
+
+
+def is_cell_door(state: GameState, level_id: str, tile: Spot) -> bool:
+    """Whether the prisoner of an open quest is behind this door."""
+    return any(
+        q["status"] == "open"
+        and q.get("cell_level") == level_id
+        and tuple(q.get("cell_door") or ()) == tile
+        for q in state.quests
+    )
+
+
 def _altar_step(state: GameState, quest: dict[str, Any]) -> tuple[str, str, bool]:
     """Return the way to the quest's altar, whose it is, and whether the hero stands on it."""
     level_id, x, y = _altar_spot(quest)

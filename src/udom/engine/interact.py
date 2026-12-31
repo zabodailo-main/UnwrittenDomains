@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from udom.engine.actions import _is_hostile
@@ -39,7 +39,10 @@ class Interaction:
 def interactions(
     state: GameState, rules_def: dict[str, Any], at: Tile | None = None
 ) -> list[Interaction]:
-    """Return what the hero can do here and next to him, or only with the tile ``at``."""
+    """Return what the hero can do here and next to him, or only with the tile ``at``.
+
+    What an open quest needs comes first, and its label says so.
+    """
     pos = state.player().pos
     if pos is None:
         return []
@@ -53,13 +56,39 @@ def interactions(
     if wet and wants_water(state):
         if at is None or (level.in_bounds(*at) and level.tile_at(*at) in water_tiles(rules_def)):
             found.append(Interaction("drink", f"Drink and refill your waterskin: {wet}", home))
-    return found
+    return _quest_first(state, level, found)
+
+
+def _quest_first(state: GameState, level: Level, found: list[Interaction]) -> list[Interaction]:
+    from udom.gm import quests
+
+    first, others = [], []
+    for what in found:
+        note = ""
+        if what.kind == "talk":
+            note = quests.business_with(state, int(what.target))
+        elif what.kind == "pickup":
+            if quests.needs_item(state, state.entities.require(int(what.target))):
+                note = "for your quest"
+        elif what.kind == "pray":
+            if any(quests.quest_at_altar(state, kind) for kind in ("sacrifice", "consecrate")):
+                note = "for your quest"
+        elif what.kind in ("pick", "kick") and quests.is_cell_door(state, level.id, what.tile):
+            note = "for your quest"
+        if note:
+            first.append(replace(what, label=f"{what.label} ({note})"))
+        else:
+            others.append(what)
+    return first + others
 
 
 def _here(state: GameState, level: Level, home: Tile) -> list[Interaction]:
     found = []
     items = [e for e in state.entities.at(level.id, *home, kind="item") if not is_container(e)]
     if items:
+        from udom.gm.quests import needs_item
+
+        items.sort(key=lambda item: not needs_item(state, item))
         more = f" (+{len(items) - 1} more here)" if len(items) > 1 else ""
         label = f"Pick up the {format_item_label(items[0])}{more}"
         found.append(Interaction("pickup", label, home, items[0].id))

@@ -7,6 +7,7 @@ from tests.engine.test_ranged_ammo import _arena, _foe, _give, _Shots, _tpl
 
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, GameState, update_fov
+from udom.engine.interact import interactions
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.chat import pack_chat_context
 from udom.gods.pantheon import gods_to_choose
@@ -161,3 +162,43 @@ def test_on_an_item_page_it_does_the_obvious_thing() -> None:
             continue
         assert cost > 0 and "/j]" in "".join(screen.seen)
         assert (item.id not in hero.inventory) if used else (item.id in hero.equipment.values())
+
+
+def test_what_a_quest_needs_comes_first() -> None:
+    rules, rdef, state = _arena()
+    lid, x, y = state.player().pos
+    ivor = state.entities.create("actor", "Ivor", "t", "magenta", pos=(lid, x + 1, y))
+    ivor.faction = "peaceful"
+    ivor.tags = ["merchant"]
+    _drop(state, rdef, 0, "healing_potion")
+    sword = _drop(state, rdef, 0)
+
+    def labels() -> list[str]:
+        return [what.label for what in interactions(state, rdef)]
+
+    plain = labels()
+    assert plain[0].startswith("Pick up") and plain[1:] == ["Trade with Ivor", "Talk to Ivor"]
+
+    hunt = {"kind": "hunt", "status": "open", "to_id": ivor.id, "kills": 4, "target_count": 5}
+    state.quests = [hunt]
+    assert labels() == ["Talk to Ivor (about your quest)", *plain[:2]]
+    hunt["kills"] = 5
+    assert labels() == ["Talk to Ivor (finish your quest)", *plain[:2]]
+    hunt["status"] = "done"
+    assert labels() == plain
+
+    gift = {"kind": "sacrifice", "status": "open", "to_id": ivor.id, "template": "short_sword"}
+    gift.update(altar_level=lid, altar_pos=[x, y])
+    state.player().inventory, state.player().equipment = [], {}
+    state.quests = [gift]
+    state.current_level().set_tile(x, y, "altar")
+    found = interactions(state, rdef)
+    assert [what.kind for what in found] == ["pickup", "pray", "trade", "talk"]
+    assert found[0].target == sword.id
+    assert all(what.label.endswith("(for your quest)") for what in found[:2])
+
+    state.current_level().set_tile(x, y - 1, "door_locked")
+    state.quests = [
+        {"kind": "rescue", "status": "open", "cell_level": lid, "cell_door": [x, y - 1]}
+    ]
+    assert interactions(state, rdef)[0].kind in ("pick", "kick")

@@ -138,7 +138,7 @@ They also move the aim and the look cursor. In the GM chat, letters are text, so
 - open a door or container, pick a lock or kick it
 - drink from water, if you are thirsty or the waterskin isn't full
 
-With several possibilities it asks, and `ESC` cancels. With none you wait one turn. `.` always waits.
+With several possibilities it asks, and `ESC` cancels. What one of your quests needs comes first and is marked, such as "Talk to Ivor the Merchant (finish your quest)". With none you wait one turn. `.` always waits.
 
 In look mode (`x`), `j` acts on the tile under the cursor, however far away:
 
