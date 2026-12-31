@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import time
 import wave
 from collections.abc import Callable, Iterator
@@ -26,7 +27,7 @@ from udom.sound.library import (
     place_sounds,
     voice_of,
 )
-from udom.sound.synth import NO_ECHO, clean_voice, render_voice
+from udom.sound.synth import NO_ECHO, RATE, clean_voice, render_sound, render_voice
 from udom.ui.screen import BufferScreen
 from udom.ui.views.sound import SoundMenu, run_sound_view
 
@@ -164,6 +165,46 @@ def test_every_place_has_ten_sounds_and_open_land_has_no_echo() -> None:
     )
     assert {place_echo(p) for p in ("desert", "steppe", "field")} == {NO_ECHO}
     assert 0 < place_echo("forest")[0] < place_echo("town")[0] < place_echo("city")[0]
+
+
+def test_a_low_pass_dulls_a_sound_and_resonance_rings_without_getting_louder() -> None:
+    hiss = {"len": 0.5, "pitch": [200], "noise": 1, "color": [3000], "width": 1}
+
+    def _measure(lowpass: tuple[float, float] | None) -> tuple[float, float]:
+        out = render_sound(hiss, lowpass=lowpass)
+        rms = math.sqrt(sum(x * x for x in out) / len(out))
+        crossings = sum((a < 0) != (b < 0) for a, b in zip(out, out[1:], strict=False))
+        return crossings / len(out) * RATE / 2, rms
+
+    (plain, loud), (dull, dull_loud), (ringing, ringing_loud) = map(
+        _measure, (None, (500, 0.7), (500, 9))
+    )
+    assert dull < plain / 2
+    assert abs(ringing - 500) < 60  # What is left whistles at the cutoff.
+    assert dull_loud <= loud * 1.01 and ringing_loud <= loud * 1.01
+
+
+def test_a_sound_of_a_place_has_another_filter_each_time(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    used: list[Any] = []
+
+    def _render(*args: Any) -> list[float]:
+        used.append(args[3])
+        return [0.1] * 100
+
+    monkeypatch.setattr("udom.sound.board.render_sound", _render)
+    board, player, _ = make_board()
+    for n in range(1, 7):
+        board.sound_of_place("forest")
+        assert _soon(lambda n=n: len(player.peaks) == n)
+    assert len(set(used)) == 6
+    board.look(new_game(InProcessRules()))
+    board._pause = (0.0, 0.01)
+    board.place = "swamp"
+    board.settle()
+    assert _soon(lambda: len(used) >= 10)
+    assert len(set(used)) == len(used)
 
 
 def test_no_sound_over_ssh(monkeypatch: pytest.MonkeyPatch) -> None:

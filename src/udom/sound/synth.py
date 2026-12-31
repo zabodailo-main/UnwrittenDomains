@@ -17,6 +17,9 @@ from typing import Any
 RATE = 22050
 Echo = tuple[float, float, float]  # Seconds between two echoes, how much comes back, loudness.
 NO_ECHO: Echo = (0.0, 0.0, 0.0)
+LowPass = tuple[float, float]  # Where it starts to dampen, in Hz, and its resonance (Q).
+_CUTOFF_HZ = (350.0, 6000.0)
+_RESONANCE = (0.7, 9.0)  # From none to a clear whistle at the cutoff.
 
 _SINE = [math.sin(2 * math.pi * i / 1024) for i in range(1024)]
 _LONGEST_VOICE_S = 3.5
@@ -130,9 +133,12 @@ def render_voice(voice: Mapping[str, Any], seed: int = 1) -> list[float]:
 def _level(buf: list[float], loud: float, peak: float) -> list[float]:
     """Bring a sound to a loudness, but never above ``peak``."""
     top = max(map(abs, buf)) or 1.0
-    rms = math.sqrt(sum(x * x for x in buf) / len(buf)) or 1.0
-    k = min(loud / rms, peak / top)
+    k = min(loud / (_loudness(buf) or 1.0), peak / top)
     return [x * k for x in buf]
+
+
+def _loudness(buf: list[float]) -> float:
+    return math.sqrt(sum(x * x for x in buf) / len(buf))
 
 
 def _call(p: Mapping[str, Any], n: int, bend: float, rnd: Callable[[], float]) -> list[float]:
@@ -175,7 +181,36 @@ def _call(p: Mapping[str, Any], n: int, bend: float, rnd: Callable[[], float]) -
     return out
 
 
-def render_sound(p: Mapping[str, Any], echo: Echo = NO_ECHO, seed: int = 1) -> list[float]:
+def random_lowpass() -> LowPass:
+    """Return a filter that nobody can foresee. Low and high ones are equally likely."""
+    cutoff, resonance = (
+        low * (high / low) ** random.random() for low, high in (_CUTOFF_HZ, _RESONANCE)
+    )
+    return cutoff, resonance
+
+
+def _filtered(buf: list[float], lowpass: LowPass) -> list[float]:
+    """Dampen what is above the cutoff by 12 dB per octave, and stress the cutoff itself."""
+    cutoff, resonance = lowpass
+    w = 2 * math.pi * cutoff / RATE
+    alpha, cos = math.sin(w) / (2 * resonance), math.cos(w)
+    b = (1 - cos) / (2 * (1 + alpha))
+    a1, a2 = 2 * cos / (1 + alpha), (alpha - 1) / (1 + alpha)
+    out: list[float] = []
+    x1 = x2 = y1 = y2 = 0.0
+    for x in buf:
+        y = b * (x + 2 * x1 + x2) + a1 * y1 + a2 * y2
+        x1, x2, y1, y2 = x, x1, y, y1
+        out.append(y)
+    return out
+
+
+def render_sound(
+    p: Mapping[str, Any],
+    echo: Echo = NO_ECHO,
+    seed: int = 1,
+    lowpass: LowPass | None = None,
+) -> list[float]:
     """Return the samples of an event or of a place. Another seed gives a slightly other one."""
     chance = random.Random(seed).random
     whole = 1 + (chance() - 0.5) * 0.12
@@ -195,7 +230,10 @@ def render_sound(p: Mapping[str, Any], echo: Echo = NO_ECHO, seed: int = 1) -> l
         for i, x in enumerate(part, start):
             buf[i] += x * gain
     level = p.get("level", 1)
-    buf = _level(buf, 0.075 * level, min(0.9, 0.32 * level))
+    peak = min(0.9, 0.32 * level)
+    buf = _level(buf, 0.075 * level, peak)
+    if lowpass is not None:
+        buf = _level(_filtered(buf, lowpass), _loudness(buf), peak)
     return _with_echo(buf, echo) if echo[0] else buf
 
 

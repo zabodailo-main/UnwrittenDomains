@@ -105,7 +105,7 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 
 - **Events:** blows, misses, shots, spells, doors, locks, coins, picking up and using things, quests, levels, low health and death.
 - **Creatures:** each kind has its own voice. You hear it when an enemy comes into sight, gets hurt or dies, from its side and quieter when far away.
-- **Places:** quiet sounds at random moments, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. Forests have a short echo, towns and cities a long one, open land none.
+- **Places:** quiet sounds at random moments, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. Forests have a short echo, towns and cities a long one, open land none. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
 
 `v` switches the sound on or off at any time, and the game remembers it. For the levels, open Settings (`=`) and press `f`: the up and down arrows pick a row, left and right change it, `ENTER` plays a sample. Changes are saved at once.
 

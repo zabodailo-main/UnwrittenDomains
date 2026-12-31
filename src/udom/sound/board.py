@@ -32,7 +32,7 @@ from udom.sound.library import (
     place_sounds,
     voice_of,
 )
-from udom.sound.synth import render_sound, render_voice, write_wav
+from udom.sound.synth import random_lowpass, render_sound, render_voice, write_wav
 
 if TYPE_CHECKING:
     from udom.engine.entities import Entity
@@ -86,7 +86,7 @@ def system_player() -> Start | None:
 
 @dataclass(slots=True)
 class _Job:
-    key: tuple[str, str]
+    key: tuple[str, str] | None  # Without one, it is made anew each time.
     make: Callable[[int], list[float]]  # Takes the number of the variant.
     group: str  # The level in the settings that it belongs to.
     at: float
@@ -264,8 +264,8 @@ class SoundBoard:
         name = random.choice(list(place_sounds(place)))
         self._put(
             _Job(
-                (place, name),
-                lambda n: render_sound(place_sounds(place)[name], place_echo(place), n + 1),
+                None,
+                lambda n: _of_place(place, name),
                 "places",
                 time.monotonic(),
             )
@@ -328,6 +328,8 @@ class SoundBoard:
 
     def _samples(self, job: _Job) -> array.array[float]:
         variant = random.randrange(_VARIANTS)
+        if job.key is None:
+            return array.array("f", job.make(variant))
         key = (*job.key, variant)
         if key not in self._cache:
             if len(self._cache) >= _CACHE:
@@ -352,8 +354,7 @@ class SoundBoard:
                 sounds = place_sounds(place)
                 name = random.choice([n for n in sounds if n not in recent])
                 recent = [*recent, name][-4:]
-                seed = random.randrange(1 << 30)
-                samples = render_sound(sounds[name], place_echo(place), seed)
+                samples = _of_place(place, name)
                 if place == self.place:
                     side, far = random.uniform(-0.8, 0.8), random.uniform(0.55, 1)
                     self._play("places", samples, side, far)
@@ -391,6 +392,12 @@ class SoundBoard:
                 self._failures = self._failures + 1 if code > 0 else 0
             self._playing = still
             return sum(group in groups for group, _, _ in still)
+
+
+def _of_place(place: str, name: str) -> list[float]:
+    """Make a sound of a place. A random filter makes it another one each time."""
+    seed = random.randrange(1 << 30)
+    return render_sound(place_sounds(place)[name], place_echo(place), seed, random_lowpass())
 
 
 def _in_mood(voice: Mapping[str, Any], mood: str) -> dict[str, Any]:
