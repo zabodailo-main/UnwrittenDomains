@@ -361,11 +361,11 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     assert stat_line[:35].split() == row80.split()[:6]
     assert "Au:" in row80
     for label, color in (
-        ("HP:30/30 ━", "green"),
-        ("PP:10/20 ━", "cyan"),
-        ("Food:80 ━", "green"),
-        ("Water:25 ━", "yellow"),
-        ("Sleep:4 ━", "red"),
+        ("HP:30/30 █", "green"),
+        ("PP:10/20 █", "cyan"),
+        ("Food:80 █", "green"),
+        ("Water:25 █", "yellow"),
+        ("Sleep:4 █", "red"),
     ):
         if label.startswith("HP"):
             label = label[:-2]  # A full bar glitters.
@@ -393,7 +393,7 @@ def test_status_hud_colored_mini_bars_and_glitter() -> None:
     row90 = s90.row_text(22)
     xp_idx = row90.index("XP:1189/1200")
     assert s90._cells[22][xp_idx].color == "x230"
-    assert any(ch in row90[xp_idx : xp_idx + 18] for ch in "━─╍")
+    assert any(ch in row90[xp_idx : xp_idx + 18] for ch in "█░▓")
 
     s_t0 = BufferScreen(149, 39)
     s_t1 = BufferScreen(149, 39)

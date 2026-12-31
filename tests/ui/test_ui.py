@@ -24,7 +24,7 @@ def test_render_at_80x25_and_120x35() -> None:
         assert "St:" in stat_line
         assert "The Old Law" in meta_line
         assert stat_line[:30] in " ".join(text.split())
-        assert "Food:100 ━" in text and "Water:100 ━" in text
+        assert "Food:100 █" in text and "Water:100 █" in text
 
 
 def test_status_line_is_dynamic_from_ruleset_stats() -> None:

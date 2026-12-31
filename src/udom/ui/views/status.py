@@ -250,16 +250,21 @@ def _mini_bar(
     *,
     glitter: bool = False,
     tick: int = 0,
+    blocks: bool = False,
 ) -> tuple[str, str]:
-    """Return the full and the empty part of a bar: thin lines, so that rows stay apart."""
+    """Return the full and the empty part of a bar.
+
+    Thin lines keep bars above each other apart. ``blocks`` are easier to find in a row of text.
+    """
+    full, glint, empty = "█▓░" if blocks else "━╍─"
     clamped = max(0.0, min(1.0, frac))
     filled_n = max(0, min(width, int(round(clamped * width))))
     if glitter and filled_n > 0:
         pos = tick % filled_n
-        filled = "".join("╍" if i == pos else "━" for i in range(filled_n))
+        filled = "".join(glint if i == pos else full for i in range(filled_n))
     else:
-        filled = "━" * filled_n
-    return filled, "─" * (width - filled_n)
+        filled = full * filled_n
+    return filled, empty * (width - filled_n)
 
 
 def put_seg(
@@ -356,10 +361,20 @@ def _vital_bars(state: GameState, rules_def: dict[str, Any], tick: int) -> list[
     return bars
 
 
-def _put_bar(screen: Screen, x: int, y: int, bar: _Bar, width: int, tick: int, max_x: int) -> int:
+def _put_bar(
+    screen: Screen,
+    x: int,
+    y: int,
+    bar: _Bar,
+    width: int,
+    tick: int,
+    max_x: int,
+    *,
+    blocks: bool = False,
+) -> int:
     # Only a meter that is really empty looks empty.
     shown = max(bar.share, 1 / width) if bar.share > 0 else 0.0
-    filled, empty = _mini_bar(shown, width, glitter=bar.glitter, tick=tick)
+    filled, empty = _mini_bar(shown, width, glitter=bar.glitter, tick=tick, blocks=blocks)
     x = put_seg(screen, x, y, filled, bar.color, bold=bar.bold, dim=bar.dim, max_x=max_x)
     return put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_x)
 
@@ -383,7 +398,7 @@ def render_vitals(
     for label, bar in zip(labels, bars, strict=True):
         x = put_seg(screen, x, y, label, bar.color, bold=bar.bold, dim=bar.dim, max_x=max_w)
         if bar_w:
-            x = _put_bar(screen, x + 1, y, bar, bar_w, tick, max_w)
+            x = _put_bar(screen, x + 1, y, bar, bar_w, tick, max_w, blocks=True)
         x += gap
 
 
@@ -406,7 +421,9 @@ def render_stats(
         x = put_seg(screen, x, y, label, color, bold=True, max_x=max_w)
         if frac is not None and spare > _BAR_MIN:
             bar_w = min(_BAR_MAX, spare - 1)
-            filled, empty = _mini_bar(frac, bar_w, glitter=frac >= 0.85, tick=tick)
+            filled, empty = _mini_bar(
+                frac, bar_w, glitter=frac >= 0.85, tick=tick, blocks=True
+            )
             x = put_seg(screen, x + 1, y, filled, color, bold=True, max_x=max_w)
             x = put_seg(screen, x, y, empty, "grey", dim=True, max_x=max_w)
         x += gap

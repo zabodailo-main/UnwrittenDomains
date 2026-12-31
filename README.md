@@ -242,7 +242,7 @@ Damage from poison, lava and other effects shows the health left too. Press `[M]
 
 ### Food, water and sleep
 
-The status area starts with a row of thin bars (`━━━━───`): HP, PP, food, water and sleep. A bar turns yellow, then red, as it runs low. A full one lasts about 1200 turns for food, 900 for water and 1800 for sleep.
+The status area starts with a row of bars: HP, PP, food, water and sleep. Below the map they are solid blocks (`████░░░`), which are easy to find beside the sided chat; in the column left of the map they are thin lines (`━━━━───`), so that bars above each other stay apart. A bar turns yellow, then red, as it runs low. A full one lasts about 1200 turns for food, 900 for water and 1800 for sleep.
 
 - **Food:** eat with `q`. Every new dungeon floor and town has some.
 - **Water:** `q` lists your waterskin first, above the items in your pack. It holds three drinks.
