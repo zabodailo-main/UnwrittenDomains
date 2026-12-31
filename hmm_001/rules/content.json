@@ -1085,6 +1085,50 @@
         "ranged",
         "ammo_type:scatter_ammo"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A gleaming ceremonial blade that makes vaults look dashingly heroic.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv22_1",
+      "name": "Gryphonheart Parade Saber",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 5,
+        "dmg_max": 22,
+        "dmg_min": 13,
+        "skill_athletics_bonus": 4,
+        "to_hit": 5,
+        "value": 370
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "grey",
+      "desc": "A brass-inlaid crossbow built to snipe loot and price it mid-flight.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv22_2",
+      "name": "Steadwick Coin-Arbalest",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 20,
+        "dmg_min": 12,
+        "range": 8,
+        "skill_appraisal_bonus": 4,
+        "to_hit": 5,
+        "value": 370
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:bolt_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2702,6 +2746,66 @@
         "plant",
         "ranged",
         "poison"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A jaunty mage-archer who skips backward while loosing whistling bolts.",
+      "faction": "hostile",
+      "glyph": "a",
+      "id": "foe_lv22_1",
+      "name": "Bracada Bow-Baffler",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 112,
+        "hp_max": 112,
+        "int": 12,
+        "level": 20,
+        "speed": 101,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 20,
+      "desc": "A plump mossy beetle that regrows chipped shell plates with a soft pop.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv22_2",
+      "name": "Tatalia Tumble-Beetle",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "regen"
       ]
     }
   ],
