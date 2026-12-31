@@ -59,7 +59,7 @@ PRESETS: tuple[ModelPreset, ...] = (
         "Balanced",
         "Chat, autopilot and narrator local. The rare tasks and pictures online.",
         local_text=True,
-        online=("content", "minor"),
+        online=("content", "sound", "minor"),
     ),
     ModelPreset(
         "online_light",
@@ -75,6 +75,7 @@ PRESETS: tuple[ModelPreset, ...] = (
             "flavor": "gemini-helium-low",
             "genesis": "gemini-4-neon-high",
             "content": "gemini-helium-medium",
+            "sound": "gemini-helium-medium",
         },
     ),
     ModelPreset(
@@ -87,6 +88,7 @@ PRESETS: tuple[ModelPreset, ...] = (
             "flavor": "gemini-helium-medium",
             "genesis": "gemini-4-neon-high",
             "content": "gemini-4-neon-medium",
+            "sound": "gemini-4-neon-medium",
             "law_patch": "gemini-4-neon-high",
         },
     ),

@@ -12,26 +12,35 @@ from typing import Any
 
 import pytest
 
+from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIResponse
 from udom.config import SOUND_DEFAULTS, load_settings, save_settings, settings_path
 from udom.engine.cues import cue
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.gen.fallback._common import spawn_entity_from_template
-from udom.gm.creature_voices import CreatureVoices
 from udom.rules.client import InProcessRules
+from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard, system_player
 from udom.sound.library import (
+    MADE_KEY,
     VOICES_KEY,
+    Scene,
     place_echo,
     place_names,
     place_sounds,
+    scene_of,
+    sound_choices,
+    sound_in,
     voice_of,
 )
-from udom.sound.synth import NO_ECHO, RATE, clean_voice, render_sound, render_voice
+from udom.sound.scenery import FIRST_TURNS, PAUSE_TURNS, Scenery
+from udom.sound.synth import NO_ECHO, RATE, clean_sound, clean_voice, render_sound, render_voice
+from udom.sound.voices import CreatureVoices
 from udom.ui.screen import BufferScreen
 from udom.ui.views.sound import SoundMenu, run_sound_view
 
 NEVER = (900.0, 900.0)
+RDEF = InProcessRules().define()
 
 
 class _Sound:
@@ -105,7 +114,7 @@ def test_only_the_hero_s_own_game_and_visible_creatures_are_heard(make_board: Ma
     board, player, _ = make_board()
     state, other = new_game(InProcessRules()), new_game(InProcessRules())
     foe = _hidden_foe(state)
-    board.look(state)
+    board.look(state, RDEF)
     cue(other, "door")
     cue(state, "hit", foe)
     time.sleep(0.2)
@@ -114,9 +123,9 @@ def test_only_the_hero_s_own_game_and_visible_creatures_are_heard(make_board: Ma
     assert _soon(lambda: len(player.peaks) == 1)
     level = state.current_level()
     level.visible.add((foe.pos[1], foe.pos[2]))
-    board.look(state)
+    board.look(state, RDEF)
     assert _soon(lambda: len(player.peaks) == 2)
-    board.look(state)  # It has been heard already.
+    board.look(state, RDEF)  # It has been heard already.
     time.sleep(0.2)
     assert len(player.peaks) == 2
 
@@ -149,7 +158,7 @@ def test_sounds_that_are_stopped_are_no_failures_but_a_broken_player_is(make_boa
 
 def test_a_place_is_heard_by_itself(make_board: Make) -> None:
     board, player, settings = make_board(pause=(0.0, 0.01), events=0, creatures=0)
-    board.look(new_game(InProcessRules()))
+    board.look(new_game(InProcessRules()), RDEF)
     assert _soon(lambda: len(player.peaks) >= 6)
     assert max(player.peaks) < 32767 * 0.05  # Barely, and never the same.
     assert len(set(player.peaks)) > 1
@@ -201,9 +210,9 @@ def test_a_sound_of_a_place_has_another_filter_each_time(
         board.sound_of_place("forest")
         assert _soon(lambda n=n: len(player.peaks) == n)
     assert len(set(used)) == 6
-    board.look(new_game(InProcessRules()))
+    board.look(new_game(InProcessRules()), RDEF)
     board._pause = (0.0, 0.01)
-    board.place = "swamp"
+    board.scene = Scene("swamp", {"swamp": 1.0})
     board.settle()
     assert _soon(lambda: len(used) >= 10)
     assert len(set(used)) == len(used)
@@ -253,9 +262,10 @@ def test_sound_screen_changes_levels_and_asks_for_voices(make_board: Make) -> No
     asked: list[str] = []
     menu = SoundMenu(board, lambda: "built in", lambda: asked.append("ask") or "On its way.")
     screen = BufferScreen(80, 25)
-    screen.push_keys("DOWN", "RIGHT", "UP", "UP", "ENTER", "ESC")
+    screen.push_keys("DOWN", "RIGHT", "UP", "UP", "ENTER", "UP", "ENTER", "ESC")
     run_sound_view(screen, settings, menu)
     assert load_settings()["sound"]["volume"] == 6
+    assert load_settings()["sound"]["new_sounds"] is False
     assert asked == ["ask"]
     assert _soon(lambda: len(player.peaks) == 1)
 
@@ -267,7 +277,10 @@ class _Provider:
 
     async def generate(self, req: Any) -> AIResponse:
         self.calls += 1
-        return AIResponse(data=self.data, raw="", model="m", latency_s=0.0)
+        self.last = req
+        return AIResponse(
+            data=self.data, raw="", model="m", latency_s=0.0, usage={"total_tokens": 1200}
+        )
 
 
 def test_only_worlds_that_want_voices_ask_the_ai() -> None:
@@ -278,15 +291,114 @@ def test_only_worlds_that_want_voices_ask_the_ai() -> None:
     state = new_game(InProcessRules())
     state.offline_mode = False
     state.world_concept = {}
-    job = CreatureVoices(provider)
+    ai = SoundAI(provider)
+    job = CreatureVoices(ai)
     job.ensure_started(state, rules)
     assert provider.calls == 0  # An old world keeps the built-in voices.
 
     job.request(state, rules)
-    assert job.thread is not None
-    job.thread.join(5)
+    assert ai.thread is not None
+    ai.thread.join(5)
     assert job.collect(state)
     assert voice_of(state, first["id"], first["name"])["pitch"] == [111, 99]
     assert state.world_concept[VOICES_KEY][second["id"]] == {}
-    CreatureVoices(provider).ensure_started(state, rules)
+    CreatureVoices(SoundAI(provider)).ensure_started(state, rules)
     assert provider.calls == 1  # Creatures without an answer aren't asked for again.
+
+
+def _hall(tiles: dict[tuple[int, int], str], size: int = 21, floor: str = "grass") -> GameState:
+    """A map of one kind of floor, with ``tiles`` placed relative to the hero in its middle."""
+    state = new_game(InProcessRules())
+    level, mid = state.current_level(), size // 2
+    for y in range(level.height):
+        for x in range(level.width):
+            level.set_tile(x, y, floor)
+    state.player().pos = (level.id, mid, mid)
+    for (dx, dy), tile in tiles.items():
+        level.set_tile(mid + dx, mid + dy, tile)
+    return state
+
+
+def _ring(dist: int, tile: str) -> dict[tuple[int, int], str]:
+    span = range(-dist, dist + 1)
+    return {(x, y): tile for x in span for y in span if max(abs(x), abs(y)) == dist}
+
+
+def test_near_walls_answer_soon_and_open_places_softly() -> None:
+    echoes = {}
+    for name, tiles in (("small", _ring(2, "wall")), ("large", _ring(8, "wall")), ("open", {})):
+        state = _hall(tiles, floor="floor")
+        state.current_level().kind = "dungeon"
+        echoes[name] = scene_of(state, RDEF).echo
+    assert echoes["small"][0] < echoes["large"][0]
+    assert echoes["open"][2] < echoes["small"][2] / 2
+    meadow = _hall(_ring(2, "wall"))
+    meadow.current_level().kind = "overworld_chunk"
+    assert scene_of(meadow, RDEF).echo == NO_ECHO
+
+
+def test_neighboring_lands_are_heard_by_their_share() -> None:
+    state = _hall({(x, y): "water" for x in (5, 6, 7) for y in range(-7, 8)})
+    state.current_level().kind = "overworld_chunk"
+    lands = scene_of(state, RDEF).lands
+    assert set(lands) in ({"shore", "field"}, {"shore", "steppe"})
+    assert abs(sum(lands.values()) - 1) < 1e-9 and 0.1 < lands["shore"] < 0.6
+
+
+def test_machines_are_only_heard_in_worlds_that_have_them() -> None:
+    for place in place_names():
+        old = sound_choices(Scene(place, {place: 1.0}), place)
+        new = sound_choices(Scene(place, {place: 1.0}, era="scifi"), place)
+        assert len(old) >= 5, "Fewer would repeat too soon"
+        assert set(old) < set(new) or set(old) == set(new)
+        assert not any("technological" in place_sounds(place)[n]["flavors"] for n in old)
+    grim = sound_choices(Scene("shrine", {"shrine": 1.0}, liked=("eerie",)), "shrine")
+    assert grim["holy shimmer"] > grim["wind chimes"]
+
+
+def test_the_gm_adds_sounds_now_and_then_and_their_cost_is_counted_apart() -> None:
+    drip = {"name": "slow drip", "flavors": ["eerie"], "pitch": [900, 600], "len": 0.1}
+    provider = _Provider({"sounds": [drip, {"name": "broken", "pitch": []}, "nonsense"]})
+    budget = BudgetManager()
+    ai = SoundAI(provider, budget)
+    job = Scenery(ai)
+    state = new_game(InProcessRules())
+    state.offline_mode = False
+
+    def _look(turns: int) -> int:
+        state.turn += turns
+        job.ensure_started(state, scene_of(state, RDEF))
+        if ai.thread is not None:
+            ai.thread.join(5)
+        job.collect(state)
+        return provider.calls
+
+    assert _look(0) == 0
+    assert _look(FIRST_TURNS) == 1
+    assert _look(PAUSE_TURNS - 1) == 1
+    assert _look(1) == 2
+    scene = scene_of(state, RDEF)
+    assert "Walls:" in provider.last.prompt and "slow drip" in provider.last.prompt
+    assert list(state.world_concept[MADE_KEY][scene.place]) == ["slow drip"]
+    assert "slow drip" in sound_choices(scene, scene.place)
+    assert sound_in(scene, scene.place, "slow drip")["pitch"] == [900, 600]
+    assert (budget.used["sound"], budget.tokens["sound"], budget.used["content"]) == (2, 2400, 0)
+    assert ai.usage() == "2 of 60 calls, 2,400 tokens"
+
+    budget.caps["sound"] = 2
+    assert _look(PAUSE_TURNS) == 2, "The limit of the sounds is their own"
+
+
+def test_a_wild_sound_of_a_place_is_tamed() -> None:
+    assert clean_sound({"len": 1}) is None and clean_sound("wind") is None
+    wild = {"pitch": [1e9, 0], "len": 99, "repeat": 1e6, "width": 0, "trem": [1e9, 5], "gap": -1}
+    sound = clean_sound(wild)
+    assert sound is not None
+    samples = render_sound(sound, echo=(0.4, 0.5, 0.4))
+    assert len(samples) < RATE * 14
+    assert all(abs(v) <= 1 for v in samples)
+
+
+def test_older_settings_give_the_sounds_the_model_that_made_the_voices() -> None:
+    save_settings({"roles": {"autopilot": {}, "content": {"model": "gemini-4-neon-low"}}})
+    assert load_settings()["roles"]["sound"]["model"] == "gemini-4-neon-low"

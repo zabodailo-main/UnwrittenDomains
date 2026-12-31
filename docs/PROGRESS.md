@@ -35,6 +35,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 |---|---|---|
 | Synth, events, creature voices, places | ✅ | A sound takes 1-25 ms to make; tests in `tests/test_sound.py` |
 | Switch, levels, Sound screen, AI voices | ✅ | `v`, and `=` then `f` |
+| Flavors, echo of the walls, new sounds from the GM | ✅ | D-194; one call took 6-7 s and 15,000 tokens with `helium-low` |
 | Check on Linux and SteamOS | ⬜ | Only `afplay` on macOS was tried |
 
 ## GM chat illustrations (D-28)

@@ -25,14 +25,17 @@ from typing import TYPE_CHECKING, Any, Protocol
 from udom.engine.cues import listen
 from udom.rules.api import chebyshev
 from udom.sound.library import (
+    Scene,
     builtin_voice,
     event_sounds,
     place_echo,
-    place_of,
     place_sounds,
+    scene_of,
+    sound_choices,
+    sound_in,
     voice_of,
 )
-from udom.sound.synth import random_lowpass, render_sound, render_voice, write_wav
+from udom.sound.synth import Echo, random_lowpass, render_sound, render_voice, write_wav
 
 if TYPE_CHECKING:
     from udom.engine.entities import Entity
@@ -110,7 +113,8 @@ class SoundBoard:
         self._settings = settings
         self._start = start
         self._pause = pause
-        self.place = ""
+        self.scene: Scene | None = None
+        self._scene_at: tuple[Any, ...] = ()
         self._level_id = ""
         self._state: GameState | None = None
         self._seen: dict[int, int] = {}
@@ -124,6 +128,11 @@ class SoundBoard:
         self._count = 0
         self._dir: Path | None = None
         self._threads: list[threading.Thread] = []
+
+    @property
+    def place(self) -> str:
+        """The kind of place around the hero, or nothing before the first look."""
+        return self.scene.place if self.scene is not None else ""
 
     @property
     def available(self) -> bool:
@@ -194,19 +203,22 @@ class SoundBoard:
             self.hush()
         self._changed.set()
 
-    def look(self, state: GameState) -> None:
+    def look(self, state: GameState, rules_def: Mapping[str, Any]) -> None:
         """Follow the hero: to another place, and to creatures that come into sight."""
         self._state = state
-        if not self.on or state.entities.get(state.player_id) is None:
+        hero = state.entities.get(state.player_id)
+        if not self.on or hero is None:
             return
-        place = place_of(state)
         if state.current_level_id != self._level_id:
             if self._level_id:
                 self.hush("places")
             self._level_id = state.current_level_id
-        if place != self.place:
-            self.place = place
-            self._changed.set()
+        at = (state.run_id, state.turn, hero.pos)
+        if at != self._scene_at:
+            self._scene_at = at
+            before, self.scene = self.place, scene_of(state, rules_def)
+            if before != self.place:
+                self._changed.set()
         level = state.current_level()
         for who in state.entities.actors_on(level.id):
             if who.faction != "hostile" or who.pos is None:
@@ -263,11 +275,17 @@ class SoundBoard:
 
     def sound_of_place(self, place: str) -> None:
         """Play one of the sounds of a kind of place, as loud as they get."""
-        name = random.choice(list(place_sounds(place)))
+        scene = self.scene if self.scene is not None and self.scene.place == place else None
+        if scene is not None:
+            choices = sound_choices(scene, place)
+            name = random.choices(list(choices), list(choices.values()))[0]
+            recipe, echo = sound_in(scene, place, name), scene.echo
+        else:
+            recipe, echo = random.choice(list(place_sounds(place).values())), place_echo(place)
         self._put(
             _Job(
                 None,
-                lambda n: _of_place(place, name),
+                lambda n: _of_place(recipe, echo),
                 "places",
                 time.monotonic(),
                 gain=PLACE_GAIN[1],
@@ -344,8 +362,8 @@ class SoundBoard:
         recent: list[str] = []
         while not self._closed.is_set():
             self._changed.clear()
-            place = self.place
-            if not place or not self.on or self._gain("places") <= 0:
+            scene = self.scene
+            if scene is None or not self.on or self._gain("places") <= 0:
                 self._changed.wait()
                 continue
             # A change of place starts the wait again, so that the new place is heard next.
@@ -354,11 +372,14 @@ class SoundBoard:
             if self._heard("places") >= _MOST_OF_PLACE:
                 continue
             try:
-                sounds = place_sounds(place)
-                name = random.choice([n for n in sounds if n not in recent])
+                scene = self.scene or scene  # The hero may have walked on during the wait.
+                land = random.choices(list(scene.lands), list(scene.lands.values()))[0]
+                choices = sound_choices(scene, land)
+                fresh = {n: w for n, w in choices.items() if n not in recent} or choices
+                name = random.choices(list(fresh), list(fresh.values()))[0]
                 recent = [*recent, name][-4:]
-                samples = _of_place(place, name)
-                if place == self.place:
+                samples = _of_place(sound_in(scene, land, name), scene.echo)
+                if scene.place == self.place:
                     side, gain = random.uniform(-0.8, 0.8), random.uniform(*PLACE_GAIN)
                     self._play("places", samples, side, gain)
             except Exception:  # Sound must never disturb the game.
@@ -397,10 +418,10 @@ class SoundBoard:
             return sum(group in groups for group, _, _ in still)
 
 
-def _of_place(place: str, name: str) -> list[float]:
+def _of_place(recipe: Mapping[str, Any], echo: Echo) -> list[float]:
     """Make a sound of a place. A random filter makes it another one each time."""
     seed = random.randrange(1 << 30)
-    return render_sound(place_sounds(place)[name], place_echo(place), seed, random_lowpass())
+    return render_sound(recipe, echo, seed, random_lowpass())
 
 
 def _in_mood(voice: Mapping[str, Any], mood: str) -> dict[str, Any]:

@@ -19,6 +19,7 @@ from udom.ai.schemas import load_schema, schema_path
         "content_items",
         "weapon_hands",
         "creature_voices",
+        "place_sounds",
         "visual_theme",
     ],
 )

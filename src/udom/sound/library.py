@@ -5,18 +5,30 @@ from __future__ import annotations
 import json
 import zlib
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from udom.rules.api import chebyshev
-from udom.sound.synth import Echo, clean_voice
+from udom.rules.content import infer_tech_era
+from udom.sound.synth import NO_ECHO, Echo, clean_sound, clean_voice
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
     from udom.engine.level import Level
 
 VOICES_KEY = "voices"  # Where a world keeps the voices that the AI made for it.
+# What a sound makes players think of, as judged by models that listened to it.
+FLAVORS = ("technological", "epic", "heroic", "awkward", "eerie", "peaceful")
+MADE_KEY = "sounds"  # Where a world keeps the sounds of places that the AI made for it.
+_TECH_ERAS = ("modern", "scifi", "mixed")
+# What suits the mood of a world, and is heard more often in it.
+_LIKED = {
+    "whimsical": ("awkward", "peaceful"),
+    "heroic": ("heroic", "epic"),
+    "grim": ("eerie",),
+}
 _AROUND = 7  # How far the hero hears the land.
 _LAND = {
     "forest": "forest",
@@ -27,6 +39,8 @@ _LAND = {
     "water": "shore",
     "grass": "field",
 }
+_FAR = 20  # Walls beyond this give no echo.
+_FAINT = 0.08  # Land with a smaller share isn't heard.
 # A few of these tiles are heard as much as a lot of grass.
 _WEIGHT = {"water": 3.0, "mountain": 2.0, "swamp": 2.0, "forest": 1.5}
 _CITY_WORDS = ("city", "capital", "metropolis", "citadel", "burg", "grad", "polis")
@@ -59,29 +73,126 @@ def place_echo(place: str) -> Echo:
     return gap, back, wet
 
 
-def place_of(state: GameState) -> str:
-    """Return the kind of place the hero stands in."""
+@dataclass(frozen=True, slots=True)
+class Scene:
+    """What can be heard where the hero stands."""
+
+    place: str
+    lands: Mapping[str, float]  # How much of what is heard comes from each kind of land.
+    echo: Echo = NO_ECHO
+    walls: str = "none near"
+    era: str = "medieval"
+    liked: tuple[str, ...] = ()
+    made: Mapping[str, Any] = field(default_factory=dict)  # By the AI, not cleaned yet.
+
+
+def scene_of(state: GameState, rules_def: Mapping[str, Any]) -> Scene:
+    """Return what the hero can hear: the land around, the echo of the walls, the world's mood."""
+    lands = lands_of(state)
+    place = max(lands, key=lambda k: lands[k])
+    concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
+    share, dist = _walls(state, rules_def)
+    made = concept.get(MADE_KEY)
+    return Scene(
+        place,
+        lands,
+        _echo_between(place_echo(place), share, dist),
+        f"on {share:.0%} of the sides, {dist:.0f} steps away" if share else "none near",
+        infer_tech_era(dict(concept)),
+        _LIKED.get(str(concept.get("tone") or "").lower(), ()),
+        made if isinstance(made, Mapping) else {},
+    )
+
+
+def _walls(state: GameState, rules_def: Mapping[str, Any]) -> tuple[float, float]:
+    """Return on how many sides something stops the sound, and how far away on average."""
     level, hero = state.current_level(), state.player()
     if hero.pos is None:
-        return "field"
+        return 0.0, 0.0
+    solid = {t["id"] for t in rules_def.get("terrain", ()) if not t.get("transparent", True)}
+    hits = []
+    for dx, dy in ((x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y):
+        for dist in range(1, _FAR + 1):
+            x, y = hero.pos[1] + dx * dist, hero.pos[2] + dy * dist
+            if not level.in_bounds(x, y):
+                break
+            if level.tile_at(x, y) in solid:
+                hits.append(dist)
+                break
+    return len(hits) / 8, sum(hits) / len(hits) if hits else 0.0
+
+
+def _echo_between(usual: Echo, share: float, dist: float) -> Echo:
+    """Fit the echo of a kind of place to the walls: far ones answer late, few ones softly."""
+    gap, back, wet = usual
+    if not gap:
+        return NO_ECHO
+    late = 0.6 + min(1.0, dist / 12) if share else 1.0
+    strong = 0.35 + 0.65 * share
+    return gap * late, max(0.1, back * strong), wet * strong
+
+
+def sound_choices(scene: Scene, place: str) -> dict[str, float]:
+    """Return the names of the sounds that suit the scene, and how often each should come."""
+    pool = {**place_sounds(place), **_made(scene.made, place)}
+    modern = scene.era in _TECH_ERAS
+    out: dict[str, float] = {}
+    for name, recipe in pool.items():
+        flavors = recipe.get("flavors") or ()
+        if "technological" not in flavors:
+            out[name] = 2.0 if any(f in scene.liked for f in flavors) else 1.0
+        elif modern:
+            out[name] = 2.0
+    return out
+
+
+def sound_in(scene: Scene, place: str, name: str) -> dict[str, Any]:
+    """Return the recipe of one of the ``sound_choices``."""
+    made = clean_sound(_made(scene.made, place).get(name))
+    return made or place_sounds(place).get(name) or next(iter(place_sounds(place).values()))
+
+
+def _made(made: Mapping[str, Any], place: str) -> dict[str, Any]:
+    found = made.get(place)
+    if not isinstance(found, Mapping):
+        return {}
+    return {str(k): v for k, v in found.items() if isinstance(v, Mapping)}
+
+
+def made_sounds(state: GameState, place: str) -> dict[str, Any]:
+    """Return the sounds that the AI made for a kind of place in this world."""
+    concept = state.world_concept if isinstance(state.world_concept, Mapping) else {}
+    made = concept.get(MADE_KEY)
+    return _made(made, place) if isinstance(made, Mapping) else {}
+
+
+def lands_of(state: GameState) -> dict[str, float]:
+    """Return the kinds of places the hero hears, with the share of each."""
+    level, hero = state.current_level(), state.player()
+    if hero.pos is None:
+        return {"field": 1.0}
     near = _tiles_around(level, hero.pos[1], hero.pos[2])
     if any(tid == "altar" and dist <= 3 for tid, dist in near):
-        return "shrine"
+        return {"shrine": 1.0}
     if level.kind == "town":
         name = level.name.lower()
         big = any(w in name for w in _CITY_WORDS) or _pick(level.id + name, 3) == 0
-        return "city" if big else "town"
+        return {"city" if big else "town": 1.0}
     if level.kind != "overworld_chunk":
         caves = sum(tid.startswith("cave_") for tid, _ in near)
-        return "cave" if caves * 2 > len(near) else "dungeon"
+        return {"cave" if caves * 2 > len(near) else "dungeon": 1.0}
     score: dict[str, float] = {}
     for tid, dist in near:
         if land := _LAND.get(tid):
             nearness = 1 - dist / (2 * _AROUND)
             score[land] = score.get(land, 0.0) + _WEIGHT.get(tid, 1.0) * nearness
-    best = max(score, key=lambda k: score[k], default="field")
     # Grassland is a field in one region and steppe in the next.
-    return "steppe" if best == "field" and _pick(level.id, 2) else best
+    if "field" in score and _pick(level.id, 2):
+        score["steppe"] = score.pop("field")
+    whole = sum(score.values())
+    heard = {land: s for land, s in score.items() if s >= whole * _FAINT}
+    whole = sum(heard.values())
+    return {land: s / whole for land, s in heard.items()} or {"field": 1.0}
 
 
 def _tiles_around(level: Level, x: int, y: int) -> list[tuple[str, int]]:

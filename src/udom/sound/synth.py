@@ -71,6 +71,50 @@ def clean_voice(raw: Any) -> dict[str, Any] | None:
     return out
 
 
+# The same for the sounds of places. Three of them have no usual number that could be left out.
+_SOUND_LIMITS: dict[str, tuple[float, float, float | None]] = {
+    "len": (0.03, 6, None),
+    "noise": (0, 1, None),
+    "width": (0.05, 1, None),
+    "ratio": (0.1, 8, 1),
+    "index": (0, 10, 0),
+    "attack": (0, 0.95, 0),
+    "repeat": (1, 12, 1),
+    "gap": (0, 2, 0),
+    "step": (-12, 12, 0),
+    "loose": (0, 1, 0),
+    "fade": (0, 1, 0),
+    "level": (0.2, 1, 1),
+}
+_LONGEST_SOUND_S = 9.0
+
+
+def clean_sound(raw: Any) -> dict[str, Any] | None:
+    """Return a sound of a place with every number in its limits, or ``None`` if it is useless."""
+    if not isinstance(raw, Mapping):
+        return None
+    pitch = _numbers(raw.get("pitch"), 25, 5000, 6)
+    if not pitch:
+        return None
+    out: dict[str, Any] = {"pitch": pitch}
+    out["color"] = _numbers(raw.get("color"), 100, 8000, 4) or [1000.0]
+    for key, (low, high, usual) in _SOUND_LIMITS.items():
+        value = _number(raw.get(key))
+        if value is None and usual is None:
+            value = {"len": 0.5, "noise": 0.2, "width": 0.2}[key]
+        if value is not None and value != usual:
+            out[key] = min(high, max(low, value))
+    for key, fastest, deepest in (("trem", 60, 1), ("vib", 20, 6)):
+        found = _numbers(raw.get(key), 0, 60, 2)
+        if len(found) == 2 and all(found):
+            out[key] = [min(fastest, found[0]), min(deepest, found[1])]
+    once = out["len"] + out.get("gap", 0)
+    out["repeat"] = max(1, min(int(out.get("repeat", 1)), int(_LONGEST_SOUND_S / once)))
+    flavors = raw.get("flavors")
+    out["flavors"] = [str(f) for f in flavors][:6] if isinstance(flavors, (list, tuple)) else []
+    return out
+
+
 def _at(points: Sequence[float], u: float) -> float:
     """Return where a glide through ``points`` is after the share ``u`` of the time."""
     if len(points) == 1:

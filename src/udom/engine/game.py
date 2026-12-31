@@ -96,7 +96,6 @@ from udom.gm.autopilot import (
 )
 from udom.gm.chat import compact_gm_session
 from udom.gm.chat_subjects import message_subject
-from udom.gm.creature_voices import CreatureVoices
 from udom.gm.dialogue import (
     DialogueResponse,
     Line,
@@ -125,7 +124,10 @@ from udom.rules.api import chebyshev
 from udom.rules.client import STOCK_DIR, RulesInterface, load_rules, snapshot_entity
 from udom.rules.content import stat_name
 from udom.rules.gifts import gift, sync_gifts
+from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard
+from udom.sound.scenery import Scenery
+from udom.sound.voices import CreatureVoices
 from udom.story.chronicle import append_event
 from udom.story.epilogue import Epilogue
 from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
@@ -645,7 +647,9 @@ class GameEngine:
         self.illustrator = illustrator or Illustrator(ai_provider, budget)
         self.cursor_glitter = CursorGlitterGenerator(ai_provider, budget)
         self.weapon_hands = WeaponHands(ai_provider, budget)
-        self.creature_voices = CreatureVoices(ai_provider, budget)
+        self.sound_ai = SoundAI(ai_provider, budget)
+        self.creature_voices = CreatureVoices(self.sound_ai)
+        self.scenery = Scenery(self.sound_ai)
         self.universe_growth = UniverseGrowth(ai_provider, budget)
         add_extra = getattr(self.rules, "add_extra_templates", None)
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -743,24 +747,32 @@ class GameEngine:
         )
 
     def _follow_sound(self) -> None:
-        """Let the sound know what the hero sees, and get the voices this world wants."""
+        """Let the sound know what the hero sees, and get what the AI makes for this world."""
         if self.sound is None:
             return
-        self.sound.look(self.state)
-        if self.sound.on:
-            self.creature_voices.ensure_started(
-                self.state, self.rules, model=self._content_model()
-            )
+        self.sound.look(self.state, self.rules.define())
         self.creature_voices.collect(self.state)
+        self.scenery.collect(self.state)
+        if self.sound.on:
+            self.creature_voices.ensure_started(self.state, self.rules)
+            if self.sound.scene is not None and self._wants_new_sounds():
+                self.scenery.ensure_started(self.state, self.sound.scene)
+
+    def _wants_new_sounds(self) -> bool:
+        config = self.settings.get("sound") or SOUND_DEFAULTS
+        return bool(config.get("new_sounds", True) and config["volume"] and config["places"])
 
     def _ask_for_voices(self) -> str:
-        return self.creature_voices.request(
-            self.state, self.rules, model=self._content_model()
-        )
+        return self.creature_voices.request(self.state, self.rules)
 
     def _voices_label(self) -> str:
         self.creature_voices.collect(self.state)
         return self.creature_voices.label(self.state, self.rules)
+
+    def _new_sounds_label(self) -> str:
+        self.scenery.collect(self.state)
+        config = self.settings.get("sound") or SOUND_DEFAULTS
+        return self.scenery.label(self.state, bool(config.get("new_sounds", True)))
 
     def _switch_chat(self) -> None:
         """Move the GM chat from the side to below the map, or back."""
@@ -1425,7 +1437,13 @@ class GameEngine:
             state=self.state,
             calls=getattr(self.ai_provider, "calls", None)
             or CallLog(saves_dir() / self.state.run_id),
-            sound=SoundMenu(self.sound, self._voices_label, self._ask_for_voices),
+            sound=SoundMenu(
+                self.sound,
+                self._voices_label,
+                self._ask_for_voices,
+                self._new_sounds_label,
+                self.sound_ai.usage,
+            ),
         )
         if self.sound is not None:
             self.sound.settle()

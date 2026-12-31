@@ -112,7 +112,7 @@ In this chat: "/model" picks the GM's model, "/model roles" lists the model of e
 
 ## Sound
 words: sound, audio, noise, volume, loud, quiet, mute, unmute, silent, silence, music, hear, voice
-v turns the sound on or off, and the game remembers it. For the levels, = opens the settings and f there the sound: the volume, events, creatures and places, each from 0 to 10. There is no music. Events, the voices of creatures and quiet sounds of the place around the hero are made by the game. ENTER on "Creature voices" asks the AI for voices that suit this world; new worlds get them by themselves. There is no sound over SSH or without a player such as afplay, pw-play, paplay or aplay.
+v turns the sound on or off, and the game remembers it. For the levels, = opens the settings and f there the sound: the volume, events, creatures and places, each from 0 to 10. There is no music. Events, the voices of creatures and quiet sounds of the place around the hero are made by the game. ENTER on "Creature voices" asks the AI for voices that suit this world; new worlds get them by themselves. The walls around the hero make the echo. Now and then the GM adds new sounds that suit the place; "New sounds" there turns that off, and the screen shows the AI calls and tokens the sounds have used. Sounds like machines are only heard in modern and sci-fi worlds. There is no sound over SSH or without a player such as afplay, pw-play, paplay or aplay.
 
 ## Pictures
 words: picture, image, illustrat, artwork, draw, portrait, gallery, library, pixel, animat, nano, import, download

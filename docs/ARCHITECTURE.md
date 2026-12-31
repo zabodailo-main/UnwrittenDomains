@@ -63,9 +63,12 @@ UnwrittenDomains/
     │   ├── game.py           # main loop, event bus, background-result draining
     │   └── save.py           # save/load (JSON + rules dirs), state hash
     ├── sound/
-    │   ├── synth.py          # recipe -> samples (FM, noise, echo) -> WAV; cleans AI voices
-    │   ├── library.py        # events.json, creatures.json, places.json; place and voice of the moment
-    │   └── board.py          # listens to engine/cues.py, plays in background threads (D-189)
+    │   ├── synth.py          # recipe -> samples (FM, noise, echo) -> WAV; cleans AI recipes
+    │   ├── library.py        # events.json, creatures.json, places.json; the scene around the hero and what suits it
+    │   ├── board.py          # listens to engine/cues.py, plays in background threads (D-189)
+    │   ├── ai.py             # the only way to the AI for sounds: one request at a time, own token count
+    │   ├── voices.py         # asks for the voices of the creatures of a world
+    │   └── scenery.py        # asks now and then for new sounds of a place (D-194)
     ├── ui/
     │   ├── screen.py         # Screen protocol + BufferScreen (tests)
     │   ├── curses_screen.py

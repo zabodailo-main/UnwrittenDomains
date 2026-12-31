@@ -41,7 +41,7 @@ LOCAL_AI_DEFAULTS: dict[str, Any] = {
 # Talk that comes often and needs a quick answer, so it goes to a local model if there is one.
 SMART_LOCAL_ROLES: tuple[str, ...] = ("gm", "autopilot", "flavor")
 # What a local model can do as well, if the player wants to stay off the net.
-LOCAL_ROLES: tuple[str, ...] = (*SMART_LOCAL_ROLES, "content", "minor")
+LOCAL_ROLES: tuple[str, ...] = (*SMART_LOCAL_ROLES, "content", "sound", "minor")
 
 # In the order of the list in Settings.
 ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
@@ -70,6 +70,11 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
         "fallback_model": "gemini-4-hydrogen-low",
         "cap": 100,
     },
+    "sound": {
+        "model": "gemini-helium-low",
+        "fallback_model": "gemini-4-hydrogen-low",
+        "cap": 60,
+    },
     "law_patch": {
         "model": "gemini-4-neon-medium",
         "fallback_model": "gemini-4-carbon-medium",
@@ -94,6 +99,7 @@ ROLE_LABELS: dict[str, tuple[str, str]] = {
     "flavor": ("Narrator", "Comments on what happens, and tells the end of a fallen hero."),
     "genesis": ("World building", "Creates a new world: its laws, gods, people and places."),
     "content": ("World growth", "Adds monsters and items to your world as you gain levels."),
+    "sound": ("Sounds", "Makes voices for creatures, and new sounds for the places you visit."),
     "law_patch": ("Prayers", "Turns an answered prayer into a new law of the world."),
     "minor": ("Small jobs", "Theme ideas, your backstory, names of places, checks of pictures."),
     "illustration": ("Pictures", "Draws pictures for the chat. They have a quota of their own."),
@@ -139,6 +145,7 @@ SOUND_DEFAULTS: dict[str, Any] = {
     "events": 7,
     "creatures": 7,
     "places": 7,
+    "new_sounds": True,  # The AI may add sounds of places while playing.
 }
 
 
@@ -270,6 +277,11 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 for rname, rcfg in user_roles.items():
                     if rname in out["roles"] and isinstance(rcfg, dict):
                         out["roles"][rname].update(rcfg)
+                # Until 2026-12-31, the voices were part of the task "content".
+                content = user_roles.get("content")
+                if "sound" not in user_roles and isinstance(content, dict):
+                    own = {k: content[k] for k in ("model", "fallback_model") if k in content}
+                    out["roles"]["sound"].update(own)
                 if _is_older(raw):
                     _split_roles(out, user_roles)
     return out

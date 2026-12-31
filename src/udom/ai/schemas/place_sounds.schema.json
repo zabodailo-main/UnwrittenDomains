@@ -1,0 +1,115 @@
+{
+  "type": "object",
+  "properties": {
+    "sounds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "flavors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "technological",
+                "epic",
+                "heroic",
+                "awkward",
+                "eerie",
+                "peaceful"
+              ]
+            }
+          },
+          "len": {
+            "type": "number"
+          },
+          "pitch": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "noise": {
+            "type": "number"
+          },
+          "color": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "width": {
+            "type": "number"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "index": {
+            "type": "number"
+          },
+          "attack": {
+            "type": "number"
+          },
+          "trem": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "vib": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "repeat": {
+            "type": "integer"
+          },
+          "gap": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          },
+          "loose": {
+            "type": "number"
+          },
+          "fade": {
+            "type": "number"
+          },
+          "level": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "flavors",
+          "len",
+          "pitch",
+          "noise",
+          "color",
+          "width",
+          "ratio",
+          "index",
+          "attack",
+          "trem",
+          "vib",
+          "repeat",
+          "gap",
+          "step",
+          "loose",
+          "fade",
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "sounds"
+  ],
+  "additionalProperties": false
+}

@@ -32,6 +32,7 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
+    ("new_sounds", "New sounds", "The GM adds sounds of the places you visit, now and then."),
 )
 _SAMPLES = ("critical", "door", "spell", "coins", "quest_done", "drink")
 
@@ -43,6 +44,8 @@ class SoundMenu:
     board: SoundBoard | None
     voices: Callable[[], str]  # Says where the voices of the world come from.
     ask: Callable[[], str]  # Asks the AI for voices and says what comes of it.
+    new_sounds: Callable[[], str] = lambda: "OFF"  # Says what the AI made for the places.
+    usage: Callable[[], str] = lambda: "no AI"  # Counts the calls and tokens of the sounds.
 
 
 def sound_label(settings: dict[str, Any]) -> str:
@@ -75,11 +78,15 @@ def render_sound(
             value = "ON" if config["enabled"] else "OFF"
         elif key == "voices":
             value = menu.voices() if menu is not None else "built in"
+        elif key == "new_sounds":
+            on = config.get("new_sounds", True)
+            value = menu.new_sounds() if menu is not None else "ON" if on else "OFF"
         else:
             level = int(config[key])
             value = f"{'#' * level}{'.' * (_BAR - level)} {level}"
         rows.append(f"{'>' if idx == selected else ' '} {label:<16} {value}")
-    box = frame.centered(max(map(len, rows)), len(rows) + 3)
+    spent = f"  {'AI used so far':<16} {menu.usage()}" if menu is not None else ""
+    box = frame.centered(max(map(len, [*rows, spent])), len(rows) + 4)
     for idx, row in enumerate(rows):
         chosen = idx == selected
         screen.put(
@@ -89,11 +96,12 @@ def render_sound(
             "yellow" if chosen else "white" if config["enabled"] else "grey",
             bold=chosen,
         )
+    screen.put(box.left, box.top + len(rows), spent[: box.width], "grey")
     silent = menu is None or menu.board is None or not menu.board.available
     hint = "No player for sounds was found here." if silent else _ROWS[selected][2]
     text = (note or hint)[: frame.width]
     line = frame.centered(len(text), 1)
-    screen.put(line.left, box.top + len(rows) + 1, text, "green" if note else "grey")
+    screen.put(line.left, box.top + len(rows) + 2, text, "green" if note else "grey")
     screen.refresh()
 
 
@@ -137,6 +145,10 @@ def run_sound_view(
             config["enabled"] = not config["enabled"]
             _changed()
             _try("events")
+        elif row == "new_sounds":
+            if key in ("LEFT", "RIGHT", "ENTER", " "):
+                config[row] = not config.get(row, True)
+                _changed()
         elif row == "voices":
             if key == "ENTER":
                 note = menu.ask() if menu is not None else "Only in a running game."

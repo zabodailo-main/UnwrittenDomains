@@ -40,7 +40,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
   - **Online strong:** stronger models for chat, narrator, world building and world growth. The autopilot keeps the quick model, because it decides often.
   - **Full throttle:** the strongest model that still pays off in each task. The slowest, and it uses the most quota.
   - A model you pick for one task makes it **Custom**. `Off` in the model list switches the AI off for that task.
-- **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any task (`gm`, `autopilot`, `flavor`, `genesis`, `content`, `law_patch`, `minor`, `illustration`) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
+- **Per-aspect switching:** inside GM chat (`/`), run `/model roles` to view routing, `/model <aspect|all> <local|agy|id>` to switch any task (`gm`, `autopilot`, `flavor`, `genesis`, `content`, `sound`, `law_patch`, `minor`, `illustration`) between local Ollama and `agy`. Run `python3 tools/dev.py bench-local` to measure cold vs warm latency on your machine.
 
 ## CLI Flags
 
@@ -105,13 +105,19 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 
 - **Events:** blows, misses, shots, spells, doors, locks, coins, picking up and using things, quests, levels, low health and death.
 - **Creatures:** each kind has its own voice. You hear it when an enemy comes into sight, gets hurt or dies, from its side and quieter when far away.
-- **Places:** barely audible sounds at random moments, each at a random 0-10% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. Forests have a short echo, towns and cities a long one, open land none. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
+- **Places:** barely audible sounds at random moments, each at a random 0-10% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. The walls around you make the echo: near walls answer soon, far ones late, and open land not at all. Next to another kind of land you hear that too, such as waves from a forest at the sea. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
 
 `v` switches the sound on or off at any time, and the game remembers it. For the levels, open Settings (`=`) and press `f`: the up and down arrows pick a row, left and right change it, `ENTER` plays a sample. Changes are saved at once.
 
 **Voices made by the AI:** in a new universe, the AI invents voices that suit its creatures. This is one call per session at most, only while the sound is on and only if creatures still lack a voice. It costs about 13,000 tokens plus 200 per creature. Older universes keep the built-in voices until you press `ENTER` on *Creature voices* in the Sound screen.
 
-Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures` and `places` from 0 to 10.
+**Flavors:** every sound of a place is labeled as technological, epic, heroic, awkward, eerie or peaceful, by two AI models that listened to it. What sounds like an engine or a machine is only heard in modern, sci-fi and mixed worlds. Grim worlds prefer eerie sounds, heroic ones epic and heroic sounds, whimsical ones awkward and peaceful sounds.
+
+**New sounds from the GM:** after 20 turns, and then at most once every 250 turns, the GM invents four sounds that suit the place, the land and walls around you and the world. It makes up to 12 for each kind of place, and they stay with the universe. One call costs about 15,000 tokens. *New sounds* in the Sound screen switches this off.
+
+All AI calls for sound belong to the task *Sounds* in the Settings, with its own model, its own limit of 60 calls per run and its own token count. The Sound screen shows what they have used so far.
+
+Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures` and `places` from 0 to 10, and `new_sounds`.
 
 ### Difficulty
 
