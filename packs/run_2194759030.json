@@ -352,6 +352,38 @@
     ],
     "width": 0.55
    },
+   "cobweb harp twang": {
+    "attack": 0.02,
+    "color": [
+     2800.0
+    ],
+    "fade": 0.8,
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "index": 1.2,
+    "len": 0.75,
+    "level": 0.42,
+    "loose": 0.3,
+    "noise": 0.08,
+    "pitch": [
+     980.0,
+     920.0,
+     890.0
+    ],
+    "ratio": 2.0,
+    "repeat": 1,
+    "trem": [
+     3.5,
+     0.2
+    ],
+    "vib": [
+     4.5,
+     0.5
+    ],
+    "width": 0.2
+   },
    "distant dragon snore": {
     "attack": 0.45,
     "color": [
@@ -385,6 +417,93 @@
      0.4
     ],
     "width": 0.45
+   },
+   "dusty scroll unfurl": {
+    "attack": 0.3,
+    "color": [
+     1200.0,
+     2000.0,
+     2400.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 0.85,
+    "level": 0.7,
+    "loose": 0.4,
+    "noise": 0.96,
+    "pitch": [
+     400.0
+    ],
+    "repeat": 1,
+    "trem": [
+     7.0,
+     0.35
+    ],
+    "width": 0.6
+   },
+   "far griffin coo": {
+    "attack": 0.35,
+    "color": [
+     700.0,
+     900.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "heroic",
+     "peaceful"
+    ],
+    "gap": 0.55,
+    "index": 1.8,
+    "len": 0.95,
+    "level": 0.6,
+    "loose": 0.45,
+    "noise": 0.15,
+    "pitch": [
+     310.0,
+     390.0,
+     340.0,
+     280.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     5.0,
+     0.25
+    ],
+    "vib": [
+     5.5,
+     0.6
+    ],
+    "width": 0.3
+   },
+   "feather quill scratch": {
+    "attack": 0.1,
+    "color": [
+     2200.0,
+     3200.0,
+     2600.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.28,
+    "index": 0.8,
+    "len": 0.19,
+    "level": 0.55,
+    "loose": 0.65,
+    "noise": 0.9,
+    "pitch": [
+     900.0,
+     1200.0
+    ],
+    "ratio": 1.4,
+    "repeat": 4,
+    "step": 0.5,
+    "width": 0.35
    },
    "goblet clatter": {
     "color": [
@@ -441,6 +560,40 @@
      0.15
     ],
     "width": 0.12
+   },
+   "griffin chick peep": {
+    "attack": 0.25,
+    "color": [
+     2400.0,
+     2900.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.4,
+    "len": 0.22,
+    "level": 0.45,
+    "loose": 0.55,
+    "noise": 0.1,
+    "pitch": [
+     1100.0,
+     1650.0,
+     1420.0
+    ],
+    "repeat": 3,
+    "step": -1.5,
+    "trem": [
+     4.0,
+     0.15
+    ],
+    "vib": [
+     6.0,
+     0.4
+    ],
+    "width": 0.25
    },
    "hollow stone groan": {
     "attack": 0.35,
@@ -501,6 +654,112 @@
     "step": -2.0,
     "width": 0.35
    },
+   "loose tile wobble": {
+    "color": [
+     480.0,
+     320.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 2.4,
+    "len": 0.11,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.65,
+    "pitch": [
+     290.0,
+     210.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.4
+   },
+   "moth wing dust": {
+    "attack": 0.35,
+    "color": [
+     1400.0,
+     1900.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "gap": 0.14,
+    "len": 0.16,
+    "level": 0.6,
+    "loose": 0.7,
+    "noise": 0.95,
+    "pitch": [
+     800.0
+    ],
+    "repeat": 5,
+    "trem": [
+     12.0,
+     0.5
+    ],
+    "width": 0.55
+   },
+   "nest straw rustle": {
+    "attack": 0.4,
+    "color": [
+     1300.0,
+     1750.0,
+     1500.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.32,
+    "len": 0.42,
+    "level": 0.75,
+    "loose": 0.75,
+    "noise": 0.97,
+    "pitch": [
+     500.0
+    ],
+    "repeat": 3,
+    "trem": [
+     6.0,
+     0.3
+    ],
+    "width": 0.65
+   },
+   "sleepy griffin sneeze": {
+    "attack": 0.15,
+    "color": [
+     900.0,
+     2600.0,
+     1200.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.4,
+    "index": 2.0,
+    "len": 0.28,
+    "level": 0.55,
+    "loose": 0.6,
+    "noise": 0.82,
+    "pitch": [
+     420.0,
+     980.0,
+     310.0
+    ],
+    "ratio": 1.4,
+    "repeat": 1,
+    "vib": [
+     8.0,
+     0.8
+    ],
+    "width": 0.5
+   },
    "sleepy wing stretch": {
     "attack": 0.4,
     "color": [
@@ -529,6 +788,30 @@
      0.18
     ],
     "width": 0.58
+   },
+   "tiny beak clack": {
+    "color": [
+     1800.0,
+     1300.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.12,
+    "index": 2.2,
+    "len": 0.06,
+    "level": 0.5,
+    "loose": 0.45,
+    "noise": 0.45,
+    "pitch": [
+     680.0,
+     420.0
+    ],
+    "ratio": 2.1,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.3
    },
    "torch ember pop": {
     "color": [
