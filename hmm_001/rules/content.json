@@ -854,6 +854,42 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A brass band that snaps fingers sharply whenever a merchant tries to overcharge.",
+      "glyph": "=",
+      "id": "relic_lv15_1",
+      "name": "Signet of Clever Coins",
+      "slot": "ring_r",
+      "stats": {
+        "dex_bonus": 5,
+        "int_bonus": 2,
+        "skill_persuasion_bonus": 1,
+        "value": 258
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Chunky iron boots fitted with toe-spurs for steadying stubborn catapult levers.",
+      "glyph": "[",
+      "id": "relic_lv15_2",
+      "name": "Siege-Master's Sabatons",
+      "slot": "feet",
+      "stats": {
+        "armor": 6,
+        "con_bonus": 4,
+        "skill_big_guns_bonus": 3,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2111,6 +2147,66 @@
       "tags": [
         "person",
         "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 15,
+      "desc": "A squeaky brass squire from Bracada that marches in noisy, clanking little squads.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv15_1",
+      "name": "Sprocket-Squire",
+      "stats": {
+        "armor": 8,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 85,
+        "hp_max": 85,
+        "int": 11,
+        "level": 15,
+        "speed": 97,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "machine",
+        "pack"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 16,
+      "desc": "It hisses steam, bolts loose plates back on itself, and politely hums while patrolling.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv15_2",
+      "name": "Patchwork Boiler-Golem",
+      "stats": {
+        "armor": 8,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 89,
+        "hp_max": 89,
+        "int": 11,
+        "level": 16,
+        "speed": 104,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "machine",
+        "regen"
       ]
     }
   ],
