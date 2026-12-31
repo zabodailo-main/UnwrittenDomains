@@ -39,7 +39,7 @@ Status legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked · ⏭️
 | Materials of things picked up, shared library, long echo of a new level | ✅ | D-195; a sound takes up to 40 ms. A model that listened to single files named blade, wood, bone, cloth and leather; it mixes up glass with metal, stone with bone, and plastic with anything soft. The AI doesn't make materials yet |
 | Cattle and murmuring people in old towns | ✅ | D-197; a cow and a sheep were recognized by a listening model, talk as gibberish speech; pigs are uncertain. A crowd takes up to 0.5 s to make, in the background |
 | Yawns, growling stomach, dry throat | ✅ | D-196; a take needs up to 60 ms. Checked by a model that listened to single files, not by ear |
-| Music in seven styles, written by the AI | ✅ | D-198; seven pieces took 19-20 s and 20,000 tokens. Rendering takes about 3% of the playing time. Fights of the castle style may be too mild; to be judged by ear |
+| Music in seven styles, written by the AI | ✅ | D-198; seven pieces took 19-20 s and 20,000 tokens. Rendering takes about 3% of the playing time. Fights are led by rhythm since D-204; how epic they are is to be judged by ear |
 | Check on Linux and SteamOS | ⬜ | Only `afplay` on macOS was tried |
 
 ## GM chat illustrations (D-28)

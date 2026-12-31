@@ -127,7 +127,7 @@ Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or
 
 ### Music
 
-The same synthesizer plays music. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Between two tunes there is a pause. `V` switches only the music off and on.
+The same synthesizer plays music. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause. `V` switches only the music off and on.
 
 Each world has a style, in the manner of a kind of game. All melodies are new; no tune of a real game is copied.
 

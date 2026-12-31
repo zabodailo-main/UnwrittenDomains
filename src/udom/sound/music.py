@@ -36,7 +36,10 @@ _FIGURES: dict[str, tuple[tuple[int, ...], ...]] = {
     "waves": ((0, 1, 2, 3, 2, 1, 2, 1), (0, 2, 1, 3, 2, 3, 1, 2), (0, 1, 2, 1, 3, -1, 2, 1)),
     "dance": ((0, -1, 2, 1, 2, 1), (0, 1, 2, -1, 3, 2), (0, -1, 2, -1, 3, -1)),
     "drops": ((3, -1, -1, -1, -1, 1, -1, -1), (-1, -1, 2, -1, -1, -1, 3, -1)),
-    "drive": ((0, 0, 2, 0, 1, 0, 2, 1), (0, 2, 0, 2, 1, 2, 0, 2)),
+    "charge": (
+        (0, -1, 0, 0, 0, -1, 1, 0, 0, -1, 0, 0, 2, -1, 1, 0),
+        (0, 0, 0, -1, 0, 0, 2, -1, 0, 0, 0, -1, 1, 0, 1, -1),
+    ),
     "riff": ((0, 0, -1, 0, 3, -1, 1, 0), (0, -1, 0, 0, 1, 0, 4, 3), (0, 0, 2, 0, 0, 1, -1, 0)),
     "gallop": (
         (0, -1, 0, 0, 0, -1, 0, 0, 3, -1, 0, 0, 1, -1, 0, 0),
@@ -44,6 +47,12 @@ _FIGURES: dict[str, tuple[tuple[int, ...], ...]] = {
         (0, -1, 0, 0, 1, -1, 0, 0, 0, -1, 0, 0, 5, -1, 4, -1),
     ),
 }
+# When the brass strikes in a fight: one bar and its answer, in beats.
+_STRIKES = (
+    ((0, 1.5, 3), (0,)),
+    ((0, 1.5), (0, 1.5, 3, 3.5)),
+    ((0, 0.5, 1.5), (0, 2.5, 3)),
+)
 # How loud each kind of part begins and ends.
 _ARCS = {"intro": (0.6, 0.8), "theme": (0.8, 0.95), "other": (0.9, 1.1), "end": (0.9, 0.55)}
 _NOTE = re.compile(r"(-?\d{1,2})([b#]?)(?::(\d*\.?\d+))?")
@@ -84,6 +93,8 @@ class Tune:
     sing: float
     space: float
     seed: int
+    voice: float = 1.0  # How loud the melody is.
+    charge: bool = False  # Rhythm leads, and only long calls are left of the melody.
 
     @property
     def part_s(self) -> float:
@@ -257,12 +268,16 @@ def new_tune(
         )
         if piece["style"] == style:
             bpm = piece["bpm"] * rnd.uniform(0.97, 1.03)
-            band |= piece.get("band", {})
-            if written := piece.get("drums"):
-                drums = {k: (v,) for k, v in written.items()}
-            if figure := piece.get("figure"):
+            riff = instruments()[band["chords"]].get("riff")
+            if not how.get("charge"):  # Written fights came out too gentle.
+                band |= piece.get("band", {})
+                if written := piece.get("drums"):
+                    drums = {k: (v,) for k, v in written.items()}
+            if (figure := piece.get("figure")) and (riff or not how.get("charge")):
                 figures = (tuple(figure), figures[1])
-    kit = styles()[style]["kit"]
+    if instruments()[band["tune"]].get("behind"):  # A bell can't carry a melody.
+        band["tune"] = how["band"]["tune"][0]
+    kit = how.get("kit") or styles()[style]["kit"]
     return Tune(
         piece["name"] if piece is not None else "",
         style,
@@ -282,6 +297,8 @@ def new_tune(
         how["sing"],
         how["space"],
         seed,
+        how.get("voice", 1.0),
+        bool(how.get("charge")),
     )
 
 
@@ -310,23 +327,26 @@ def compose(tune: Tune, part: int) -> list[Note]:
             continue
         notes += _figure(tune, figure, chord, start, rnd)
         for i, (name, patterns) in enumerate(tune.drums.items()):
-            if kind == "intro" and i:
+            if kind == "intro" and i and not tune.charge:
                 continue
             # The last bar before the next part is a little different.
             marks = _filled(patterns[(bar == BARS - 1) % len(patterns)], meter)
             tone = instruments()[name]["tone"]
             if instruments()[name].get("tuned"):
                 tone = _near([_tone(tune, chord)], name, "bass")[0]
-            force = 1.35 if tune.mood in ("fight", "boss") else 1.0
+            force, light = (1.3, 0.8) if tune.charge else (1.0, 0.65)
             for j, mark in enumerate(marks):
                 if mark == "x":
-                    loud = force * (1.0 if j == 0 else 0.65) * rnd.uniform(0.85, 1.05)
+                    loud = force * (1.0 if j == 0 else light) * rnd.uniform(0.85, 1.05)
                     notes.append(Note(start + j * meter / len(marks), 0.5, tone, name, loud))
-    if kind != "intro":
+    if tune.charge:
+        notes += _calls(tune, chords) if kind == "other" else _strikes(tune, chords, kind)
+    elif kind != "intro":
         if tune.melodies:
             sung = _written(tune, kind, rnd)
         else:
             sung = _melody(tune, kind, chords, rnd)
+        sung = [replace(n, loud=n.loud * tune.voice) for n in sung]
         notes += sung
         if again:  # Another voice joins in, a third below.
             notes += [
@@ -422,7 +442,7 @@ def _figure(
     if sum(which >= 0 for which in figure) <= 2 and not riff:  # Lonely notes come as they like.
         drops = rnd.sample(range(len(figure)), rnd.randint(1, 3))
         figure = [rnd.randrange(4) if i in drops else -1 for i in range(len(figure))]
-    ringing = 1.0 if tune.mood in ("fight", "boss") else 2.0
+    ringing = 0.5 if tune.charge else 2.0
     if riff:
         root = _tone(tune, chord)
         shift = _near([root], name, "chords")[0] - root
@@ -436,8 +456,51 @@ def _figure(
         if riff:  # It rings until the next note.
             after = next((j for j in range(i + 1, len(figure)) if figure[j] >= 0), len(figure))
             ringing = (after - i) * size * 0.92
-        loud = (0.8 if i == 0 else 0.55) * rnd.uniform(0.8, 1.1)
+        strong = i * size % 4 in (0, 1.5, 3) if tune.charge else i == 0
+        loud = (0.8 if strong else 0.55) * rnd.uniform(0.8, 1.1)
         out.append(Note(start + i * size, ringing, tones[which % len(tones)], name, loud))
+    return out
+
+
+def _strikes(tune: Tune, chords: Sequence[int], kind: str) -> list[Note]:
+    """Let the brass strike bare chords in a rhythm that stays the same through the tune."""
+    name = tune.band["tune"]
+    if kind == "intro" or instruments()[tune.band["chords"]].get("riff"):
+        return []  # A guitar riff is rhythm enough.
+    pattern = _STRIKES[tune.seed % len(_STRIKES)]
+    out = []
+    for bar, chord in enumerate(chords):
+        root = _near([_tone(tune, chord)], name, "bass")[0]
+        for at in pattern[bar % 2]:
+            if at < tune.meter:
+                start, held = bar * tune.meter + at, 0.45 if at else 0.9
+                out += [
+                    Note(start, held, root + up, name, 0.9 if at else 1.0)
+                    for up in _bare(tune, chord)
+                ]
+    return out
+
+
+def _bare(tune: Tune, chord: int) -> tuple[int, ...]:
+    """Return root, fifth and octave as semitones, without a fifth that isn't pure."""
+    return (0, 7, 12) if len(_chord(tune, chord)) == 3 else (0, 12)
+
+
+def _calls(tune: Tune, chords: Sequence[int]) -> list[Note]:
+    """Hold one tone for each bar, in octaves: the first of the melody, moved into the chord."""
+    name, out = tune.band["tune"], []
+    before = instruments()[name].get("middle", _MIDDLE["tune"] - 7) + 5
+    for bar, chord in enumerate(chords):
+        tones = [t + 12 * o for t in _chord(tune, chord) for o in range(9)]
+        wish = before
+        if tune.melodies:
+            sung = next((s for s, _, _ in tune.melodies[1][bar] if s is not None), 0)
+            low = 7 * round((before - tune.key) / 12)
+            wish = _tone(tune, low + sung)
+            wish += 12 * round((before - wish) / 12)
+        tone = min(tones, key=lambda t, wish=wish: abs(t - wish))
+        for up, loud in ((0, 0.95), (-12, 0.7)):
+            out.append(Note(bar * tune.meter, tune.meter * 0.95, tone + up, name, loud))
     return out
 
 

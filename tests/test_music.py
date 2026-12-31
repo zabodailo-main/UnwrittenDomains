@@ -19,7 +19,15 @@ from udom.sound.ai import SoundAI
 from udom.sound.band import Band
 from udom.sound.composer import Composer
 from udom.sound.library import Scene, pieces_of, scene_of
-from udom.sound.music import clean_piece, compose, moods, new_tune, styles
+from udom.sound.music import (
+    clean_piece,
+    compose,
+    instruments,
+    manner,
+    moods,
+    new_tune,
+    styles,
+)
 from udom.sound.orchestra import play_part
 from udom.ui.screen import BufferScreen
 
@@ -176,5 +184,30 @@ def test_the_key_switches_only_the_music(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("style", list(styles()))
 def test_every_drum_line_of_a_style_has_its_own_instrument(style: str) -> None:
-    kit = styles()[style]["kit"]
-    assert len(set(kit.values())) == 3
+    for mood in moods():
+        kit = manner(style, mood).get("kit") or styles()[style]["kit"]
+        assert len(set(kit.values())) == 3
+
+
+@pytest.mark.parametrize("written", [True, False])
+def test_rhythm_leads_in_a_fight(written: bool) -> None:
+    piece = clean_piece({**PIECE, "mood": "fight", "style": "castle", "bpm": 130})
+    for seed in range(3):
+        tune = new_tune("World", "fight", "castle", seed=seed, piece=piece if written else None)
+        calls = [n for n in compose(tune, tune.form.index("other"))
+                 if n.instrument == tune.band["tune"]]
+        assert {n.at for n in calls} == {0, 4, 8, 12}
+        theme = compose(tune, tune.form.index("theme"))
+        struck = [n for n in theme if n.instrument == tune.band["tune"]]
+        assert struck and len({n.tone % 12 for n in struck if n.at < 4}) <= 2
+        assert sum(n.beats <= 0.5 for n in theme) > 0.8 * len(theme)
+
+
+def test_bells_are_in_tune_and_leave_the_melody_to_others() -> None:
+    piece = clean_piece({**PIECE, "mood": "deep", "band": {"tune": "bell", "chords": "bell"}})
+    tune = new_tune("World", "deep", "folk", piece=piece)
+    assert tune.band["chords"] == "bell" and tune.band["tune"] != "bell"
+    for how in instruments().values():
+        if "tone" not in how:  # Not a drum.
+            assert float(how["ratio"]).is_integer()
+            assert how.get("wide", 0) <= 13
