@@ -58,7 +58,7 @@ if TYPE_CHECKING:
 PLAYERS: tuple[tuple[str, ...], ...] = (("afplay",), ("pw-play",), ("paplay",), ("aplay", "-q"))
 PAUSE_S = (2.0, 8.0)  # Between the starts of two sounds of a place.
 
-PLACE_GAIN = (0.0, 0.2)  # The land stays in the background. Each sound draws its own loudness.
+PLACE_GAIN = (0.1, 0.5)  # Each sound of the land draws its own loudness.
 
 _USUAL = 7  # The level at which a sound is as loud as it was made.
 _MOST_EVENTS = 4

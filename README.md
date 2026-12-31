@@ -109,7 +109,7 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 - **Great moments:** a new level, a completed quest and a unique item you pick up or buy each have a fanfare with a long echo that gets thinner with every repeat.
 - **Creatures:** each kind has its own voice. You hear it when an enemy comes into sight, gets hurt or dies, from its side and quieter when far away. Ghosts, wraiths and other spirits have a long echo that gets thinner with every repeat.
 - **People and cattle:** towns and cities of ancient and medieval worlds are alive with cows, calves, sheep, goats, pigs and oxen, and with people who talk and murmur without words. Towns have more cattle, cities more people. They are as quiet as the other sounds of places, and fall silent if nobody lives there any more.
-- **Places:** quiet sounds at random moments, each at a random 0-20% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. The walls around you make the echo: near walls answer soon, far ones late, and open land not at all. Next to another kind of land you hear that too, such as waves from a forest at the sea. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
+- **Places:** quiet sounds at random moments, each at a random 10-50% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. The walls around you make the echo: near walls answer soon, far ones late, and open land not at all. Next to another kind of land you hear that too, such as waves from a forest at the sea. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
 
 `v` switches the sound on or off at any time, and the game remembers it. For the levels, open Settings (`=`) and press `f`: the up and down arrows pick a row, left and right change it, `ENTER` plays a sample. Changes are saved at once.
 
@@ -127,7 +127,7 @@ Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or
 
 ### Music
 
-The same synthesizer plays music. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause. `V` switches only the music off and on.
+The same synthesizer plays music, at half the loudness of the other sounds. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause. `V` switches only the music off and on.
 
 Each world has a style, in the manner of a kind of game. All melodies are new; no tune of a real game is copied.
 

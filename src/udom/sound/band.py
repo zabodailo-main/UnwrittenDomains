@@ -21,6 +21,7 @@ from udom.sound.orchestra import Stereo, play_part
 from udom.sound.synth import write_stereo
 
 FIGHTS = ("fight", "boss")
+MUSIC_GAIN = 0.5  # The music stays behind what happens in the game.
 _CALM_TURNS = 3  # A fight counts as over when no enemy was in sight for so long.
 _KEPT = 12  # Parts, of about a megabyte each.
 _OWN = 0.3  # So often the game plays a tune of its own although the AI wrote some.
@@ -120,7 +121,8 @@ class Band:
             self._stage.tidy()
             started = time.monotonic()
             self._stage.play_file(
-                "music", lambda path, gain, s=sound: write_stereo(path, s, (gain, gain))
+                "music",
+                lambda path, gain, s=sound: write_stereo(path, s, (gain * MUSIC_GAIN,) * 2),
             )
             self.playing, now_playing, loud = tune, mood, wanted
             seam = end = max(seam, started) + tune.part_s
