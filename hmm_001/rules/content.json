@@ -402,6 +402,43 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "green",
+      "desc": "A shimmering leaf that hums with the secrets of the deep woods.",
+      "glyph": "\"",
+      "id": "relic_lv11_1",
+      "name": "Whispering Leaf",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 1,
+        "int_bonus": 4,
+        "skill_scavenging_bonus": 5,
+        "skill_stealth_bonus": 2,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A heavy gold ring forged to honor the fallen King Gryphonheart.",
+      "glyph": "=",
+      "id": "relic_lv11_2",
+      "name": "Champions Band",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 2,
+        "cha_bonus": 5,
+        "skill_endurance_bonus": 1,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -942,6 +979,65 @@
       "tags": [
         "machine",
         "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 11,
+      "desc": "A sentient, explosive pod that launches caustic seeds from a distance.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv11_1",
+      "name": "Snapdragon Spore",
+      "stats": {
+        "armor": 6,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 63,
+        "hp_max": 63,
+        "int": 9,
+        "level": 11,
+        "speed": 109,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "plant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "grey",
+      "danger": 12,
+      "desc": "A steam-driven scouting drone built by the frantic engineers of Steadwick.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv11_2",
+      "name": "Clockwork Harrier",
+      "stats": {
+        "armor": 6,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 12,
+        "speed": 92,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
