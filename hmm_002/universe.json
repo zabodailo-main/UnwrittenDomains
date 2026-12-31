@@ -1,0 +1,2197 @@
+{
+  "codex_history": [
+    {
+      "action": "add",
+      "god_id": "kreegan_hive_of_eofol",
+      "law_id": "hellfire_might",
+      "mechanics": "Damaging melee hits have a 25% chance to deal +3 fire damage and a 20% chance to burn foes for 2 damage over 3 turns. The hero also gains +6 max HP and +2 spell power.",
+      "new_text": "Furious strikes blaze with Eofol's hellfire, searing foes and hardening the victor.",
+      "old_text": "",
+      "title": "Hellfire Might",
+      "turn": 859,
+      "version": 1
+    }
+  ],
+  "counts": {
+    "creatures": 67,
+    "items": 90,
+    "laws": 9,
+    "maps": 6,
+    "pictures": 234
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "HMM_002",
+  "pantheon": [
+    {
+      "alignment": "Lawful Good",
+      "altar_color": "white",
+      "altar_glyph": "+",
+      "dislikes": [
+        "Bargaining with necromancers or demons",
+        "Abandoning sworn allies in battle",
+        "Desecrating cathedrals and ancestral tombs"
+      ],
+      "domain": "Light, Resurrection, and Righteous War",
+      "id": "celestial_host",
+      "law_affinities": [
+        "blessed_vigor",
+        "high_morale"
+      ],
+      "likes": [
+        "undead",
+        "pray",
+        "Defending Steadwick and Erathian banners",
+        "Banishing Kreegan demons back to Eofol",
+        "Recovering relics of the hidden Grail"
+      ],
+      "name": "The Celestial Host",
+      "temperament": "Stern and Radiant"
+    },
+    {
+      "alignment": "Lawful Neutral",
+      "altar_color": "cyan",
+      "altar_glyph": "*",
+      "dislikes": [
+        "machine",
+        "Burning spellbooks or arcane workshops",
+        "Reckless brawling without a strategy",
+        "Letting the Grail fall to unlearned warlords"
+      ],
+      "domain": "Arcane Knowledge, Obelisks, and Elemental Mastery",
+      "id": "circle_of_bracada",
+      "law_affinities": [
+        "arcane_echo",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "discovery",
+        "level_up",
+        "Deciphering glowing obelisk runes",
+        "Mastering all four elemental schools of magic",
+        "Preserving ancient mage guilds and libraries"
+      ],
+      "name": "The Archmages of Bracada",
+      "temperament": "Cool and Calculating"
+    },
+    {
+      "alignment": "Neutral Good",
+      "altar_color": "green",
+      "altar_glyph": "&",
+      "dislikes": [
+        "beast",
+        "Scorching woodlands with Eofol's fire",
+        "Poaching sacred beasts for trophies",
+        "Claiming obelisk sites by brute force"
+      ],
+      "domain": "Ancient Forests, Fortune, and Living Harmony",
+      "id": "elderwood_of_avlee",
+      "law_affinities": [
+        "good_luck",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "talk",
+        "discovery",
+        "Protecting emerald forests and elven glades",
+        "Uniting rival realms through diplomacy",
+        "Honoring unicorns and gold dragons"
+      ],
+      "name": "The Elderwood of AvLee",
+      "temperament": "Serene yet Fierce"
+    },
+    {
+      "alignment": "Lawful Evil",
+      "altar_color": "magenta",
+      "altar_glyph": "%",
+      "dislikes": [
+        "undead",
+        "Granting honored burial and peaceful rest",
+        "Shattering necromantic phylacteries",
+        "Serving the Angels of Steadwick"
+      ],
+      "domain": "Necromancy, Undeath, and Broken Oaths",
+      "id": "lich_lords_of_deyja",
+      "law_affinities": [
+        "blood_tithe",
+        "arcane_echo"
+      ],
+      "likes": [
+        "kill",
+        "law_change",
+        "Turning fallen Erathian lords into bone soldiers",
+        "Spreading dread across border graveyards",
+        "Stealing royal bloodlines and death artifacts"
+      ],
+      "name": "The Lich Lords of Deyja",
+      "temperament": "Cold and Relentless"
+    },
+    {
+      "alignment": "Chaotic Evil",
+      "altar_color": "red",
+      "altar_glyph": "^",
+      "dislikes": [
+        "talk",
+        "Showing mercy to defeated garrisons",
+        "Signing truces with humans or elves",
+        "Bowing to the Celestial Host"
+      ],
+      "domain": "Hellfire, Ruin, and Conquering Fury",
+      "id": "kreegan_hive_of_eofol",
+      "law_affinities": [
+        "ember_ash",
+        "blood_tithe"
+      ],
+      "likes": [
+        "kill",
+        "Putting border citadels to the torch",
+        "Crushing Erathian knights in open slaughter",
+        "Corrupting obelisks with brimstone"
+      ],
+      "name": "The Kreegan Hive of Eofol",
+      "temperament": "Wrathful and Insatiable"
+    },
+    {
+      "alignment": "Neutral Evil",
+      "altar_color": "blue",
+      "altar_glyph": "#",
+      "dislikes": [
+        "pray",
+        "Sharing spoils or Grail clues with allies",
+        "Fighting by chivalric tournament rules",
+        "Submitting to Steadwick's laws"
+      ],
+      "domain": "Subterranean Ambition, Black Dragons, and Forbidden Power",
+      "id": "overlords_of_nighon",
+      "law_affinities": [
+        "iron_momentum",
+        "arcane_echo",
+        "ember_ash"
+      ],
+      "likes": [
+        "gm_action",
+        "level_up",
+        "Outsmarting rivals with subterranean ambushes",
+        "Binding black dragons and dungeon monsters",
+        "Seizing Erathian strongholds for Nighon"
+      ],
+      "name": "The Overlords of Nighon",
+      "temperament": "Ruthless and Cunning"
+    },
+    {
+      "alignment": "Chaotic Neutral",
+      "altar_color": "yellow",
+      "altar_glyph": "!",
+      "dislikes": [
+        "law_change",
+        "Hiding behind castle walls and treaties",
+        "Relying on undead thralls to fight",
+        "Fleeing from a worthy duel"
+      ],
+      "domain": "Battle Glory, Wild Might, and Survival",
+      "id": "war_totems_of_krewlod",
+      "law_affinities": [
+        "pack_fury",
+        "iron_momentum",
+        "high_morale"
+      ],
+      "likes": [
+        "beast",
+        "near_death",
+        "Challenging behemoths and dragons head-on",
+        "Leading outnumbered charges against empires",
+        "Carving glory without relying on wizardry"
+      ],
+      "name": "The War-Totems of Krewlod",
+      "temperament": "Boisterous and Ferocious"
+    }
+  ],
+  "saved_at": "2026-12-31T16:10:10+00:00",
+  "seed": 1563810605,
+  "source_run_id": "run_2194759030",
+  "universe_id": "hmm_002",
+  "visual_theme": {
+    "band": "▄▀▄ · ◈ · ▄▀▄   ·   ",
+    "colors": {
+      "blue": "#5894f0",
+      "brown": "#c98850",
+      "cyan": "#57d9d4",
+      "green": "#4cc96c",
+      "grey": "#9d9484",
+      "magenta": "#c86ee6",
+      "red": "#e84c45",
+      "white": "#f4ead5",
+      "yellow": "#f2c64b"
+    },
+    "crest": [
+      [
+        "  ◢▀▄  ▀▄ · ▄▀  ▄▀◣  ",
+        "«═█▓█═╣  ‹◇›  ╠═█▓█═»",
+        "  ◥▄▀  ╚══╩══╝  ▀▄◤  "
+      ],
+      [
+        "  ◢▀▄  ▀▄ * ▄▀  ▄▀◣  ",
+        "«═█▓█═╣ ·‹◈›· ╠═█▓█═»",
+        "  ◥▄▀  ╚══╩══╝  ▀▄◤  "
+      ],
+      [
+        "  ◢▀▄  ▀▄°+°▄▀  ▄▀◣  ",
+        "«═█▓█═╣ ·«◆»· ╠═█▓█═»",
+        "  ◥▄▀  ╚══╩══╝  ▀▄◤  "
+      ]
+    ],
+    "frame": "gilded",
+    "hud": [
+      "║· ◇ ·║",
+      "║ ·◈· ║",
+      "║·*◆*·║",
+      "║ ·◈· ║"
+    ],
+    "inner_color": "yellow",
+    "motion": "twinkle",
+    "name": "Erathian Heraldry",
+    "outer_color": "red",
+    "side": "▪ · ◈ · ",
+    "speed": "slow"
+  },
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Gilded castle battlements, heraldic banners, emerald forests, and glowing obelisk runes",
+      "palette": [
+        "yellow",
+        "red",
+        "blue",
+        "green",
+        "white"
+      ]
+    },
+    "cosmology": "Four elemental schools of magic flow through mage guilds and obelisks, letting heroes command angels and dragons. Mortals look to the heavenly Angels and righteous crowns, while death brings either honored rest or cursed service in Deyja's undead legions.",
+    "cursor_glitter": {
+      "colors": [
+        "yellow",
+        "white",
+        "cyan",
+        "blue"
+      ],
+      "glyphs": [
+        "*",
+        "+",
+        ".",
+        ":",
+        "^",
+        "'"
+      ],
+      "name": "Grail Starlight"
+    },
+    "deco_colors": [
+      "yellow",
+      "red"
+    ],
+    "deco_theme": "glitter",
+    "extra_items": [
+      {
+        "category": "armor",
+        "color": "blue",
+        "desc": "A polished pot-helm lined with velvet that keeps your chin up under fire.",
+        "glyph": "[",
+        "id": "relic_lv2_1",
+        "name": "Helm of Gumption",
+        "slot": "head",
+        "stats": {
+          "armor": 1,
+          "value": 50,
+          "wil_bonus": 1
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "Part trench shovel, part poking stick; great for prying loot from pockets.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv2_2",
+        "name": "Goblin-Hook Spade",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 6,
+          "dmg_min": 3,
+          "skill_scavenging_bonus": 2,
+          "to_hit": 1,
+          "value": 50
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "brown",
+        "desc": "Carved brass tusk-band that makes you stubborn enough to shrug off bruises.",
+        "glyph": "=",
+        "id": "relic_lv3_1",
+        "name": "Ring of the Boar",
+        "slot": "ring_l",
+        "stats": {
+          "skill_endurance_bonus": 2,
+          "value": 66,
+          "wil_bonus": 1
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "grey",
+        "desc": "Tin signet stuffed with tiny gears and a magnet for dropped copper coins.",
+        "glyph": "=",
+        "id": "relic_lv3_2",
+        "name": "Gremlin's Lucky Band",
+        "slot": "ring_r",
+        "stats": {
+          "armor": 1,
+          "skill_scavenging_bonus": 2,
+          "value": 66
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A gilt-trimmed crossbow that tootles a fanfare with every reload.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv4_1",
+        "name": "Herald's Arbalest",
+        "slot": "ranged",
+        "stats": {
+          "cha_bonus": 3,
+          "dmg_max": 5,
+          "dmg_min": 3,
+          "range": 7,
+          "to_hit": 2,
+          "value": 82
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:bolt_ammo"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "blue",
+        "desc": "Comfy iron boots that gently squeak whenever you spot a bargain.",
+        "glyph": "[",
+        "id": "relic_lv4_2",
+        "name": "Appraiser's Sabatons",
+        "slot": "feet",
+        "stats": {
+          "armor": 2,
+          "int_bonus": 1,
+          "skill_appraisal_bonus": 2,
+          "value": 82
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A brass-tipped cane that haggles prices down and pokes pockets open.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv5_1",
+        "name": "Peddler's Poking Wand",
+        "slot": "main_hand",
+        "stats": {
+          "dex_bonus": 1,
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "skill_persuasion_bonus": 3,
+          "skill_scavenging_bonus": 1,
+          "to_hit": 2,
+          "value": 98,
+          "wil_bonus": 3
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "cyan",
+        "desc": "A quilted velvet coat sewn with runes that shimmer when you dodge.",
+        "glyph": "[",
+        "id": "relic_lv5_2",
+        "name": "Starstitch Doublet",
+        "slot": "body",
+        "stats": {
+          "armor": 3,
+          "dex_bonus": 3,
+          "skill_lore_bonus": 3,
+          "value": 98
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "A jaunty steel helmet whose tall feather makes peasants cheer.",
+        "glyph": "[",
+        "id": "relic_lv6_1_2",
+        "name": "Steadwick Plume-Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 3,
+          "cha_bonus": 4,
+          "value": 114,
+          "wil_bonus": 3
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "cyan",
+        "desc": "A gilded polearm with a reading lens and bandage hook bolted on.",
+        "glyph": "/",
+        "hands": 2,
+        "id": "relic_lv6_2_2",
+        "name": "Apothecary Halberd",
+        "slot": "main_hand",
+        "stats": {
+          "cha_bonus": 4,
+          "dmg_max": 9,
+          "dmg_min": 5,
+          "skill_first_aid_bonus": 4,
+          "skill_reading_bonus": 3,
+          "to_hit": 3,
+          "value": 114
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "A dented helm sporting jaunty feathers and a faint whiff of Erathian tea.",
+        "glyph": "[",
+        "id": "relic_lv7_1_1",
+        "name": "Gryphon-Plumed Kettlehelm",
+        "slot": "head",
+        "stats": {
+          "armor": 3,
+          "con_bonus": 4,
+          "skill_lore_bonus": 1,
+          "skill_small_guns_bonus": 1,
+          "value": 130,
+          "wil_bonus": 2
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "A trusty camp-tested blade notched from roasting turnips and poking goblins.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv7_2_1",
+        "name": "Steadwick Briar-Poker",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 9,
+          "dmg_min": 5,
+          "skill_survival_bonus": 1,
+          "to_hit": 3,
+          "value": 130
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "shield",
+        "color": "yellow",
+        "desc": "A hefty brass shield embossed with a winking, plumed royal gryphon.",
+        "glyph": ")",
+        "id": "relic_lv8_1_1",
+        "name": "Gryphon-Crest Buckler",
+        "slot": "off_hand",
+        "stats": {
+          "armor": 4,
+          "str_bonus": 4,
+          "value": 146
+        },
+        "tags": [
+          "shield"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "Plush-soled leather boots built for tiptoeing past sleepy sentries.",
+        "glyph": "[",
+        "id": "relic_lv8_2_1",
+        "name": "Velvet Squire Boots",
+        "slot": "feet",
+        "stats": {
+          "armor": 3,
+          "skill_stealth_bonus": 1,
+          "value": 146
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "Polished steel boots built for marching past dragons without flinching.",
+        "glyph": "[",
+        "id": "relic_lv9_1_1",
+        "name": "Steadwick Parade Sabatons",
+        "slot": "feet",
+        "stats": {
+          "armor": 4,
+          "con_bonus": 2,
+          "value": 162
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "cyan",
+        "desc": "A gilded royal wrist-sling that charms nobles while pelting goblins.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv9_2_1",
+        "name": "Gryphonheart Toy Sling",
+        "slot": "main_hand",
+        "stats": {
+          "cha_bonus": 5,
+          "dmg_max": 11,
+          "dmg_min": 6,
+          "skill_small_guns_bonus": 3,
+          "to_hit": 4,
+          "value": 162,
+          "wil_bonus": 3
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "green",
+        "desc": "A stately AvLee yew bow gilded with feathers that flatter every archer.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv10_1_1",
+        "name": "Gryphonheart Longbow",
+        "slot": "ranged",
+        "stats": {
+          "cha_bonus": 5,
+          "dmg_max": 10,
+          "dmg_min": 6,
+          "int_bonus": 1,
+          "range": 6,
+          "to_hit": 3,
+          "value": 178
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:arrow_ammo"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "white",
+        "desc": "A jaunty parade blade that nicks foes twice before they can bow back.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv10_2_1",
+        "name": "Steadwick Ribbon Sabre",
+        "slot": "main_hand",
+        "stats": {
+          "dex_bonus": 2,
+          "dmg_max": 12,
+          "dmg_min": 7,
+          "skill_melee_bonus": 3,
+          "to_hit": 4,
+          "value": 178
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "Ticks softly toward forgotten coin purses and clever escape routes.",
+        "glyph": "\"",
+        "id": "relic_lv11_1_1",
+        "name": "Magpie's Brass Pendulum",
+        "slot": "neck",
+        "stats": {
+          "dex_bonus": 1,
+          "int_bonus": 4,
+          "skill_scavenging_bonus": 5,
+          "skill_stealth_bonus": 2,
+          "value": 194
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "yellow",
+        "desc": "A chunky gold band that makes every boast sound remarkably heroic.",
+        "glyph": "=",
+        "id": "relic_lv11_2_1",
+        "name": "Signet of Pompous Valor",
+        "slot": "ring_r",
+        "stats": {
+          "armor": 2,
+          "cha_bonus": 5,
+          "skill_endurance_bonus": 1,
+          "value": 194
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "cyan",
+        "desc": "A silver signet buzzing with cheeky Steadwick court riddles.",
+        "glyph": "=",
+        "id": "relic_lv12_1",
+        "name": "Loop of Erathian Wit",
+        "slot": "ring_l",
+        "stats": {
+          "armor": 3,
+          "int_bonus": 5,
+          "value": 210
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "A dented steel pot topped with outrageously jaunty royal feathers.",
+        "glyph": "[",
+        "id": "relic_lv12_2",
+        "name": "Runed Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 5,
+          "dex_bonus": 1,
+          "skill_melee_bonus": 5,
+          "value": 210
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "shield",
+        "color": "yellow",
+        "desc": "A dented royal soup-kettle lid blessed to shrug off blades and bolster nerve.",
+        "glyph": ")",
+        "id": "relic_lv13_1_1",
+        "name": "Steadwick Kettle-Buckler",
+        "slot": "off_hand",
+        "stats": {
+          "armor": 6,
+          "value": 226,
+          "wil_bonus": 5
+        },
+        "tags": [
+          "shield"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "cyan",
+        "desc": "A snug bronze band humming with stubborn luck and springy courier energy.",
+        "glyph": "=",
+        "id": "relic_lv13_2_1",
+        "name": "Sprinter's Signet Loop",
+        "slot": "ring_l",
+        "stats": {
+          "armor": 3,
+          "skill_athletics_bonus": 3,
+          "value": 226
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "cyan",
+        "desc": "A dented kettle-helm etched with clever runes for sighting trebuchets and bargains.",
+        "glyph": "[",
+        "id": "relic_lv14_1",
+        "name": "Archmage's Tin Pot-Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 5,
+          "int_bonus": 5,
+          "skill_appraisal_bonus": 2,
+          "skill_big_guns_bonus": 4,
+          "str_bonus": 3,
+          "value": 242
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "green",
+        "desc": "Padded leather boots sewn quiet enough to sneak past a snoring dragon's hoard.",
+        "glyph": "[",
+        "id": "relic_lv14_2",
+        "name": "Velvet-Soled Halfling Boots",
+        "slot": "feet",
+        "stats": {
+          "armor": 5,
+          "skill_stealth_bonus": 5,
+          "value": 242
+        },
+        "tags": [
+          "armor"
+        ]
+      }
+    ],
+    "extra_monsters": [
+      {
+        "ai": "ranged_kite",
+        "color": "yellow",
+        "danger": 2,
+        "desc": "A squinting one-eyed brute who lobs boulders and forgets to keep his distance.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv2_1",
+        "name": "Cyclops Rocklobber",
+        "stats": {
+          "armor": 1,
+          "atk": 6,
+          "cha": 4,
+          "con": 7,
+          "danger": 2,
+          "dex": 9,
+          "hp": 17,
+          "hp_max": 17,
+          "int": 6,
+          "level": 2,
+          "speed": 102,
+          "str": 7,
+          "wil": 6,
+          "xp_value": 42
+        },
+        "tags": [
+          "giant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 3,
+        "desc": "Her snakes hiss wildly whenever she misses, which makes her aim even worse.",
+        "faction": "hostile",
+        "glyph": "M",
+        "id": "foe_lv2_2",
+        "name": "Medusa Archer",
+        "stats": {
+          "armor": 2,
+          "atk": 6,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 25,
+          "hp_max": 25,
+          "int": 7,
+          "level": 3,
+          "speed": 103,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "mutant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "yellow",
+        "danger": 3,
+        "desc": "Plump royal chick that snaps fiercely until its tail feathers get ruffled.",
+        "faction": "hostile",
+        "glyph": "g",
+        "id": "foe_lv3_1",
+        "name": "Gryphon Fledgling",
+        "stats": {
+          "armor": 1,
+          "atk": 7,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 22,
+          "hp_max": 22,
+          "int": 7,
+          "level": 3,
+          "speed": 113,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "cyan",
+        "danger": 4,
+        "desc": "Shivering frost spirit that lobs snowballs and drifts just out of reach.",
+        "faction": "hostile",
+        "glyph": "i",
+        "id": "foe_lv3_2",
+        "name": "Ice Elemental",
+        "stats": {
+          "armor": 1,
+          "atk": 9,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 31,
+          "hp_max": 31,
+          "int": 7,
+          "level": 4,
+          "speed": 99,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "other",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "cyan",
+        "danger": 4,
+        "desc": "A cheeky meadow spirit darting back while flicking prickly wind-barbs.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv4_1",
+        "name": "Thistle Sprite",
+        "stats": {
+          "armor": 2,
+          "atk": 8,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 28,
+          "hp_max": 28,
+          "int": 7,
+          "level": 4,
+          "speed": 114,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "spirit",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "grey",
+        "danger": 5,
+        "desc": "A clattering Deyjan attendant who forgot which lord it was sworn to.",
+        "faction": "hostile",
+        "glyph": "w",
+        "id": "foe_lv4_2",
+        "name": "Boneyard Squire",
+        "stats": {
+          "armor": 3,
+          "atk": 10,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 32,
+          "hp_max": 32,
+          "int": 7,
+          "level": 5,
+          "speed": 97,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "undead"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "brown",
+        "danger": 5,
+        "desc": "Plump, tusked piglets in tiny tin helms that charge in squealing rows.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv5_1",
+        "name": "Boarlet Brigadier",
+        "stats": {
+          "armor": 2,
+          "atk": 9,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 33,
+          "hp_max": 33,
+          "int": 7,
+          "level": 5,
+          "speed": 102,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "beast",
+          "pack"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "green",
+        "danger": 6,
+        "desc": "Giggling thorn-bulbs that roll in clusters and snip ankles with shears.",
+        "faction": "hostile",
+        "glyph": "p",
+        "id": "foe_lv5_2",
+        "name": "Bramble Pipkin",
+        "stats": {
+          "armor": 3,
+          "atk": 12,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 37,
+          "hp_max": 37,
+          "int": 8,
+          "level": 6,
+          "speed": 108,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "plant",
+          "pack",
+          "bleed"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "yellow",
+        "danger": 6,
+        "desc": "A pompous venomous wasp that flees once its shiny shell cracks.",
+        "faction": "hostile",
+        "glyph": "w",
+        "id": "foe_lv6_1_2",
+        "name": "Gilded Wasp-Bailiff",
+        "stats": {
+          "armor": 3,
+          "atk": 12,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 37,
+          "hp_max": 37,
+          "int": 8,
+          "level": 6,
+          "speed": 114,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "insect",
+          "poison"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "red",
+        "danger": 7,
+        "desc": "A cheeky floating flame that flings sparks while drifting out of reach.",
+        "faction": "hostile",
+        "glyph": "e",
+        "id": "foe_lv6_2_2",
+        "name": "Candle-Wisp Herald",
+        "stats": {
+          "armor": 4,
+          "atk": 12,
+          "cha": 4,
+          "con": 12,
+          "danger": 7,
+          "dex": 12,
+          "hp": 45,
+          "hp_max": 45,
+          "int": 8,
+          "level": 7,
+          "speed": 101,
+          "str": 12,
+          "wil": 8,
+          "xp_value": 139
+        },
+        "tags": [
+          "spirit",
+          "ranged",
+          "fire"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "red",
+        "danger": 7,
+        "desc": "A puffed-up squire clanging a blazing teakettle straight at your shins.",
+        "faction": "hostile",
+        "glyph": "K",
+        "id": "foe_lv7_1_1",
+        "name": "Eofol Kettle-Knight",
+        "stats": {
+          "armor": 4,
+          "atk": 13,
+          "cha": 4,
+          "con": 12,
+          "danger": 7,
+          "dex": 12,
+          "hp": 49,
+          "hp_max": 49,
+          "int": 8,
+          "level": 7,
+          "speed": 88,
+          "str": 12,
+          "wil": 8,
+          "xp_value": 139
+        },
+        "tags": [
+          "person",
+          "fire"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "yellow",
+        "danger": 8,
+        "desc": "A jittery skeleton wearing melted tapers who bolts once his wicks sputter.",
+        "faction": "hostile",
+        "glyph": "c",
+        "id": "foe_lv7_2_1",
+        "name": "Candle-Crowned Cadaver",
+        "stats": {
+          "armor": 3,
+          "atk": 14,
+          "cha": 4,
+          "con": 13,
+          "danger": 8,
+          "dex": 13,
+          "hp": 48,
+          "hp_max": 48,
+          "int": 8,
+          "level": 8,
+          "speed": 116,
+          "str": 13,
+          "wil": 8,
+          "xp_value": 162
+        },
+        "tags": [
+          "undead",
+          "fire"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "green",
+        "danger": 8,
+        "desc": "A cheerful two-headed Tatalian pup whose nipped snouts sprout right back.",
+        "faction": "hostile",
+        "glyph": "h",
+        "id": "foe_lv8_1_1",
+        "name": "Mire-Patch Hydra-Pup",
+        "stats": {
+          "armor": 4,
+          "atk": 15,
+          "cha": 4,
+          "con": 13,
+          "danger": 8,
+          "dex": 13,
+          "hp": 51,
+          "hp_max": 51,
+          "int": 8,
+          "level": 8,
+          "speed": 91,
+          "str": 13,
+          "wil": 8,
+          "xp_value": 162
+        },
+        "tags": [
+          "beast",
+          "regen"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "yellow",
+        "danger": 9,
+        "desc": "A snappy royal standard enchanted by a tipsy wizard to bite intruders.",
+        "faction": "hostile",
+        "glyph": "M",
+        "id": "foe_lv8_2_1",
+        "name": "Gilded Banner-Mimic",
+        "stats": {
+          "armor": 5,
+          "atk": 16,
+          "cha": 4,
+          "con": 14,
+          "danger": 9,
+          "dex": 14,
+          "hp": 55,
+          "hp_max": 55,
+          "int": 9,
+          "level": 9,
+          "speed": 92,
+          "str": 14,
+          "wil": 9,
+          "xp_value": 187
+        },
+        "tags": [
+          "other"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "brown",
+        "danger": 9,
+        "desc": "A plump Erathian tusk-pig that hunts in loud, mud-flinging sounders.",
+        "faction": "hostile",
+        "glyph": "B",
+        "id": "foe_lv9_1_1",
+        "name": "Truffle-Snout Boar",
+        "stats": {
+          "armor": 5,
+          "atk": 16,
+          "cha": 4,
+          "con": 14,
+          "danger": 9,
+          "dex": 14,
+          "hp": 61,
+          "hp_max": 61,
+          "int": 9,
+          "level": 9,
+          "speed": 88,
+          "str": 14,
+          "wil": 9,
+          "xp_value": 187
+        },
+        "tags": [
+          "beast",
+          "pack"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "red",
+        "danger": 10,
+        "desc": "A twitchy Eofol spark-critter whose sneezes singe nearby boots.",
+        "faction": "hostile",
+        "glyph": "f",
+        "id": "foe_lv9_2_1",
+        "name": "Brimstone Flibbertigibbet",
+        "stats": {
+          "armor": 5,
+          "atk": 18,
+          "cha": 4,
+          "con": 15,
+          "danger": 10,
+          "dex": 14,
+          "hp": 68,
+          "hp_max": 68,
+          "int": 9,
+          "level": 10,
+          "speed": 111,
+          "str": 15,
+          "wil": 9,
+          "xp_value": 212
+        },
+        "tags": [
+          "mutant",
+          "pack",
+          "fire"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "yellow",
+        "danger": 10,
+        "desc": "A plump tusked noble in velvet trappings who snorts at peasant borders.",
+        "faction": "hostile",
+        "glyph": "B",
+        "id": "foe_lv10_1_1",
+        "name": "Gilded Boar Baron",
+        "stats": {
+          "armor": 5,
+          "atk": 16,
+          "cha": 4,
+          "con": 15,
+          "danger": 10,
+          "dex": 14,
+          "hp": 59,
+          "hp_max": 59,
+          "int": 9,
+          "level": 10,
+          "speed": 104,
+          "str": 15,
+          "wil": 9,
+          "xp_value": 212
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "cyan",
+        "danger": 11,
+        "desc": "A squeaky Bracadan siege cart that backpedals while flinging tidy bolts.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv10_2_1",
+        "name": "Clockwork Ballista",
+        "stats": {
+          "armor": 6,
+          "atk": 19,
+          "cha": 4,
+          "con": 16,
+          "danger": 11,
+          "dex": 15,
+          "hp": 69,
+          "hp_max": 69,
+          "int": 9,
+          "level": 11,
+          "speed": 99,
+          "str": 16,
+          "wil": 9,
+          "xp_value": 239
+        },
+        "tags": [
+          "machine",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 11,
+        "desc": "A grumpy sapling that skips backward while flinging spiky acorns at shins.",
+        "faction": "hostile",
+        "glyph": "T",
+        "id": "foe_lv11_1_1",
+        "name": "Acorn-Lobbing Treant",
+        "stats": {
+          "armor": 6,
+          "atk": 18,
+          "cha": 4,
+          "con": 16,
+          "danger": 11,
+          "dex": 15,
+          "hp": 63,
+          "hp_max": 63,
+          "int": 9,
+          "level": 11,
+          "speed": 109,
+          "str": 16,
+          "wil": 9,
+          "xp_value": 239
+        },
+        "tags": [
+          "plant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "yellow",
+        "danger": 12,
+        "desc": "A dented brass knight marching relentlessly on squeaky wind-up gears.",
+        "faction": "hostile",
+        "glyph": "S",
+        "id": "foe_lv11_2_1",
+        "name": "Rattling Brass Sentinel",
+        "stats": {
+          "armor": 6,
+          "atk": 20,
+          "cha": 4,
+          "con": 17,
+          "danger": 12,
+          "dex": 16,
+          "hp": 76,
+          "hp_max": 76,
+          "int": 10,
+          "level": 12,
+          "speed": 92,
+          "str": 17,
+          "wil": 10,
+          "xp_value": 266
+        },
+        "tags": [
+          "machine"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "magenta",
+        "danger": 12,
+        "desc": "A Nighon experiment with a bad sinus habit that pelts foes from afar.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv12_1",
+        "name": "Chimaera Fizz-Spitter",
+        "stats": {
+          "armor": 6,
+          "atk": 19,
+          "cha": 4,
+          "con": 17,
+          "danger": 12,
+          "dex": 16,
+          "hp": 76,
+          "hp_max": 76,
+          "int": 10,
+          "level": 12,
+          "speed": 94,
+          "str": 17,
+          "wil": 10,
+          "xp_value": 266
+        },
+        "tags": [
+          "mutant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "red",
+        "danger": 13,
+        "desc": "A plump, misfired Eofol mutant that charges headlong while giggling.",
+        "faction": "hostile",
+        "glyph": "B",
+        "id": "foe_lv12_2",
+        "name": "Warty Kreegan Brawler",
+        "stats": {
+          "armor": 7,
+          "atk": 21,
+          "cha": 4,
+          "con": 18,
+          "danger": 13,
+          "dex": 16,
+          "hp": 76,
+          "hp_max": 76,
+          "int": 10,
+          "level": 13,
+          "speed": 105,
+          "str": 18,
+          "wil": 10,
+          "xp_value": 295
+        },
+        "tags": [
+          "mutant"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "brown",
+        "danger": 13,
+        "desc": "A jovial hill giant who skips boulders like pond pebbles and giggles at every dent.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv13_1_1",
+        "name": "Pebble-Tosser Ogre",
+        "stats": {
+          "armor": 7,
+          "atk": 22,
+          "cha": 4,
+          "con": 18,
+          "danger": 13,
+          "dex": 16,
+          "hp": 80,
+          "hp_max": 80,
+          "int": 10,
+          "level": 13,
+          "speed": 119,
+          "str": 18,
+          "wil": 10,
+          "xp_value": 295
+        },
+        "tags": [
+          "giant",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "green",
+        "danger": 14,
+        "desc": "A cheerful swamp tangle that regrows noses, tails, and bad jokes faster than you slice.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv13_2_1",
+        "name": "Bog-Patch Chimera",
+        "stats": {
+          "armor": 7,
+          "atk": 23,
+          "cha": 4,
+          "con": 19,
+          "danger": 14,
+          "dex": 17,
+          "hp": 89,
+          "hp_max": 89,
+          "int": 10,
+          "level": 14,
+          "speed": 119,
+          "str": 19,
+          "wil": 10,
+          "xp_value": 326
+        },
+        "tags": [
+          "mutant",
+          "regen"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "brown",
+        "danger": 14,
+        "desc": "A lumbering ogre who wanders Erathian roads sniffing out fresh pies and shiny loot.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv14_1",
+        "name": "Krewlod Pie-Thief Ogre",
+        "stats": {
+          "armor": 7,
+          "atk": 22,
+          "cha": 4,
+          "con": 19,
+          "danger": 14,
+          "dex": 17,
+          "hp": 90,
+          "hp_max": 90,
+          "int": 10,
+          "level": 14,
+          "speed": 87,
+          "str": 19,
+          "wil": 10,
+          "xp_value": 326
+        },
+        "tags": [
+          "giant"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "yellow",
+        "danger": 15,
+        "desc": "Cheerful highwaymen in mismatched cloaks who hunt in packs for toll-dodging heroes.",
+        "faction": "hostile",
+        "glyph": "B",
+        "id": "foe_lv14_2",
+        "name": "Erathian Toll-Brigand",
+        "stats": {
+          "armor": 8,
+          "atk": 24,
+          "cha": 4,
+          "con": 20,
+          "danger": 15,
+          "dex": 18,
+          "hp": 96,
+          "hp_max": 96,
+          "int": 11,
+          "level": 15,
+          "speed": 120,
+          "str": 20,
+          "wil": 11,
+          "xp_value": 357
+        },
+        "tags": [
+          "person",
+          "pack"
+        ]
+      }
+    ],
+    "grown_levels": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "land": {
+      "climate": "mild",
+      "mountains": "much",
+      "water": "some"
+    },
+    "name": "Antagarich: Erathia's Reckoning",
+    "premise": "King Gryphonheart is slain, and Steadwick trembles as Eofol's Kreegans, Deyja's necromancers, and Nighon's overlords carve up Erathia. Only a champion who unearths the hidden Grail and rallies the fractured realms can turn the tide before Antagarich falls.",
+    "seed_conflicts": [
+      "Eofol's Kreegan demons burn border citadels while Erathia's knights march to defend Steadwick.",
+      "Deyja's necromancers raise fallen Erathian lords, turning ancestral graveyards into marching bone armies.",
+      "AvLee's elves and Bracada's wizards vie over obelisk clues leading to the Grail."
+    ],
+    "sounds": {
+      "cave": {
+        "bat squeak": {
+          "attack": 0.15,
+          "color": [
+            3200.0,
+            3800.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward",
+            "eerie"
+          ],
+          "gap": 0.18,
+          "index": 0.8,
+          "len": 0.07,
+          "level": 0.4,
+          "loose": 0.65,
+          "noise": 0.05,
+          "pitch": [
+            2600.0,
+            3300.0,
+            2400.0
+          ],
+          "ratio": 1.5,
+          "repeat": 3,
+          "step": 2.0,
+          "vib": [
+            12.0,
+            0.5
+          ],
+          "width": 0.25
+        },
+        "cave cricket chirp": {
+          "attack": 0.25,
+          "color": [
+            2400.0,
+            2600.0
+          ],
+          "fade": 0.35,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.24,
+          "index": 0.4,
+          "len": 0.09,
+          "level": 0.38,
+          "loose": 0.45,
+          "noise": 0.05,
+          "pitch": [
+            2200.0,
+            2450.0,
+            2150.0
+          ],
+          "repeat": 4,
+          "vib": [
+            8.0,
+            0.3
+          ],
+          "width": 0.15
+        },
+        "cave toad croak": {
+          "attack": 0.28,
+          "color": [
+            420.0,
+            580.0,
+            380.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward",
+            "peaceful"
+          ],
+          "gap": 0.38,
+          "index": 1.7,
+          "len": 0.28,
+          "level": 0.58,
+          "loose": 0.6,
+          "noise": 0.15,
+          "pitch": [
+            185.0,
+            215.0,
+            175.0
+          ],
+          "ratio": 1.25,
+          "repeat": 2,
+          "step": 1.0,
+          "vib": [
+            6.0,
+            0.8
+          ],
+          "width": 0.3
+        },
+        "chain rattle": {
+          "attack": 0.02,
+          "color": [
+            1900.0,
+            2700.0,
+            1600.0
+          ],
+          "fade": 0.7,
+          "flavors": [
+            "eerie"
+          ],
+          "gap": 0.07,
+          "index": 2.4,
+          "len": 0.11,
+          "level": 0.48,
+          "loose": 0.85,
+          "noise": 0.55,
+          "pitch": [
+            980.0,
+            740.0
+          ],
+          "ratio": 2.31,
+          "repeat": 4,
+          "step": -2.0,
+          "width": 0.35
+        },
+        "distant dragon snore": {
+          "attack": 0.35,
+          "color": [
+            220.0,
+            340.0,
+            260.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward",
+            "peaceful"
+          ],
+          "gap": 0.85,
+          "index": 1.8,
+          "len": 1.6,
+          "level": 0.75,
+          "loose": 0.5,
+          "noise": 0.7,
+          "pitch": [
+            75.0,
+            92.0,
+            68.0
+          ],
+          "ratio": 1.15,
+          "repeat": 2,
+          "step": -1.0,
+          "trem": [
+            2.2,
+            0.45
+          ],
+          "vib": [
+            3.0,
+            0.6
+          ],
+          "width": 0.55
+        },
+        "gold coin clink": {
+          "color": [
+            2800.0,
+            3600.0
+          ],
+          "fade": 0.8,
+          "flavors": [
+            "heroic"
+          ],
+          "gap": 0.09,
+          "index": 2.2,
+          "len": 0.08,
+          "level": 0.45,
+          "loose": 0.75,
+          "noise": 0.18,
+          "pitch": [
+            1850.0,
+            1620.0
+          ],
+          "ratio": 2.76,
+          "repeat": 3,
+          "step": 3.0,
+          "width": 0.2
+        },
+        "hoof scrape": {
+          "attack": 0.05,
+          "color": [
+            700.0,
+            1100.0,
+            600.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.35,
+          "index": 1.4,
+          "len": 0.22,
+          "level": 0.6,
+          "loose": 0.55,
+          "noise": 0.7,
+          "pitch": [
+            240.0,
+            180.0
+          ],
+          "ratio": 1.42,
+          "repeat": 2,
+          "step": -1.0,
+          "width": 0.45
+        },
+        "loose gravel slide": {
+          "attack": 0.08,
+          "color": [
+            900.0,
+            1500.0,
+            800.0
+          ],
+          "fade": 0.7,
+          "flavors": [],
+          "gap": 0.12,
+          "index": 1.2,
+          "len": 0.85,
+          "level": 0.65,
+          "loose": 0.8,
+          "noise": 0.9,
+          "pitch": [
+            320.0,
+            250.0
+          ],
+          "ratio": 1.73,
+          "repeat": 2,
+          "step": -2.0,
+          "width": 0.5
+        },
+        "minotaur snort": {
+          "attack": 0.2,
+          "color": [
+            450.0,
+            900.0,
+            400.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "awkward",
+            "epic"
+          ],
+          "gap": 0.4,
+          "index": 2.1,
+          "len": 0.42,
+          "level": 0.7,
+          "loose": 0.5,
+          "noise": 0.85,
+          "pitch": [
+            140.0,
+            110.0
+          ],
+          "ratio": 1.8,
+          "repeat": 1,
+          "trem": [
+            4.0,
+            0.3
+          ],
+          "vib": [
+            5.0,
+            0.4
+          ],
+          "width": 0.5
+        },
+        "stalactite ring": {
+          "color": [
+            1100.0,
+            900.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "eerie",
+            "peaceful"
+          ],
+          "gap": 0.5,
+          "index": 1.6,
+          "len": 0.65,
+          "level": 0.5,
+          "loose": 0.6,
+          "noise": 0.2,
+          "pitch": [
+            680.0,
+            660.0
+          ],
+          "ratio": 1.41,
+          "repeat": 1,
+          "trem": [
+            3.5,
+            0.2
+          ],
+          "width": 0.2
+        }
+      },
+      "dungeon": {
+        "cave bat flutter": {
+          "attack": 0.2,
+          "color": [
+            900.0,
+            1500.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "eerie"
+          ],
+          "gap": 0.13,
+          "index": 0.4,
+          "len": 0.09,
+          "level": 0.6,
+          "loose": 0.55,
+          "noise": 0.95,
+          "pitch": [
+            420.0,
+            360.0
+          ],
+          "ratio": 1.1,
+          "repeat": 6,
+          "width": 0.65
+        },
+        "chimaera fizz burp": {
+          "attack": 0.15,
+          "color": [
+            1800.0,
+            3600.0,
+            2400.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.22,
+          "index": 1.9,
+          "len": 0.35,
+          "level": 0.5,
+          "loose": 0.7,
+          "noise": 0.68,
+          "pitch": [
+            240.0,
+            390.0,
+            290.0
+          ],
+          "ratio": 1.4,
+          "repeat": 3,
+          "step": 1.0,
+          "trem": [
+            7.0,
+            0.35
+          ],
+          "vib": [
+            5.0,
+            1.2
+          ],
+          "width": 0.55
+        },
+        "distant dragon snore": {
+          "attack": 0.45,
+          "color": [
+            220.0,
+            310.0,
+            240.0
+          ],
+          "fade": 0.2,
+          "flavors": [
+            "awkward",
+            "eerie"
+          ],
+          "gap": 0.9,
+          "index": 0.8,
+          "len": 2.4,
+          "level": 0.85,
+          "loose": 0.5,
+          "noise": 0.92,
+          "pitch": [
+            72.0,
+            62.0
+          ],
+          "ratio": 1.5,
+          "repeat": 2,
+          "trem": [
+            4.0,
+            0.25
+          ],
+          "vib": [
+            2.0,
+            0.4
+          ],
+          "width": 0.45
+        },
+        "goblet clatter": {
+          "color": [
+            2200.0,
+            3100.0
+          ],
+          "fade": 0.7,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.18,
+          "index": 2.2,
+          "len": 0.24,
+          "level": 0.42,
+          "loose": 0.6,
+          "noise": 0.28,
+          "pitch": [
+            1320.0,
+            1180.0
+          ],
+          "ratio": 2.41,
+          "repeat": 3,
+          "step": -2.0,
+          "trem": [
+            8.0,
+            0.2
+          ],
+          "width": 0.18
+        },
+        "gold coin tinkle": {
+          "color": [
+            4200.0,
+            5100.0
+          ],
+          "fade": 0.8,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.11,
+          "index": 2.4,
+          "len": 0.12,
+          "level": 0.4,
+          "loose": 0.65,
+          "noise": 0.15,
+          "pitch": [
+            2650.0,
+            2480.0
+          ],
+          "ratio": 2.76,
+          "repeat": 4,
+          "step": -1.0,
+          "trem": [
+            6.0,
+            0.15
+          ],
+          "width": 0.12
+        },
+        "hollow stone groan": {
+          "attack": 0.35,
+          "color": [
+            320.0,
+            480.0,
+            380.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "eerie",
+            "epic"
+          ],
+          "index": 1.4,
+          "len": 1.8,
+          "level": 0.75,
+          "loose": 0.6,
+          "noise": 0.55,
+          "pitch": [
+            135.0,
+            112.0,
+            96.0
+          ],
+          "ratio": 1.4,
+          "repeat": 1,
+          "trem": [
+            2.0,
+            0.2
+          ],
+          "vib": [
+            1.5,
+            0.5
+          ],
+          "width": 0.28
+        },
+        "loose pebble skitter": {
+          "color": [
+            1400.0,
+            2600.0,
+            1900.0
+          ],
+          "fade": 0.75,
+          "flavors": [
+            "eerie"
+          ],
+          "gap": 0.14,
+          "index": 1.2,
+          "len": 0.06,
+          "level": 0.55,
+          "loose": 0.75,
+          "noise": 0.75,
+          "pitch": [
+            920.0,
+            640.0
+          ],
+          "ratio": 2.76,
+          "repeat": 5,
+          "step": -2.0,
+          "width": 0.35
+        },
+        "sleepy wing stretch": {
+          "attack": 0.4,
+          "color": [
+            650.0,
+            1100.0,
+            820.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "epic",
+            "peaceful"
+          ],
+          "index": 0.5,
+          "len": 2.2,
+          "level": 0.8,
+          "loose": 0.5,
+          "noise": 0.96,
+          "pitch": [
+            180.0,
+            210.0
+          ],
+          "ratio": 1.2,
+          "repeat": 1,
+          "trem": [
+            2.5,
+            0.18
+          ],
+          "width": 0.58
+        },
+        "torch ember pop": {
+          "color": [
+            2800.0,
+            4600.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.55,
+          "index": 1.6,
+          "len": 0.05,
+          "level": 0.45,
+          "loose": 0.85,
+          "noise": 0.8,
+          "pitch": [
+            1200.0,
+            520.0
+          ],
+          "ratio": 1.73,
+          "repeat": 3,
+          "step": -3.0,
+          "width": 0.3
+        },
+        "underground trickle": {
+          "attack": 0.3,
+          "color": [
+            1100.0,
+            1650.0,
+            1250.0
+          ],
+          "fade": 0.25,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.4,
+          "index": 0.2,
+          "len": 1.9,
+          "level": 0.7,
+          "loose": 0.7,
+          "noise": 0.97,
+          "pitch": [
+            540.0,
+            620.0
+          ],
+          "repeat": 2,
+          "trem": [
+            5.0,
+            0.2
+          ],
+          "width": 0.42
+        }
+      }
+    },
+    "source_universe_id": "hmm_001",
+    "tech_era": "medieval",
+    "tone": "whimsical",
+    "weapon_hands": {
+      "relic_lv10_1": 2,
+      "relic_lv10_1_1": 2,
+      "relic_lv10_2": 1,
+      "relic_lv10_2_1": 1,
+      "relic_lv2_2": 1,
+      "relic_lv4_1": 2,
+      "relic_lv5_1": 1,
+      "relic_lv6_2": 1,
+      "relic_lv6_2_1": 2,
+      "relic_lv6_2_2": 2,
+      "relic_lv7_2": 1,
+      "relic_lv7_2_1": 1,
+      "relic_lv9_2": 2,
+      "relic_lv9_2_1": 1
+    }
+  },
+  "world_name": "Antagarich: Erathia's Reckoning"
+}
