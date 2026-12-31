@@ -553,7 +553,7 @@ def draw_art_block(
     pane_bottom: int,
 ) -> int:
     """Draw a centered portrait or ASCII fallback inside ``(x, y, width, max_h)``."""
-    art_w = max(12, min(width - 2, 56))
+    art_w = max(12, width - 2)
     art_rows = (
         render_art(
             thumb,

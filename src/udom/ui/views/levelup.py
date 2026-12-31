@@ -21,6 +21,7 @@ from udom.engine.skills import (
 )
 from udom.gods.religion import compute_divine_effects
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.ui.art import THUMB_WIDTH, art_size
 from udom.ui.keymap import ROW_LETTERS, letter_row, menu_key, row_letter
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 
 _TEXT_MIN = 76
 _PICTURE_MIN = 28
-_PICTURE_MAX = 56
+_PICTURE_MAX = THUMB_WIDTH + 2
 
 
 def _draw_detail_panel(
@@ -398,7 +399,8 @@ def render_character_sheet(
     pane = 0
     if (picture is not None or note) and room - _TEXT_MIN - 2 >= _PICTURE_MIN:
         # Long skill texts give way, but only until the picture has a fair size.
-        pane = min(_PICTURE_MAX, max(_PICTURE_MIN, room - 2 - width))
+        full = art_size(picture, THUMB_WIDTH, screen.height - 6)[0] + 2
+        pane = max(_PICTURE_MIN, min(full, _PICTURE_MAX, room - 2 - width))
         width = min(width, room - 2 - pane)
     left = (screen.width - width - (pane + 2 if pane else 0)) // 2
     right = left + width

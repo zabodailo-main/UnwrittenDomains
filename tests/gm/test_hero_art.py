@@ -227,6 +227,18 @@ def test_the_character_screen_shows_the_picture_beside_the_text(state: GameState
     assert asked == [1]
 
 
+def test_a_large_window_shows_the_whole_picture(state: GameState) -> None:
+    thumb = {"w": 80, "h": 60, "pixel_aspect": 1, "rgb": base64.b64encode(b"\xc8" * 14400).decode()}
+    plain, screen = BufferScreen(220, 60), BufferScreen(220, 60)
+    render_character_sheet(plain, state, RULES)
+    render_character_sheet(screen, state, RULES, picture=thumb)
+    skill = next(y for y in range(60) if "Melee" in plain.row_text(y))
+    assert plain.row_text(skill).strip(" .:|") .split("  ")[-1] in screen.row_text(skill)
+    blocks = [sum(screen.row_text(y).count(c) for c in "█▀▄") for y in range(8, 60)]
+    drawn = [n for n in blocks if n >= 80]
+    assert len(drawn) >= 23, "80 pixels wide and 30 rows tall, some of them above row 8"
+
+
 def test_the_engine_opens_the_screen_with_a_picture(tmp_path: Path, state: GameState) -> None:
     provider = _Provider(ImageResult(hero_sheet()))
     art = Illustrator(provider, gallery_dir=tmp_path)
