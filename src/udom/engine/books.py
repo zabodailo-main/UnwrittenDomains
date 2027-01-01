@@ -20,7 +20,7 @@ BOOK_LEVEL, RARE_BOOK_LEVEL = 8, 12
 _CHEST_ODDS, _MAIN_CHEST_ODDS = 4, 35  # Percent of the containers with an ordinary book.
 _SHOP_ODDS, _RARE_SHOP_ODDS = 60, 25  # Percent of the deliveries, and of the merchants.
 RARE_PRICE = (3000, 5000)
-_ATTRS = ("str", "dex", "con", "int", "wil", "cha")
+_ATTRS = ("str", "dex", "con", "int", "wil", "cha", "luck")
 # For rulesets without a "books" section. A world's content.json can change each of these.
 _DEFAULTS: dict[str, dict[str, Any]] = {
     "ability": {"name": "Manual of {}", "value": 650, "reading": BOOK_RANK},

@@ -16,12 +16,12 @@ def test_stock_ruleset_contents_and_contract() -> None:
         for s in rdef["stats"]
         if s["display"] == "value" and s["id"] not in ("level", "xp", "gold")
     ]
-    assert len(display_stats) == 6
+    assert len(display_stats) == 7
     assert len(rdef["races"]) == 4
     assert len(rdef["classes"]) == 4
     assert len(rdef["monster_templates"]) >= 25
     assert len(rdef["item_templates"]) >= 40
-    assert len(rdef["statuses"]) == 8
+    assert len(rdef["statuses"]) == 9
     assert len(rules.laws_metadata()) == 6
 
     report = run_contract_suite(rules, fuzz_iters=150)

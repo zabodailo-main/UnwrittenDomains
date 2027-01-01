@@ -100,6 +100,7 @@ _ROLES: dict[str, dict[str, str]] = {
         "blessed": "condition, one or two words: protected and more accurate",
         "cursed": "condition, one or two words: less protected",
         "hasted": "condition, one or two words: moving much faster",
+        "lucky": "condition, one or two words: having incredible luck",
         "weakened": "condition, one or two words: less accurate",
     },
     "resources": {

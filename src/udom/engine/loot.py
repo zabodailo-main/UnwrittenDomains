@@ -14,6 +14,7 @@ from udom.engine.items import (
     item_qty,
     player_carried_ammo_types,
 )
+from udom.engine.luck import drop_luck, hero_roll
 from udom.engine.recognition import disguise
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import skill_ranks
@@ -194,6 +195,8 @@ def drop_loot(
     is_boss = bool(victim.state.get("boss"))
     preferred_ammo = player_carried_ammo_types(state, rules_def)
     d100 = 0 if is_boss else rng.randint(1, 100)
+    bent = hero_roll(state, rng, "find", d100, wins=lambda r: r <= chance, low_is_good=True)
+    d100 = bent.value
     if is_boss or d100 <= chance:
         danger = max(1, int(victim.stats.get("danger", 1)) + danger_shift)
         tpl = roll_item(rules_def, rng, danger, _weights_for(victim))
@@ -222,10 +225,12 @@ def drop_loot(
     else:
         cmp_op = "<=" if d100 <= chance else ">"
         state.add_message(
-            f"Loot roll ({victim.name}): d100 {d100}{cmp_op}{chance}%"
+            f"Loot roll ({victim.name}): d100 {d100}{cmp_op}{chance}%{bent.note}"
             f" (base {_DROP_CHANCE}%{skill_tag}{luck_tag}{tier_tag}) -> {outcome}",
             importance="math",
         )
+    if (luck_item := drop_luck(state, victim)) is not None:
+        dropped.append(luck_item)
     names = [
         f"{item_qty(item)} {item.name}" if item_qty(item) > 1 else item.name
         for item in dropped

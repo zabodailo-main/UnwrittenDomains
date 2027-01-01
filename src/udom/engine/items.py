@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.luck import LUCKY_BONUS
 from udom.rules.content import stat_name
 
 if TYPE_CHECKING:
@@ -32,6 +33,7 @@ _ATTR_LABELS: tuple[tuple[str, str], ...] = (
     ("int_bonus", "INT"),
     ("wil_bonus", "WIL"),
     ("cha_bonus", "CHA"),
+    ("luck_bonus", "LUCK"),
 )
 
 # How much of a 0-100 meter food and drink fill, by template id. Anything else that is tagged
@@ -54,6 +56,8 @@ _HANDLED_KEYS: frozenset[str] = frozenset(
         "cure",
         "grant_status_hasted",
         "grant_status_blessed",
+        "grant_status_lucky",
+        "luck_gain",
         "aoe_dmg",
         "reveal_radius",
         "gold_amount",
@@ -668,6 +672,12 @@ def format_item_stats(
             f"for {_fmt_num(bless)}t"
         )
 
+    lucky = float(stats.get("grant_status_lucky", 0) or 0)
+    if lucky > 0:
+        parts.append(f"+{LUCKY_BONUS} LUCK for {_fmt_num(lucky)}t")
+    if gain := float(stats.get("luck_gain", 0) or 0):
+        parts.append(f"+{_fmt_num(gain)} LUCK for good")
+
     aoe = float(stats.get("aoe_dmg", 0) or 0)
     if aoe > 0:
         parts.append(f"{_fmt_num(aoe)} AoE Fire")
@@ -825,6 +835,7 @@ def format_equip_stat_changes(
         ("int", "INT"),
         ("wil", "WIL"),
         ("cha", "CHA"),
+        ("luck", "LUCK"),
     ):
         bv = _effective_attr(before_snap, attr_id)
         av = _effective_attr(after_snap, attr_id)

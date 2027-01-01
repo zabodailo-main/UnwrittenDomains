@@ -28,6 +28,7 @@ JOBS: dict[str, tuple[str, str]] = {
     "dialogue_turn": ("Talk with a person", "gm"),
     "gm_outcome": ("Outcome of a deed", "gm"),
     "gm_commentary": ("Comment", "flavor"),
+    "luck_tricks": ("Tricks of luck", "flavor"),
     "epilogue": ("Epilogue", "flavor"),
     "world_concept": ("Idea of the world", "genesis"),
     "genesis_law": ("Law of the world", "genesis"),

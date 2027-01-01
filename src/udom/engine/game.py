@@ -63,6 +63,7 @@ from udom.engine.level import (
     provide_location_level,
 )
 from udom.engine.loot import is_container
+from udom.engine.luck import all_tricks, settle_luck
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.needs import drink, drink_label, sleep, tick_needs
 from udom.engine.pinnacles import settle_pinnacles, shuffle_pinnacles
@@ -109,6 +110,7 @@ from udom.gm.illustrator import Illustrator, hero_subject
 from udom.gm.narrator import GMNarrator
 from udom.gm.quests import choose, current_quest, give_up, goal, open_quests
 from udom.gm.quests import settle as settle_quests
+from udom.gm.tricks import TrickMaker
 from udom.gm.weapon_hands import WeaponHands, stored_hands
 from udom.gods.codex import Codex
 from udom.gods.pantheon import (
@@ -673,6 +675,7 @@ class GameEngine:
         self.composer = Composer(self.sound_ai)
         if sound is not None:
             self.composer.on_new = sound.band.queue
+        self.trick_maker = TrickMaker(SoundAI(ai_provider, budget, "flavor"))
         self.universe_growth = UniverseGrowth(ai_provider, budget)
         add_extra = getattr(self.rules, "add_extra_templates", None)
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -710,12 +713,14 @@ class GameEngine:
             carried = (state.entities.get(i) for i in player.inventory)
             learn_kinds(state, [e.template_id for e in carried if e is not None])
         sync_gifts(state, self.rules.laws_metadata(), rdef)
+        settle_luck(state)
         settle_pinnacles(state)
 
     def _settle_hands(self) -> None:
         """Apply what this world says about the hands of weapons to the rules and the hero."""
         state = self.state
         self.rules.assign_hands(stored_hands(state, self.rules.define()))
+        self.rules.assign_tricks(all_tricks(state.world_concept))
         off = migrate_ranged_slots(state.player(), state.entities, self.rules.define())
         if off:
             held = held_weapon(state.player(), state.entities)
@@ -2597,6 +2602,9 @@ class GameEngine:
             if not self.state.alive:
                 break
             self.piety_tracker.observe_new_events(self.state)
+            if self.trick_maker.collect(self.state):
+                self.rules.assign_tricks(all_tricks(self.state.world_concept))
+            self.trick_maker.ensure_started(self.state)
             self._follow_sound()
             self.render()
             self._maybe_flash_red_hp()

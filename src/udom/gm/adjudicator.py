@@ -235,6 +235,8 @@ def apply_gm_ops(
             ok = bool(chk.get("success", False))
             margin = int(chk.get("margin", 0))
             chk_math = str(chk.get("math", "") or "")
+            if chk.get("luck"):
+                state.add_message(str(chk["luck"]), "important")
             if chk_math:
                 chk_math = _name_checked_skill(chk_math, state, rules)
                 state.add_message(chk_math, importance="math")

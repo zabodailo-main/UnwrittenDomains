@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "properties": {
+    "tricks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "reroll",
+              "flip",
+              "mirror",
+              "add",
+              "double",
+              "best"
+            ]
+          },
+          "rolls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "attack",
+                "dodge",
+                "damage",
+                "armor",
+                "heal",
+                "skill",
+                "find",
+                "lock",
+                "know"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "effect",
+          "rolls"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "tricks"
+  ],
+  "additionalProperties": false
+}

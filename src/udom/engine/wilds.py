@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.luck import scatter_luck
 from udom.engine.rng import Rng, derive_seed
 from udom.rules.api import chebyshev
 
@@ -232,6 +233,7 @@ def _add_group(
         ent = spawn_entity_from_template(state.entities, "actor", tpl, level.id, x, y)
         if hunting:
             ent.state["alerted"] = True
+        scatter_luck(state, [ent], rules_def)
     if camp and len(near) > size:
         put_container(state, level, rng, near[size], danger=threat)
 

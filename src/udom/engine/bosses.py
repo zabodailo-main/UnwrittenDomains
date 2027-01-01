@@ -19,7 +19,7 @@ _DANGER_ABOVE_FLOOR = 1
 _LIFE_FACTOR = 1.9
 _SLOTS = ("main_hand", "main_hand", "body", "off_hand", "head", "neck", "ring_l")
 _JEWELRY = frozenset({"neck", "ring_l", "ring_r"})
-_ATTRS = ("str", "dex", "con", "int", "wil", "cha")
+_ATTRS = ("str", "dex", "con", "int", "wil", "cha", "luck")
 _COLOR = "magenta"
 
 

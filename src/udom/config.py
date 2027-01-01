@@ -96,7 +96,7 @@ ROLE_DEFAULTS: dict[str, dict[str, Any]] = {
 ROLE_LABELS: dict[str, tuple[str, str]] = {
     "gm": ("Chat and story", "Answers you in the GM chat and speaks for people and gods."),
     "autopilot": ("Autopilot", "Decides what the hero does while the GM plays (/autopilot go)."),
-    "flavor": ("Narrator", "Comments on what happens, and tells the end of a fallen hero."),
+    "flavor": ("Narrator", "Comments on events, tells of a hero's end, invents tricks of luck."),
     "genesis": ("World building", "Creates a new world: its laws, gods, people and places."),
     "content": ("World growth", "Adds monsters and items to your world as you gain levels."),
     "sound": ("Sounds", "Writes the music, makes voices for creatures and new sounds for places."),

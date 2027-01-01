@@ -9,7 +9,7 @@ import pytest
 from udom.engine.game import GameMessage, GameState, new_game
 from udom.engine.ops import apply_ops
 from udom.gen.fallback._common import spawn_entity_from_template
-from udom.rules.api import Ctx, Rng, ops
+from udom.rules.api import Ctx, Rng, Snapshot, ops
 from udom.rules.client import InProcessRules, snapshot_entity
 from udom.ui.deco import WorldDeco
 from udom.ui.screen import BufferScreen
@@ -29,6 +29,7 @@ HIT = re.compile(r"d20 (\d+)([+-][\d.]+)=([-\d.]+) vs ([-\d.]+)( \(a \d+ always 
 STEP = re.compile(
     r"x1\.5\+1 crit =(\d+)|-(\d+) armor \S+( \+\d+\))? =(\d+)|no armor =(\d+)"
 )
+LUCK = re.compile(r" \[luck: [^]]+\]")
 HEALTH = re.compile(r"HP (\d+)->(\d+)/(\d+)$")
 
 
@@ -56,9 +57,11 @@ def test_printed_attack_math_adds_up(kind: str, foe: str) -> None:
     seen = set()
     for seed in range(150):
         state, dealt = _fight(kind, seed, foe)
-        blow, math = state.messages
+        *tricks, blow, math = state.messages
         assert (blow.importance, math.importance) == ("normal", "math")
-        hit = HIT.match(math.text)
+        assert len(tricks) == math.text.count(" [luck: ")
+        text = LUCK.sub("", math.text)
+        hit = HIT.match(text)
         assert hit is not None, math.text
         roll, bonus, total, needed = int(hit[1]), float(hit[2]), float(hit[3]), float(hit[4])
         assert total == pytest.approx(roll + bonus, abs=0.11)
@@ -69,7 +72,7 @@ def test_printed_attack_math_adds_up(kind: str, foe: str) -> None:
             continue
         assert roll == 20 or total >= needed - 0.1
         # Walk through "| 7 dmg (2-6 +1..3) x1.5+1 crit =11 -2 armor (0-2 +1) =9 | HP ...".
-        damage = math.text.split(" | ")[1]
+        damage = text.split(" | ")[1]
         amount = int(re.match(r"(\d+) dmg", damage)[1])  # type: ignore[index]
         if kind == "ranged":
             amount += int(re.search(r"\) \+(\d+)", damage)[1])  # type: ignore[index]
@@ -81,7 +84,7 @@ def test_printed_attack_math_adds_up(kind: str, foe: str) -> None:
             else:
                 amount = max(1, amount - int(step[2] or 0))
                 assert amount == int(step[4] or step[5])
-        health = HEALTH.search(math.text)
+        health = HEALTH.search(text)
         assert health is not None
         assert int(health[1]) - int(health[2]) == dealt == min(amount, int(health[1]))
         seen.add("hit")
@@ -124,10 +127,11 @@ def test_narrow_log_never_splits_the_health_across_lines() -> None:
 def test_armor_rolls_around_the_amount_it_used_to_block(
     armor: float, text: str, low: int, high: int
 ) -> None:
-    rng = Rng(1)
+    hero = Snapshot(id=1, kind="actor", name="Bilbo")
+    ctx = Ctx(rng=Rng(1), turn=1, actor=hero, target=hero)
     rolls = []
     for _ in range(4000):
-        blocked, math = RULES.core._roll_block(rng, armor)
+        blocked, math, _ = RULES.core._roll_block(ctx, None, armor)
         assert math.endswith(text)
         rolls.append(blocked)
     assert (min(rolls), max(rolls)) == (low, high)

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.engine.cues import cue
 from udom.engine.items import _effective_attr, item_qty
+from udom.engine.luck import hero_roll
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import pick_multiplier, skill_ranks
 from udom.rules.client import snapshot_entity
@@ -148,6 +149,8 @@ def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     mult = pick_multiplier(ranks["lockpicking"], dexterity)
     strength = _strength_at(state, level, tile)
     roll = rng.randint(1, 100)
+    bent = hero_roll(state, rng, "lock", roll, wins=lambda r: _picks(r, mult, strength))
+    roll = bent.value
     opened = _picks(roll, mult, strength)
     if opened:
         _open(state, level, tile, "The lock clicks open.")
@@ -164,7 +167,8 @@ def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
         cue(state, "snap")
     state.add_message(
         f"Lockpicking: d100 {roll} x{mult:.2f} = {roll * mult:.0f} vs lock {strength}"
-        f"{' (100 always opens)' if roll == 100 else ''} -> {'open' if opened else 'broken pick'}",
+        f"{' (100 always opens)' if roll == 100 else ''}{bent.note}"
+        f" -> {'open' if opened else 'broken pick'}",
         importance="math",
     )
 
@@ -174,6 +178,8 @@ def kick(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     opens, hurts = kick_chances(state, _strength_at(state, level, tile))
     noun = _noun(state, level, tile)
     roll, slip = rng.randint(1, 100), rng.randint(1, 100)
+    bent = hero_roll(state, rng, "lock", roll, wins=lambda r: r <= opens, low_is_good=True)
+    roll = bent.value
     cue(state, "kick")
     if roll <= opens:
         _open(state, level, tile, f"You kick the {noun} {'in' if noun == 'door' else 'open'}!")
@@ -188,7 +194,7 @@ def kick(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
         player.stats["hp"] = float(player.stats["hp"]) - hurt
         state.add_message(f"You hurt your leg (-{hurt} HP).", tag="damage")
     state.add_message(
-        f"Kick: d100 {roll}{'<=' if roll <= opens else '>'}{opens}% | "
+        f"Kick: d100 {roll}{'<=' if roll <= opens else '>'}{opens}%{bent.note} | "
         f"injury: d100 {slip}{'<=' if slip <= hurts else '>'}{hurts}%",
         importance="math",
     )

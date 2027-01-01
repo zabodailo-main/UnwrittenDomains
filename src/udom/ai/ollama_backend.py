@@ -103,7 +103,7 @@ _EFFECT_FIELDS: dict[str, tuple[str, ...]] = {
     "skill_bonus": ("delta",),
     "derive_add": ("key", "delta"),
 }
-_KIND_NUM_PREDICT: dict[str, int] = {"epilogue": 512}
+_KIND_NUM_PREDICT: dict[str, int] = {"epilogue": 512, "luck_tricks": 1200}
 
 
 def is_local_model(model_id: str | None) -> bool:

@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 KEY = "level_growth"
-_CORE_ATTRS: tuple[str, ...] = ("str", "dex", "con", "int", "wil", "cha")
+_CORE_ATTRS: tuple[str, ...] = ("str", "dex", "con", "int", "wil", "cha", "luck")
 _GUN_ERAS: frozenset[str] = frozenset({"blackpowder", "modern", "scifi"})
 
 _CREATURE_PREFIXES: dict[str, tuple[str, ...]] = {

@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.luck import hero_roll
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import BOOK_RANK, SCROLL_RANK, gear_attr_bonuses, skill_ranks
 from udom.rules.gifts import gift
@@ -176,10 +177,13 @@ def study(state: GameState, item: Entity, rules_def: dict[str, Any]) -> bool:
         return False
     for e in alike:
         e.state["unknown"]["tried"] = percent
-    roll = Rng(state.rng.stream("recognize").next_u64()).randint(1, 100)
+    dice = Rng(state.rng.stream("recognize").next_u64())
+    roll = dice.randint(1, 100)
+    bent = hero_roll(state, dice, "know", roll, wins=lambda r: r <= percent, low_is_good=True)
+    roll = bent.value
     look, known = item.name, roll <= percent
     state.add_message(
-        f"Recognize roll ({look}): d100 {roll}{'<=' if known else '>'}{percent}% "
+        f"Recognize roll ({look}): d100 {roll}{'<=' if known else '>'}{percent}%{bent.note} "
         f"({BASE_CHANCE}% +{PER_RANK}%/rank of Appraisal, INT) -> "
         f"{'recognized' if known else 'no idea'}",
         "math",

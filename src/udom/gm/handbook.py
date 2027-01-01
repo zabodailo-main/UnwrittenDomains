@@ -7,7 +7,7 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from udom.engine import books, needs, recognition, skills, trade
+from udom.engine import books, luck, needs, recognition, skills, trade
 from udom.gm import quests
 from udom.gods import pantheon, piety, religion
 from udom.rules.content import stat_name
@@ -125,6 +125,11 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
             for row in skills.player_skill_rows(hero, rdef, state.world_concept)
             if row["pinnacle"]
         ),
+        "luck": round(luck.luck_of(hero, state)),
+        "luck_pct": luck.trick_pct(luck.luck_of(hero, state)),
+        "luck_max_pct": luck.MAX_PCT,
+        "lucky_bonus": luck.LUCKY_BONUS,
+        "trick_count": len(luck.all_tricks(state.world_concept)),
         "chat_max": chat.MAX_CHAT_HISTORY,
         "chat_chars": f"{chat.MAX_CHAT_CHARS:,}",
         "log_max": MAX_LOG,

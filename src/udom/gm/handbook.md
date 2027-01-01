@@ -79,6 +79,10 @@ Walk into a merchant, or ask "What do you sell?" in a talk; one stands at every 
 words: level up, levelup, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress, pinnacle, reshuffl
 Experience comes from kills and quests. Each level gives {{stat_points}} attribute point and {{skill_points}} skill points; spend them on the character screen (@). A skill goes up to rank {{max_rank}}, and one more point takes it to its PINNACLE (rank {{pinnacle_rank}}): a wild bonus that has little to do with the skill. Only trained ranks count for it, not gear or gifts. Each world draws its bonuses once. Here they are: {{pinnacles}}. To draw new ones for all skills, stand on an altar, press j, then r, and give up a unique item; a hero with a PINNACLE then loses its old bonus and gets the new one. Gear, laws and unique books can raise values too.
 
+## Luck
+words: luck, lucky, fortune, trick, tonic, unlucky, cheat
+Luck is an attribute like Strength. When a roll fails, luck may play a trick that turns it into a success: for attacks, dodging, damage, armor, healing, skill checks, loot, locks and recognizing things. It never spoils a good roll. The hero's luck is {{luck}}, a chance of {{luck_pct}}% per failed roll; each point adds 1%, up to {{luck_max_pct}}%. Ways to get more: attribute points at a level-up, gear, a Four-Leaf Tonic (+1 for good) and a Scroll of Fortune (+{{lucky_bonus}} for a while). Only creatures with "Lucky" in their name drop these two, and they always drop one of them; such creatures play tricks on the hero too. This world knows {{trick_count}} tricks, and the AI invents more from time to time.
+
 ## Saving and death
 words: save, saving, universe, die, dying, death, dead, grave, quit, load, permadeath
 S saves and quits; the game goes on from there. Q quits without saving, but asks first: only y quits, any other key goes back to the game. U, or "/save-universe name" in this chat, saves the world with its maps and pictures, so that new games can start in it. Death is final: the hero goes to the Hall of Legends (H).

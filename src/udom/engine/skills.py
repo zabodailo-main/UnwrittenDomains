@@ -20,7 +20,7 @@ STAT_POINTS_PER_LEVEL = 1
 SKILL_POINTS_PER_LEVEL = 2
 SKILL_BONUS_PREFIX = "skill_"
 SKILL_BONUS_SUFFIX = "_bonus"
-_CORE_ATTRS: tuple[str, ...] = ("str", "dex", "con", "int", "wil", "cha")
+_CORE_ATTRS: tuple[str, ...] = ("str", "dex", "con", "int", "wil", "cha", "luck")
 
 _NON_TRAINABLE_STATS: frozenset[str] = frozenset({"level", "xp", "gold"})
 _GUN_ERAS: frozenset[str] = frozenset({"blackpowder", "modern", "scifi"})
@@ -520,6 +520,13 @@ _STAT_BENEFITS: dict[str, tuple[str, list[str]]] = {
         [
             "Boosts bargaining, diplomacy, bluffing, and NPC checks.",
             "Helps resolve free-text social GM encounters smoothly.",
+        ],
+    ),
+    "luck": (
+        "Fate cheats for you now and then, in a different way each time.",
+        [
+            "Each point: +1% chance that a failed roll turns into a success.",
+            "Works on attacks, dodging, damage, armor, loot, locks and checks.",
         ],
     ),
 }

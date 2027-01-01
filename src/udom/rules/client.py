@@ -11,6 +11,7 @@ from types import ModuleType
 from typing import Any, Protocol
 
 from udom.engine.entities import Entity, EntityStore
+from udom.engine.luck import TRICKS_KEY
 from udom.rules import api as udom_api
 from udom.rules.api import Ctx, Rng, Snapshot
 from udom.rules.content import (
@@ -98,6 +99,7 @@ class RulesInterface(Protocol):
     def define(self) -> dict[str, Any]: ...
     def content_hands(self) -> dict[str, int]: ...
     def assign_hands(self, hands: dict[str, int]) -> None: ...
+    def assign_tricks(self, tricks: list[dict[str, Any]]) -> None: ...
     def laws_metadata(self) -> list[dict[str, Any]]: ...
     def create_character(self, race_id: str, class_id: str, rng: Rng) -> dict[str, Any]: ...
     def derive(self, e: Snapshot) -> dict[str, Any]: ...
@@ -149,6 +151,7 @@ class InProcessRules:
         self.laws: list[dict[str, Any]] = load_json_laws(target)
         self.content = load_content(target, self.core.define)
         self._hands: dict[str, int] = {}
+        self._tricks: list[dict[str, Any]] = []
         self._define_cache: dict[str, Any] | None = None
 
     def close(self) -> None:
@@ -169,6 +172,8 @@ class InProcessRules:
                     {**t, "hands": self._hands[t["id"]]} if t["id"] in self._hands else t
                     for t in rdef["item_templates"]
                 ]
+            if self._tricks:
+                rdef[TRICKS_KEY] = self._tricks
             self._define_cache = rdef
         return self._define_cache
 
@@ -181,6 +186,12 @@ class InProcessRules:
         """Set how many hands weapons take in a world whose content pack doesn't say."""
         if hands != self._hands:
             self._hands = dict(hands)
+            self._define_cache = None
+
+    def assign_tricks(self, tricks: list[dict[str, Any]]) -> None:
+        """Set the tricks that luck can play in this world."""
+        if tricks != self._tricks:
+            self._tricks = list(tricks)
             self._define_cache = None
 
     def add_extra_templates(
@@ -274,7 +285,7 @@ class InProcessRules:
         return list(self._run_hooks("melee", ctx, base))
 
     def ranged(self, ctx: Ctx) -> list[dict[str, Any]]:
-        base = list(self.core.ranged(ctx))
+        base = list(self.core.ranged(ctx, self.define()))
         return list(self._run_hooks("ranged", ctx, base))
 
     def ability(self, ctx: Ctx) -> list[dict[str, Any]]:
@@ -301,7 +312,7 @@ class InProcessRules:
         return bool(self.core.is_dead(e))
 
     def skill_check(self, ctx: Ctx) -> dict[str, Any]:
-        base = dict(self.core.skill_check(ctx))
+        base = dict(self.core.skill_check(ctx, self.define()))
         return dict(self._run_hooks("skill_check", ctx, base))
 
     def terrain_enter(self, ctx: Ctx) -> list[dict[str, Any]]:

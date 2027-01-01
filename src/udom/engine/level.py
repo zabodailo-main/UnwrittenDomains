@@ -370,6 +370,7 @@ def provide_location_level(
     from udom.engine.bosses import last_floor, place_boss
     from udom.engine.locks import place_locks
     from udom.engine.loot import place_containers
+    from udom.engine.luck import scatter_luck
     from udom.engine.needs import add_provisions
     from udom.engine.priests import ensure_priests
     from udom.engine.recognition import disguise_floor
@@ -421,6 +422,7 @@ def provide_location_level(
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
         disguise_floor(state, lid, rules_def)
+        scatter_luck(state, state.entities.actors_on(lid), rules_def)
         add_provisions(state, lvl, rules_def)
         place_locks(state, lvl, rules_def)
         place_containers(state, lvl, rules_def)
@@ -466,6 +468,7 @@ def provide_location_level(
                 ex["to_pos"] = [fx, fy]
         state.levels[lid] = lvl
         disguise_floor(state, lid, rules_def)
+        scatter_luck(state, state.entities.actors_on(lid), rules_def)
         # Saves from before bosses may be deeper already: the next new floor ends those.
         is_last = next_depth >= last_floor(state.seed, d_prefix)
         if is_last:

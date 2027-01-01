@@ -127,7 +127,7 @@ _CLASSIFY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     ("stun", ("stun", "daze", "weaken", "slow", "paralyz", "crippl")),
     ("need", ("food", "water", "sleep", "starv", "hunger", "thirst", "parch", "exhaust")),
-    ("buff", ("hasted", "blessed", "regen", "ward", "shielded")),
+    ("buff", ("hasted", "blessed", "lucky", "regen", "ward", "shielded")),
 )
 
 

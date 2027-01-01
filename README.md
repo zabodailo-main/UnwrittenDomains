@@ -338,6 +338,15 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 
 A law can also give something to you alone: ranks in a skill (named or random), more HP or PP, farther sight, slower hunger and thirst, better recognition, more experience, better loot, better healing, protection from ailments, stronger or cheaper abilities, or one escape from death every 1000 turns. Say in your prayer what you want. If you lose the law, you lose the gift.
 
+<a id="luck"></a>
+### Luck
+
+Luck is the seventh attribute; a hero starts with 10. When a roll fails, a trick may turn it around: a butterfly tips the die, or somebody reads 13 backwards as 31. That can happen to attacks (yours and those against you), damage, armor, healing, skill checks, loot, locks and recognizing things. The chance is 4% with luck 10, one more per point, and 40% at most. Tricks never spoil a good roll. The math log names them: `[luck: 3->9 Butterfly]`.
+
+About one in 17 hostile creatures is lucky, like the "Lucky Orc Raider". It uses the same tricks against you, gives half as much experience again and drops a Four-Leaf Tonic (+1 luck for good) or a Scroll of Fortune (+15 luck for a while). You find these nowhere else.
+
+There are 16 tricks built in. The AI invents more for your world while you play, with the model of the Narrator task, which can be a local one. They are stored in the world, and the log tells their names.
+
 ### Skills and locks
 
 Every world has the same 15 skills. Trained ranks go to 10, and [one more point](#pinnacle) gives a wild bonus, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.

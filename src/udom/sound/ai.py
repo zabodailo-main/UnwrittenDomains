@@ -1,7 +1,7 @@
-"""The AI of the sounds: every request for voices and sounds goes through here.
+"""The AI in the background: every request for voices, sounds and tricks of luck goes here.
 
-It is a task of its own (``sound``), with its own model, limit of calls and count of tokens. One
-request runs at a time, in the background.
+Sounds are a task of their own (``sound``), with its own model, limit of calls
+and count of tokens. One request runs at a time.
 """
 
 from __future__ import annotations
@@ -22,11 +22,15 @@ _PATIENCE_S = 180.0
 
 
 class SoundAI:
-    """Asks the model of the task ``sound``, and counts what that costs."""
+    """Asks the model of one task, usually ``sound``, and counts what that costs."""
 
     def __init__(
-        self, provider: AIProvider | None = None, budget: BudgetManager | None = None
+        self,
+        provider: AIProvider | None = None,
+        budget: BudgetManager | None = None,
+        role: str = ROLE,
     ) -> None:
+        self.role = role
         self.provider = provider
         self.budget = budget
         self.kind = ""  # What the last request was for.
@@ -44,8 +48,8 @@ class SoundAI:
             self.provider is not None
             and not self.pending
             and not state.offline_mode
-            and not role_is_off(self.provider, ROLE)
-            and (self.budget is None or self.budget.can_spend(ROLE))
+            and not role_is_off(self.provider, self.role)
+            and (self.budget is None or self.budget.can_spend(self.role))
         )
 
     def ask(self, state: GameState, kind: str, **values: str) -> bool:
@@ -55,7 +59,7 @@ class SoundAI:
             return False
         run_id = state.run_id
         request = AIRequest(
-            role=ROLE,
+            role=self.role,
             kind=kind,
             schema_id=kind,
             prompt=render_prompt(kind, **values),
@@ -65,10 +69,10 @@ class SoundAI:
         def _worker() -> None:
             try:
                 resp = asyncio.run(provider.generate(request))
-            except Exception:  # Without an answer, the built-in sounds stay.
+            except Exception:  # Without an answer, the built-in things stay.
                 return
             if budget is not None:
-                budget.record(ROLE, resp.usage)
+                budget.record(self.role, resp.usage)
             if resp.error is None and isinstance(resp.data, dict):
                 self._answers[run_id, kind] = resp.data
 
@@ -86,10 +90,10 @@ class SoundAI:
         if self.budget is None:
             return "no AI"
         budget = self.budget
-        cap, used = int(budget.caps.get(ROLE, 0)), budget.used.get(ROLE, 0)
+        cap, used = int(budget.caps.get(self.role, 0)), budget.used.get(self.role, 0)
         limit = f" of {cap}" if cap > 0 else ""
-        text = f"{used}{limit} calls, {budget.tokens.get(ROLE, 0):,} tokens"
+        text = f"{used}{limit} calls, {budget.tokens.get(self.role, 0):,} tokens"
         for tokens, what in ((budget.cached_tokens, "cached"), (budget.local_tokens, "local")):
-            if count := tokens.get(ROLE, 0):
+            if count := tokens.get(self.role, 0):
                 text += f" + {count:,} {what}"
         return text

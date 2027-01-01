@@ -42,6 +42,7 @@ BOONS: dict[str, Boon] = {
     "int": _boon("Borrowed Brain", 8, 14, "+{} {stat}", "lore first_aid appraisal reading"),
     "wil": _boon("Iron Will", 8, 14, "+{} {stat}", "survival perception scavenging"),
     "cha": _boon("Golden Tongue", 8, 14, "+{} {stat}", "persuasion"),
+    "luck": _boon("Born Under a Star", 10, 16, "+{} {stat}", "scavenging"),
     "hp_max": _boon("Second Body", 50, 100, "+{} {stat}", "endurance first_aid survival"),
     "pp_max": _boon("Bottomless Well", 30, 60, "+{} {stat}", "lore"),
     "armor": _boon("Skin of Stone", 6, 10, "+{} Armor", "endurance"),
@@ -64,7 +65,7 @@ BOONS: dict[str, Boon] = {
                          "endurance first_aid"),
 }  # fmt: skip
 # These change the hero's own numbers. The rules ask for all others when they need them.
-_OWN_STATS = ("str", "dex", "con", "int", "wil", "cha", "hp_max", "pp_max")
+_OWN_STATS = ("str", "dex", "con", "int", "wil", "cha", "luck", "hp_max", "pp_max")
 
 
 def draw_boons(seed: int, skills: Collection[str]) -> dict[str, dict[str, Any]]:
