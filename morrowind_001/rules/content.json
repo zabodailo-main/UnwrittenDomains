@@ -1497,6 +1497,44 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "magenta",
+      "desc": "A crooked mushroom staff hums with clever spells and trail-finding moss.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv17_1_1",
+      "name": "Telvanni Pod-Staff",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 17,
+        "dmg_min": 10,
+        "int_bonus": 4,
+        "skill_survival_bonus": 1,
+        "to_hit": 5,
+        "value": 290
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky brass ring that stiffens your grip for hefty catapult shots.",
+      "glyph": "=",
+      "id": "relic_lv17_2_1",
+      "name": "Dwemer Sling-Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "skill_big_guns_bonus": 1,
+        "value": 290
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3808,6 +3846,67 @@
       "tags": [
         "beast",
         "bleed"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 17,
+      "desc": "A wandering ash-beetle whose cracked shell stitches itself back with sweet sap.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv17_1_1",
+      "name": "Mending Chitin-Beetle",
+      "stats": {
+        "armor": 9,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 104,
+        "hp_max": 104,
+        "int": 11,
+        "level": 17,
+        "speed": 89,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "insect",
+        "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "cyan",
+      "danger": 18,
+      "desc": "A giggling flock of ancestral wisps trailing clouds of itchy red ash.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv17_2_1",
+      "name": "Blight-Sneeze Wisp",
+      "stats": {
+        "armor": 8,
+        "atk": 29,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 108,
+        "hp_max": 108,
+        "int": 12,
+        "level": 18,
+        "speed": 88,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "spirit",
+        "pack",
+        "poison"
       ]
     }
   ],
