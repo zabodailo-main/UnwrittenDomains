@@ -2008,6 +2008,47 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A cozy mushroom-cap helm that shields the skull and sharpens trail wits.",
+      "glyph": "[",
+      "id": "relic_lv31_1_1",
+      "name": "Telvanni Mycelium Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 11,
+        "int_bonus": 4,
+        "skill_survival_bonus": 3,
+        "value": 514
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "A twangy bone-backed bow strung to send Cliff-Plume Arrows soaring far.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv31_2_1",
+      "name": "Racer-Sinew Longbow",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 27,
+        "dmg_min": 16,
+        "range": 8,
+        "skill_scavenging_bonus": 3,
+        "to_hit": 5,
+        "value": 514
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:arrow_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5148,6 +5189,67 @@
       },
       "tags": [
         "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A drifting soul that blows dream-ash puffs and floats just out of reach.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv31_1_1",
+      "name": "Sighing Ash-Wraith",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 130,
+        "hp_max": 130,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "A bouncy fungal pack-hunter that coughs toxic pollen while nipping heels.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv31_2_1",
+      "name": "Giggling Spore-Hound",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 90,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "pack",
+        "poison"
       ]
     }
   ],
