@@ -42,7 +42,8 @@ WALKS: dict[str, Walk] = {
 }
 
 
-def _add(buf: list[float], at: int, part: Sequence[float], gain: float) -> None:
+def mix(buf: list[float], at: int, part: Sequence[float], gain: float) -> None:
+    """Add a part to a sound, which grows if it has to."""
     buf.extend([0.0] * (at + len(part) - len(buf)))
     for i, x in enumerate(part, at):
         buf[i] += x * gain
@@ -98,11 +99,11 @@ def _plank(k: int, seed: int, walk: Walk) -> tuple[list[float], float]:
     buf: list[float] = []
     hz = body * (1.06 if k % 2 else 1.0) * rnd.uniform(0.96, 1.04)
     weight = rnd.uniform(0.85, 1)
-    _add(buf, 0, _foot(hz, scuff, rnd, long), weight)
+    mix(buf, 0, _foot(hz, scuff, rnd, long), weight)
     toe = int(RATE * walk.roll_s * long * rnd.uniform(0.85, 1.15))
-    _add(buf, toe, _foot(hz * 1.5, scuff * 1.4, rnd, long), weight * rnd.uniform(0.3, 0.45))
+    mix(buf, toe, _foot(hz * 1.5, scuff * 1.4, rnd, long), weight * rnd.uniform(0.3, 0.45))
     if creaks:
-        _add(buf, int(RATE * 0.06), _creak(rnd, long), rnd.uniform(0.3, 0.5))
+        mix(buf, int(RATE * 0.06), _creak(rnd, long), rnd.uniform(0.3, 0.5))
     return buf, walk.pace_s * pace * long * rnd.uniform(0.96, 1.04)
 
 
@@ -118,7 +119,7 @@ def render_walk(
     at = 0.0
     for k in range(first, first + STEPS):
         step, wait = _plank(k, seed, walk)
-        _add(buf, int(at * RATE), step, 1.0)
+        mix(buf, int(at * RATE), step, 1.0)
         at += wait
     start, end = walk.gain
     n = len(buf)

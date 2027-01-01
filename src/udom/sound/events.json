@@ -64,11 +64,6 @@
     {"pitch": [230, 150], "color": [2400, 1300], "len": 0.045, "repeat": 6, "gap": 0.07},
     {"pitch": [170, 110], "color": [1800, 700], "len": 0.09, "gap": 0.11, "ratio": 2.2, "loose": 0.6}
   ]},
-  "read": {"len": 0.24, "pitch": [200], "noise": 1, "color": [2600, 4200, 2200], "attack": 0.4, "width": 0.5, "repeat": 2, "gap": 0.06, "loose": 0.3, "level": 1.1, "takes": [
-    {"color": [1900, 3300, 1500], "len": 0.32, "repeat": 1},
-    {"color": [3600, 5200, 3000], "len": 0.16, "repeat": 3, "gap": 0.04},
-    {"color": [4200, 2400, 3400], "len": 0.28, "attack": 0.25, "gap": 0.12}
-  ]},
   "door": {"len": 0.5, "pitch": [150, 230, 120], "noise": 0.35, "color": [900, 500], "ratio": 0.5, "index": 5, "attack": 0.35, "trem": [24, 0.7], "level": 1.6, "takes": [
     {"pitch": [110, 170, 95], "color": [650, 380], "len": 0.7, "trem": [17, 0.75]},
     {"pitch": [210, 330, 260], "color": [1300, 800], "len": 0.42, "trem": [31, 0.6]},

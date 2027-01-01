@@ -40,6 +40,7 @@ from udom.sound.library import (
     voice_of,
 )
 from udom.sound.materials import material_names, material_of, material_recipe
+from udom.sound.pages import render_reading
 from udom.sound.scenery import FIRST_TURNS, PAUSE_TURNS, Scenery
 from udom.sound.steps import render_walk
 from udom.sound.struck import clean_struck, render_struck
@@ -600,6 +601,37 @@ def test_stairs_keep_their_sound_in_both_directions(
     assert [name for name, _, _ in walks] == ["stairs_down", "stairs_up"] * 2
     assert len({seed for _, seed, _ in walks}) == 1
     assert {first for _, _, first in walks} == {0, 1, 2, 3}
+
+
+@pytest.mark.parametrize("kind", ["book", "scroll"])
+def test_reading_takes_its_time(kind: str) -> None:
+    takes = [render_reading(kind, seed=seed, first=seed % 4) for seed in range(1, 7)]
+    assert all(2 < len(t) / RATE < 4.5 and max(map(abs, t)) <= 0.9 for t in takes)
+    assert render_reading(kind, seed=1, first=1) == takes[0]
+
+
+def test_every_title_has_its_own_pages(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read: list[tuple[str, int, int]] = []
+
+    def _render(kind: str, *, echo: Any, seed: int, first: int) -> list[float]:
+        read.append((kind, seed, first))
+        return [0.1] * 50
+
+    monkeypatch.setattr("udom.sound.board.render_reading", _render)
+    board, _, _ = make_board()
+    state = _hall({})
+    board.look(state, RDEF)
+    for name, tags in (("Scroll of Fire", ["scroll"]), ("Old Bestiary", ["book"])):
+        for _ in range(4):
+            item = state.entities.create("item", name, "?", "white", pos=None, tags=tags)
+            count = len(read)
+            cue(state, "read", item)
+            assert _soon(lambda count=count: len(read) == count + 1)
+    assert [kind for kind, _, _ in read] == ["scroll"] * 4 + ["book"] * 4
+    assert len({seed for _, seed, _ in read[:4]}) == 1 and read[0][1] != read[4][1]
+    assert {first for _, _, first in read[:4]} == {0, 1, 2, 3}
 
 
 def test_creatures_and_stairs_are_heard_and_sound_different_each_time(make_board: Make) -> None:

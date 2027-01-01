@@ -789,14 +789,15 @@ def use_item(
                 state.add_message(why)
                 return ActionResult(False, 0, "nothing to learn")
             read_book(state, item, rdef)
-            cue(state, "read")
+            cue(state, "read", item)
             actor.inventory.remove(item.id)
             state.entities.remove(item.id)
             return ActionResult(True, 100)
         ware = _item_dict(item)
         if reading_rank(item, rdef):
             ware["stats"] = _read_well(state, ware["stats"])
-        cue(state, _sound_of_use(item, rdef))
+        sound = _sound_of_use(item, rdef)
+        cue(state, sound, item if sound == "read" else None)
     a_snap = snapshot_entity(actor, state.entities)
     targets = ()
     if target_id is not None:

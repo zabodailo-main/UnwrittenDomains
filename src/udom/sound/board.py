@@ -49,6 +49,7 @@ from udom.sound.library import (
     voice_of,
 )
 from udom.sound.materials import material_of, material_recipe
+from udom.sound.pages import SHEETS, TURNS, render_reading
 from udom.sound.steps import PLANKS, STEPS, WALKS, render_walk
 from udom.sound.struck import close_echo, render_struck
 from udom.sound.synth import NO_ECHO, Echo, random_lowpass, render_sound, render_voice, write_wav
@@ -323,6 +324,9 @@ class SoundBoard:
             if who.state.get("unique"):
                 self.event("unique")
             return
+        if name == "read" and who is not None:
+            self._read(state, who)
+            return
         spot = self._spot(state, who)
         if spot is None:
             return
@@ -364,6 +368,18 @@ class SoundBoard:
 
         def _make(_variant: int) -> list[float]:
             return render_walk(name, echo=echo, seed=seed, first=first)
+
+        self._put(_Job(None, _make, "events", time.monotonic()))
+
+    def _read(self, state: GameState, item: Entity) -> None:
+        """Turn three sheets of a book or scroll, starting with another one each time."""
+        kind = "book" if "book" in item.tags else "scroll"
+        seed = zlib.crc32(f"{state.run_id} {item.name}".encode())
+        first = self._deal(("title", seed), range(SHEETS - TURNS + 1))
+        echo = close_echo(self.scene.echo) if self.scene is not None else NO_ECHO
+
+        def _make(_variant: int) -> list[float]:
+            return render_reading(kind, echo=echo, seed=seed, first=first)
 
         self._put(_Job(None, _make, "events", time.monotonic()))
 
