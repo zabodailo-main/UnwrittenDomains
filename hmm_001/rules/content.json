@@ -1374,6 +1374,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "A hefty gilded shield embossed with a winking royal gryphon.",
+      "glyph": ")",
+      "id": "relic_lv31_1",
+      "name": "Blessed Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 12,
+        "str_bonus": 2,
+        "value": 514
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "blue",
+      "desc": "A silver wizard's ring that hums politely near dusty spellbooks.",
+      "glyph": "=",
+      "id": "relic_lv31_2",
+      "name": "Bracada Signet Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 7,
+        "cha_bonus": 2,
+        "skill_reading_bonus": 1,
+        "value": 514
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3471,6 +3506,65 @@
         "giant",
         "pack",
         "bleed"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A giggling skull-lantern spirit that bolts the moment you swing back.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv31_1",
+      "name": "Deyja Jester-Wisp",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 96,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 20,
+      "desc": "A trimmed royal hedge crackling with Kreegan embers as it strolls.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv31_2",
+      "name": "Brimstone Topiary",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "fire"
       ]
     }
   ],
