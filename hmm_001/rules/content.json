@@ -1772,6 +1772,45 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Лёгкий шлем эратийских следопытов, обостряющий взор и крепящий дух.",
+      "glyph": "[",
+      "id": "relic_lv7_1_2",
+      "name": "Венец Рассветной Стражи",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 2,
+        "value": 130,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "blue",
+      "desc": "Резной жезл архимагов Стедвика, направляющий тайную мощь точно в цель.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv7_2_2",
+      "name": "Скипетр Звёздного Грааля",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 9,
+        "dmg_min": 5,
+        "int_bonus": 4,
+        "skill_lore_bonus": 4,
+        "to_hit": 3,
+        "value": 130
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4522,6 +4561,66 @@
       },
       "tags": [
         "plant"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "red",
+      "danger": 7,
+      "desc": "Фанатик Эофола, закованный в латунь и несущий ярость вечного пламени.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv7_1_2",
+      "name": "Жрец Пепельного Огня",
+      "stats": {
+        "armor": 4,
+        "atk": 13,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 49,
+        "hp_max": 49,
+        "int": 8,
+        "level": 7,
+        "speed": 88,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "person",
+        "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 8,
+      "desc": "Опалённый воин Дейи; отступая, он оставляет за собой дорожку из углей.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv7_2_2",
+      "name": "Пылающий Костяк",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 48,
+        "hp_max": 48,
+        "int": 8,
+        "level": 8,
+        "speed": 116,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "undead",
+        "fire"
       ]
     }
   ],
