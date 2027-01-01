@@ -1424,6 +1424,46 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A plump, stitched cap that keeps ears sharp and outlander luck rosy.",
+      "glyph": "[",
+      "id": "relic_lv15_1_1",
+      "name": "Gilded Netch-Cap",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 1,
+        "skill_perception_bonus": 2,
+        "str_bonus": 2,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "magenta",
+      "desc": "A towering polearm blessed for lopping stray Telvanni fungi and trouble.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv15_2_1",
+      "name": "Mushroom-Bane Halberd",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 16,
+        "dmg_min": 9,
+        "luck_bonus": 5,
+        "skill_endurance_bonus": 1,
+        "to_hit": 5,
+        "value": 258
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3614,6 +3654,67 @@
       "tags": [
         "other",
         "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 15,
+      "desc": "A fidgety thorny shrub that bites shins, then scurries off in a huff.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv15_1_1",
+      "name": "Razor-Briar Nipper",
+      "stats": {
+        "armor": 7,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 15,
+        "speed": 120,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "plant",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 16,
+      "desc": "A whistling Dwemer contraption that bolts away while lobbing hot rivets.",
+      "faction": "hostile",
+      "glyph": "k",
+      "id": "foe_lv15_2_1",
+      "name": "Brass Kettle-Turret",
+      "stats": {
+        "armor": 7,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 90,
+        "hp_max": 90,
+        "int": 11,
+        "level": 16,
+        "speed": 90,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "machine",
+        "ranged",
+        "regen"
       ]
     }
   ],
