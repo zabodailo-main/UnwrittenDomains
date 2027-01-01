@@ -1135,6 +1135,44 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Muffled marsh boots built for sneaking while lugging absurdly big launchers.",
+      "glyph": "[",
+      "id": "relic_lv8_1_1",
+      "name": "Quiet Guar-Hide Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 1,
+        "skill_big_guns_bonus": 3,
+        "skill_stealth_bonus": 4,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A smug silk robe lined with clever pockets for scrolls and stolen lockpicks.",
+      "glyph": "[",
+      "id": "relic_lv8_2_1",
+      "name": "Magister's Pocket Robe",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 1,
+        "int_bonus": 4,
+        "skill_lockpicking_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -2854,6 +2892,64 @@
       "tags": [
         "giant",
         "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 8,
+      "desc": "A twitchy marsh beast that bolts the instant you reach for a handkerchief.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv8_1_1",
+      "name": "Sneezy Silt-Hopper",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 49,
+        "hp_max": 49,
+        "int": 8,
+        "level": 8,
+        "speed": 120,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 9,
+      "desc": "A misplaced wizard's mushroom strolling around in search of better soil.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv8_2_1",
+      "name": "Tiptoe Toadstool",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 53,
+        "hp_max": 53,
+        "int": 9,
+        "level": 9,
+        "speed": 85,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "plant"
       ]
     }
   ],
