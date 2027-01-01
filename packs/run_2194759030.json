@@ -8451,6 +8451,37 @@
     ],
     "width": 0.55
    },
+   "bat wing flutter": {
+    "attack": 0.1,
+    "color": [
+     1100.0,
+     1900.0,
+     1200.0
+    ],
+    "fade": 0.7,
+    "flavors": [
+     "eerie",
+     "awkward"
+    ],
+    "gap": 0.09,
+    "index": 0.5,
+    "len": 0.08,
+    "level": 0.65,
+    "loose": 0.75,
+    "noise": 0.9,
+    "pitch": [
+     320.0,
+     260.0
+    ],
+    "ratio": 1.5,
+    "repeat": 6,
+    "step": 0.5,
+    "trem": [
+     8.0,
+     0.4
+    ],
+    "width": 0.55
+   },
    "candle sputter": {
     "attack": 0.05,
     "color": [
@@ -8530,6 +8561,65 @@
     ],
     "width": 0.3
    },
+   "goblet soft clink": {
+    "color": [
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.3,
+    "index": 1.7,
+    "len": 0.28,
+    "level": 0.45,
+    "loose": 0.5,
+    "noise": 0.2,
+    "pitch": [
+     1720.0,
+     1690.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -3.0,
+    "trem": [
+     5.0,
+     0.2
+    ],
+    "width": 0.18
+   },
+   "holy water splash": {
+    "attack": 0.05,
+    "color": [
+     900.0,
+     1600.0,
+     700.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.28,
+    "index": 0.8,
+    "len": 0.22,
+    "level": 0.65,
+    "loose": 0.7,
+    "noise": 0.85,
+    "pitch": [
+     420.0,
+     680.0
+    ],
+    "ratio": 1.1,
+    "repeat": 2,
+    "step": 3.0,
+    "trem": [
+     4.0,
+     0.25
+    ],
+    "width": 0.4
+   },
    "incense draft puff": {
     "attack": 0.45,
     "color": [
@@ -8556,6 +8646,65 @@
      0.2
     ],
     "width": 0.5
+   },
+   "kneeler wood creak": {
+    "attack": 0.2,
+    "color": [
+     450.0,
+     700.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.4,
+    "index": 2.6,
+    "len": 0.38,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.45,
+    "pitch": [
+     210.0,
+     185.0,
+     240.0
+    ],
+    "ratio": 1.6,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     7.0,
+     0.35
+    ],
+    "vib": [
+     3.0,
+     0.4
+    ],
+    "width": 0.35
+   },
+   "moth lantern bump": {
+    "color": [
+     1200.0,
+     1800.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.45,
+    "index": 1.4,
+    "len": 0.09,
+    "level": 0.4,
+    "loose": 0.8,
+    "noise": 0.6,
+    "pitch": [
+     540.0,
+     480.0
+    ],
+    "ratio": 2.1,
+    "repeat": 3,
+    "step": 1.0,
+    "width": 0.25
    },
    "muffled ogre snicker": {
     "attack": 0.2,
@@ -8646,6 +8795,31 @@
     "repeat": 1,
     "width": 0.55
    },
+   "pebble skitter": {
+    "color": [
+     1800.0,
+     2600.0,
+     1400.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.12,
+    "index": 1.8,
+    "len": 0.06,
+    "level": 0.55,
+    "loose": 0.85,
+    "noise": 0.75,
+    "pitch": [
+     950.0,
+     620.0
+    ],
+    "ratio": 2.4,
+    "repeat": 5,
+    "step": -1.5,
+    "width": 0.3
+   },
    "pie crust crunch": {
     "attack": 0.02,
     "color": [
@@ -8700,6 +8874,41 @@
      0.25
     ],
     "width": 0.3
+   },
+   "priest soft hum": {
+    "attack": 0.25,
+    "color": [
+     700.0,
+     900.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.35,
+    "index": 1.2,
+    "len": 0.55,
+    "level": 0.45,
+    "loose": 0.5,
+    "noise": 0.15,
+    "pitch": [
+     330.0,
+     370.0,
+     392.0,
+     370.0
+    ],
+    "repeat": 2,
+    "step": 2.0,
+    "trem": [
+     3.5,
+     0.2
+    ],
+    "vib": [
+     5.0,
+     0.35
+    ],
+    "width": 0.25
    },
    "quill parchment scratch": {
     "attack": 0.15,
@@ -8861,6 +9070,100 @@
     "repeat": 3,
     "step": 1.0,
     "width": 0.35
+   },
+   "tiny harp pluck": {
+    "attack": 0.02,
+    "color": [
+     1400.0,
+     900.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful",
+     "heroic"
+    ],
+    "gap": 0.55,
+    "index": 0.9,
+    "len": 0.85,
+    "level": 0.45,
+    "loose": 0.45,
+    "noise": 0.05,
+    "pitch": [
+     587.0,
+     584.0
+    ],
+    "ratio": 2.0,
+    "repeat": 2,
+    "step": 5.0,
+    "trem": [
+     2.0,
+     0.15
+    ],
+    "vib": [
+     4.0,
+     0.15
+    ],
+    "width": 0.15
+   },
+   "troglodyte cave snort": {
+    "attack": 0.15,
+    "color": [
+     380.0,
+     620.0,
+     300.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.25,
+    "index": 2.2,
+    "len": 0.32,
+    "level": 0.6,
+    "loose": 0.6,
+    "noise": 0.65,
+    "pitch": [
+     165.0,
+     120.0,
+     140.0
+    ],
+    "ratio": 1.3,
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     6.0,
+     0.3
+    ],
+    "vib": [
+     4.0,
+     0.6
+    ],
+    "width": 0.45
+   },
+   "wax drop plink": {
+    "color": [
+     2200.0,
+     1500.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.6,
+    "index": 0.4,
+    "len": 0.05,
+    "level": 0.4,
+    "loose": 0.7,
+    "noise": 0.35,
+    "pitch": [
+     1350.0,
+     980.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.2
    },
    "wooden alms lid": {
     "attack": 0.02,
