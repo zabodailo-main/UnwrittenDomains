@@ -2538,6 +2538,42 @@
         "ranged",
         "ammo_type:bolt_ammo"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "blue",
+      "desc": "Отражает свет луны, защищая владельца от внезапных атак.",
+      "glyph": ")",
+      "id": "relic_lv21_1",
+      "name": "Щит из Лунного Камня",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 9,
+        "luck_bonus": 4,
+        "value": 354
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Прочные ботинки, исцарапанные дорогами Эрафии.",
+      "glyph": "[",
+      "id": "relic_lv21_2",
+      "name": "Tempered Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 8,
+        "con_bonus": 4,
+        "skill_endurance_bonus": 4,
+        "str_bonus": 3,
+        "value": 354
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6483,6 +6519,66 @@
         "plant",
         "ranged",
         "poison"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "Полупрозрачный дух, чей холодный шепот заставляет кровь застывать.",
+      "faction": "hostile",
+      "glyph": "d",
+      "id": "foe_lv21_1",
+      "name": "Призрачный Скиталец",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 95,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 20,
+      "desc": "Оживший доспех, наполненный гнилью и старой яростью.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv21_2",
+      "name": "Оскверненный Страж",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 99,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "undead",
+        "bleed"
       ]
     }
   ],
