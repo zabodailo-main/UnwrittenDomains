@@ -1329,6 +1329,40 @@
     "repeat": 4,
     "width": 0.3
    },
+   "bumblebee lazy hum": {
+    "attack": 0.3,
+    "color": [
+     400.0,
+     450.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "index": 1.4,
+    "len": 1.8,
+    "level": 0.5,
+    "loose": 0.4,
+    "noise": 0.15,
+    "pitch": [
+     235.0,
+     250.0,
+     240.0,
+     260.0,
+     225.0
+    ],
+    "ratio": 2.0,
+    "repeat": 1,
+    "trem": [
+     6.0,
+     0.35
+    ],
+    "vib": [
+     5.5,
+     0.4
+    ],
+    "width": 0.25
+   },
    "dewdrop leaf plop": {
     "attack": 0.05,
     "color": [
@@ -1349,6 +1383,58 @@
     ],
     "repeat": 1,
     "width": 0.35
+   },
+   "distant blacksmith clink": {
+    "color": [
+     2800.0,
+     1900.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 1.1,
+    "index": 2.4,
+    "len": 0.45,
+    "level": 0.4,
+    "loose": 0.5,
+    "noise": 0.22,
+    "pitch": [
+     1480.0,
+     1470.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "width": 0.25
+   },
+   "distant cowbell clonk": {
+    "attack": 0.01,
+    "color": [
+     900.0,
+     600.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.85,
+    "index": 1.8,
+    "len": 0.55,
+    "level": 0.45,
+    "loose": 0.7,
+    "noise": 0.12,
+    "pitch": [
+     520.0,
+     515.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "trem": [
+     2.0,
+     0.2
+    ],
+    "width": 0.3
    },
    "distant lute strum": {
     "attack": 0.02,
@@ -1415,6 +1501,28 @@
     ],
     "width": 0.25
    },
+   "flint spark click": {
+    "color": [
+     4200.0,
+     3200.0
+    ],
+    "fade": 0.25,
+    "flavors": [],
+    "gap": 0.28,
+    "index": 1.9,
+    "len": 0.06,
+    "level": 0.42,
+    "loose": 0.65,
+    "noise": 0.65,
+    "pitch": [
+     2600.0,
+     1900.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": 1.0,
+    "width": 0.35
+   },
    "hedgehog snuffle": {
     "attack": 0.25,
     "color": [
@@ -1440,6 +1548,29 @@
     "repeat": 4,
     "step": 1.0,
     "width": 0.45
+   },
+   "hollow log thump": {
+    "color": [
+     280.0,
+     190.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.4,
+    "index": 1.8,
+    "len": 0.18,
+    "level": 0.7,
+    "loose": 0.6,
+    "noise": 0.45,
+    "pitch": [
+     155.0,
+     105.0
+    ],
+    "ratio": 1.05,
+    "repeat": 2,
+    "width": 0.35
    },
    "hollow reed whistle": {
     "attack": 0.45,
@@ -1473,6 +1604,88 @@
      0.35
     ],
     "width": 0.12
+   },
+   "leather boot squelch": {
+    "attack": 0.15,
+    "color": [
+     320.0,
+     650.0,
+     280.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.55,
+    "index": 2.0,
+    "len": 0.32,
+    "level": 0.65,
+    "loose": 0.6,
+    "noise": 0.75,
+    "pitch": [
+     160.0,
+     95.0,
+     130.0
+    ],
+    "ratio": 1.1,
+    "repeat": 3,
+    "width": 0.45
+   },
+   "magpie cheeky chatter": {
+    "attack": 0.08,
+    "color": [
+     1800.0,
+     2400.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.22,
+    "index": 2.1,
+    "len": 0.14,
+    "level": 0.45,
+    "loose": 0.65,
+    "noise": 0.18,
+    "pitch": [
+     1150.0,
+     920.0,
+     1320.0
+    ],
+    "ratio": 1.5,
+    "repeat": 4,
+    "step": -1.0,
+    "vib": [
+     6.0,
+     0.5
+    ],
+    "width": 0.3
+   },
+   "marsh reed whisper": {
+    "attack": 0.5,
+    "color": [
+     1400.0,
+     2100.0,
+     1600.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 3.2,
+    "level": 0.95,
+    "loose": 0.5,
+    "noise": 0.98,
+    "pitch": [
+     300.0,
+     320.0
+    ],
+    "repeat": 1,
+    "trem": [
+     1.2,
+     0.3
+    ],
+    "width": 0.55
    },
    "pewter cup clink": {
     "color": [
@@ -1524,6 +1737,70 @@
      0.65
     ],
     "width": 0.55
+   },
+   "tiny lute pluck": {
+    "attack": 0.01,
+    "color": [
+     1200.0,
+     700.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 1.3,
+    "len": 0.65,
+    "level": 0.48,
+    "loose": 0.55,
+    "noise": 0.08,
+    "pitch": [
+     392.0,
+     390.0
+    ],
+    "repeat": 3,
+    "step": 2.0,
+    "vib": [
+     4.0,
+     0.2
+    ],
+    "width": 0.2
+   },
+   "wooden wagon creak": {
+    "attack": 0.35,
+    "color": [
+     500.0,
+     700.0,
+     450.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.45,
+    "index": 2.2,
+    "len": 0.9,
+    "level": 0.6,
+    "loose": 0.65,
+    "noise": 0.55,
+    "pitch": [
+     180.0,
+     240.0,
+     165.0,
+     210.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     3.5,
+     0.4
+    ],
+    "vib": [
+     4.0,
+     0.6
+    ],
+    "width": 0.35
    },
    "wren tiny trill": {
     "attack": 0.2,
