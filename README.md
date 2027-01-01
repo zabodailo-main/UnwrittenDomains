@@ -376,7 +376,7 @@ There are 16 tricks built in. The AI invents more for your world while you play,
 Every world has the same 15 skills. Trained ranks go to 10, and [one more point](#pinnacle) gives a wild bonus, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
 
 <a id="pinnacle"></a>
-**PINNACLE.** The point after rank 10 takes a skill to its PINNACLE, shown as `[PINNACLE]`. It gives a wild bonus that hardly has to do with the skill: Lockpicking may regrow your flesh, and First Aid may make you hit like thunder. Each world draws one bonus per skill, once, and all heroes of that world share them. The level-up screen shows them in advance. If you don't like them, stand on an altar and press `r`: for a unique item, the whole world gets new ones, and a hero who has reached a PINNACLE gets the new bonus instead of the old one.
+**PINNACLE.** The point after rank 10 takes a skill to its PINNACLE, shown as `[PINNACLE]`. It gives a wild bonus that suits the skill: First Aid may regrow your flesh every turn or save you from a deadly blow, and Melee may make you hit like thunder. Each world draws one bonus per skill, once, and all heroes of that world share them. The level-up screen shows them in advance. If you don't like them, stand on an altar and press `r`: for a unique item, the whole world gets new ones, and a hero who has reached a PINNACLE gets the new bonus instead of the old one.
 
 | Skill | What it does |
 |---|---|

@@ -1,7 +1,7 @@
 """Pinnacles: the wild bonus for the rank after mastery, drawn once for each world.
 
-A bonus hardly has to do with its skill. Everyone in a world finds the same ones, until a
-unique item on an altar shuffles them.
+A bonus is far beyond what ranks give, but it suits its skill. Everyone in a world finds the
+same ones, until a unique item on an altar shuffles them.
 """
 
 from __future__ import annotations
@@ -18,11 +18,12 @@ if TYPE_CHECKING:
 PINNACLE_KEY = "pinnacles"  # Where a world keeps its bonuses, and a hero those in force.
 SHUFFLES_KEY = "pinnacle_shuffles"
 _STOCK_WORLD = "The Old Law"
+_DRAWS = 50
 
 
 @dataclass(frozen=True)
 class Boon:
-    """One bonus: its name, how much it can give, the words for it, and the skills it is near."""
+    """One bonus: its name, how much it can give, the words for it, and the skills it suits."""
 
     title: str
     low: int
@@ -37,47 +38,62 @@ def _boon(title: str, low: int, high: int, words: str, kin: str) -> Boon:
 
 BOONS: dict[str, Boon] = {
     "str": _boon("Giant's Blood", 8, 14, "+{} {stat}", "melee big_guns athletics"),
-    "dex": _boon("Cat's Nerves", 8, 14, "+{} {stat}", "small_guns stealth lockpicking"),
+    "dex": _boon("Cat's Nerves", 8, 14, "+{} {stat}",
+                 "small_guns stealth lockpicking athletics"),
     "con": _boon("Heart of Oak", 8, 14, "+{} {stat}", "endurance survival"),
-    "int": _boon("Borrowed Brain", 8, 14, "+{} {stat}", "lore first_aid appraisal reading"),
-    "wil": _boon("Iron Will", 8, 14, "+{} {stat}", "survival perception scavenging"),
+    "int": _boon("Borrowed Brain", 8, 14, "+{} {stat}", "lore appraisal reading"),
+    "wil": _boon("Iron Will", 8, 14, "+{} {stat}", "survival perception"),
     "cha": _boon("Golden Tongue", 8, 14, "+{} {stat}", "persuasion"),
-    "luck": _boon("Born Under a Star", 10, 16, "+{} {stat}", "scavenging"),
+    "luck": _boon("Born Under a Star", 10, 16, "+{} {stat}", "scavenging lockpicking appraisal"),
     "hp_max": _boon("Second Body", 50, 100, "+{} {stat}", "endurance first_aid survival"),
-    "pp_max": _boon("Bottomless Well", 30, 60, "+{} {stat}", "lore"),
+    "pp_max": _boon("Bottomless Well", 30, 60, "+{} {stat}", "lore reading"),
     "armor": _boon("Skin of Stone", 6, 10, "+{} Armor", "endurance"),
     "defense": _boon("Never Quite There", 8, 14, "+{} Defense", "stealth athletics"),
-    "to_hit": _boon("Guided Hand", 8, 14, "+{} Hit", "melee small_guns big_guns perception"),
+    "to_hit": _boon("Guided Hand", 8, 14, "+{} Hit",
+                    "melee small_guns big_guns perception lockpicking"),
     "dmg": _boon("Fists of Thunder", 8, 14, "+{} damage", "melee small_guns big_guns"),
     "crit": _boon("Killer's Instinct", 3, 5, "critical hits on {} more numbers of the d20",
-                  "stealth perception"),
+                  "melee small_guns big_guns stealth perception"),
     "spell_power": _boon("Living Storm", 15, 25, "+{} ability power", "lore"),
-    "speed": _boon("Borrowed Time", 30, 60, "+{} Speed", "athletics"),
-    "price_pct": _boon("Merchants' Darling", 30, 50, "prices {}% lower", "persuasion"),
+    "speed": _boon("Borrowed Time", 30, 60, "+{} Speed", "athletics stealth"),
+    "price_pct": _boon("Merchants' Darling", 30, 50, "prices {}% lower", "persuasion appraisal"),
     "regen": _boon("Troll's Flesh", 1, 3, "{} HP back every turn",
                    "survival first_aid endurance"),
-    "sight": _boon("Eagle's Eyes", 4, 8, "you see {} tiles farther", "perception"),
-    "thrift": _boon("Camel's Stomach", 50, 80, "hunger and thirst grow {}% slower", "survival"),
+    "sight": _boon("Eagle's Eyes", 4, 8, "you see {} tiles farther", "perception scavenging"),
+    "thrift": _boon("Camel's Stomach", 50, 80, "hunger and thirst grow {}% slower",
+                    "survival scavenging"),
     "insight": _boon("Voices in the Head", 40, 60, "+{}% chance to recognize unknown things",
-                     "appraisal reading"),
-    "xp_pct": _boon("Old Soul", 50, 100, "+{}% experience from kills", ""),
+                     "appraisal reading perception"),
+    "xp_pct": _boon("Old Soul", 50, 100, "+{}% experience from kills", "reading lore"),
     "last_breath": _boon("Spare Life", 1, 1, "once in 1000 turns you survive a deadly blow",
-                         "endurance first_aid"),
+                         "endurance first_aid survival"),
 }  # fmt: skip
 # These change the hero's own numbers. The rules ask for all others when they need them.
 _OWN_STATS = ("str", "dex", "con", "int", "wil", "cha", "luck", "hp_max", "pp_max")
 
 
 def draw_boons(seed: int, skills: Collection[str]) -> dict[str, dict[str, Any]]:
-    """Choose a bonus for every skill: never one that suits it, and none twice while they last."""
+    """Choose a bonus that suits each skill, and no bonus twice."""
     rng = Rng(seed)
-    order = sorted(skills)
-    rng.shuffle(order)
+    drawn: dict[str, dict[str, Any]] = {}
+    for _ in range(_DRAWS):
+        drawn = _draw_once(rng, skills)
+        if len({boon["key"] for boon in drawn.values()}) == len(drawn):
+            break
+    return drawn
+
+
+def _draw_once(rng: Rng, skills: Collection[str]) -> dict[str, dict[str, Any]]:
+    waiting = sorted(skills)
+    rng.shuffle(waiting)
     left = list(BOONS)
     drawn: dict[str, dict[str, Any]] = {}
-    for skill in order:
-        pool = [k for k in left if skill not in BOONS[k].kin]
-        key = str(rng.choice(pool or [k for k, b in BOONS.items() if skill not in b.kin]))
+    while waiting:
+        # Who has the least choice comes first. Even so, two can be left with the same bonus.
+        skill = min(waiting, key=lambda s: sum(s in BOONS[k].kin for k in left))
+        waiting.remove(skill)
+        pool = [k for k in left if skill in BOONS[k].kin]
+        key = str(rng.choice(pool or [k for k, b in BOONS.items() if skill in b.kin]))
         if key in left:
             left.remove(key)
         drawn[skill] = {"key": key, "amount": rng.randint(BOONS[key].low, BOONS[key].high)}
@@ -113,6 +129,8 @@ def settle_pinnacles(state: GameState) -> None:
 
     concept = state.world_concept
     boons = world_boons(concept)
+    if any(skill not in BOONS[b["key"]].kin for skill, b in boons.items()):
+        boons = {}  # From before D-224, when the bonuses had nothing to do with the skills.
     missing = {s.id for s in SKILLS} - set(boons)
     if missing:
         drawn = draw_boons(_seed(state, int(concept.get(SHUFFLES_KEY, 0) or 0)), missing)
