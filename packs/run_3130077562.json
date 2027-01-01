@@ -2960,6 +2960,283 @@
     "width": 0.2
    }
   },
+  "mountains": {
+   "crunching snow boot": {
+    "attack": 0.25,
+    "color": [
+     900.0,
+     1600.0,
+     700.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.42,
+    "index": 0.6,
+    "len": 0.22,
+    "level": 0.65,
+    "loose": 0.45,
+    "noise": 0.9,
+    "pitch": [
+     180.0,
+     140.0
+    ],
+    "ratio": 1.4,
+    "repeat": 4,
+    "step": -0.3,
+    "width": 0.55
+   },
+   "distant war horn": {
+    "attack": 0.3,
+    "color": [
+     520.0,
+     680.0,
+     460.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "heroic",
+     "epic"
+    ],
+    "index": 2.2,
+    "len": 2.4,
+    "level": 0.65,
+    "loose": 0.35,
+    "noise": 0.12,
+    "pitch": [
+     220.0,
+     293.66,
+     293.66,
+     261.63
+    ],
+    "ratio": 2.0,
+    "repeat": 1,
+    "vib": [
+     4.2,
+     0.35
+    ],
+    "width": 0.25
+   },
+   "frost crackle": {
+    "color": [
+     3400.0,
+     4200.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "gap": 0.19,
+    "index": 1.8,
+    "len": 0.05,
+    "level": 0.4,
+    "loose": 0.85,
+    "noise": 0.7,
+    "pitch": [
+     2400.0,
+     1750.0
+    ],
+    "ratio": 2.41,
+    "repeat": 5,
+    "step": 1.2,
+    "width": 0.2
+   },
+   "griffin wingbeat": {
+    "attack": 0.45,
+    "color": [
+     280.0,
+     560.0,
+     220.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "heroic",
+     "epic"
+    ],
+    "gap": 0.55,
+    "index": 0.8,
+    "len": 0.62,
+    "level": 0.85,
+    "loose": 0.35,
+    "noise": 0.95,
+    "pitch": [
+     120.0,
+     85.0
+    ],
+    "ratio": 1.5,
+    "repeat": 3,
+    "step": -0.2,
+    "trem": [
+     2.2,
+     0.3
+    ],
+    "width": 0.55
+   },
+   "icicle snap": {
+    "color": [
+     2800.0,
+     1900.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.08,
+    "index": 1.4,
+    "len": 0.06,
+    "level": 0.45,
+    "loose": 0.6,
+    "noise": 0.55,
+    "pitch": [
+     1850.0,
+     1100.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -2.5,
+    "width": 0.3
+   },
+   "ledge snow slide": {
+    "attack": 0.35,
+    "color": [
+     450.0,
+     700.0,
+     320.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "index": 0.5,
+    "len": 1.35,
+    "level": 0.8,
+    "loose": 0.5,
+    "noise": 0.96,
+    "pitch": [
+     160.0,
+     110.0
+    ],
+    "ratio": 1.2,
+    "repeat": 1,
+    "trem": [
+     3.5,
+     0.25
+    ],
+    "width": 0.65
+   },
+   "meltwater trickle": {
+    "attack": 0.3,
+    "color": [
+     1100.0,
+     1650.0,
+     950.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.28,
+    "index": 0.4,
+    "len": 0.48,
+    "level": 0.7,
+    "loose": 0.7,
+    "noise": 0.96,
+    "pitch": [
+     520.0,
+     680.0,
+     490.0
+    ],
+    "repeat": 3,
+    "step": 0.4,
+    "trem": [
+     5.2,
+     0.35
+    ],
+    "width": 0.4
+   },
+   "merchant silk rustle": {
+    "attack": 0.4,
+    "color": [
+     2200.0,
+     3100.0,
+     1800.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "len": 0.38,
+    "level": 0.5,
+    "loose": 0.65,
+    "noise": 0.98,
+    "pitch": [
+     600.0,
+     520.0
+    ],
+    "repeat": 2,
+    "step": 0.5,
+    "trem": [
+     6.0,
+     0.2
+    ],
+    "width": 0.6
+   },
+   "snowy ptarmigan cluck": {
+    "attack": 0.2,
+    "color": [
+     1400.0,
+     1900.0
+    ],
+    "fade": 0.35,
+    "flavors": [],
+    "gap": 0.24,
+    "index": 1.6,
+    "len": 0.12,
+    "level": 0.5,
+    "loose": 0.55,
+    "noise": 0.15,
+    "pitch": [
+     720.0,
+     980.0,
+     640.0
+    ],
+    "ratio": 1.35,
+    "repeat": 4,
+    "step": -0.8,
+    "vib": [
+     5.5,
+     0.5
+    ],
+    "width": 0.22
+   },
+   "tin cup clink": {
+    "color": [
+     2600.0,
+     2100.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.32,
+    "index": 2.1,
+    "len": 0.18,
+    "level": 0.4,
+    "loose": 0.5,
+    "noise": 0.35,
+    "pitch": [
+     1480.0,
+     1410.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": 0.7,
+    "width": 0.18
+   }
+  },
   "shrine": {
    "brazier fire crackle": {
     "attack": 0.1,
