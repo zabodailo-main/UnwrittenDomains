@@ -1389,6 +1389,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A shiny brass kettle lined with velvet that steadies wandering wits.",
+      "glyph": "[",
+      "id": "relic_lv14_1_1",
+      "name": "Velothi Kettle Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "value": 242,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "Carved from amber resin; makes steep ash-slopes feel downhill.",
+      "glyph": "=",
+      "id": "relic_lv14_2_1",
+      "name": "Silt-Strider Signet",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 3,
+        "skill_athletics_bonus": 2,
+        "value": 242,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3519,6 +3554,66 @@
         "person",
         "ranged",
         "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 14,
+      "desc": "A prickly tuber that regrows petals fast, then bolts when bruised.",
+      "faction": "hostile",
+      "glyph": "c",
+      "id": "foe_lv14_1_1",
+      "name": "Prickly Corkbulb",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 87,
+        "hp_max": 87,
+        "int": 10,
+        "level": 14,
+        "speed": 86,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "plant",
+        "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 15,
+      "desc": "Oddly synchronized dreamers who hum off-key as they surround you.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv14_2_1",
+      "name": "Giggling Ash-Chorus",
+      "stats": {
+        "armor": 7,
+        "atk": 25,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 84,
+        "hp_max": 84,
+        "int": 11,
+        "level": 15,
+        "speed": 98,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "other",
+        "pack"
       ]
     }
   ],
