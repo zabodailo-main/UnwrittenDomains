@@ -262,6 +262,45 @@ def _give(engine: GameEngine, template: str) -> Entity:
     return item
 
 
+@pytest.mark.parametrize("by_ai", [False, True])
+def test_the_best_gear_is_put_on_in_one_order(by_ai: bool) -> None:
+    engine = _engine(ROOM)
+    state, hero = engine.state, engine.state.player()
+    hero.inventory.clear()
+    hero.equipment.clear()
+    weak, good, best = (_give(engine, "ring_might") for _ in range(3))
+    for ring, armor in ((weak, 1.0), (good, 5.0), (best, 9.0)):
+        ring.stats = {"armor": armor}
+    hero.equipment |= {"ring_l": weak.id, "ring_r": good.id}
+    mail, spear = _give(engine, "chain_mail"), _give(engine, "spear")
+    if by_ai:
+        order = order_from_ai(state, RDEF, {"action": "equip_best"})
+    else:
+        order = parse_order(state, RDEF, "equip the best gear available in the inventory")
+    assert order is not None
+    turn = state.turn
+    said = engine._run_autopilot(order, lambda *_: None)
+    assert set(hero.equipment.values()) == {good.id, best.id, mail.id, spear.id}
+    assert state.turn == turn + 4  # One ring off, three things on.
+    assert "Stats:" in said
+    assert "already wear the best" in engine._run_autopilot(order, lambda *_: None)
+
+
+@pytest.mark.parametrize(
+    ("text", "part"),
+    [
+        ("put on the best clothes I have with me", "apparel"),
+        ("wield my best weapon", "weapon"),
+        ("equip me properly with the clothes I have", "apparel"),
+        ("what is the best gear in my pack", None),
+        ("equip the best gear for stealth", None),
+    ],
+)
+def test_plain_words_for_the_best_gear(text: str, part: str | None) -> None:
+    order = parse_order(_engine(ROOM).state, RDEF, text)
+    assert (order.part if order is not None and order.kind == "outfit" else None) == part
+
+
 def test_equip_sequence_via_ai_reports_before_after_stats_and_spends_turns() -> None:
     engine = _engine(
         ROOM, ai_provider=_Provider({}), budget=BudgetManager(caps={"gm": 5}, offline=False)

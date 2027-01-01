@@ -21,6 +21,7 @@
               "explore",
               "pickup",
               "equip",
+              "equip_best",
               "unequip",
               "use",
               "drop",

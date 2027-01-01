@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.language import longer_answer
-from udom.engine.items import item_qty
+from udom.engine.items import SLOT_LABELS, item_qty
 
 if TYPE_CHECKING:
     from udom.engine.game import GameState
@@ -38,6 +38,17 @@ _SPARE: tuple[tuple[str, str], ...] = (
     ("controls_guide", r"key|press|control|how|command"),
     ("pantheon_status", r"god|deity|altar|favor|piety|pray|patron|priest"),
     ("all_level_entities", ""),
+)
+# Words that make the gear in the pack matter more than anything else there.
+_GEAR_TOPIC = re.compile(
+    r"\b(?:equip|wear|gear|armou?r|cloth|apparel|outfit|dress|put (?:it |them |this |that )?on|"
+    r"helm|hat|boots|shoes|ring|amulet|necklace|shield|weapon|sword|bow|blade|upgrade|stronger|"
+    r"better|best|inventory|pack|stats?|снаряж|экипир|наде|оде[вжн]|брон|доспех|оруж|шлем|"
+    r"сапог|кольц|щит|меч|лук|лучш|инвентар|рюкзак|сумк)",
+    re.IGNORECASE,
+)
+_WEARABLE = re.compile(
+    rf" \((?:{'|'.join(sorted({v for k, v in SLOT_LABELS.items() if k != 'missile'}))})\b"
 )
 _NEVER_DROPPED = frozenset({"player", "quests", "open_item", "left_out_for_space"})
 _FILLER = frozenset({"the", "and", "for", "with", "what", "which", "you", "can", "has", "have"})
@@ -96,6 +107,12 @@ def slim(state: GameState, ctx: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def is_gear_talk(question: str, history: list[str]) -> bool:
+    """Whether the player speaks of gear, or just did, as before "yes, do it"."""
+    asked = [line for line in history if line.startswith("USER:")]
+    return any(_GEAR_TOPIC.search(line) for line in (question, *asked[-3:]))
+
+
 def _shorter(
     ctx: dict[str, Any], history: list[str], question: str
 ) -> Iterator[None]:
@@ -128,9 +145,13 @@ def _shorter(
     # The stats of what is worn or asked about matter most.
     pack = ctx.get("inventory", ())
     plain = [i for i, line in enumerate(pack) if ", worn: " not in line and not is_asked(line)]
+    # What could be worn can't be compared without its stats, so other things go before them.
+    gear = [i for i in plain if _WEARABLE.search(pack[i])]
+    asks_gear = bool(gear) and is_gear_talk(question, history)
     if plain:
+        bare = set(plain) - set(gear) if asks_gear else set(plain)
         ctx["inventory"] = [
-            line.split(" (", 1)[0] if i in plain else line for i, line in enumerate(pack)
+            line.split(" (", 1)[0] if i in bare else line for i, line in enumerate(pack)
         ]
         yield
     while len(history) > 3:
@@ -145,6 +166,27 @@ def _shorter(
         yield
     for key in wanted:
         leave_out(key)
+        yield
+    if asks_gear:
+        if "recent_messages" in ctx:
+            leave_out("recent_messages")
+            yield
+        others = [
+            line
+            for line in ctx["inventory"]
+            if ", worn: " not in line and not _WEARABLE.search(line) and not is_asked(line)
+        ]
+        if others:
+            ctx["inventory"] = [line for line in ctx["inventory"] if line not in others]
+            ctx["inventory_left_out"] = f"{len(others)} kinds of ammo, food, potions and the like"
+            yield
+        # The price says nothing about what a thing does.
+        ctx["inventory"] = [re.sub(r", \d+ [^,()]+\)$", ")", line) for line in ctx["inventory"]]
+        yield
+        ctx["inventory"] = [
+            line if ", worn: " in line or is_asked(line) else line.split(" (", 1)[0]
+            for line in ctx["inventory"]
+        ]
         yield
     while len(ctx.get("inventory", ())) > 10:
         rows = ctx["inventory"]

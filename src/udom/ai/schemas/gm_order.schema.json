@@ -181,6 +181,7 @@
               "action": {
                 "type": "string",
                 "enum": [
+                  "equip_best",
                   "drink",
                   "sleep",
                   "descend",

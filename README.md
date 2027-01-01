@@ -295,6 +295,10 @@ You can play most of the game with clicks. The keys work as before.
 - It ends when no enemy is left around, when you press a key, or when you are hit with a third of your life or less left. Pressing `K` again goes on.
 - Peaceful people are safe. Enemies behind lava or the like are left alone if he can't shoot them.
 
+#### The best gear
+
+Typing `equip the best gear` in the GM chat compares everything in your pack and puts on the best of it, also without an AI call. `put on the best clothes` leaves your weapons alone, and `wield my best weapon` leaves your clothes alone. Your hero keeps to the kind of weapon in hand, bow or blade, and skips things you have not recognized yet. For special wishes, such as gear for stealth, the GM chooses.
+
 #### Let the GM play
 
 `/autopilot go` hands the hero to the GM. It explores, fights, loots, talks, trades, does quests and spends level-up points, and it keeps the hero fed, rested and healed with what is at hand. Add a goal if you like:

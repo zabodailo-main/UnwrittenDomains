@@ -54,6 +54,9 @@ JSON: {"reply": "Collecting the potions.", "autopilot": {"action": "loot", "filt
 Player: "equip the iron helm and drink water"
 JSON: {"reply": "Equipping the helm and taking a drink.", "autopilot": {"action": "sequence", "actions": [{"action": "equip", "item_id": 7}, {"action": "drink"}]}}
 
+Player: "put on the best clothes I have"
+JSON: {"reply": "Putting on your best.", "autopilot": {"action": "equip_best", "only": ["apparel"]}}
+
 Player: "put on some Kraftwerk"
 JSON: {"reply": "Kraftwerk it is.", "music": {"do": "mix", "query": "Kraftwerk"}}
 Player: "skip this track"

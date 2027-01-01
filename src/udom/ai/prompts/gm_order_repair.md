@@ -6,6 +6,7 @@ Actions and their fields:
 - `pickup`: fetch one `item` from the floor
 - `loot`: gather many things from the floor. `scope` is `visible`, `floor` (all seen on this floor) or `explore` (search the unexplored rest too, without stopping); `filter` is a kind (gold, container, weapon, armor, shield, ammo, food, drink, potion) or a name
 - `equip`, `unequip`, `use`, `drop`: one `item` in the pack. `equip` also takes off what was in its place. Eating, reading and quaffing are `use`
+- `equip_best`: put on the best gear of the whole pack. The game compares it by itself, so use this for "the best gear" or "dress me properly" instead of many `equip`
 - `drink`: drink water; a potion needs `use`. `sleep`. `wait`: rest for `steps` turns
 - `descend`, `ascend`: walk to the stairs and take them, one floor. `go_to_exit`: only walk to the way up. `climb_to_surface`: leave the dungeon
 - `attack`, `shoot`: `target` is an enemy

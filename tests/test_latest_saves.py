@@ -59,6 +59,17 @@ def _strengthen(state: GameState) -> None:
     state.player().state["needs"] = {"food": 100.0, "water": 100.0, "sleep": 100.0}
 
 
+class _Nurse(BufferScreen):
+    """Heals the hero before each key. Hits cost a share of the health, so much isn't enough."""
+
+    patient: GameState
+
+    def get_key(self) -> str:
+        if self.patient.alive:
+            _strengthen(self.patient)
+        return super().get_key()
+
+
 def test_it_loads_and_saves_without_a_loss(save: Path, tmp_path: Path) -> None:
     state, _ = _open(save, tmp_path)
     again = load_game(save_game(state, tmp_path / "again"), graveyard_root=tmp_path / "graveyard")
@@ -71,7 +82,8 @@ def test_it_can_be_played(save: Path, size: tuple[int, int], tmp_path: Path) -> 
     _strengthen(state)
     turn = state.turn
     keys = [k for key in SCREENS for k in (key, "ESC", "ESC")] + WALK * 3
-    screen = BufferScreen(*size, keys=keys)
+    screen = _Nurse(*size, keys=keys)
+    screen.patient = state
     engine = GameEngine(state, rules, screen, settings={})
     engine.run()
     assert not screen._keys and state.alive and state.turn > turn

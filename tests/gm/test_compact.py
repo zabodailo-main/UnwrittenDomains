@@ -90,3 +90,31 @@ def test_long_prose_ends_with_a_sentence() -> None:
     assert clip_prose("Wax drips. The stairs are at your feet, so climb out", 30) == "Wax drips."
     assert clip_prose("a sling (Dmg 6.5) and a very long way", 24) == "a sling (Dmg 6.5)..."
     assert clip_prose("Short.", 30) == "Short."
+
+
+def _gear_game() -> GameState:
+    """Return a game whose pack holds plenty of trifles first and much gear behind them."""
+    state = new_game(RULES, seed=3, offline_mode=False)
+    hero = state.player()
+    for n in range(90):
+        item = state.entities.create(
+            "item", f"Tin of Stew {n}", "%", "grey", stats={"heal_hp": n + 1, "value": 5}
+        )
+        hero.inventory.append(item.id)
+    for n in range(50):
+        helm = state.entities.create(
+            "item", f"Crest {n}", "[", "grey", stats={"armor": n + 1, "dex_bonus": 2, "value": 90}
+        )
+        helm.state["slot"] = "head"
+        hero.inventory.append(helm.id)
+    return state
+
+
+@pytest.mark.parametrize("model", MODELS)
+def test_gear_keeps_its_stats_when_the_talk_is_about_gear(model: str) -> None:
+    state, scribe = _gear_game(), _Scribe()
+    for words in ("equip something for stealth", "yes, do it"):
+        send_chat_message(state, words, RULES, provider=scribe, model=model, can_walk=True)
+        prompt = scribe.prompts[-1]
+        assert len(prompt.encode()) <= prompt_limit()
+        assert all(f": Crest {n} (head, +{n + 1} Arm" in prompt for n in range(50))

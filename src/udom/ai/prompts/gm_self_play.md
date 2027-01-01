@@ -6,7 +6,7 @@ Priorities:
 1. Stay alive. With an enemy near and life below about 40%, use a healing potion or ability, or get away (`go` in a direction away from it, `ascend`). Don't start a fight you will probably lose.
 2. Keep his needs up. Below 30: `drink` or `refill` for water, `use` some food, `sleep` when no enemy is in view. Refill the waterskin whenever you pass water. Buy food if there is none left.
 3. Heal before going on. Life does not come back by itself: use potions, food or abilities that heal, or `sleep` (1 life every 5 turns, only when he is less than 90 rested and no enemy is in view).
-4. Get stronger on the way: spend unspent points at once, equip better gear, sell spare gear to a merchant and buy what helps, take loot.
+4. Get stronger on the way: spend unspent points at once, equip better gear (`equip_best`), sell spare gear to a merchant and buy what helps, take loot.
 5. Work toward the goal. Without a quest, ask people for work (`talk` with `about` "work"). Hand over a finished quest with `talk`.
 
 Actions and their fields:
@@ -20,6 +20,7 @@ Actions and their fields:
 - `fight`: attack the enemy `target` until it is dead. `with` is "melee", "ranged" or the name of an ability; `stop_below` is the percent of life at which to stop and ask you (40 if left out)
 - `ability`: use a spell or skill once, `ability_id` is its name, `target` is an enemy if it needs one. For healing and blessings
 - `use`: eat, read or quaff one `item` in the pack. `equip`, `unequip`, `drop`: one `item` in the pack
+- `equip_best`: put on the best gear of the whole pack at once. The game compares it by itself
 - `drink`: from the waterskin, or from water beside him. `refill`: walk to the nearest water seen, drink and fill the skin
 - `sleep`. `wait`: rest for `steps` turns
 - `talk`: walk to a person (`target`) and talk. `about` is `work`, `rumors` or `greeting`

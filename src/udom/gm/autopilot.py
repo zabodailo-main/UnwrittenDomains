@@ -36,7 +36,9 @@ from udom.engine.actions import (
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
 from udom.engine.items import (
+    RING_SLOTS,
     SLOT_LABELS,
+    WEAPON_SLOTS,
     _fmt_num,
     ammo_type_label,
     find_matching_ammo,
@@ -67,6 +69,7 @@ from udom.engine.needs import (
 from udom.engine.needs import levels as needs_levels
 from udom.engine.needs import tier as need_tier
 from udom.engine.ops import apply_ops
+from udom.engine.outfit import best_outfit
 from udom.engine.recognition import seen_as
 from udom.engine.skills import (
     collect_available_skills,
@@ -151,6 +154,10 @@ AUTOPILOT_INSTRUCTION = (
     "`only`: [\"everything\"], or `only`/`except` with kinds (weapon, armor, shield, jewelry, "
     "apparel (all worn things), ammo, food, drink, potion) or item names. Worn things, the other "
     "weapon set and unique items stay anyway unless named in `only`, so don't list them; "
+    "`equip_best` puts on the best known gear of the whole pack, which the engine compares by "
+    "itself, also what `inventory` leaves out (`only`: [\"apparel\"] or [\"weapon\"] for a part). "
+    "Use it whenever the player wants the best or proper gear or clothes, never a list of `equip` "
+    "then; compare the stats yourself only for a special wish such as stealth or charisma; "
     "`loot` walks to many floor items, gold and containers, opens these and takes what is inside: "
     "`scope` is `visible` (default), `floor` (all seen on this floor) or `explore` (also search "
     "the unexplored rest of the floor, for 'don't stop' or 'until all is explored'), "
@@ -252,6 +259,7 @@ class Order:
     reach: int = 1  # How close to come to an enemy with "approach". Over 1, in a clear line.
     direct: bool = False  # The player pointed at it, so finds on the way don't stop the walk.
     stop_below: int = 0  # Percent of life at which a fight stops.
+    part: str = ""  # Of the best gear only the "weapon" or the "apparel"; empty means all.
     about: str = ""  # What to talk about: "work", "rumors", or nothing in particular.
 
 
@@ -640,6 +648,19 @@ _EXPLORE_WORDS = frozenset(
 _PICKUP_VERBS = frozenset({"pick", "grab", "take", "get", "collect", "fetch", "loot"})
 _GO_VERBS = frozenset({"go", "walk", "head", "move", "run", "step", "travel", "approach"})
 _EQUIP_VERBS = frozenset({"equip", "wear", "wield"})
+_BEST_WORDS = frozenset({"best", "properly", "strongest"})
+_CLOTHES_WORDS = frozenset({"clothes", "clothing", "apparel", "armor", "armour", "outfit"})
+_OUTFIT_WORDS = (
+    _EQUIP_VERBS
+    | _BEST_WORDS
+    | _CLOTHES_WORDS
+    | frozenset(
+        "a all and available backpack bag can carry carrying could dress equipment everything for "
+        "from gear gm got have hero i in inventory item items me my myself now of on our "
+        "pack please possible put stuff that the there things to up us we weapon weapons "
+        "with you yourself".split()
+    )
+)
 _UNEQUIP_VERBS = frozenset({"unequip", "remove"})
 _DROP_VERBS = frozenset({"drop"})
 _USE_VERBS = frozenset({"use", "eat", "quaff", "read"})
@@ -846,6 +867,21 @@ def loot_order(*, bold: bool = False) -> Order:
     return Order("loot", "picking up everything", bold=bold)
 
 
+def outfit_order(part: str = "") -> Order:
+    """Return the order to put on the best gear in the pack, or only a ``part`` of it."""
+    return Order("outfit", "putting on the best gear", part=part)
+
+
+def _parse_outfit(text: str) -> Order | None:
+    """Understand "equip the best gear I have" and the like, if nothing else is asked."""
+    words = _words(text)
+    verb = words & (_EQUIP_VERBS | {"dress"}) or {"put", "on"} <= words or {"gear", "up"} <= words
+    if not (verb and words & _BEST_WORDS and words <= _OUTFIT_WORDS):
+        return None
+    clothes, arms = bool(words & _CLOTHES_WORDS), bool(words & {"weapon", "weapons"})
+    return outfit_order("" if clothes == arms else "apparel" if clothes else "weapon")
+
+
 def spree_order() -> Order:
     """Return the order to strike down every enemy around the hero, whatever else turns up."""
     return Order("spree", "killing spree", bold=True)
@@ -958,6 +994,8 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
     """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
     if _SPREE_RE.fullmatch(text.lower().strip(" .!")):
         return spree_order()
+    if (order := _parse_outfit(text)) is not None:
+        return order
     verb, rest, direction = _read(text)
     if not direction and _means_loot_and_explore(text):
         return Order("loot", "looting and exploring", whole_floor=True, explore=True)
@@ -1709,6 +1747,13 @@ def _validate_step(
             return OrderError("unknown_place", "We haven't seen that place yet.", "Explore first.")
         return OrderError("missing_target", "The order doesn't say where to go.")
 
+    if action == "equip_best":
+        only = raw.get("only")
+        only = {only} if isinstance(only, str) else set(map(str, only or ()))
+        weapon, rest = "weapon" in only, only - {"weapon", "everything"}
+        part = "weapon" if weapon and not rest else "apparel" if rest and not weapon else ""
+        return outfit_order(part)
+
     if action in ("equip", "drop", "use"):
         item = _pack_item(state, raw, sim)
         if isinstance(item, OrderError):
@@ -2269,6 +2314,23 @@ class Autopilot:
             return self._finish_text(state, rules, tail="Stopped. What next?")
         return "Stopped. What next?"
 
+    def _outfit_steps(self, state: GameState, rules_def: dict[str, Any]) -> list[Order]:
+        """Return the orders that lead from what is worn to the best gear in the pack."""
+        hero, store = state.player(), state.entities
+        best = best_outfit(hero, store, rules_def, self.order.part)
+        steps = [
+            Order("unequip", "", item_id=i, slot=s)
+            for s, i in hero.equipment.items()
+            # A new ring would else push a good one off the hand that it was made for.
+            if s in RING_SLOTS and i not in best.values()
+        ]
+        # A weapon for two hands makes room first, or it would push the shield off again.
+        slots = sorted(best, key=lambda s: (s not in WEAPON_SLOTS, s != "off_hand"))
+        new = [best[s] for s in slots if best[s] not in hero.equipment.values()]
+        return steps + [
+            Order("equip", f"equipping {store.require(i).name}", item_id=i) for i in new
+        ]
+
     def _finish_step(self, label: str, *, note: bool = True) -> None:
         if note and label:
             self._completed.append(label)
@@ -2355,6 +2417,13 @@ class Autopilot:
 
         if kind in _WALK_KINDS:
             return self._act_walk(state, rules, rdef)
+
+        if kind == "outfit":
+            steps = self._outfit_steps(state, rdef)
+            self._queue = [*steps, *self._queue]
+            self._is_sequence = bool(self._queue)
+            self._finish_step("" if steps else "You already wear the best that you have")
+            return 0
 
         if kind == "equip":
             iid = self.order.item_id or 0
