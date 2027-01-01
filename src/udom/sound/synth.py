@@ -239,16 +239,22 @@ def random_lowpass() -> LowPass:
     return cutoff, resonance
 
 
-def lowpassed(buf: list[float], lowpass: LowPass) -> list[float]:
-    """Dampen what is above the cutoff by 12 dB per octave, and stress the cutoff itself."""
+def lowpassed(buf: list[float], lowpass: LowPass, to_hz: float | None = None) -> list[float]:
+    """Dampen what is above the cutoff by 12 dB per octave, and stress the cutoff itself.
+
+    With ``to_hz``, the cutoff glides there until the sound ends.
+    """
     cutoff, resonance = lowpass
-    w = 2 * math.pi * cutoff / RATE
-    alpha, cos = math.sin(w) / (2 * resonance), math.cos(w)
-    b = (1 - cos) / (2 * (1 + alpha))
-    a1, a2 = 2 * cos / (1 + alpha), (alpha - 1) / (1 + alpha)
+    glide = (to_hz or cutoff) / cutoff
+    b = a1 = a2 = 0.0
     out: list[float] = []
     x1 = x2 = y1 = y2 = 0.0
-    for x in buf:
+    for i, x in enumerate(buf):
+        if i == 0 or (to_hz and not i & 63):
+            w = 2 * math.pi * cutoff * glide ** (i / len(buf)) / RATE
+            alpha, cos = math.sin(w) / (2 * resonance), math.cos(w)
+            b = (1 - cos) / (2 * (1 + alpha))
+            a1, a2 = 2 * cos / (1 + alpha), (alpha - 1) / (1 + alpha)
         y = b * (x + 2 * x1 + x2) + a1 * y1 + a2 * y2
         x1, x2, y1, y2 = x, x1, y, y1
         out.append(y)

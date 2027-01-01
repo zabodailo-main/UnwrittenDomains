@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
@@ -39,6 +39,7 @@ from udom.sound.library import (
     Scene,
     builtin_voice,
     event_sounds,
+    event_takes,
     place_echo,
     place_sounds,
     scene_of,
@@ -47,6 +48,7 @@ from udom.sound.library import (
     voice_of,
 )
 from udom.sound.materials import material_of, material_recipe
+from udom.sound.steps import WALKS, render_walk
 from udom.sound.struck import close_echo, render_struck
 from udom.sound.synth import NO_ECHO, Echo, random_lowpass, render_sound, render_voice, write_wav
 
@@ -70,7 +72,9 @@ _STALE_S = 0.8  # What is this late no longer fits what the screen shows.
 _BODY_PAUSE_S = 8.0  # While many turns pass at once, the body still takes its time.
 _FORGET_TURNS = 40  # A creature out of sight for longer makes itself heard again.
 _VARIANTS = 3
-_CACHE = 120
+_CACHE = 240
+# A creature doesn't always say the same. How high, how long, and where the pitch goes at the end.
+_TURNS_OF_PHRASE = ((1.0, 1.0, 1.0), (0.93, 1.3, 0.8), (1.08, 0.75, 1.2), (1.0, 1.1, 0.65))
 _FAILURES = 3
 # These are always heard, however much else is going on.
 # On these, a thing makes less noise. Everything else is as hard as a floor.
@@ -110,12 +114,13 @@ def system_player() -> Start | None:
 @dataclass(slots=True)
 class _Job:
     key: tuple[str, str] | None  # Without one, it is made anew each time.
-    make: Callable[[int], list[float]]  # Takes the number of the variant.
+    make: Callable[[int], list[float]]  # Takes a number. ``takes`` of them are unalike.
     group: str  # The level in the settings that it belongs to.
     at: float
     pan: float = 0.0
     gain: float = 1.0
     important: bool = False
+    takes: int = 1
 
 
 class SoundBoard:
@@ -141,6 +146,7 @@ class SoundBoard:
         self._body_at = -_BODY_PAUSE_S
         self._jobs: queue.Queue[_Job | None] = queue.Queue()
         self._cache: dict[tuple[str, str, int], array.array[float]] = {}
+        self._dealt: dict[Any, list[Any]] = {}
         self._playing: list[tuple[str, Playing, Path, float]] = []
         self._lock = threading.Lock()
         self._closed = threading.Event()
@@ -292,7 +298,7 @@ class SoundBoard:
             need = max(ready, key=felt.__getitem__)
             self._due[need] = state.turn + wait_turns(felt[need])
             self._body_at = now
-            self.body(random.choice(body_choices(need, felt[need])), felt[need])
+            self.body(self._deal(("body", need), body_choices(need, felt[need])), felt[need])
 
     def body(self, name: str, urge: float = 0.5) -> None:
         """Play a sound of the hero's body. It is close, so the place adds only a trace."""
@@ -327,23 +333,35 @@ class SoundBoard:
                 self._voice(state, who, "end")
 
     def event(self, name: str, pan: float = 0.0, gain: float = 1.0) -> None:
-        """Play the sound of an event, or of the body."""
+        """Play the sound of an event, of the body, or of the hero's feet."""
         if name in body_sounds():
             self.body(name)
             return
-        recipe = event_sounds().get(name)
-        if recipe is not None:
+        if name in WALKS:
+            self._walk(name)
+            return
+        if name in event_sounds():
+            takes = event_takes(name)
             self._put(
                 _Job(
                     ("event", name),
-                    lambda n: render_sound(recipe, seed=n + 1),
+                    lambda n: render_sound(takes[n % len(takes)], seed=n + 1),
                     "events",
                     time.monotonic(),
                     pan,
                     gain,
                     name in _IMPORTANT,
+                    len(takes),
                 )
             )
+
+    def _walk(self, name: str) -> None:
+        echo = close_echo(self.scene.echo) if self.scene is not None else NO_ECHO
+
+        def _make(_variant: int) -> list[float]:
+            return render_walk(name, echo=echo, seed=random.randrange(1 << 30))
+
+        self._put(_Job(None, _make, "events", time.monotonic()))
 
     def _thing(self, state: GameState, item: Entity) -> None:
         """Play the material of an item that the hero takes, never twice the same way."""
@@ -407,11 +425,12 @@ class SoundBoard:
         self._put(
             _Job(
                 (mood, f"{tid} {sorted(said.items())}"),
-                lambda n: render_voice(said, n + 1),
+                lambda n: render_voice(_phrased(said, n % len(_TURNS_OF_PHRASE)), n + 1),
                 "creatures",
                 time.monotonic(),
                 pan,
                 gain,
+                takes=len(_TURNS_OF_PHRASE),
             )
         )
 
@@ -450,15 +469,26 @@ class SoundBoard:
                 self._failures += 1
 
     def _samples(self, job: _Job) -> array.array[float]:
-        variant = random.randrange(_VARIANTS)
         if job.key is None:
-            return array.array("f", job.make(variant))
+            return array.array("f", job.make(0))
+        take = self._deal(job.key, range(job.takes))
+        variant = take + job.takes * random.randrange(_VARIANTS)
         key = (*job.key, variant)
         if key not in self._cache:
             if len(self._cache) >= _CACHE:
                 del self._cache[next(iter(self._cache))]
             self._cache[key] = array.array("f", job.make(variant))
         return self._cache[key]
+
+    def _deal[T](self, occasion: Any, choices: Sequence[T]) -> T:
+        """Return one of the choices, like a card: each comes once before the first comes again."""
+        dealt = self._dealt.setdefault(occasion, [])
+        fresh = [c for c in choices if c not in dealt]
+        if not fresh:
+            del dealt[:-1]  # The last one must not come twice in a row.
+            fresh = [c for c in choices if c not in dealt] or list(choices)
+        dealt.append(random.choice(fresh))
+        return dealt[-1]
 
     def _play_place(self) -> None:
         recent: list[str] = []
@@ -549,6 +579,15 @@ def _of_place(recipe: Mapping[str, Any], echo: Echo) -> list[float]:
     """Make a sound of a place. A random filter makes it another one each time."""
     render = render_folk if "in" in recipe else render_sound
     return render(recipe, echo, random.randrange(1 << 30), random_lowpass())
+
+
+def _phrased(voice: Mapping[str, Any], turn: int) -> dict[str, Any]:
+    """Let a creature say the same in another way, still with its own voice."""
+    high, long, end = _TURNS_OF_PHRASE[turn]
+    pitch = [hz * high for hz in voice.get("pitch") or [200.0]]
+    if end != 1:
+        pitch = [*pitch[: max(1, len(pitch) - 1)], pitch[-1] * end]
+    return {**voice, "pitch": pitch, "len": voice.get("len", 0.4) * long}
 
 
 def _in_mood(voice: Mapping[str, Any], mood: str) -> dict[str, Any]:

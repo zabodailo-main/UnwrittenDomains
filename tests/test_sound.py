@@ -30,6 +30,7 @@ from udom.sound.library import (
     VOICES_KEY,
     Scene,
     event_sounds,
+    event_takes,
     place_echo,
     place_names,
     place_sounds,
@@ -40,6 +41,7 @@ from udom.sound.library import (
 )
 from udom.sound.materials import material_names, material_of, material_recipe
 from udom.sound.scenery import FIRST_TURNS, PAUSE_TURNS, Scenery
+from udom.sound.steps import render_walk
 from udom.sound.struck import clean_struck, render_struck
 from udom.sound.sync import SoundSync
 from udom.sound.synth import NO_ECHO, RATE, clean_sound, clean_voice, render_sound, render_voice
@@ -488,9 +490,10 @@ def test_a_thing_taken_sounds_close_even_between_walls(
     assert inside["seed"] != outside["seed"]
 
 
+@pytest.mark.parametrize("take", range(4))
 @pytest.mark.parametrize("event", ["level_up", "quest_done", "unique"])
-def test_the_echo_of_a_triumph_is_long_and_gets_thinner(event: str) -> None:
-    recipe = event_sounds()[event]
+def test_the_echo_of_a_triumph_is_long_and_gets_thinner(event: str, take: int) -> None:
+    recipe = event_takes(event)[take]
     samples = render_sound(recipe)
     gap = int(RATE * recipe["delay"][0])
 
@@ -522,6 +525,57 @@ def test_eerie_creatures_have_a_long_echo(name: str, tags: list[str], eerie: boo
     samples = render_voice(voice_of(state, "x", name, tags))
     assert (len(samples) > 3 * RATE) == eerie
     assert max(map(abs, samples)) <= 1
+
+
+def _rms(part: list[float]) -> float:
+    return math.sqrt(sum(x * x for x in part) / len(part))
+
+
+def test_every_event_has_unlike_sounds_of_similar_loudness() -> None:
+    for name in event_sounds():
+        takes = [render_sound(t) for t in event_takes(name)]
+        assert len(takes) >= 4, name
+        assert len({tuple(t) for t in takes}) == len(takes), name
+        loud = [_rms(t) for t in takes]
+        assert max(loud) < 2 * min(loud), name
+
+
+def test_sounds_are_dealt_like_cards(make_board: Make) -> None:
+    board, _, _ = make_board()
+    dealt = [board._deal("door", range(4)) for _ in range(80)]
+    assert all(a != b for a, b in zip(dealt, dealt[1:], strict=False))
+    assert set(dealt[:4]) == set(range(4))
+    assert all(set(dealt[k : k + 7]) == set(range(4)) for k in range(len(dealt) - 7))
+    assert [board._deal("one", ["only"]) for _ in range(3)] == ["only"] * 3
+
+
+@pytest.mark.parametrize(("way", "brighter"), [("stairs_down", False), ("stairs_up", True)])
+def test_stairs_take_their_time_and_lead_into_the_dark_or_the_light(
+    way: str, brighter: bool
+) -> None:
+    for seed in range(1, 9):
+        samples = render_walk(way, seed=seed)
+        assert 1.6 < len(samples) / RATE < 5
+        third = len(samples) // 3
+
+        def _brightness(part: list[float]) -> float:
+            steps = sum((b - a) ** 2 for a, b in zip(part, part[1:], strict=False))
+            return steps / sum(x * x for x in part)
+
+        first, last = _brightness(samples[:third]), _brightness(samples[-third:])
+        assert (last > first) == brighter
+
+
+def test_creatures_and_stairs_are_heard_and_sound_different_each_time(make_board: Make) -> None:
+    board, player, _ = make_board()
+    said: list[bytes] = []
+    for n in range(4):
+        board.sample_voice(0)
+        assert _soon(lambda n=n: len(player.peaks) == n + 1)
+        said = [bytes(sound) for sound in board._cache.values()]
+    assert len(set(said)) == 4
+    board.event("stairs_down")
+    assert _soon(lambda: len(player.peaks) == 5)
 
 
 def test_fading_echoes_leave_room_for_other_sounds(make_board: Make) -> None:

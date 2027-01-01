@@ -1,28 +1,127 @@
 {
-  "hit": {"len": 0.1, "pitch": [190, 65], "noise": 0.6, "color": [900, 350], "ratio": 1.4, "index": 2, "level": 1.8},
-  "critical": {"len": 0.13, "pitch": [230, 50], "noise": 0.6, "color": [1500, 300], "ratio": 1.7, "index": 4, "repeat": 2, "gap": 0.03, "fade": 0.5, "level": 2.4},
-  "miss": {"len": 0.17, "pitch": [200], "noise": 1, "color": [900, 2600, 1300], "attack": 0.5, "width": 0.3, "level": 1},
-  "hurt": {"len": 0.16, "pitch": [260, 85], "noise": 0.5, "color": [700, 280], "ratio": 0.7, "index": 4, "level": 2.2},
-  "ache": {"len": 0.12, "pitch": [170, 120], "noise": 0.35, "color": [500], "ratio": 1.5, "index": 2, "level": 1},
-  "death": {"len": 0.55, "pitch": [220], "noise": 0.08, "color": [500], "ratio": 1.5, "index": 2.2, "repeat": 4, "gap": 0.02, "tune": [0, -2, -5, -12], "level": 2.4},
-  "kill": {"len": 0.3, "pitch": [150, 42], "noise": 0.6, "color": [600, 150], "ratio": 1.4, "index": 3, "level": 2.2},
-  "shot": {"len": 0.13, "pitch": [620, 170], "noise": 0.65, "color": [3000, 900], "ratio": 1.5, "index": 2, "level": 1.8},
-  "spell": {"len": 0.4, "pitch": [420, 900, 1400], "noise": 0.2, "color": [1800, 3200], "ratio": 2.4, "index": 2, "attack": 0.2, "vib": [14, 0.7], "level": 1.5},
-  "pickup": {"len": 0.06, "pitch": [660], "noise": 0.05, "color": [1500], "ratio": 2, "index": 1, "repeat": 2, "gap": 0.015, "tune": [0, 7], "level": 1.2},
-  "equip": {"len": 0.13, "pitch": [1150, 980], "noise": 0.35, "color": [2800], "ratio": 1.83, "index": 3, "repeat": 2, "gap": 0.03, "loose": 0.2, "level": 1.2},
-  "drink": {"len": 0.09, "pitch": [190, 390], "noise": 0.2, "color": [600], "attack": 0.3, "repeat": 3, "gap": 0.1, "loose": 0.15, "level": 1.6},
-  "eat": {"len": 0.07, "pitch": [180, 120], "noise": 0.8, "color": [1500, 800], "ratio": 1.4, "index": 2, "repeat": 4, "gap": 0.09, "loose": 0.4, "level": 1.5},
-  "read": {"len": 0.24, "pitch": [200], "noise": 1, "color": [2600, 4200, 2200], "attack": 0.4, "width": 0.5, "repeat": 2, "gap": 0.06, "loose": 0.3, "level": 1.1},
-  "door": {"len": 0.5, "pitch": [150, 230, 120], "noise": 0.35, "color": [900, 500], "ratio": 0.5, "index": 5, "attack": 0.35, "trem": [24, 0.7], "level": 1.6},
-  "unlock": {"len": 0.03, "pitch": [1500, 900], "noise": 0.5, "color": [2800], "ratio": 1.7, "index": 2.5, "repeat": 2, "gap": 0.08, "tune": [0, -5], "level": 1.5},
-  "snap": {"len": 0.05, "pitch": [1900, 500], "noise": 0.6, "color": [3400], "ratio": 2.1, "index": 4, "level": 1.5},
-  "kick": {"len": 0.17, "pitch": [110, 48], "noise": 0.65, "color": [450, 170], "ratio": 1.3, "index": 2, "level": 2.4},
-  "stairs": {"len": 0.1, "pitch": [95, 60], "noise": 0.65, "color": [420, 260], "repeat": 5, "gap": 0.1, "loose": 0.12, "step": -1.5, "level": 1.8},
-  "coins": {"len": 0.07, "pitch": [2100], "noise": 0.1, "color": [3800], "ratio": 1.41, "index": 1.8, "repeat": 4, "gap": 0.025, "loose": 0.5, "tune": [0, 4, 2, 7], "level": 1.1},
-  "quest": {"len": 0.16, "pitch": [440], "noise": 0.05, "color": [1200], "ratio": 2, "index": 1.4, "repeat": 2, "gap": 0.02, "tune": [0, 7], "level": 1.6},
-  "quest_done": {"len": 0.15, "pitch": [440], "noise": 0.05, "color": [1400], "ratio": 2, "index": 1.5, "repeat": 4, "gap": 0.01, "tune": [0, 4, 7, 12], "level": 1.8, "delay": [0.52, 0.8, 0.5], "thin_hz": 700},
-  "level_up": {"len": 0.14, "pitch": [392], "noise": 0.05, "color": [1600], "ratio": 2, "index": 1.8, "repeat": 6, "gap": 0.01, "tune": [0, 4, 7, 12, 7, 16], "level": 2, "delay": [0.52, 0.8, 0.5], "thin_hz": 700},
-  "unique": {"len": 1.3, "pitch": [147], "noise": 0.04, "color": [500, 1400, 600], "ratio": 1.0, "index": 4, "attack": 0.06, "repeat": 6, "gap": -1.14, "tune": [-12, -5, 0, 7, 12, 16], "level": 2.2, "delay": [0.62, 0.82, 0.6], "thin_hz": 350},
-  "prayer": {"len": 1.8, "pitch": [262], "noise": 0.05, "color": [900], "ratio": 2.76, "index": 1.8, "attack": 0.01, "trem": [4, 0.2], "level": 1.6},
-  "low_health": {"len": 0.13, "pitch": [72, 46], "noise": 0.3, "color": [160], "ratio": 1.2, "index": 1, "repeat": 4, "gap": 0.16, "level": 2.6}
+  "hit": {"len": 0.1, "pitch": [190, 65], "noise": 0.6, "color": [900, 350], "ratio": 1.4, "index": 2, "level": 1.8, "takes": [
+    {"pitch": [150, 50], "color": [650, 250], "ratio": 1.2, "index": 3, "len": 0.13},
+    {"pitch": [260, 90], "color": [1500, 500], "noise": 0.72, "index": 1.5, "len": 0.08},
+    {"pitch": [210, 75], "color": [1100, 420], "ratio": 2.3, "index": 2.6, "repeat": 2, "gap": 0.015, "fade": 0.8}
+  ]},
+  "critical": {"len": 0.13, "pitch": [230, 50], "noise": 0.6, "color": [1500, 300], "ratio": 1.7, "index": 4, "repeat": 2, "gap": 0.03, "fade": 0.5, "level": 2.4, "takes": [
+    {"pitch": [180, 40], "color": [1100, 220], "ratio": 1.3, "index": 5, "len": 0.2, "gap": 0.01},
+    {"pitch": [330, 60], "color": [2400, 350], "noise": 0.7, "repeat": 3, "gap": 0.02, "len": 0.1},
+    {"pitch": [240, 45], "color": [1700, 260], "ratio": 2.6, "index": 5.5, "repeat": 1, "len": 0.28}
+  ]},
+  "miss": {"len": 0.17, "pitch": [200], "noise": 1, "color": [900, 2600, 1300], "attack": 0.5, "width": 0.3, "level": 1, "takes": [
+    {"color": [700, 1900, 900], "len": 0.22, "attack": 0.6},
+    {"color": [1400, 3800, 2200], "len": 0.13, "width": 0.22},
+    {"color": [2400, 1100, 600], "len": 0.19, "attack": 0.3, "width": 0.4}
+  ]},
+  "hurt": {"len": 0.16, "pitch": [260, 85], "noise": 0.5, "color": [700, 280], "ratio": 0.7, "index": 4, "level": 2.2, "takes": [
+    {"pitch": [210, 70], "color": [520, 220], "ratio": 0.5, "len": 0.2},
+    {"pitch": [320, 120], "color": [950, 380], "index": 3, "len": 0.13},
+    {"pitch": [240, 95, 70], "color": [800, 300], "ratio": 1.1, "index": 5, "repeat": 2, "gap": 0.02, "fade": 0.8}
+  ]},
+  "ache": {"len": 0.12, "pitch": [170, 120], "noise": 0.35, "color": [500], "ratio": 1.5, "index": 2, "level": 1, "takes": [
+    {"pitch": [140, 95], "color": [400], "len": 0.16},
+    {"pitch": [205, 150], "color": [640], "ratio": 1.2, "len": 0.1},
+    {"pitch": [165, 185, 110], "color": [520, 380], "index": 3, "len": 0.18, "attack": 0.2}
+  ]},
+  "death": {"len": 0.55, "pitch": [220], "noise": 0.08, "color": [500], "ratio": 1.5, "index": 2.2, "repeat": 4, "gap": 0.02, "tune": [0, -2, -5, -12], "level": 2.4, "takes": [
+    {"tune": [0, -1, -5, -13], "len": 0.62, "ratio": 1.0},
+    {"tune": [0, -4, -7, -12], "pitch": [208], "index": 3},
+    {"tune": [0, -2, -3, -7, -12], "repeat": 5, "len": 0.46, "ratio": 2.0, "index": 1.6}
+  ]},
+  "kill": {"len": 0.3, "pitch": [150, 42], "noise": 0.6, "color": [600, 150], "ratio": 1.4, "index": 3, "level": 2.2, "takes": [
+    {"pitch": [120, 34], "color": [450, 120], "len": 0.38, "index": 4},
+    {"pitch": [190, 55], "color": [900, 200], "len": 0.22, "noise": 0.7},
+    {"pitch": [160, 45], "color": [700, 160], "ratio": 0.7, "repeat": 2, "gap": 0.06, "fade": 0.9, "len": 0.24}
+  ]},
+  "shot": {"len": 0.13, "pitch": [620, 170], "noise": 0.65, "color": [3000, 900], "ratio": 1.5, "index": 2, "level": 1.8, "takes": [
+    {"pitch": [480, 130], "color": [2200, 700], "len": 0.16},
+    {"pitch": [820, 260], "color": [4200, 1500], "len": 0.1, "noise": 0.75},
+    {"pitch": [560, 210], "color": [2600, 3600, 900], "ratio": 2.4, "index": 3, "len": 0.19}
+  ]},
+  "spell": {"len": 0.4, "pitch": [420, 900, 1400], "noise": 0.2, "color": [1800, 3200], "ratio": 2.4, "index": 2, "attack": 0.2, "vib": [14, 0.7], "level": 1.5, "takes": [
+    {"pitch": [1300, 700, 380], "color": [3200, 1500], "ratio": 1.5},
+    {"pitch": [330, 660, 990], "color": [1400, 2600], "ratio": 3.1, "index": 1.6, "len": 0.5, "vib": [9, 1]},
+    {"pitch": [600, 1500, 800], "color": [2400, 4000], "ratio": 1.9, "index": 3, "len": 0.34, "vib": [18, 0.5]}
+  ]},
+  "pickup": {"len": 0.06, "pitch": [660], "noise": 0.05, "color": [1500], "ratio": 2, "index": 1, "repeat": 2, "gap": 0.015, "tune": [0, 7], "level": 1.2, "takes": [
+    {"tune": [0, 5]},
+    {"tune": [0, 12], "pitch": [590]},
+    {"tune": [0, 4, 7], "repeat": 3, "len": 0.05}
+  ]},
+  "equip": {"len": 0.13, "pitch": [1150, 980], "noise": 0.35, "color": [2800], "ratio": 1.83, "index": 3, "repeat": 2, "gap": 0.03, "loose": 0.2, "level": 1.2, "takes": [
+    {"pitch": [820, 700], "color": [1900], "ratio": 2.3, "gap": 0.05},
+    {"pitch": [1480, 1300], "color": [3600], "ratio": 1.4, "repeat": 3, "gap": 0.02, "len": 0.09},
+    {"pitch": [560, 430], "color": [1200, 2400], "noise": 0.6, "index": 2, "len": 0.17}
+  ]},
+  "drink": {"len": 0.09, "pitch": [190, 390], "noise": 0.2, "color": [600], "attack": 0.3, "repeat": 3, "gap": 0.1, "loose": 0.15, "level": 1.6, "takes": [
+    {"pitch": [160, 310], "color": [480], "gap": 0.14},
+    {"pitch": [230, 480], "color": [760], "repeat": 4, "len": 0.075, "gap": 0.08},
+    {"pitch": [180, 260, 420], "color": [520, 800], "repeat": 2, "len": 0.14, "gap": 0.13}
+  ]},
+  "eat": {"len": 0.07, "pitch": [180, 120], "noise": 0.8, "color": [1500, 800], "ratio": 1.4, "index": 2, "repeat": 4, "gap": 0.09, "loose": 0.4, "level": 1.5, "takes": [
+    {"pitch": [140, 95], "color": [1000, 500], "gap": 0.13, "repeat": 3},
+    {"pitch": [230, 150], "color": [2400, 1300], "len": 0.045, "repeat": 6, "gap": 0.07},
+    {"pitch": [170, 110], "color": [1800, 700], "len": 0.09, "gap": 0.11, "ratio": 2.2, "loose": 0.6}
+  ]},
+  "read": {"len": 0.24, "pitch": [200], "noise": 1, "color": [2600, 4200, 2200], "attack": 0.4, "width": 0.5, "repeat": 2, "gap": 0.06, "loose": 0.3, "level": 1.1, "takes": [
+    {"color": [1900, 3300, 1500], "len": 0.32, "repeat": 1},
+    {"color": [3600, 5200, 3000], "len": 0.16, "repeat": 3, "gap": 0.04},
+    {"color": [4200, 2400, 3400], "len": 0.28, "attack": 0.25, "gap": 0.12}
+  ]},
+  "door": {"len": 0.5, "pitch": [150, 230, 120], "noise": 0.35, "color": [900, 500], "ratio": 0.5, "index": 5, "attack": 0.35, "trem": [24, 0.7], "level": 1.6, "takes": [
+    {"pitch": [110, 170, 95], "color": [650, 380], "len": 0.7, "trem": [17, 0.75]},
+    {"pitch": [210, 330, 260], "color": [1300, 800], "len": 0.42, "trem": [31, 0.6]},
+    {"pitch": [180, 120, 200, 110], "color": [800, 1100, 450], "ratio": 0.7, "len": 0.6, "trem": [21, 0.8]}
+  ]},
+  "unlock": {"len": 0.03, "pitch": [1500, 900], "noise": 0.5, "color": [2800], "ratio": 1.7, "index": 2.5, "repeat": 2, "gap": 0.08, "tune": [0, -5], "level": 1.5, "takes": [
+    {"pitch": [1100, 700], "color": [2100], "gap": 0.12, "tune": [0, -7]},
+    {"pitch": [1900, 1200], "color": [3600], "repeat": 3, "gap": 0.05, "tune": [0, 2, -6]},
+    {"pitch": [1350, 640], "color": [2500], "ratio": 2.4, "gap": 0.17, "tune": [0, -3], "len": 0.045}
+  ]},
+  "snap": {"len": 0.05, "pitch": [1900, 500], "noise": 0.6, "color": [3400], "ratio": 2.1, "index": 4, "level": 1.5, "takes": [
+    {"pitch": [1400, 350], "color": [2500], "len": 0.07},
+    {"pitch": [2500, 800], "color": [4600], "len": 0.035},
+    {"pitch": [1700, 600], "color": [3000], "ratio": 1.4, "repeat": 2, "gap": 0.03, "fade": 0.9}
+  ]},
+  "kick": {"len": 0.17, "pitch": [110, 48], "noise": 0.65, "color": [450, 170], "ratio": 1.3, "index": 2, "level": 2.4, "takes": [
+    {"pitch": [90, 38], "color": [330, 120], "len": 0.24},
+    {"pitch": [140, 62], "color": [700, 260], "len": 0.13, "noise": 0.75},
+    {"pitch": [115, 52], "color": [520, 200], "ratio": 2.1, "index": 3, "repeat": 2, "gap": 0.05, "fade": 0.9}
+  ]},
+  "coins": {"len": 0.07, "pitch": [2100], "noise": 0.1, "color": [3800], "ratio": 1.41, "index": 1.8, "repeat": 4, "gap": 0.025, "loose": 0.5, "tune": [0, 4, 2, 7], "level": 1.1, "takes": [
+    {"tune": [0, 7, 3], "repeat": 3, "pitch": [1850]},
+    {"tune": [0, -3, 5, 2, 9, 4], "repeat": 6, "gap": 0.012, "len": 0.055},
+    {"tune": [4, 0, 9, 5, 0], "repeat": 5, "pitch": [2400], "gap": 0.04}
+  ]},
+  "quest": {"len": 0.16, "pitch": [440], "noise": 0.05, "color": [1200], "ratio": 2, "index": 1.4, "repeat": 2, "gap": 0.02, "tune": [0, 7], "level": 1.6, "takes": [
+    {"tune": [0, 5]},
+    {"tune": [0, 4, 7], "repeat": 3, "len": 0.13},
+    {"tune": [7, 0, 12], "repeat": 3, "len": 0.14}
+  ]},
+  "quest_done": {"len": 0.15, "pitch": [440], "noise": 0.05, "color": [1400], "ratio": 2, "index": 1.5, "repeat": 4, "gap": 0.01, "tune": [0, 4, 7, 12], "level": 1.8, "delay": [0.52, 0.8, 0.5], "thin_hz": 700, "takes": [
+    {"tune": [0, 7, 4, 12]},
+    {"tune": [-5, 0, 4, 7, 12], "repeat": 5, "len": 0.13},
+    {"tune": [0, 5, 9, 12], "ratio": 1.0, "index": 2, "thin_hz": 1050}
+  ]},
+  "level_up": {"len": 0.14, "pitch": [392], "noise": 0.05, "color": [1600], "ratio": 2, "index": 1.8, "repeat": 6, "gap": 0.01, "tune": [0, 4, 7, 12, 7, 16], "level": 2, "delay": [0.52, 0.8, 0.5], "thin_hz": 700, "takes": [
+    {"tune": [0, 7, 12, 16, 12, 19]},
+    {"tune": [-5, 0, 4, 7, 12, 16, 19], "repeat": 7, "len": 0.125},
+    {"tune": [0, 4, 7, 5, 9, 12], "ratio": 1.0, "index": 2.3, "thin_hz": 1050}
+  ]},
+  "unique": {"len": 1.3, "pitch": [147], "noise": 0.04, "color": [500, 1400, 600], "ratio": 1.0, "index": 4, "attack": 0.06, "repeat": 6, "gap": -1.14, "tune": [-12, -5, 0, 7, 12, 16], "level": 2.2, "delay": [0.62, 0.82, 0.6], "thin_hz": 350, "takes": [
+    {"tune": [-12, 0, 7, 4, 12, 19]},
+    {"tune": [-12, -5, 0, 9, 5, 17], "ratio": 3.0, "index": 1.6},
+    {"tune": [-12, 0, 3, 7, 12, 15], "pitch": [165]}
+  ]},
+  "prayer": {"len": 1.8, "pitch": [262], "noise": 0.05, "color": [900], "ratio": 2.76, "index": 1.8, "attack": 0.01, "trem": [4, 0.2], "level": 1.6, "takes": [
+    {"pitch": [220], "len": 2.1, "ratio": 3.0},
+    {"pitch": [294], "ratio": 2.0, "index": 2.4, "trem": [5, 0.25]},
+    {"pitch": [196], "ratio": 2.76, "repeat": 2, "gap": -1.3, "tune": [0, 7], "len": 1.8}
+  ]},
+  "low_health": {"len": 0.13, "pitch": [72, 46], "noise": 0.3, "color": [160], "ratio": 1.2, "index": 1, "repeat": 4, "gap": 0.16, "level": 2.6, "takes": [
+    {"gap": 0.13, "pitch": [68, 42], "repeat": 5},
+    {"gap": 0.2, "pitch": [78, 50], "len": 0.15},
+    {"gap": 0.1, "pitch": [74, 44], "tune": [0, -3], "index": 1.6}
+  ]}
 }

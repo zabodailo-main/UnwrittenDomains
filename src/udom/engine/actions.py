@@ -1123,6 +1123,11 @@ def _record_entry(state: GameState, actor: Entity) -> None:
     )
 
 
+def _way(here: Level, there: Level, stairs: str) -> str:
+    """Return the cue for a way. A town lies on the surface, so a gate leads there, not stairs."""
+    return "gate" if {here.kind, there.kind} == {"town", "overworld_chunk"} else stairs
+
+
 def descend_or_enter(
     state: GameState,
     actor_id: int,
@@ -1158,7 +1163,7 @@ def descend_or_enter(
         state.add_message(f"You enter {state.levels[dest_lvl].name}.")
         if ex.pop("unseen", False):
             _record_entry(state, actor)
-        cue(state, "stairs")
+        cue(state, _way(level, state.levels[dest_lvl], "stairs_down"))
         announce(state)
         return ActionResult(True, 100, transitioned=True)
 
@@ -1170,7 +1175,7 @@ def descend_or_enter(
             state.current_level_id = dest_lvl
             state.add_message(f"You enter {state.levels[dest_lvl].name}.")
             _record_entry(state, actor)
-            cue(state, "stairs")
+            cue(state, _way(level, state.levels[dest_lvl], "stairs_down"))
             announce(state)
             return ActionResult(True, 100, transitioned=True)
 
@@ -1209,7 +1214,7 @@ def ascend_or_leave(
     actor.pos = (dest_lvl, int(dx), int(dy))
     state.current_level_id = dest_lvl
     state.add_message(f"You return to {state.levels[dest_lvl].name}.")
-    cue(state, "stairs")
+    cue(state, _way(level, state.levels[dest_lvl], "stairs_up"))
     announce(state)
     return ActionResult(True, 100, transitioned=True)
 

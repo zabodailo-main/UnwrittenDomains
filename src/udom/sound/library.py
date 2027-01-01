@@ -71,6 +71,12 @@ def event_sounds() -> dict[str, dict[str, Any]]:
     return builtin("events")
 
 
+def event_takes(name: str) -> list[dict[str, Any]]:
+    """Return the different sounds of an event. Each changes some values of the first one."""
+    first = event_sounds()[name]
+    return [first, *({**first, **take} for take in first.get("takes", ()))]
+
+
 def place_names() -> list[str]:
     """Return the kinds of places."""
     return list(builtin("places"))

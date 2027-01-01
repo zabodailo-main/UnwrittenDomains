@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import pytest
+
+from udom.engine import cues
 from udom.engine.actions import ascend_or_leave, descend_or_enter, move_or_bump
 from udom.engine.entities import EntityStore
 from udom.engine.game import GameState
@@ -87,7 +90,9 @@ def test_walk_across_four_chunks_and_cache() -> None:
     assert len(state.overworld.chunks) == 4
 
 
-def test_enter_exit_town_and_multilevel_dungeon() -> None:
+def test_enter_exit_town_and_multilevel_dungeon(monkeypatch: pytest.MonkeyPatch) -> None:
+    heard: list[str] = []
+    monkeypatch.setattr(cues, "_listener", lambda _state, name, _who: heard.append(name))
     state, rules = _make_world()
     hero = state.player()
     ow = state.levels["ow:0,0"]
@@ -132,6 +137,8 @@ def test_enter_exit_town_and_multilevel_dungeon() -> None:
     hero.pos = (d1_id, up1["pos"][0], up1["pos"][1])
     assert ascend_or_leave(state, hero.id, rules).transitioned
     assert hero.pos == (ow.id, dx, dy)
+    ways = [name for name in heard if name == "gate" or name.startswith("stairs")]
+    assert ways == ["gate"] * 2 + ["stairs_down"] * 2 + ["stairs_up"] * 2
 
 
 def test_leave_town_via_border_and_ascend() -> None:
