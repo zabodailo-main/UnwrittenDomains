@@ -213,6 +213,11 @@ class GameMessage:
     about: str = ""
     seq: int = 0  # The order among messages and chat entries.
 
+    @property
+    def is_story(self) -> bool:
+        """Whether it tells what happened, unlike fight math and notes about new content."""
+        return self.importance not in ("math", "content")
+
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
             "turn": self.turn,
@@ -291,15 +296,16 @@ class GameState:
     fresh_seq: int = 0
 
     def add_message(self, text: str, importance: str = "normal", *, tag: str = "") -> None:
-        """Append a message to the log and, unless it is fight math, the unread queue."""
+        """Append a message to the log and, if it belongs to the story, the unread queue."""
         cleaned = text.strip()
         if not cleaned:
             return
-        npc, about = message_subject(self, cleaned, math=importance == "math")
-        self.messages.append(
-            GameMessage(self.turn, cleaned, importance, tag, npc, about, self.next_seq())
-        )
-        if importance != "math":
+        npc, about = None, ""
+        if importance != "content":
+            npc, about = message_subject(self, cleaned, math=importance == "math")
+        message = GameMessage(self.turn, cleaned, importance, tag, npc, about, self.next_seq())
+        self.messages.append(message)
+        if message.is_story:
             self.unread_messages.append(cleaned)
         if len(self.messages) > 500:
             self.messages = self.messages[-500:]
@@ -311,8 +317,8 @@ class GameState:
         return max(told, said) + 1
 
     def story_messages(self) -> list[GameMessage]:
-        """Return the log without the fight math."""
-        return [m for m in self.messages if m.importance != "math"]
+        """Return the log without the fight math and the notes about new content."""
+        return [m for m in self.messages if m.is_story]
 
     def player(self) -> Any:
         """Return the player entity."""

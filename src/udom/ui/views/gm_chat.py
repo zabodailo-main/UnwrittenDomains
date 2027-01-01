@@ -780,7 +780,7 @@ def _fresh_from(state: GameState) -> int:
     if count:
         state.unread_messages = []
         for msg in reversed(state.messages):
-            if msg.importance != "math":
+            if msg.is_story:
                 state.fresh_seq = msg.seq
                 count -= 1
                 if not count:

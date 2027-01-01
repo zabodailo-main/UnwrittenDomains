@@ -3458,7 +3458,7 @@ class Autopilot:
         for message in reversed(state.messages):
             if message is self._last_message:
                 break
-            if message.importance not in ("normal", "math"):
+            if message.is_story and message.importance != "normal":
                 self._news_kind = "event"
                 return f"{message.text} {ASK}"
         gained = set(player.statuses) - self._statuses

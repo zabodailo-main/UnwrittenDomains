@@ -6,7 +6,7 @@ import random
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from udom.sound import shelf
+from udom.sound import news, shelf
 from udom.sound.ai import SoundAI
 from udom.sound.library import FLAVORS, MADE_KEY, Scene, made_sounds, sound_choices
 from udom.sound.synth import clean_sound
@@ -95,6 +95,7 @@ class Scenery:
         room = dict(list({**made_sounds(state, place), **fresh}.items())[:MOST_PER_PLACE])
         state.world_concept[MADE_KEY] = {**_stored(state), place: room}
         shelf.add(state.run_id, {"sounds": {place: fresh}})
+        news.tell_sounds(state, place, fresh)
         if self.on_new is not None:
             self.on_new()
         return len(fresh)

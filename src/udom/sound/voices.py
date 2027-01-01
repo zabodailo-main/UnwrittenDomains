@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from udom.rules.client import RulesInterface
+from udom.sound import news
 from udom.sound.ai import SoundAI
 from udom.sound.library import VOICES_KEY
 from udom.sound.synth import clean_voice
@@ -111,4 +112,5 @@ class CreatureVoices:
         if not isinstance(state.world_concept, dict):
             state.world_concept = {}
         state.world_concept[VOICES_KEY] = {**(_stored(state) or {}), **fresh}
+        news.tell_voices(state, [t["name"] for t in self._creatures if fresh[t["id"]]])
         return True

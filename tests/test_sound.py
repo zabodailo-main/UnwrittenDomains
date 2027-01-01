@@ -311,6 +311,8 @@ def test_only_worlds_that_want_voices_ask_the_ai() -> None:
     ai.thread.join(5)
     assert job.collect(state)
     assert voice_of(state, first["id"], first["name"])["pitch"] == [111, 99]
+    told = f"Added a new creature voice, stored as: {first['name']}."
+    assert state.messages[-1].text == told
     assert state.world_concept[VOICES_KEY][second["id"]] == {}
     CreatureVoices(SoundAI(provider)).ensure_started(state, rules)
     assert provider.calls == 1  # Creatures without an answer aren't asked for again.
@@ -390,6 +392,8 @@ def test_the_gm_adds_sounds_now_and_then_and_their_cost_is_counted_apart() -> No
     scene = scene_of(state, RDEF)
     assert "Walls:" in provider.last.prompt and "slow drip" in provider.last.prompt
     assert list(state.world_concept[MADE_KEY][scene.place]) == ["slow drip"]
+    told = f"Added a new sound for the place {scene.place}, stored as: slow drip."
+    assert state.messages[-1].text == told
     assert "slow drip" in sound_choices(scene, scene.place)
     assert sound_in(scene, scene.place, "slow drip")["pitch"] == [900, 600]
     assert (budget.used["sound"], budget.tokens["sound"], budget.used["content"]) == (2, 2400, 0)

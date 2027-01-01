@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.provider import works_online
-from udom.sound import shelf
+from udom.sound import news, shelf
 from udom.sound.ai import ROLE, SoundAI
 from udom.sound.library import SCORE_KEY, Scene, pieces_of
 from udom.sound.music import clean_piece, instruments, modes, moods, styles
@@ -134,6 +134,7 @@ class Composer:
         pieces = [*pieces_of(state), *fresh][-MOST:]
         state.world_concept[SCORE_KEY] = {"style": kept, "pieces": pieces}
         shelf.add(state.run_id, {"music": {str(i): p for i, p in enumerate(fresh)}})
+        news.tell_music(state, fresh)
         if self.on_new is not None:
             self.on_new(fresh)
         return len(fresh)

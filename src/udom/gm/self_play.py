@@ -215,7 +215,8 @@ def situation(state: GameState, rules: RulesInterface) -> str:
         places.append(f"- {place['name']} ({place['kind']}{been}): {place['way']}")
     lines += ["Known places:", *places] if places else []
     lines.append(order_context(state, rules))
-    lines += ["Latest events:", *(f"- {m.text}" for m in state.messages[-_LOG_LINES:])]
+    events = [m for m in state.messages if m.importance != "content"]
+    lines += ["Latest events:", *(f"- {m.text}" for m in events[-_LOG_LINES:])]
     return "\n".join(lines)
 
 

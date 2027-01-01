@@ -108,9 +108,9 @@ def _spoken(npc_name: str, reply: str) -> str:
 
 
 def news(state: GameState, before: Sequence[Any]) -> list[str]:
-    """Return the log lines added since ``before``, without fight math."""
+    """Return the log lines added since ``before`` that belong to the story."""
     known = {id(m) for m in before}
-    return [m.text for m in state.messages if id(m) not in known and m.importance != "math"]
+    return [m.text for m in state.messages if id(m) not in known and m.is_story]
 
 
 def greeting(state: GameState, npc: Entity, rules: RulesInterface) -> list[Line]:

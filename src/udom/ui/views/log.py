@@ -120,6 +120,8 @@ def render_message_history(
             color = "yellow" if msg.importance in ("high", "important") else "white"
             if is_math:
                 color = "cyan"
+            elif msg.importance == "content":
+                color = "grey"
         # ``msgs`` is newest-first, so the preceding chronological entry is at start + i + 1.
         paired_harm_math = False
         if is_math and msg_tag in HARM_TAGS and start + i + 1 < len(msgs):

@@ -241,6 +241,11 @@ def test_the_ai_composes_ahead_for_the_mood_that_runs_out() -> None:
     assert "`town`" not in provider.prompt
     assert composer.collect(state) == 2
     assert [p["name"] for p in pieces_of(state)] == ["Long Road", "Long Road 2", "Long Road 3"]
+    note = state.messages[-1]
+    assert note.text == (
+        "Composed 2 new music themes for the mood travel, stored as: Long Road 2, Long Road 3."
+    )
+    assert note not in state.story_messages() and note.text not in state.unread_messages
     assert queued == pieces_of(state)[1:] and {p["style"] for p in queued} == {"folk"}
     assert len(shelf.pieces("folk", "travel")) == 2
     assert _turn(1, "travel") == 1  # It takes a break.
