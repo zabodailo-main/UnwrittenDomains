@@ -2618,6 +2618,42 @@
         "ranged",
         "ammo_type:bolt_ammo"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "green",
+      "desc": "Дарует стойкость воина и остроту чувств.",
+      "glyph": "=",
+      "id": "relic_lv23_1_1",
+      "name": "Кольцо Грейфолдовского Духа",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 5,
+        "dex_bonus": 4,
+        "value": 386,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "grey",
+      "desc": "Тяжелый щит с рунами защиты от магии.",
+      "glyph": ")",
+      "id": "relic_lv23_2_1",
+      "name": "Щит Сдержанного Гнева",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 9,
+        "skill_first_aid_bonus": 4,
+        "skill_perception_bonus": 2,
+        "value": 386
+      },
+      "tags": [
+        "shield"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6683,6 +6719,65 @@
       "tags": [
         "insect",
         "regen"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "Мутант, чей разум сожрали тени Эофола.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv23_1_1",
+      "name": "Искаженный Ткач Снов",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 118,
+        "hp_max": 118,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "blue",
+      "danger": 20,
+      "desc": "Остаток гвардии Стэдвичка, метающий обломки.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv23_2_1",
+      "name": "Стрелок Осколков",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 86,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "ranged"
       ]
     }
   ],
