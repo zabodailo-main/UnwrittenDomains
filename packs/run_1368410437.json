@@ -338,6 +338,28 @@
     ],
     "width": 0.35
    },
+   "barnacle pop": {
+    "color": [
+     1700.0,
+     1150.0
+    ],
+    "fade": 0.3,
+    "flavors": [],
+    "gap": 0.22,
+    "index": 0.6,
+    "len": 0.06,
+    "level": 0.45,
+    "loose": 0.85,
+    "noise": 0.72,
+    "pitch": [
+     680.0,
+     460.0
+    ],
+    "ratio": 1.3,
+    "repeat": 4,
+    "step": 1.0,
+    "width": 0.4
+   },
    "cliff racer cry": {
     "attack": 0.15,
     "color": [
@@ -372,6 +394,31 @@
      1.2
     ],
     "width": 0.3
+   },
+   "cormorant wing flap": {
+    "attack": 0.25,
+    "color": [
+     320.0,
+     560.0,
+     280.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.16,
+    "index": 0.3,
+    "len": 0.26,
+    "level": 0.75,
+    "loose": 0.45,
+    "noise": 0.95,
+    "pitch": [
+     160.0,
+     120.0
+    ],
+    "repeat": 4,
+    "step": -0.5,
+    "width": 0.55
    },
    "corprus giggle": {
     "attack": 0.15,
@@ -544,6 +591,30 @@
     ],
     "width": 0.2
    },
+   "driftwood knock": {
+    "color": [
+     600.0,
+     420.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.32,
+    "index": 1.8,
+    "len": 0.14,
+    "level": 0.6,
+    "loose": 0.7,
+    "noise": 0.48,
+    "pitch": [
+     235.0,
+     175.0
+    ],
+    "ratio": 1.5,
+    "repeat": 3,
+    "step": -1.5,
+    "width": 0.35
+   },
    "guarskin drum thump": {
     "color": [
      320.0,
@@ -567,6 +638,31 @@
     "repeat": 3,
     "step": -0.5,
     "width": 0.45
+   },
+   "ink bottle clink": {
+    "color": [
+     3200.0,
+     2400.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.24,
+    "index": 1.2,
+    "len": 0.16,
+    "level": 0.45,
+    "loose": 0.5,
+    "noise": 0.25,
+    "pitch": [
+     1980.0,
+     1860.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.25
    },
    "jiub staff tap": {
     "color": [
@@ -747,6 +843,33 @@
     "step": -1.0,
     "width": 0.25
    },
+   "mudflat squelch": {
+    "attack": 0.15,
+    "color": [
+     360.0,
+     740.0,
+     310.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.3,
+    "index": 0.8,
+    "len": 0.34,
+    "level": 0.68,
+    "loose": 0.6,
+    "noise": 0.88,
+    "pitch": [
+     180.0,
+     260.0,
+     150.0
+    ],
+    "ratio": 1.2,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.35
+   },
    "mushroom cap plop": {
     "attack": 0.05,
     "color": [
@@ -806,6 +929,43 @@
      0.4
     ],
     "width": 0.4
+   },
+   "netch drift hum": {
+    "attack": 0.35,
+    "color": [
+     520.0,
+     680.0,
+     460.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.75,
+    "index": 1.4,
+    "len": 1.35,
+    "level": 0.6,
+    "loose": 0.55,
+    "noise": 0.18,
+    "pitch": [
+     285.0,
+     330.0,
+     270.0,
+     305.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -1.5,
+    "trem": [
+     2.5,
+     0.3
+    ],
+    "vib": [
+     3.5,
+     0.8
+    ],
+    "width": 0.3
    },
    "parasol spore puff": {
     "attack": 0.35,
@@ -869,6 +1029,31 @@
     ],
     "width": 0.3
    },
+   "prayer bead clack": {
+    "color": [
+     1400.0,
+     1050.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.19,
+    "index": 1.4,
+    "len": 0.07,
+    "level": 0.5,
+    "loose": 0.42,
+    "noise": 0.42,
+    "pitch": [
+     920.0,
+     840.0
+    ],
+    "ratio": 2.1,
+    "repeat": 6,
+    "step": -0.5,
+    "width": 0.3
+   },
    "priest bead click": {
     "color": [
      2400.0
@@ -891,6 +1076,32 @@
     "repeat": 4,
     "step": 0.5,
     "width": 0.25
+   },
+   "quill nib scratch": {
+    "attack": 0.1,
+    "color": [
+     2800.0,
+     3700.0,
+     2400.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.14,
+    "index": 0.4,
+    "len": 0.11,
+    "level": 0.5,
+    "loose": 0.65,
+    "noise": 0.86,
+    "pitch": [
+     1800.0,
+     2100.0
+    ],
+    "ratio": 1.4,
+    "repeat": 5,
+    "step": 0.5,
+    "width": 0.45
    },
    "salt crust crackle": {
     "attack": 0.02,
@@ -1017,6 +1228,33 @@
     "repeat": 1,
     "width": 0.55
    },
+   "shell bead rattle": {
+    "attack": 0.05,
+    "color": [
+     3400.0,
+     2600.0,
+     3100.0
+    ],
+    "fade": 0.55,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.12,
+    "index": 1.1,
+    "len": 0.1,
+    "level": 0.42,
+    "loose": 0.75,
+    "noise": 0.52,
+    "pitch": [
+     1650.0,
+     1480.0,
+     1740.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": 0.5,
+    "width": 0.35
+   },
    "shell chime tink": {
     "color": [
      4200.0
@@ -1131,6 +1369,41 @@
      1.2
     ],
     "width": 0.4
+   },
+   "swamp toad trill": {
+    "attack": 0.2,
+    "color": [
+     900.0,
+     1150.0,
+     820.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.65,
+    "index": 1.6,
+    "len": 0.48,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.12,
+    "pitch": [
+     430.0,
+     480.0,
+     415.0
+    ],
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     14.0,
+     0.45
+    ],
+    "vib": [
+     7.0,
+     0.6
+    ],
+    "width": 0.25
    }
   },
   "shrine": {
