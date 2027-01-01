@@ -4386,6 +4386,67 @@
     "step": 0.8,
     "width": 0.6
    },
+   "beetle wing click": {
+    "color": [
+     3200.0,
+     4200.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 1.5,
+    "len": 0.05,
+    "level": 0.38,
+    "loose": 0.7,
+    "noise": 0.4,
+    "pitch": [
+     2100.0,
+     2600.0
+    ],
+    "ratio": 1.65,
+    "repeat": 3,
+    "step": 1.5,
+    "width": 0.4
+   },
+   "behemoth distant grumble": {
+    "attack": 0.35,
+    "color": [
+     180.0,
+     260.0,
+     210.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.6,
+    "index": 2.2,
+    "len": 1.4,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.35,
+    "pitch": [
+     95.0,
+     112.0,
+     88.0,
+     76.0
+    ],
+    "ratio": 1.3,
+    "repeat": 2,
+    "step": -1.5,
+    "trem": [
+     3.2,
+     0.35
+    ],
+    "vib": [
+     4.5,
+     0.6
+    ],
+    "width": 0.5
+   },
    "bog heron squawk": {
     "attack": 0.05,
     "color": [
@@ -4726,6 +4787,40 @@
      0.12
     ],
     "width": 0.2
+   },
+   "distant lark warble": {
+    "attack": 0.2,
+    "color": [
+     2400.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful",
+     "heroic"
+    ],
+    "gap": 0.18,
+    "index": 1.1,
+    "len": 0.32,
+    "level": 0.4,
+    "loose": 0.55,
+    "noise": 0.1,
+    "pitch": [
+     1850.0,
+     2450.0,
+     2100.0,
+     2750.0
+    ],
+    "repeat": 3,
+    "step": 2.0,
+    "trem": [
+     7.0,
+     0.2
+    ],
+    "vib": [
+     9.0,
+     1.2
+    ],
+    "width": 0.25
    },
    "distant mountain goat": {
     "attack": 0.2,
@@ -5094,6 +5189,32 @@
     ],
     "width": 0.5
    },
+   "meadow grass whisper": {
+    "attack": 0.5,
+    "color": [
+     900.0,
+     1400.0,
+     1150.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.4,
+    "len": 2.8,
+    "level": 0.9,
+    "loose": 0.7,
+    "noise": 1,
+    "pitch": [
+     400.0
+    ],
+    "repeat": 1,
+    "trem": [
+     1.2,
+     0.25
+    ],
+    "width": 0.65
+   },
    "mossy puddle plink": {
     "color": [
      950.0,
@@ -5148,6 +5269,30 @@
     ],
     "width": 0.4
    },
+   "mossy stone tap": {
+    "color": [
+     800.0,
+     1200.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.32,
+    "index": 2.4,
+    "len": 0.06,
+    "level": 0.45,
+    "loose": 0.65,
+    "noise": 0.55,
+    "pitch": [
+     540.0,
+     420.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": -1.0,
+    "width": 0.3
+   },
    "mossy water drip": {
     "color": [
      1400.0,
@@ -5171,6 +5316,31 @@
     "repeat": 3,
     "step": -1.5,
     "width": 0.25
+   },
+   "mountain pebble slide": {
+    "color": [
+     1100.0,
+     1700.0,
+     1400.0
+    ],
+    "fade": 0.75,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.14,
+    "index": 1.8,
+    "len": 0.08,
+    "level": 0.5,
+    "loose": 0.8,
+    "noise": 0.75,
+    "pitch": [
+     620.0,
+     480.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": -2.0,
+    "width": 0.45
    },
    "mud bubble pop": {
     "attack": 0.02,
@@ -5199,6 +5369,62 @@
     "repeat": 3,
     "step": -2.0,
     "width": 0.35
+   },
+   "parchment scroll unroll": {
+    "attack": 0.2,
+    "color": [
+     2200.0,
+     3200.0,
+     2600.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.25,
+    "index": 0.2,
+    "len": 0.75,
+    "level": 0.5,
+    "loose": 0.55,
+    "noise": 0.92,
+    "pitch": [
+     1400.0,
+     1700.0
+    ],
+    "ratio": 1.1,
+    "repeat": 2,
+    "trem": [
+     5.5,
+     0.25
+    ],
+    "width": 0.7
+   },
+   "pine needle shower": {
+    "attack": 0.45,
+    "color": [
+     2600.0,
+     3400.0,
+     2900.0
+    ],
+    "fade": 0.65,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.3,
+    "len": 1.8,
+    "level": 0.7,
+    "loose": 0.8,
+    "noise": 0.98,
+    "pitch": [
+     1600.0
+    ],
+    "repeat": 2,
+    "trem": [
+     2.4,
+     0.3
+    ],
+    "width": 0.8
    },
    "pinecone plop": {
     "color": [
@@ -5345,6 +5571,31 @@
      0.25
     ],
     "width": 0.42
+   },
+   "sparrow hop rustle": {
+    "attack": 0.05,
+    "color": [
+     1800.0,
+     2600.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.22,
+    "index": 0.8,
+    "len": 0.09,
+    "level": 0.45,
+    "loose": 0.75,
+    "noise": 0.85,
+    "pitch": [
+     1200.0,
+     1600.0
+    ],
+    "ratio": 1.2,
+    "repeat": 4,
+    "step": 1.0,
+    "width": 0.6
    },
    "squirrel chatter": {
     "attack": 0.1,
@@ -5554,6 +5805,42 @@
      0.4
     ],
     "width": 0.3
+   },
+   "wooden wagon creak": {
+    "attack": 0.25,
+    "color": [
+     450.0,
+     700.0,
+     520.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.45,
+    "index": 2.6,
+    "len": 0.65,
+    "level": 0.55,
+    "loose": 0.6,
+    "noise": 0.45,
+    "pitch": [
+     290.0,
+     340.0,
+     260.0,
+     310.0
+    ],
+    "ratio": 1.42,
+    "repeat": 2,
+    "step": 2.0,
+    "trem": [
+     6.0,
+     0.2
+    ],
+    "vib": [
+     5.0,
+     0.4
+    ],
+    "width": 0.35
    }
   },
   "mountains": {
