@@ -2574,6 +2574,50 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "Острие, выкованное из осколков упавшей звезды.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv22_1_1",
+      "name": "Клинок Искрящегося Рассвета",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 5,
+        "dmg_max": 22,
+        "dmg_min": 13,
+        "skill_endurance_bonus": 3,
+        "to_hit": 5,
+        "value": 370
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "blue",
+      "desc": "Мощный лук, чей звон пугает даже самых смелых врагов.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv22_2_1",
+      "name": "Лук Струнного Грохота",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 20,
+        "dmg_min": 12,
+        "range": 8,
+        "skill_small_guns_bonus": 4,
+        "to_hit": 5,
+        "value": 370
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:bolt_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6579,6 +6623,66 @@
       "tags": [
         "undead",
         "bleed"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "Тень из руин, стреляющая снопами искр.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv22_1_1",
+      "name": "Охотник за Эхо",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 112,
+        "hp_max": 112,
+        "int": 12,
+        "level": 20,
+        "speed": 101,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 20,
+      "desc": "Огромный жук с хитиновым панцирем, способный к регенерации.",
+      "faction": "hostile",
+      "glyph": "K",
+      "id": "foe_lv22_2_1",
+      "name": "Живоглот",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "regen"
       ]
     }
   ],
