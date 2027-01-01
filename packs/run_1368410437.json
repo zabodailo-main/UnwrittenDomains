@@ -1134,6 +1134,59 @@
    }
   },
   "shrine": {
+   "archway draft sigh": {
+    "attack": 0.48,
+    "color": [
+     360.0,
+     520.0,
+     410.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "index": 0.5,
+    "len": 3.6,
+    "level": 0.85,
+    "loose": 0.5,
+    "noise": 0.98,
+    "pitch": [
+     220.0,
+     255.0,
+     230.0
+    ],
+    "repeat": 1,
+    "trem": [
+     1.1,
+     0.3
+    ],
+    "width": 0.22
+   },
+   "ash beetle click": {
+    "color": [
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.24,
+    "index": 2.5,
+    "len": 0.06,
+    "level": 0.42,
+    "loose": 0.8,
+    "noise": 0.45,
+    "pitch": [
+     1650.0,
+     1120.0
+    ],
+    "ratio": 2.1,
+    "repeat": 3,
+    "step": -2.0,
+    "width": 0.3
+   },
    "blessing chime warble": {
     "attack": 0.1,
     "color": [
@@ -1168,6 +1221,31 @@
      6.5,
      1.2
     ],
+    "width": 0.25
+   },
+   "ceiling water drip": {
+    "color": [
+     1800.0,
+     1200.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.9,
+    "index": 0.4,
+    "len": 0.14,
+    "level": 0.45,
+    "loose": 0.7,
+    "noise": 0.35,
+    "pitch": [
+     980.0,
+     1520.0,
+     1240.0
+    ],
+    "repeat": 3,
+    "step": -1.0,
     "width": 0.25
    },
    "censer lid clack": {
@@ -1281,6 +1359,36 @@
     ],
     "width": 0.4
    },
+   "distant nix chirp": {
+    "attack": 0.2,
+    "color": [
+     1500.0,
+     2100.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.32,
+    "index": 1.2,
+    "len": 0.16,
+    "level": 0.4,
+    "loose": 0.72,
+    "noise": 0.14,
+    "pitch": [
+     1180.0,
+     1740.0,
+     1360.0
+    ],
+    "repeat": 3,
+    "step": 2.0,
+    "vib": [
+     6.5,
+     0.6
+    ],
+    "width": 0.3
+   },
    "dream ash drift": {
     "attack": 0.45,
     "color": [
@@ -1313,6 +1421,31 @@
      0.3
     ],
     "width": 0.45
+   },
+   "gravel shift": {
+    "attack": 0.1,
+    "color": [
+     780.0,
+     520.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.35,
+    "index": 1.4,
+    "len": 0.28,
+    "level": 0.52,
+    "loose": 0.6,
+    "noise": 0.85,
+    "pitch": [
+     290.0,
+     210.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.5
    },
    "hearth ash hiss": {
     "attack": 0.15,
@@ -1359,6 +1492,35 @@
     "ratio": 1.9,
     "repeat": 1,
     "width": 0.35
+   },
+   "moth wing rustle": {
+    "attack": 0.25,
+    "color": [
+     2400.0,
+     3200.0,
+     2000.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.12,
+    "index": 0.2,
+    "len": 0.22,
+    "level": 0.4,
+    "loose": 0.75,
+    "noise": 0.96,
+    "pitch": [
+     1100.0,
+     1250.0
+    ],
+    "repeat": 3,
+    "step": 1.0,
+    "trem": [
+     14.0,
+     0.45
+    ],
+    "width": 0.55
    },
    "mushroom cap pop": {
     "attack": 0.02,
@@ -1433,6 +1595,32 @@
     "ratio": 1.6,
     "repeat": 4,
     "width": 0.6
+   },
+   "pebble roll": {
+    "attack": 0.05,
+    "color": [
+     950.0,
+     650.0,
+     420.0
+    ],
+    "fade": 0.55,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.18,
+    "index": 1.8,
+    "len": 0.12,
+    "level": 0.5,
+    "loose": 0.65,
+    "noise": 0.78,
+    "pitch": [
+     380.0,
+     260.0
+    ],
+    "ratio": 2.76,
+    "repeat": 4,
+    "step": -2.0,
+    "width": 0.45
    },
    "pestle herb grind": {
     "attack": 0.15,
@@ -1520,6 +1708,30 @@
      0.4
     ],
     "width": 0.32
+   },
+   "reed mat brush": {
+    "attack": 0.15,
+    "color": [
+     600.0,
+     450.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "index": 2.2,
+    "len": 0.45,
+    "level": 0.6,
+    "loose": 0.4,
+    "noise": 0.88,
+    "pitch": [
+     320.0,
+     240.0
+    ],
+    "ratio": 1.4,
+    "repeat": 1,
+    "width": 0.6
    },
    "scrib leg skitter": {
     "color": [
@@ -1638,6 +1850,30 @@
     ],
     "repeat": 1,
     "width": 0.35
+   },
+   "wooden latch click": {
+    "color": [
+     1100.0,
+     700.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 2.1,
+    "len": 0.09,
+    "level": 0.48,
+    "loose": 0.4,
+    "noise": 0.52,
+    "pitch": [
+     420.0,
+     270.0
+    ],
+    "ratio": 1.9,
+    "repeat": 2,
+    "step": -3.0,
+    "width": 0.32
    },
    "wooden staff tap": {
     "color": [
