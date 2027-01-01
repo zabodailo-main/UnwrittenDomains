@@ -2008,6 +2008,45 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A circlet of hammered gold that glows with a warm, protective heat.",
+      "glyph": "[",
+      "id": "relic_lv7_1_3",
+      "name": "Crown of Emberlight",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 2,
+        "value": 130,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "red",
+      "desc": "A heavy iron rod tipped with a crystal that pulses with violent heat.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv7_2_3",
+      "name": "Masterwork Blade",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 9,
+        "dmg_min": 5,
+        "int_bonus": 4,
+        "skill_lore_bonus": 4,
+        "to_hit": 3,
+        "value": 130
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5116,6 +5155,66 @@
       "tags": [
         "spirit",
         "ranged",
+        "fire"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "red",
+      "danger": 7,
+      "desc": "A fanatic of the scorched wastes, bound by chains of molten iron.",
+      "faction": "hostile",
+      "glyph": "Z",
+      "id": "foe_lv7_1_3",
+      "name": "Cinder-Bound Zealot",
+      "stats": {
+        "armor": 4,
+        "atk": 13,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 49,
+        "hp_max": 49,
+        "int": 8,
+        "level": 7,
+        "speed": 88,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "person",
+        "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 8,
+      "desc": "A hollowed shell of a knight, flickering with dying necrotic embers.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv7_2_3",
+      "name": "Wisp-Bound Husk",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 48,
+        "hp_max": 48,
+        "int": 8,
+        "level": 8,
+        "speed": 116,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "undead",
         "fire"
       ]
     }
