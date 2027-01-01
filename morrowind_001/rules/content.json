@@ -1464,6 +1464,39 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A breezy pewter charm that makes its wearer sidestep like a startled netch.",
+      "glyph": "\"",
+      "id": "relic_lv16_1_1",
+      "name": "Cliff-Skimmer Locket",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 3,
+        "value": 274
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A riveted bone-and-brass cap lined with tiny picks and smug Telvanni runes.",
+      "glyph": "[",
+      "id": "relic_lv16_2_1",
+      "name": "Tinker-Helm of Gnisis",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "skill_lockpicking_bonus": 3,
+        "value": 274
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3715,6 +3748,66 @@
         "machine",
         "ranged",
         "regen"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 16,
+      "desc": "A bloated mutant that burps toxic red-mountain fog and bolts if poked hard.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv16_1_1",
+      "name": "Corprus Bog-Belcher",
+      "stats": {
+        "armor": 8,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 94,
+        "hp_max": 94,
+        "int": 11,
+        "level": 16,
+        "speed": 93,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "mutant",
+        "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 17,
+      "desc": "A skittish razor-jawed beast that nips deep and retreats to lick its ego.",
+      "faction": "hostile",
+      "glyph": "F",
+      "id": "foe_lv16_2_1",
+      "name": "Frazzled Fang-Hound",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 17,
+        "speed": 117,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "beast",
+        "bleed"
       ]
     }
   ],
