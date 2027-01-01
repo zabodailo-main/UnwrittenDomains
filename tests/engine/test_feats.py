@@ -7,7 +7,14 @@ from typing import Any
 import pytest
 
 from udom.engine import feats
-from udom.engine.actions import kick_lock, move_or_bump, pickup, throw_or_shoot, use_item
+from udom.engine.actions import (
+    check_level_up,
+    kick_lock,
+    move_or_bump,
+    pickup,
+    throw_or_shoot,
+    use_item,
+)
 from udom.engine.entities import Entity
 from udom.engine.game import GameState, new_game, update_fov
 from udom.engine.monster_ai import run_monster_turn
@@ -317,3 +324,31 @@ def test_a_hero_without_feats_gets_none() -> None:
     ops = _hit(state, foe)
     assert feats.strike(state, ops, foe, "melee", rules.define()) == ops
     assert not any(feats.fires(state, k) for k in FEATS)
+
+
+def test_a_new_level_reveals_a_bonus_in_worn_gear() -> None:
+    rules, state = _game("second_look")
+    hero = state.player()
+    worn = {i: dict(state.entities.get(i).stats) for i in hero.equipment.values()}
+    hero.stats["xp"] = rules.define()["xp_table"][1]
+    assert check_level_up(state, hero, rules) == 1
+    new = [k for i, old in worn.items() for k in set(state.entities.get(i).stats) - set(old)]
+    assert len(new) == 1 and new[0].endswith("_bonus")
+    assert "Second Look!" in _log(state)
+
+
+@pytest.mark.parametrize("key", ["eureka", "insight"])
+def test_a_pointless_bonus_is_drawn_again_and_the_others_stay(key: str) -> None:
+    _, state = _game()
+    settle_pinnacles(state)
+    before = world_boons(state.world_concept)
+    state.world_concept[PINNACLE_KEY]["appraisal"] = {"key": key, "amount": 50}
+    state.player().state["skills"] = {"appraisal": 11}
+    state.player().state[PINNACLE_KEY] = {"appraisal": {"key": key, "amount": 50}}
+    settle_pinnacles(state)
+    after = world_boons(state.world_concept)
+    new = after.pop("appraisal")
+    assert "appraisal" in BOONS[new["key"]].kin
+    assert state.player().state[PINNACLE_KEY] == {"appraisal": new}
+    before.pop("appraisal")
+    assert after == before

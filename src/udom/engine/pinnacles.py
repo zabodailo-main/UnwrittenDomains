@@ -65,7 +65,7 @@ BOONS: dict[str, Boon] = {
     "thrift": _boon("Camel's Stomach", 50, 80, "hunger and thirst grow {}% slower",
                     "survival scavenging"),
     "insight": _boon("Voices in the Head", 40, 60, "+{}% chance to recognize unknown things",
-                     "appraisal reading perception"),
+                     "reading perception"),
     "xp_pct": _boon("Old Soul", 50, 100, "+{}% experience from kills", "reading lore"),
     "last_breath": _boon("Spare Life", 1, 1, "once in 1000 turns you survive a deadly blow",
                          "endurance first_aid survival"),
@@ -146,9 +146,9 @@ FEATS: dict[str, Boon] = {
     "hidden_quality": _boon("Hidden Quality", 30, 50,
                             "{}% of what you recognize or find to wear gets one more bonus",
                             "appraisal"),
-    "eureka": _boon("Eureka", 40, 60,
-                    "{}% of what you recognize makes you recognize all in your pack",
-                    "appraisal"),
+    "second_look": _boon("Second Look", 60, 90,
+                         "{}% of your new levels reveal a bonus in something you wear",
+                         "appraisal"),
     "collectors_eye": _boon("Collector's Eye", 30, 50,
                             "{}% of what you recognize or find to wear is worth three times more",
                             "appraisal"),
@@ -227,8 +227,8 @@ def settle_pinnacles(state: GameState) -> None:
 
     concept = state.world_concept
     boons = world_boons(concept)
-    if any(skill not in BOONS[b["key"]].kin for skill, b in boons.items()):
-        boons = {}  # From before D-224, when the bonuses had nothing to do with the skills.
+    # Only what doesn't suit its skill, or is gone from the list, is drawn again.
+    boons = {skill: b for skill, b in boons.items() if skill in BOONS[b["key"]].kin}
     if not any(b["key"] in FEATS for b in boons.values()):
         boons = {}  # From before D-225, when there were no feats.
     missing = {s.id for s in SKILLS} - set(boons)

@@ -394,7 +394,7 @@ These are the feats. A boss never dies at once; it takes triple damage.
 | Perception | Any hit does double damage; you know a new map at once or notice one more chest |
 | Scavenging | A kill leaves one more item, ten times the money, or a unique item |
 | Persuasion | A purchase is free or comes with a gift; an enemy lets you be until you hit it |
-| Appraisal | A find gets one more bonus or triple value, or you recognize your whole pack |
+| Appraisal | A find gets one more bonus or triple value, or a new level reveals a bonus in something you wear |
 | Reading | A text isn't used up, gives +1 to an attribute, or makes all enemies in sight lose 3 turns |
 | Lore | An ability costs nothing, hits twice, or leaps to one more enemy |
 

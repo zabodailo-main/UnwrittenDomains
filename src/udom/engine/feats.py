@@ -499,9 +499,9 @@ def appraise(
 ) -> None:
     """Let the feats of Appraisal look at gear that is new to the hero, or at a recognized thing."""
     from udom.engine.items import format_item_label
-    from udom.engine.recognition import is_unknown, recognize
+    from udom.engine.recognition import is_unknown
 
-    if not any(_has(state, k) for k in ("hidden_quality", "collectors_eye", "eureka")):
+    if not any(_has(state, k) for k in ("hidden_quality", "collectors_eye")):
         return
     gear = _is_gear(item, rules_def)
     if (gear or recognized) and not is_unknown(item) and not item.state.get("appraised"):
@@ -513,15 +513,20 @@ def appraise(
         if not bought and item.stats.get("value") and fires(state, "collectors_eye"):
             item.stats["value"] = float(item.stats["value"]) * 3
             _say(state, "collectors_eye", f"{item.name} is worth {item.stats['value']:g}.")
-    if not recognized:
+
+
+def new_level(state: GameState, rules_def: dict[str, Any]) -> None:
+    """Maybe find one more bonus in something that the hero wears."""
+    from udom.engine.items import format_item_label
+
+    worn = (state.entities.get(i) for i in dict.fromkeys(state.player().equipment.values()))
+    gear = [e for e in worn if e is not None and _is_gear(e, rules_def)]
+    if not gear or not fires(state, "second_look"):
         return
-    pack = (state.entities.get(i) for i in list(state.player().inventory))
-    unknown = [e for e in pack if e is not None and is_unknown(e)]
-    if unknown and fires(state, "eureka"):
-        for other in unknown:
-            recognize(state, other)
-        names = ", ".join(dict.fromkeys(e.name for e in unknown))
-        _say(state, "eureka", f"Now you also know: {names}."[:190])
+    item = _dice(state).choice(gear)
+    if _improve(state, item, gear=True):
+        label = format_item_label(item, rules_def=rules_def)
+        _say(state, "second_look", f"You never noticed this before: {label}.")
 
 
 def _improve(state: GameState, item: Entity, gear: bool) -> bool:
@@ -530,7 +535,10 @@ def _improve(state: GameState, item: Entity, gear: bool) -> bool:
 
     if gear:
         keys = [*(f"{a}_bonus" for a in _ATTRS), *(skill_bonus_key(s.id) for s in SKILLS)]
-        key = _dice(state).choice([k for k in keys if not item.stats.get(k)])
+        keys = [k for k in keys if not item.stats.get(k)]
+        if not keys:
+            return False
+        key = _dice(state).choice(keys)
         most = 2 + int(state.player().stats.get("level", 1)) // 10
         item.stats[key] = float(_dice(state).randint(1, most))
         return True

@@ -332,6 +332,8 @@ def check_level_up(
             break
     if gained and "player" in actor.tags:
         cue(state, "level_up")
+        for _ in range(gained):
+            feats.new_level(state, rdef)
         reached = int(actor.stats.get("level", 1))
         if reached >= len(table):
             _win(state, actor, reached)
