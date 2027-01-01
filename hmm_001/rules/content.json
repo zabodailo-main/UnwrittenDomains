@@ -1484,6 +1484,42 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "Plush-lined steel that keeps brains sharp and footsteps whisper-quiet.",
+      "glyph": "[",
+      "id": "relic_lv33_1",
+      "name": "Steadwick Velvet Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 12,
+        "con_bonus": 3,
+        "int_bonus": 3,
+        "skill_stealth_bonus": 1,
+        "value": 546
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Ironclad boots with cozy tassels built for briskly pacing library aisles.",
+      "glyph": "[",
+      "id": "relic_lv33_2",
+      "name": "Archmage's Slipper Greaves",
+      "slot": "feet",
+      "stats": {
+        "armor": 12,
+        "skill_reading_bonus": 4,
+        "value": 546
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3760,6 +3796,66 @@
         "spirit",
         "ranged",
         "fire"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "grey",
+      "danger": 20,
+      "desc": "A stone prankster hopping in flocks to peck at shiny helmets.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv33_1",
+      "name": "Grail-Sniffing Gargoyle",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 116,
+        "hp_max": 116,
+        "int": 12,
+        "level": 20,
+        "speed": 114,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "Overlords crossed a badger with a teapot; it bites in cozy packs.",
+      "faction": "hostile",
+      "glyph": "N",
+      "id": "foe_lv33_2",
+      "name": "Nighon Spliced Nibbler",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 130,
+        "hp_max": 130,
+        "int": 12,
+        "level": 20,
+        "speed": 91,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "pack"
       ]
     }
   ],
