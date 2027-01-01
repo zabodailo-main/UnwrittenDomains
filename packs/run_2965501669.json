@@ -1,0 +1,297 @@
+{
+ "gone": {},
+ "materials": {},
+ "music": {},
+ "sounds": {
+  "city": {
+   "banner snapping": {
+    "attack": 0.15,
+    "color": [
+     380.0,
+     620.0,
+     340.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.18,
+    "index": 0.8,
+    "len": 0.22,
+    "level": 0.75,
+    "loose": 0.55,
+    "noise": 0.95,
+    "pitch": [
+     180.0,
+     220.0,
+     170.0
+    ],
+    "ratio": 1.2,
+    "repeat": 3,
+    "width": 0.5
+   },
+   "blacksmith hammer ring": {
+    "color": [
+     2400.0,
+     1900.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.55,
+    "index": 2.6,
+    "len": 0.32,
+    "level": 0.45,
+    "loose": 0.22,
+    "noise": 0.35,
+    "pitch": [
+     1180.0,
+     1150.0
+    ],
+    "ratio": 2.76,
+    "repeat": 4,
+    "width": 0.2
+   },
+   "booted patrol march": {
+    "color": [
+     280.0,
+     220.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.42,
+    "index": 1.4,
+    "len": 0.09,
+    "level": 0.65,
+    "loose": 0.18,
+    "noise": 0.78,
+    "pitch": [
+     150.0,
+     95.0
+    ],
+    "ratio": 1.41,
+    "repeat": 6,
+    "width": 0.45
+   },
+   "distant trumpet fanfare": {
+    "attack": 0.18,
+    "color": [
+     1100.0,
+     1400.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "epic",
+     "heroic"
+    ],
+    "gap": 0.28,
+    "index": 2.4,
+    "len": 0.48,
+    "level": 0.48,
+    "loose": 0.15,
+    "noise": 0.1,
+    "pitch": [
+     440.0,
+     587.0,
+     659.0
+    ],
+    "repeat": 3,
+    "step": 4.0,
+    "trem": [
+     4.0,
+     0.1
+    ],
+    "vib": [
+     5.0,
+     0.15
+    ],
+    "width": 0.3
+   },
+   "fluttering sparrow": {
+    "attack": 0.12,
+    "color": [
+     2800.0,
+     3400.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.16,
+    "index": 0.4,
+    "len": 0.08,
+    "level": 0.42,
+    "loose": 0.65,
+    "noise": 0.08,
+    "pitch": [
+     2600.0,
+     3400.0,
+     2900.0
+    ],
+    "repeat": 4,
+    "step": 2.0,
+    "vib": [
+     8.0,
+     0.4
+    ],
+    "width": 0.25
+   },
+   "guard horn call": {
+    "attack": 0.25,
+    "color": [
+     700.0,
+     900.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "heroic",
+     "epic"
+    ],
+    "gap": 0.35,
+    "index": 2.1,
+    "len": 1.1,
+    "level": 0.55,
+    "loose": 0.2,
+    "noise": 0.12,
+    "pitch": [
+     293.0,
+     330.0,
+     392.0
+    ],
+    "repeat": 2,
+    "step": 5.0,
+    "trem": [
+     3.5,
+     0.12
+    ],
+    "vib": [
+     4.5,
+     0.2
+    ],
+    "width": 0.35
+   },
+   "shield clank": {
+    "color": [
+     950.0,
+     600.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.6,
+    "index": 2.2,
+    "len": 0.14,
+    "level": 0.5,
+    "loose": 0.4,
+    "noise": 0.55,
+    "pitch": [
+     520.0,
+     380.0
+    ],
+    "ratio": 2.35,
+    "repeat": 2,
+    "step": -3.0,
+    "width": 0.3
+   },
+   "stone fountain trickle": {
+    "attack": 0.1,
+    "color": [
+     900.0,
+     1500.0,
+     1100.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.14,
+    "index": 0.2,
+    "len": 0.38,
+    "level": 0.85,
+    "loose": 0.75,
+    "noise": 0.98,
+    "pitch": [
+     620.0,
+     740.0
+    ],
+    "repeat": 5,
+    "step": 1.0,
+    "trem": [
+     5.0,
+     0.22
+    ],
+    "width": 0.4
+   },
+   "well bucket splash": {
+    "attack": 0.02,
+    "color": [
+     650.0,
+     1200.0,
+     800.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.25,
+    "index": 0.5,
+    "len": 0.45,
+    "level": 0.7,
+    "loose": 0.5,
+    "noise": 0.96,
+    "pitch": [
+     320.0,
+     240.0
+    ],
+    "ratio": 1.1,
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     6.0,
+     0.2
+    ],
+    "width": 0.42
+   },
+   "wooden shutter creak": {
+    "attack": 0.2,
+    "color": [
+     520.0,
+     780.0,
+     460.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.3,
+    "index": 1.9,
+    "len": 0.65,
+    "level": 0.5,
+    "loose": 0.6,
+    "noise": 0.42,
+    "pitch": [
+     260.0,
+     340.0,
+     290.0,
+     230.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     4.0,
+     0.18
+    ],
+    "vib": [
+     3.0,
+     0.3
+    ],
+    "width": 0.25
+   }
+  }
+ }
+}
