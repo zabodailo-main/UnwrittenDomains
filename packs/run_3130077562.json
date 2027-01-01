@@ -1080,6 +1080,27 @@
     ],
     "width": 0.55
    },
+   "archery butt thud": {
+    "color": [
+     900.0,
+     320.0
+    ],
+    "flavors": [
+     "heroic"
+    ],
+    "index": 1.2,
+    "len": 0.1,
+    "level": 0.6,
+    "loose": 0.3,
+    "noise": 0.75,
+    "pitch": [
+     230.0,
+     95.0
+    ],
+    "ratio": 1.3,
+    "repeat": 1,
+    "width": 0.5
+   },
    "armor chain jingle": {
     "attack": 0.05,
     "color": [
@@ -1104,6 +1125,30 @@
     "repeat": 5,
     "step": 1.0,
     "width": 0.3
+   },
+   "baker paddle thump": {
+    "color": [
+     520.0,
+     240.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.38,
+    "index": 1.6,
+    "len": 0.14,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.65,
+    "pitch": [
+     190.0,
+     115.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.45
    },
    "bowstring twang": {
     "attack": 0.02,
@@ -1132,6 +1177,128 @@
      0.8
     ],
     "width": 0.25
+   },
+   "chimney draft sigh": {
+    "attack": 0.45,
+    "color": [
+     320.0,
+     480.0,
+     360.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "index": 0.5,
+    "len": 3.2,
+    "level": 0.75,
+    "loose": 0.6,
+    "noise": 0.98,
+    "pitch": [
+     240.0,
+     280.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.4,
+     0.2
+    ],
+    "width": 0.25
+   },
+   "distant cavalry hooves": {
+    "color": [
+     680.0,
+     310.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "heroic",
+     "epic"
+    ],
+    "gap": 0.16,
+    "index": 1.8,
+    "len": 0.09,
+    "level": 0.6,
+    "loose": 0.38,
+    "noise": 0.8,
+    "pitch": [
+     220.0,
+     125.0
+    ],
+    "ratio": 1.6,
+    "repeat": 6,
+    "step": -1.0,
+    "width": 0.5
+   },
+   "distant church choir": {
+    "attack": 0.38,
+    "color": [
+     700.0,
+     850.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful",
+     "epic"
+    ],
+    "gap": 0.5,
+    "index": 1.5,
+    "len": 2.2,
+    "level": 0.55,
+    "loose": 0.35,
+    "noise": 0.12,
+    "pitch": [
+     262.0,
+     294.0,
+     330.0,
+     294.0
+    ],
+    "repeat": 2,
+    "step": 2.0,
+    "trem": [
+     1.8,
+     0.1
+    ],
+    "vib": [
+     4.5,
+     0.25
+    ],
+    "width": 0.3
+   },
+   "distant war chant": {
+    "attack": 0.35,
+    "color": [
+     380.0,
+     450.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "heroic",
+     "epic"
+    ],
+    "gap": 0.45,
+    "index": 2.2,
+    "len": 1.8,
+    "level": 0.65,
+    "loose": 0.4,
+    "noise": 0.15,
+    "pitch": [
+     131.0,
+     147.0,
+     165.0,
+     147.0
+    ],
+    "ratio": 2.0,
+    "repeat": 2,
+    "trem": [
+     2.5,
+     0.12
+    ],
+    "vib": [
+     4.0,
+     0.2
+    ],
+    "width": 0.35
    },
    "drum corps cadence": {
     "attack": 0.02,
@@ -1239,6 +1406,39 @@
     "step": -1.0,
     "width": 0.35
    },
+   "hawk cry above": {
+    "attack": 0.15,
+    "color": [
+     2800.0,
+     1900.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.4,
+    "index": 1.4,
+    "len": 0.85,
+    "level": 0.42,
+    "loose": 0.45,
+    "noise": 0.08,
+    "pitch": [
+     2500.0,
+     2100.0,
+     1450.0
+    ],
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     3.0,
+     0.15
+    ],
+    "vib": [
+     6.0,
+     0.35
+    ],
+    "width": 0.2
+   },
    "hearth fire crackle": {
     "color": [
      2200.0,
@@ -1262,6 +1462,30 @@
     "repeat": 5,
     "step": 2.0,
     "width": 0.45
+   },
+   "iron gate latch": {
+    "color": [
+     1400.0,
+     650.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "epic"
+    ],
+    "gap": 0.18,
+    "index": 2.6,
+    "len": 0.2,
+    "level": 0.5,
+    "loose": 0.3,
+    "noise": 0.45,
+    "pitch": [
+     410.0,
+     275.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.25
    },
    "market coin clatter": {
     "color": [
@@ -1316,6 +1540,64 @@
     "vib": [
      5.0,
      0.4
+    ],
+    "width": 0.3
+   },
+   "scribe quill scratch": {
+    "attack": 0.05,
+    "color": [
+     3200.0,
+     2400.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.22,
+    "index": 0.8,
+    "len": 0.15,
+    "level": 0.4,
+    "loose": 0.65,
+    "noise": 0.95,
+    "pitch": [
+     1800.0,
+     1400.0
+    ],
+    "ratio": 1.7,
+    "repeat": 4,
+    "width": 0.45
+   },
+   "windmill sail creak": {
+    "attack": 0.25,
+    "color": [
+     420.0,
+     280.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.6,
+    "index": 2.4,
+    "len": 0.9,
+    "level": 0.5,
+    "loose": 0.5,
+    "noise": 0.5,
+    "pitch": [
+     180.0,
+     225.0,
+     165.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     3.5,
+     0.2
+    ],
+    "vib": [
+     2.5,
+     0.3
     ],
     "width": 0.3
    }
