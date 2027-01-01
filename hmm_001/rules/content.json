@@ -3007,6 +3007,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Лёгкие кожаные сапоги со стальными набойками для тихого шага.",
+      "glyph": "[",
+      "id": "relic_lv34_1_1",
+      "name": "Сапоги Лазутчика",
+      "slot": "feet",
+      "stats": {
+        "armor": 12,
+        "con_bonus": 1,
+        "skill_lockpicking_bonus": 1,
+        "value": 562
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Кованая кираса гвардии, выдерживающая удары вражеских молотов.",
+      "glyph": "[",
+      "id": "relic_lv34_2_1",
+      "name": "Латы Стэдвика",
+      "slot": "body",
+      "stats": {
+        "armor": 13,
+        "skill_endurance_bonus": 5,
+        "value": 562
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7728,6 +7763,66 @@
       "tags": [
         "mutant",
         "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 20,
+      "desc": "Сбиваются в стаи у перевалов и сокрушают щиты дубинами.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv34_1_1",
+      "name": "Горный Огр-Налётчик",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 114,
+        "hp_max": 114,
+        "int": 12,
+        "level": 20,
+        "speed": 87,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 20,
+      "desc": "Порождение серных разломов, дышащее раскалённым пеплом.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv34_2_1",
+      "name": "Серный Пожиратель",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 119,
+        "hp_max": 119,
+        "int": 12,
+        "level": 20,
+        "speed": 98,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "fire"
       ]
     }
   ],
