@@ -5354,6 +5354,26 @@
     "step": 2.0,
     "width": 0.2
    },
+   "cork pop": {
+    "color": [
+     600.0,
+     1800.0
+    ],
+    "flavors": [
+     "awkward"
+    ],
+    "index": 1.2,
+    "len": 0.07,
+    "level": 0.6,
+    "loose": 0.4,
+    "noise": 0.35,
+    "pitch": [
+     380.0,
+     920.0
+    ],
+    "repeat": 1,
+    "width": 0.3
+   },
    "crab scuttle": {
     "color": [
      2100.0,
@@ -5431,6 +5451,65 @@
     ],
     "width": 0.15
    },
+   "frog croak": {
+    "attack": 0.15,
+    "color": [
+     400.0,
+     600.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 2.2,
+    "len": 0.28,
+    "level": 0.65,
+    "loose": 0.55,
+    "noise": 0.15,
+    "pitch": [
+     135.0,
+     175.0,
+     120.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     7.0,
+     0.4
+    ],
+    "vib": [
+     5.0,
+     0.6
+    ],
+    "width": 0.35
+   },
+   "grasshopper click": {
+    "color": [
+     3200.0,
+     4800.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.09,
+    "index": 1.5,
+    "len": 0.05,
+    "level": 0.4,
+    "loose": 0.55,
+    "noise": 0.6,
+    "pitch": [
+     1800.0,
+     2400.0
+    ],
+    "ratio": 2.1,
+    "repeat": 4,
+    "step": 1.0,
+    "width": 0.25
+   },
    "jackal yip": {
     "attack": 0.22,
     "color": [
@@ -5487,6 +5566,61 @@
     "ratio": 1.2,
     "repeat": 1,
     "width": 0.5
+   },
+   "lantern sway": {
+    "attack": 0.2,
+    "color": [
+     900.0,
+     1300.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.55,
+    "index": 1.8,
+    "len": 0.45,
+    "level": 0.45,
+    "loose": 0.65,
+    "noise": 0.45,
+    "pitch": [
+     680.0,
+     740.0,
+     660.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": 0.5,
+    "trem": [
+     3.0,
+     0.25
+    ],
+    "vib": [
+     2.0,
+     0.2
+    ],
+    "width": 0.2
+   },
+   "leather boot thud": {
+    "color": [
+     220.0,
+     380.0
+    ],
+    "fade": 0.3,
+    "flavors": [],
+    "gap": 0.55,
+    "index": 1.6,
+    "len": 0.14,
+    "level": 0.7,
+    "loose": 0.45,
+    "noise": 0.65,
+    "pitch": [
+     125.0,
+     80.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "width": 0.45
    },
    "merchant chuckle": {
     "attack": 0.2,
@@ -5650,6 +5784,75 @@
     ],
     "width": 0.6
    },
+   "rock pigeon coo": {
+    "attack": 0.3,
+    "color": [
+     450.0,
+     380.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.3,
+    "index": 1.1,
+    "len": 0.42,
+    "level": 0.6,
+    "loose": 0.5,
+    "noise": 0.1,
+    "pitch": [
+     310.0,
+     390.0,
+     340.0,
+     290.0
+    ],
+    "repeat": 3,
+    "step": -1.0,
+    "trem": [
+     4.5,
+     0.35
+    ],
+    "vib": [
+     3.0,
+     0.3
+    ],
+    "width": 0.25
+   },
+   "rope creak": {
+    "attack": 0.25,
+    "color": [
+     700.0,
+     1100.0,
+     850.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.4,
+    "index": 2.4,
+    "len": 0.55,
+    "level": 0.55,
+    "loose": 0.6,
+    "noise": 0.55,
+    "pitch": [
+     260.0,
+     340.0,
+     290.0
+    ],
+    "ratio": 1.42,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     5.0,
+     0.3
+    ],
+    "vib": [
+     4.0,
+     0.3
+    ],
+    "width": 0.3
+   },
    "sandpiper peep": {
     "attack": 0.25,
     "color": [
@@ -5733,6 +5936,88 @@
     "repeat": 2,
     "step": -2.0,
     "width": 0.25
+   },
+   "shingle slide": {
+    "attack": 0.35,
+    "color": [
+     1400.0,
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "index": 0.4,
+    "len": 1.1,
+    "level": 0.7,
+    "loose": 0.7,
+    "noise": 0.96,
+    "pitch": [
+     320.0,
+     260.0
+    ],
+    "ratio": 2.1,
+    "repeat": 1,
+    "trem": [
+     6.0,
+     0.3
+    ],
+    "width": 0.5
+   },
+   "sparrow chirp": {
+    "attack": 0.1,
+    "color": [
+     2800.0,
+     3600.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.18,
+    "index": 0.8,
+    "len": 0.12,
+    "level": 0.45,
+    "loose": 0.6,
+    "noise": 0.05,
+    "pitch": [
+     2100.0,
+     3100.0,
+     2500.0
+    ],
+    "repeat": 3,
+    "step": 2.0,
+    "vib": [
+     12.0,
+     0.4
+    ],
+    "width": 0.15
+   },
+   "tidepool bubble": {
+    "attack": 0.05,
+    "color": [
+     500.0,
+     1400.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.22,
+    "index": 0.6,
+    "len": 0.09,
+    "level": 0.5,
+    "loose": 0.75,
+    "noise": 0.25,
+    "pitch": [
+     420.0,
+     980.0
+    ],
+    "repeat": 3,
+    "step": 3.0,
+    "width": 0.2
    },
    "tunnel draught": {
     "attack": 0.45,
