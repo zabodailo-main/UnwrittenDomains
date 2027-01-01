@@ -2267,6 +2267,40 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A ring of polished bone that sharpens your intuition.",
+      "glyph": "=",
+      "id": "relic_lv10_1_2",
+      "name": "Sighted Traveler Band",
+      "slot": "ring_r",
+      "stats": {
+        "luck_bonus": 3,
+        "skill_scavenging_bonus": 4,
+        "value": 178
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "brown",
+      "desc": "An amulet weighted for throwing heavy stones and projectiles.",
+      "glyph": "\"",
+      "id": "relic_lv10_2_2",
+      "name": "Heavy Slinger Charm",
+      "slot": "neck",
+      "stats": {
+        "armor": 2,
+        "skill_big_guns_bonus": 4,
+        "value": 178
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5820,6 +5854,64 @@
       },
       "tags": [
         "beast"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "grey",
+      "danger": 10,
+      "desc": "A feral predator mutated by the sneezing Red Mountain.",
+      "faction": "hostile",
+      "glyph": "R",
+      "id": "foe_lv10_1_2",
+      "name": "Cinder Sentinel",
+      "stats": {
+        "armor": 4,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 63,
+        "hp_max": 63,
+        "int": 9,
+        "level": 10,
+        "speed": 85,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 11,
+      "desc": "A fungal growth that pulses with hallucinogenic spores.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv10_2_2",
+      "name": "Dream-Spore Bloom",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 69,
+        "hp_max": 69,
+        "int": 9,
+        "level": 11,
+        "speed": 113,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "plant"
       ]
     }
   ],
