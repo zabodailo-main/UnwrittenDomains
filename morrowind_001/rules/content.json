@@ -2336,6 +2336,44 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "blue",
+      "desc": "A jagged blade forged in a misfired Tribunal miracle.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv12_1_2",
+      "name": "Shatter-Glass Gladius",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 14,
+        "dmg_min": 8,
+        "luck_bonus": 5,
+        "skill_persuasion_bonus": 2,
+        "to_hit": 5,
+        "value": 210
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "grey",
+      "desc": "A heavy collar woven from fibers of the Red Mountain.",
+      "glyph": "\"",
+      "id": "relic_lv12_2_2",
+      "name": "Ash-Woven Torque",
+      "slot": "neck",
+      "stats": {
+        "armor": 3,
+        "skill_endurance_bonus": 4,
+        "value": 210
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6007,6 +6045,65 @@
       "tags": [
         "insect",
         "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 12,
+      "desc": "A chitinous insect bloated by the Red Mountain's acidic sneeze.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv12_1_2",
+      "name": "Silt-Skitterer",
+      "stats": {
+        "armor": 5,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 78,
+        "hp_max": 78,
+        "int": 10,
+        "level": 12,
+        "speed": 103,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 13,
+      "desc": "A Sixth House sleeper corrupted by lingering dream-ash.",
+      "faction": "hostile",
+      "glyph": "Z",
+      "id": "foe_lv12_2_2",
+      "name": "Dream-Stitched Zealot",
+      "stats": {
+        "armor": 6,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 77,
+        "hp_max": 77,
+        "int": 10,
+        "level": 13,
+        "speed": 117,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "person",
+        "poison"
       ]
     }
   ],
