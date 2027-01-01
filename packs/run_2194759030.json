@@ -106,6 +106,470 @@
    ],
    "style": "castle"
   },
+  "deep: Goblin Wine Cellar": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 92.0,
+   "chords": [
+    1,
+    2,
+    5,
+    1
+   ],
+   "drums": {
+    "high": "..x.x.",
+    "low": "x....."
+   },
+   "figure": [
+    0,
+    -1,
+    1,
+    2,
+    1,
+    -1
+   ],
+   "melody": [
+    "3:1 5:0.5 4:0.5 3:1",
+    "2:1.5 4:0.5 6:1",
+    "5:1 7:1 r:1",
+    "8:2 r:1"
+   ],
+   "meter": 3,
+   "mode": "lydian",
+   "mood": "deep",
+   "name": "Goblin Wine Cellar",
+   "other_chords": [
+    4,
+    3,
+    2,
+    5
+   ],
+   "other_melody": [
+    "6:1.5 4:0.5 1:1",
+    "5:1 3:0.5 4:0.5 5:1",
+    "4:1.5 2:0.5 6:1",
+    "5:2 r:1"
+   ],
+   "style": "castle"
+  },
+  "deep: Mushroom Baron's Grotto": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "choir",
+    "tune": "flute"
+   },
+   "bpm": 70.0,
+   "chords": [
+    1,
+    7,
+    6,
+    5
+   ],
+   "drums": {
+    "high": "..x...x.",
+    "low": "x...x..."
+   },
+   "figure": [
+    0,
+    -1,
+    2,
+    -1,
+    1,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "r:1 1:0.5 3:0.5 2:1 1:1",
+    "7:1.5 2:0.5 4:1 r:1",
+    "3:1 1:1 6:1 5:1",
+    "5:2.5 r:1.5"
+   ],
+   "meter": 4,
+   "mode": "hijaz",
+   "mood": "deep",
+   "name": "Mushroom Baron's Grotto",
+   "other_chords": [
+    4,
+    1,
+    2,
+    1
+   ],
+   "other_melody": [
+    "4:1 6:0.5 5:0.5 4:1 r:1",
+    "3:1.5 5:0.5 8:1 7:1",
+    "6:1 4:1 2:1 3:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  },
+  "deep: Nighon Vault Clockwork": {
+   "band": {
+    "bass": "low_harp",
+    "chords": "harp",
+    "pad": "choir",
+    "tune": "flute"
+   },
+   "bpm": 84.0,
+   "chords": [
+    1,
+    5,
+    6,
+    4
+   ],
+   "drums": {
+    "high": "..x...x.",
+    "low": "x...x..."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    -1,
+    0,
+    2,
+    1,
+    -1
+   ],
+   "melody": [
+    "r:1 3:0.5 5:0.5 8:1 7:1",
+    "5:1.5 4:0.5 2:1 r:1",
+    "3:1 1:0.5 2:0.5 3:1 r:1",
+    "4:1 6:1 4:2"
+   ],
+   "meter": 4,
+   "mode": "harmonic",
+   "mood": "deep",
+   "name": "Nighon Vault Clockwork",
+   "other_chords": [
+    2,
+    5,
+    3,
+    1
+   ],
+   "other_melody": [
+    "r:1 4:0.5 6:0.5 5:1 4:1",
+    "7:1.5 5:0.5 2:1 r:1",
+    "5:1 3:0.5 4:0.5 5:1 r:1",
+    "3:1 2:1 1:2"
+   ],
+   "style": "castle"
+  },
+  "deep: Sunken Lantern Crypt": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "warm",
+    "tune": "horn"
+   },
+   "bpm": 56.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "low": "x......."
+   },
+   "figure": [
+    0,
+    -1,
+    -1,
+    1,
+    2,
+    -1,
+    -1,
+    -1
+   ],
+   "melody": [
+    "1:2 3:1 2:1",
+    "4:2 r:1 2:1",
+    "5:1.5 3:0.5 1:2",
+    "2:1 7:3"
+   ],
+   "meter": 4,
+   "mode": "phrygian",
+   "mood": "deep",
+   "name": "Sunken Lantern Crypt",
+   "other_chords": [
+    4,
+    2,
+    5,
+    1
+   ],
+   "other_melody": [
+    "6:2 4:1 5:1",
+    "4:2 r:1 6:1",
+    "5:1.5 4:0.5 2:2",
+    "3:1 1:3"
+   ],
+   "style": "castle"
+  },
+  "deep: Tatalia Bog Waltz": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 76.0,
+   "chords": [
+    1,
+    4,
+    7,
+    1
+   ],
+   "drums": {
+    "low": "x.....",
+    "mid": "..x..."
+   },
+   "figure": [
+    0,
+    -1,
+    1,
+    2,
+    1,
+    -1
+   ],
+   "melody": [
+    "5:1 3:0.5 4:0.5 5:1",
+    "6:1.5 4:0.5 r:1",
+    "2:1 4:1 3:1",
+    "1:2 r:1"
+   ],
+   "meter": 3,
+   "mode": "dorian",
+   "mood": "deep",
+   "name": "Tatalia Bog Waltz",
+   "other_chords": [
+    6,
+    2,
+    4,
+    5
+   ],
+   "other_melody": [
+    "6:1 5:0.5 4:0.5 3:1",
+    "4:1.5 2:0.5 r:1",
+    "6:1 5:1 4:1",
+    "5:2 r:1"
+   ],
+   "style": "castle"
+  },
+  "deep: Teacup Toadstool Mire": {
+   "band": {
+    "bass": "low_harp",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "horn"
+   },
+   "bpm": 52.0,
+   "chords": [
+    1,
+    7,
+    4,
+    1
+   ],
+   "drums": {
+    "low": "x.......",
+    "mid": "....x..."
+   },
+   "figure": [
+    0,
+    1,
+    -1,
+    2,
+    -1,
+    1,
+    -1,
+    -1
+   ],
+   "melody": [
+    "5:2 4:0.5 3:0.5 1:1",
+    "2:1.5 4:0.5 7:1 r:1",
+    "6:1 4:1 1:1 r:1",
+    "1:3 r:1"
+   ],
+   "meter": 4,
+   "mode": "mixolydian",
+   "mood": "deep",
+   "name": "Teacup Toadstool Mire",
+   "other_chords": [
+    5,
+    6,
+    7,
+    4
+   ],
+   "other_melody": [
+    "7:1 5:1 2:1 r:1",
+    "6:1.5 8:0.5 6:1 3:1",
+    "5:1 4:0.5 2:0.5 7:2",
+    "4:3 r:1"
+   ],
+   "style": "castle"
+  },
+  "fight: Deyja Bone Dance": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "fiddle"
+   },
+   "bpm": 168.0,
+   "chords": [
+    1,
+    2,
+    6,
+    5
+   ],
+   "drums": {
+    "high": "xxxxxxxx",
+    "low": "x.x.x.x.",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    3,
+    2,
+    1,
+    0,
+    -1
+   ],
+   "melody": [
+    "1:0.5 2:0.5 3:1 5:1 3:1",
+    "2:0.5 4:0.5 6:1 4:1 r:1",
+    "6:1 5:0.5 4:0.5 3:1 2:1",
+    "5:1 3:1 2:2"
+   ],
+   "meter": 4,
+   "mode": "hijaz",
+   "mood": "fight",
+   "name": "Deyja Bone Dance",
+   "other_chords": [
+    4,
+    2,
+    7,
+    1
+   ],
+   "other_melody": [
+    "4:1 6:1 8:1 6:1",
+    "2:1.5 4:0.5 2:1 1:1",
+    "7:1 5:1 7:1 5:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  },
+  "fight: Halberdier Jig": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "short_strings",
+    "pad": "horn",
+    "tune": "brass"
+   },
+   "bpm": 132.0,
+   "chords": [
+    1,
+    7,
+    4,
+    1
+   ],
+   "drums": {
+    "high": "x.xxx.xx",
+    "low": "x..x..x.",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    0,
+    2,
+    0,
+    1,
+    0,
+    2,
+    -1
+   ],
+   "melody": [
+    "1:1 3:0.5 5:0.5 3:1 1:1",
+    "7:1 5:1 7:1 2:1",
+    "4:1.5 6:0.5 4:1 r:1",
+    "5:1 3:1 1:2"
+   ],
+   "meter": 4,
+   "mode": "dorian",
+   "mood": "fight",
+   "name": "Halberdier Jig",
+   "other_chords": [
+    6,
+    7,
+    5,
+    1
+   ],
+   "other_melody": [
+    "6:1.5 8:0.5 6:1 5:1",
+    "7:1 5:1 7:2",
+    "5:1 4:1 2:1 5:1",
+    "1:2 r:2"
+   ],
+   "style": "castle"
+  },
+  "fight: Imps in the Pantry": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 156.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "high": "x.x.x.",
+    "low": "x..x..",
+    "mid": "..x..x"
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    -1
+   ],
+   "melody": [
+    "1:1 2:0.5 3:0.5 1:1",
+    "2:1 4:1 2:1",
+    "5:1 3:0.5 2:0.5 1:1",
+    "7:1.5 5:0.5 1:1"
+   ],
+   "meter": 3,
+   "mode": "phrygian",
+   "mood": "fight",
+   "name": "Imps in the Pantry",
+   "other_chords": [
+    1,
+    4,
+    2,
+    1
+   ],
+   "other_melody": [
+    "5:1.5 6:0.5 5:1",
+    "4:1 6:1 4:1",
+    "2:1 3:0.5 2:0.5 7:1",
+    "1:2 r:1"
+   ],
+   "style": "castle"
+  },
   "fight: Skirmish at Dawn": {
    "band": {
     "bass": "low_strings",
@@ -159,6 +623,110 @@
    ],
    "style": "castle"
   },
+  "sacred: Cherub's Bell Shrine": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "flute"
+   },
+   "bpm": 76.0,
+   "chords": [
+    1,
+    7,
+    4,
+    1
+   ],
+   "drums": {
+    "high": "....x...",
+    "low": "x......."
+   },
+   "figure": [
+    0,
+    -1,
+    2,
+    -1,
+    1,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "5:1.5 6:0.5 5:1 3:1",
+    "4:1 2:1 0:1.5 1:0.5",
+    "4:1.5 5:0.5 6:1 4:1",
+    "3:1 2:1 1:2"
+   ],
+   "meter": 4,
+   "mode": "mixolydian",
+   "mood": "sacred",
+   "name": "Cherub's Bell Shrine",
+   "other_chords": [
+    6,
+    3,
+    4,
+    5
+   ],
+   "other_melody": [
+    "6:1.5 5:0.5 3:1 6:1",
+    "5:1 3:1 2:1 3:1",
+    "6:1.5 5:0.5 4:1 6:1",
+    "5:1 7:1 5:2"
+   ],
+   "style": "castle"
+  },
+  "sacred: Gilded Relic Procession": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "horn"
+   },
+   "bpm": 56.0,
+   "chords": [
+    1,
+    6,
+    2,
+    5
+   ],
+   "drums": {
+    "high": "..x...x.",
+    "low": "x...x..."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:1 2:0.5 3:0.5 5:1.5 r:0.5",
+    "6:1 5:0.5 4:0.5 3:1.5 r:0.5",
+    "4:1 2:1 6:1 4:1",
+    "5:1 3:1 2:2"
+   ],
+   "meter": 4,
+   "mode": "ionian",
+   "mood": "sacred",
+   "name": "Gilded Relic Procession",
+   "other_chords": [
+    4,
+    1,
+    6,
+    5
+   ],
+   "other_melody": [
+    "8:1 6:0.5 5:0.5 4:1.5 r:0.5",
+    "5:1 3:0.5 2:0.5 1:1.5 r:0.5",
+    "6:1 3:1 8:1 6:1",
+    "7:1 5:1 5:2"
+   ],
+   "style": "castle"
+  },
   "sacred: Grail Altar": {
    "band": {
     "bass": "low_strings",
@@ -203,6 +771,57 @@
     "5:1.5 3:0.5 1:1",
     "2:1 4:1 3:1",
     "1:3"
+   ],
+   "style": "castle"
+  },
+  "sacred: Saint's Teacup Chapel": {
+   "band": {
+    "bass": "low_harp",
+    "chords": "harp",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 88.0,
+   "chords": [
+    1,
+    4,
+    6,
+    5
+   ],
+   "drums": {
+    "high": "....x.",
+    "low": "x.....",
+    "mid": "..x..."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    3,
+    -1
+   ],
+   "melody": [
+    "3:0.5 5:0.5 6:1 5:1",
+    "4:0.5 6:0.5 8:1 6:0.5 4:0.5",
+    "6:1.5 5:0.5 3:1",
+    "2:1 5:2"
+   ],
+   "meter": 3,
+   "mode": "dorian",
+   "mood": "sacred",
+   "name": "Saint's Teacup Chapel",
+   "other_chords": [
+    3,
+    7,
+    4,
+    1
+   ],
+   "other_melody": [
+    "5:0.5 3:0.5 7:1 5:1",
+    "4:1 2:1 7:1",
+    "6:0.5 4:0.5 8:1 6:1",
+    "3:1 1:2"
    ],
    "style": "castle"
   },
@@ -312,6 +931,59 @@
    ],
    "style": "castle"
   },
+  "travel: Brackenwood Carriage": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "horn"
+   },
+   "bpm": 92.0,
+   "chords": [
+    1,
+    4,
+    7,
+    1
+   ],
+   "drums": {
+    "high": "x.x.x.x.",
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    -1,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:0.5 3:0.5 5:1 6:1 r:1",
+    "6:1 4:0.5 5:0.5 6:1 4:1",
+    "5:1 4:0.5 3:0.5 2:1 r:1",
+    "3:1 1:3"
+   ],
+   "meter": 4,
+   "mode": "dorian",
+   "mood": "travel",
+   "name": "Brackenwood Carriage",
+   "other_chords": [
+    3,
+    7,
+    4,
+    5
+   ],
+   "other_melody": [
+    "5:1 7:1 8:1 r:1",
+    "7:1.5 6:0.5 5:1 4:1",
+    "4:1 6:1 5:0.5 4:0.5 2:1",
+    "2:1 5:3"
+   ],
+   "style": "castle"
+  },
   "travel: Gryphonheart Road": {
    "band": {
     "bass": "low_strings",
@@ -359,6 +1031,108 @@
     "4:1.5 5:0.5 6:1",
     "4:1 3:0.5 2:0.5 1:1",
     "2:1 5:2"
+   ],
+   "style": "castle"
+  },
+  "travel: Hedgehog's Meadow Waltz": {
+   "band": {
+    "bass": "low_harp",
+    "chords": "harp",
+    "pad": "choir",
+    "tune": "flute"
+   },
+   "bpm": 62.0,
+   "chords": [
+    1,
+    2,
+    1,
+    5
+   ],
+   "drums": {
+    "high": "..x.x.",
+    "low": "x....."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    1,
+    0,
+    -1
+   ],
+   "melody": [
+    "5:1 6:1 7:1",
+    "6:1.5 4#:0.5 2:1",
+    "3:1 1:1 r:1",
+    "5:3"
+   ],
+   "meter": 3,
+   "mode": "lydian",
+   "mood": "travel",
+   "name": "Hedgehog's Meadow Waltz",
+   "other_chords": [
+    6,
+    4,
+    2,
+    1
+   ],
+   "other_melody": [
+    "6:1 8:1 7:1",
+    "6:1 4#:1 6:1",
+    "4#:1.5 3:0.5 2:1",
+    "1:3"
+   ],
+   "style": "castle"
+  },
+  "travel: Squire's Lantern Path": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 72.0,
+   "chords": [
+    1,
+    6,
+    4,
+    5
+   ],
+   "drums": {
+    "high": "..x...x.",
+    "low": "x...x..."
+   },
+   "figure": [
+    0,
+    -1,
+    1,
+    2,
+    0,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "3:1.5 4:0.5 5:1 r:1",
+    "6:1 5:0.5 4:0.5 3:1 1:1",
+    "4:1.5 3:0.5 2:1 r:1",
+    "5:1 2:3"
+   ],
+   "meter": 4,
+   "mode": "ionian",
+   "mood": "travel",
+   "name": "Squire's Lantern Path",
+   "other_chords": [
+    2,
+    5,
+    1,
+    1
+   ],
+   "other_melody": [
+    "4:1 6:1 5:0.5 4:0.5 2:1",
+    "5:1.5 4:0.5 2:1 r:1",
+    "3:1 5:1 8:1 7:0.5 5:0.5",
+    "3:1 1:3"
    ],
    "style": "castle"
   }
@@ -2653,6 +3427,57 @@
    }
   },
   "forest": {
+   "badger scratch": {
+    "attack": 0.1,
+    "color": [
+     1200.0,
+     2200.0,
+     1500.0
+    ],
+    "fade": 0.5,
+    "flavors": [],
+    "gap": 0.2,
+    "index": 1.2,
+    "len": 0.19,
+    "level": 0.58,
+    "loose": 0.65,
+    "noise": 0.82,
+    "pitch": [
+     300.0,
+     380.0,
+     260.0
+    ],
+    "ratio": 1.7,
+    "repeat": 5,
+    "step": 0.8,
+    "width": 0.6
+   },
+   "brook pebble splash": {
+    "attack": 0.05,
+    "color": [
+     1100.0,
+     1900.0,
+     1400.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.28,
+    "index": 0.5,
+    "len": 0.22,
+    "level": 0.65,
+    "loose": 0.75,
+    "noise": 0.95,
+    "pitch": [
+     520.0,
+     780.0,
+     460.0
+    ],
+    "repeat": 3,
+    "step": 2.0,
+    "width": 0.4
+   },
    "buzzing bumblebee": {
     "attack": 0.4,
     "color": [
@@ -2687,6 +3512,32 @@
      9.0,
      0.5
     ],
+    "width": 0.3
+   },
+   "clinking brass coins": {
+    "attack": 0.01,
+    "color": [
+     2800.0,
+     3800.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 2.6,
+    "len": 0.09,
+    "level": 0.42,
+    "loose": 0.65,
+    "noise": 0.35,
+    "pitch": [
+     2100.0,
+     2400.0,
+     1950.0
+    ],
+    "ratio": 2.41,
+    "repeat": 4,
+    "step": -1.5,
     "width": 0.3
    },
    "creaking oak bough": {
@@ -2788,6 +3639,41 @@
     ],
     "width": 0.25
    },
+   "distant mountain goat": {
+    "attack": 0.2,
+    "color": [
+     700.0,
+     1100.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.8,
+    "index": 1.9,
+    "len": 0.55,
+    "level": 0.5,
+    "loose": 0.45,
+    "noise": 0.12,
+    "pitch": [
+     380.0,
+     430.0,
+     360.0,
+     320.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     7.0,
+     0.45
+    ],
+    "vib": [
+     6.0,
+     0.8
+    ],
+    "width": 0.35
+   },
    "fluttering moth wings": {
     "attack": 0.2,
     "color": [
@@ -2816,6 +3702,37 @@
     ],
     "width": 0.55
    },
+   "hedgehog snuffle": {
+    "attack": 0.15,
+    "color": [
+     900.0,
+     1400.0,
+     700.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.14,
+    "index": 0.8,
+    "len": 0.16,
+    "level": 0.55,
+    "loose": 0.6,
+    "noise": 0.88,
+    "pitch": [
+     260.0,
+     310.0,
+     220.0
+    ],
+    "ratio": 1.3,
+    "repeat": 4,
+    "step": 1.0,
+    "trem": [
+     4.0,
+     0.3
+    ],
+    "width": 0.55
+   },
    "hollow log knock": {
     "color": [
      650.0,
@@ -2840,6 +3757,35 @@
     "repeat": 2,
     "step": -0.8,
     "width": 0.35
+   },
+   "jester bell jingle": {
+    "attack": 0.02,
+    "color": [
+     3200.0,
+     4500.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.22,
+    "index": 2.2,
+    "len": 0.18,
+    "level": 0.4,
+    "loose": 0.55,
+    "noise": 0.15,
+    "pitch": [
+     1850.0,
+     1920.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": 2.0,
+    "trem": [
+     6.0,
+     0.2
+    ],
+    "width": 0.25
    },
    "loose pebble tumble": {
     "attack": 0.05,
@@ -2891,6 +3837,95 @@
     "step": -1.5,
     "width": 0.25
    },
+   "pinecone plop": {
+    "color": [
+     500.0,
+     900.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.18,
+    "index": 1.4,
+    "len": 0.12,
+    "level": 0.6,
+    "loose": 0.7,
+    "noise": 0.62,
+    "pitch": [
+     240.0,
+     140.0
+    ],
+    "ratio": 1.6,
+    "repeat": 2,
+    "step": -3.0,
+    "width": 0.45
+   },
+   "raven cheeky caw": {
+    "attack": 0.22,
+    "color": [
+     950.0,
+     1500.0,
+     800.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.55,
+    "index": 2.1,
+    "len": 0.42,
+    "level": 0.52,
+    "loose": 0.5,
+    "noise": 0.18,
+    "pitch": [
+     460.0,
+     590.0,
+     410.0,
+     340.0
+    ],
+    "ratio": 1.45,
+    "repeat": 2,
+    "step": -1.5,
+    "trem": [
+     8.0,
+     0.3
+    ],
+    "vib": [
+     4.0,
+     0.6
+    ],
+    "width": 0.35
+   },
+   "shifting leather satchel": {
+    "attack": 0.35,
+    "color": [
+     450.0,
+     850.0,
+     550.0
+    ],
+    "fade": 0.25,
+    "flavors": [],
+    "gap": 0.5,
+    "index": 1.1,
+    "len": 0.65,
+    "level": 0.5,
+    "loose": 0.5,
+    "noise": 0.78,
+    "pitch": [
+     180.0,
+     230.0,
+     170.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": 0.5,
+    "trem": [
+     2.5,
+     0.25
+    ],
+    "width": 0.5
+   },
    "squirrel chatter": {
     "attack": 0.1,
     "color": [
@@ -2918,6 +3953,40 @@
     "vib": [
      12.0,
      0.7
+    ],
+    "width": 0.2
+   },
+   "tiny flute trill": {
+    "attack": 0.25,
+    "color": [
+     2200.0,
+     2600.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.32,
+    "index": 0.25,
+    "len": 0.38,
+    "level": 0.45,
+    "loose": 0.38,
+    "noise": 0.08,
+    "pitch": [
+     880.0,
+     990.0,
+     1175.0,
+     990.0
+    ],
+    "repeat": 3,
+    "step": 2.0,
+    "trem": [
+     3.0,
+     0.15
+    ],
+    "vib": [
+     5.5,
+     0.4
     ],
     "width": 0.2
    },
