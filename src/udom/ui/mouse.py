@@ -60,6 +60,7 @@ class Clicks:
 
     map: MapArea | None = None
     aiming: bool = False  # The map has a cursor, which follows the mouse with ``HOVER:x:y``.
+    look_row: tuple[int, int, int] | None = None  # Left, row, width: free to tell what is there.
     chat: tuple[int, int, int, int] | None = None  # Left, top, width, height.
     typing: bool = False  # Letters go into the text of the chat.
     spots: list[tuple[int, int, int, tuple[str, ...]]] = field(default_factory=list)

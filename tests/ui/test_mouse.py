@@ -164,6 +164,23 @@ def test_look_cursor_follows_the_mouse_and_the_map_stays_under_it() -> None:
     assert _tile(engine) == (44, 3)
 
 
+def test_look_line_tells_what_is_there_and_what_a_click_does() -> None:
+    engine = _engine(HALL)
+    item = _add(engine, "item", "healing_potion", 11, 4)
+    update_fov(engine.state, RDEF)
+    engine.render()
+    look = engine.screen.look_at
+    assert look is not None and engine.screen.clicks.look_row is not None
+    assert item.name in look((11, 4), 200).split(" | Click: ")[0]
+    assert look((11, 4), 200).endswith(f" | Click: Go and pick up the {item.name}")
+    assert look((15, 2), 200).endswith(" | Click: Go there")
+    assert look((15, 2), 40) == "Unseen darkness. | Click: Go there"
+    assert look((15, 2), 30) == "Unseen dar.. | Click: Go there"
+    _add(engine, "actor", "cave_rat", 12, 2)
+    update_fov(engine.state, RDEF)
+    assert look((15, 4), 200).endswith(" | Click: One step there")
+
+
 def test_aim_follows_the_mouse() -> None:
     engine = _engine(HALL)
     _add(engine, "actor", "cave_rat", 9, 2)

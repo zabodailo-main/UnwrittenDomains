@@ -7,6 +7,7 @@ import os
 import sys
 import time
 from collections import OrderedDict, deque
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
@@ -219,6 +220,7 @@ _MOUSE_MOVED = curses.REPORT_MOUSE_POSITION if hasattr(curses, "BUTTON5_PRESSED"
 # ncurses, which can't on macOS, leaves these to ``_decode_escape``.
 _MOUSE_REPORTS_ON = "\x1b[?1003h\x1b[?1006h"
 _MOUSE_REPORTS_OFF = "\x1b[?1003l\x1b[?1006l"
+_POINTER_THIN, _POINTER_USUAL = "\x1b]22;crosshair\x1b\\", "\x1b]22;\x1b\\"
 _MOUSE_WAIT_MS = 50  # For the rest of a report that came in two parts.
 _NOTHING = "NOTHING"  # Mouse news that is no key. Waiting for one goes on.
 
@@ -234,6 +236,7 @@ class CursesScreen:
     quest_marker: QuestMarker | None = None
     background_art: bool = True
     clicks_on: bool = True
+    look_at: Callable[[tuple[int, int], int], str] | None = None
 
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
@@ -261,7 +264,8 @@ class CursesScreen:
         self._button_down = False
         self._pointer: tuple[int, int] | None = None  # The mouse, until a key is pressed.
         self._pointer_news = False
-        self._covered: tuple[int, int, int, Any] | None = None  # The X, and what is under it.
+        self._thin_pointer = False
+        self._covered: list[tuple[int, int, int, Any]] = []  # Where, what was drawn, what is under.
         try:
             curses.mouseinterval(0)
             avail, _ = curses.mousemask(
@@ -300,6 +304,7 @@ class CursesScreen:
         """Stop the mouse reports, which ncurses didn't start, or the shell would get them."""
         if self._mouse_enabled:
             self._tell_terminal(_MOUSE_REPORTS_OFF)
+        self._shape_pointer(over_map=False)
 
     def _add_pair(self, name: str, fg: int) -> bool:
         # color_pair() can only encode 256 pairs in a character attribute.
@@ -433,7 +438,7 @@ class CursesScreen:
 
     def clear(self) -> None:
         self._stdscr.erase()
-        self._covered = None
+        self._covered = []
         self.clicks = Clicks()
         self._prev_frame_pairs = self._frame_pairs
         self._frame_pairs = set()
@@ -548,34 +553,46 @@ class CursesScreen:
         self._stdscr.refresh()
 
     def _lift_pointer(self) -> None:
-        """Put back what the X covers, unless something was drawn there since.
+        """Put back what the X and its line cover, unless something was drawn there since.
 
         That waits for the next frame, as ``get_wch`` repaints a changed window by itself.
         """
-        if self._covered is None:
+        covered, self._covered = self._covered, []
+        for x, y, drawn, under in covered:
+            try:
+                if self._stdscr.inch(y, x) == drawn:
+                    under.overwrite(self._stdscr)
+            except curses.error:
+                pass
+
+    def _draw_pointer(self) -> None:
+        """Draw an X on the tile that a click would hit, and tell what is there."""
+        area = self.clicks.map
+        if self._pointer is None or not self.clicks_on:
             return
-        (x, y, drawn, under), self._covered = self._covered, None
+        tile = area.tile_at(*self._pointer) if area is not None else None
+        self._shape_pointer(over_map=tile is not None)
+        if tile is None or self.clicks.typing or self.clicks.aiming:
+            return
+        self._cover(*self._pointer, "X")
+        if self.clicks.look_row is not None and self.look_at is not None:
+            x, y, width = self.clicks.look_row
+            self._cover(x, y, self.look_at(tile, width)[:width].ljust(width))
+
+    def _cover(self, x: int, y: int, text: str) -> None:
         try:
-            if self._stdscr.inch(y, x) == drawn:
-                under.overwrite(self._stdscr)
+            under = curses.newwin(1, len(text), y, x)
+            self._stdscr.overwrite(under)
+            self.put(x, y, text, "yellow", bold=True)
+            self._covered.append((x, y, self._stdscr.inch(y, x), under))
         except curses.error:
             pass
 
-    def _draw_pointer(self) -> None:
-        """Draw an X on the tile that a click would hit."""
-        area = self.clicks.map
-        if self._pointer is None or area is None or not self.clicks_on:
-            return
-        if self.clicks.typing or self.clicks.aiming or area.tile_at(*self._pointer) is None:
-            return
-        x, y = self._pointer
-        try:
-            under = curses.newwin(1, 1, y, x)
-            self._stdscr.overwrite(under)
-            self.put(x, y, "X", "yellow", bold=True)
-            self._covered = x, y, self._stdscr.inch(y, x), under
-        except curses.error:
-            pass
+    def _shape_pointer(self, *, over_map: bool) -> None:
+        """Thin out the mouse pointer over the X. No code hides it in iTerm2."""
+        if over_map != self._thin_pointer:
+            self._thin_pointer = over_map
+            self._tell_terminal(_POINTER_THIN if over_map else _POINTER_USUAL)
 
     def _decode_escape(self) -> str | None:
         """Peek non-blocking bytes after ESC to decode Alt and CSI/SS3 key chords."""
@@ -670,6 +687,7 @@ class CursesScreen:
 
     def _click(self, x: int, y: int, *, right: bool) -> str | None:
         """Return the first key that a click stands for, and keep the others for later."""
+        self._lift_pointer()  # The line may cover the hint that was clicked.
         try:
             row = self._stdscr.instr(y, 0).decode("utf-8", "replace")
         except curses.error:

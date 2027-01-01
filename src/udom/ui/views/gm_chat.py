@@ -1281,7 +1281,9 @@ def _render_folded(
         footer = _format_focused_chat_footer(width, drawing_s=drawing_s)
         footer = footer.replace("[\\] fold", "[\\] side")
     last = status if status is not None else footer
-    if last is not None:
+    if last is None:
+        screen.clicks.look_row = (0, height - 1, width)
+    else:
         color = "yellow" if status is not None else "cyan"
         screen.put(0, height - 1, last[:width].ljust(width), color, bold=status is not None)
     screen.refresh()
@@ -1430,6 +1432,8 @@ def render_gm_chat(
         if map_footer is not None:
             screen.put(mx, screen.height - 1, " " * mw, "cyan")
             screen.put(mx, screen.height - 1, map_footer[:mw], "cyan")
+        else:
+            screen.clicks.look_row = (mx, screen.height - 1, mw)
         put_divider(screen, mw, 0, screen.height, deco, hud_tick, bright=focused)
     else:
         if map_header is not None:
@@ -1468,6 +1472,7 @@ def render_gm_chat(
                 screen.put(mx, mh - 1, map_footer[:mw], "cyan")
             else:
                 screen.put(mx, mh - 1, meta_line[:mw], "cyan")
+                screen.clicks.look_row = (mx, mh - 1, mw)
         else:
             map_view_h = max(1, mh - 1)
             render_map(

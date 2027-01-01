@@ -277,7 +277,8 @@ You can play most of the game with clicks. The keys work as before.
 | A row of a list | Select it; the second click confirms. A row with its own letter or number, such as `a) Human`, is chosen at once |
 | The GM chat / the map while you type | Start typing / go back to the map and keep the draft |
 
-- A yellow `X` shows the tile under the mouse, which is where a click goes. It leaves when you press a key and comes back when the mouse moves.
+- A yellow `X` shows the tile under the mouse, which is where a click goes. The last row below the map tells what is there and what a click would do. Both leave when you press a key and come back when the mouse moves.
+- Over the map, the mouse pointer becomes a thin cross if the terminal can do that (iTerm2, kitty, Ghostty and others). iTerm2 has no way to hide it.
 - In look mode and when aiming, the cursor itself follows the mouse, the header tells what is there, and a click acts at once. The map doesn't move under the mouse. Pictures are shown only for what you choose with the keys.
 - A click that misses a thing by one column still counts.
 - Any click stops a walk, but moving the mouse doesn't.

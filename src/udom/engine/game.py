@@ -937,6 +937,7 @@ class GameEngine:
             )
         )
         self.screen.clicks_on = bool(self.settings.get("mouse_clicks", True))
+        self.screen.look_at = self._look_line
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
@@ -1661,14 +1662,38 @@ class GameEngine:
             chosen = self._choose_interaction(choices)
             return self._interact(chosen) if chosen is not None else 0
         first = choices[0]
-        if first.kind == "go" and (chebyshev(home, tile) == 1 or enemies_to_shoot(state, 0, rdef)):
-            # With an enemy in sight, every step is a decision.
+        if first.kind == "go" and self._goes_one_step(home, tile):
             step = first_step(state, rdef, tile)
             return self._interact(replace(first, kind="step", tile=step)) if step else 0
         arm = self._ranged_in_hand()
         if first.kind == "shoot" and arm is not None and is_launcher(arm, rdef):
             return self._shoot(arm, tile)
         return self._interact(first)
+
+    def _goes_one_step(self, home: tuple[int, int], tile: tuple[int, int]) -> bool:
+        """With an enemy in sight, every step is a decision."""
+        near = chebyshev(home, tile) == 1
+        return near or bool(enemies_to_shoot(self.state, 0, self.rules.define()))
+
+    def _look_line(self, tile: tuple[int, int], width: int) -> str:
+        """Tell what is at the tile under the mouse, and what a click there would do."""
+        state, rdef, hero = self.state, self.rules.define(), self.state.player()
+        if hero.pos is None:
+            return ""
+        home = (hero.pos[1], hero.pos[2])
+        if tile == home:
+            act = next((choice.label for choice in interactions(state, rdef)), "")
+        else:
+            at, choices = self._clicked_choices(home, tile)
+            act = choices[0].label if choices else ""
+            if choices and choices[0].kind == "go" and self._goes_one_step(home, at):
+                act = "One step there"
+        look = format_look_header(state, *tile, rdef)
+        act = f" | Click: {act}" if act else ""
+        room = width - len(act)
+        if len(look) > room:
+            look = look.split(": ", 1)[-1]  # What is there matters more than where it is.
+        return (look if len(look) <= room else look[: max(0, room - 2)] + "..") + act
 
     def _clicked_choices(
         self, home: tuple[int, int], tile: tuple[int, int]

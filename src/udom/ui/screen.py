@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
@@ -27,6 +28,7 @@ class Screen(Protocol):
     quest_marker: QuestMarker | None  # Set by the map, for its animation.
     clicks: Clicks  # What can be clicked in this frame.
     clicks_on: bool
+    look_at: Callable[[tuple[int, int], int], str] | None  # Tells of a tile, within a width.
 
     @property
     def width(self) -> int: ...
@@ -53,6 +55,7 @@ class BufferScreen:
     supports_animation: bool = False
     quest_marker: QuestMarker | None = None
     clicks_on: bool = True
+    look_at: Callable[[tuple[int, int], int], str] | None = None
 
     def __init__(self, width: int = 80, height: int = 25, keys: list[str] | None = None) -> None:
         self._width = width

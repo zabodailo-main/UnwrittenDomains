@@ -371,10 +371,16 @@ def test_x_follows_the_mouse_over_the_map(launch: Launch) -> None:
 
     drawn("")
     fast = "".join(f"\x1b[<35;{x};6M" for x in range(5, 21))
-    assert b"X" in drawn(fast)
+    shown = drawn(fast)
+    assert b"X" in shown and b"Look (" in shown and b"\x1b]22;crosshair" in shown
     assert b"X" not in drawn("")  # It stays. Painting it again and again would flicker.
-    drawn("\x1b[<35;110;6M")  # Over the chat.
+    away = drawn("\x1b[<35;110;6M")  # Over the chat, and the keys are back.
+    assert b"act" in away and b"\x1b]22;\x1b" in away
     assert b"X" not in drawn("")
     assert b"X" in drawn("\x1b[<35;12;7M")
+    term.mouse(0, at=(42, 30))  # The bag's hint, under the look line.
+    term.expect("Inventory")
+    term.send("\x1b")
+    term.expect("FOCUS")
     term.send("S")
     assert term.wait() == 0
