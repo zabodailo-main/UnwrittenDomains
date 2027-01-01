@@ -1,8 +1,8 @@
 {
   "codex_history": [],
   "counts": {
-    "creatures": 173,
-    "items": 196,
+    "creatures": 175,
+    "items": 198,
     "laws": 8,
     "maps": 1,
     "pictures": 153
@@ -194,7 +194,7 @@
       "temperament": "Boisterous and Ferocious"
     }
   ],
-  "saved_at": "2027-01-01T17:51:30+00:00",
+  "saved_at": "2027-01-01T18:06:54+00:00",
   "seed": 1563810605,
   "source_run_id": "run_1280037657",
   "universe_id": "hmm_001",

@@ -2834,6 +2834,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "Тяжёлые латы с рунами ясности и тонкой застёжкой для взлома.",
+      "glyph": "[",
+      "id": "relic_lv29_1_1",
+      "name": "Доспех Архимага Стедвика",
+      "slot": "body",
+      "stats": {
+        "armor": 11,
+        "int_bonus": 3,
+        "skill_lockpicking_bonus": 4,
+        "value": 482
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "Медальон силы, скрывающий отмычки для замков вражеских крепостей.",
+      "glyph": "\"",
+      "id": "relic_lv29_2_1",
+      "name": "Амулет Вольного Рыцаря",
+      "slot": "neck",
+      "stats": {
+        "skill_lockpicking_bonus": 5,
+        "str_bonus": 2,
+        "value": 482
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7256,6 +7291,66 @@
         "machine",
         "pack",
         "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 20,
+      "desc": "Могучий великан из стаи, чьи раны затягиваются прямо в пылу боя.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv29_1_1",
+      "name": "Горный Огр-Берсерк",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 115,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "pack",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "Безупречный алмазный конструкт, неумолимо преследующий врагов.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv29_2_1",
+      "name": "Алмазный Страж Бракады",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 103,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
