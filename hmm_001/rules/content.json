@@ -1338,6 +1338,42 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "blue",
+      "desc": "A painted kite shield etched with bandage charts and Steadwick fairy tales.",
+      "glyph": ")",
+      "id": "relic_lv30_1",
+      "name": "Erathian Primer-Shield",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 12,
+        "con_bonus": 1,
+        "skill_first_aid_bonus": 1,
+        "skill_reading_bonus": 5,
+        "value": 498
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Iron-toed boots built for kicking boulders straight through Eofol's gates.",
+      "glyph": "[",
+      "id": "relic_lv30_2",
+      "name": "Steadwick Siege-Stompers",
+      "slot": "feet",
+      "stats": {
+        "armor": 11,
+        "skill_big_guns_bonus": 1,
+        "value": 498
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3374,6 +3410,67 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A giggly, two-headed mutt from Deyja's vats that hunts in yipping packs.",
+      "faction": "hostile",
+      "glyph": "m",
+      "id": "foe_lv30_1",
+      "name": "Muddle-Snout Muttle",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 112,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A towering, toe-stubbing brute whose spiked club leaves messy, jagged scrapes.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv30_2",
+      "name": "Clobber-Kneed Ogre",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 115,
+        "hp_max": 115,
+        "int": 12,
+        "level": 20,
+        "speed": 115,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "pack",
+        "bleed"
       ]
     }
   ],
