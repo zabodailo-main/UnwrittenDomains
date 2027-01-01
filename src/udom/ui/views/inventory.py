@@ -27,7 +27,7 @@ from udom.engine.items import (
     place_for,
     total_matching_ammo,
 )
-from udom.engine.recognition import chance, is_unknown, reading_rank
+from udom.engine.recognition import chance, is_unknown, reading_aid, reading_rank
 from udom.engine.skills import player_skill_rows, ranged_skill, skill_ranks
 from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import art_wait, current_frame, render_art
@@ -530,8 +530,11 @@ def _detail_lines(
         percent = chance(state)
         _add("You don't recognize this", "yellow")
         _add("", "white")
-        if reading_rank(item, rdef) and not _hero_reads(state):
+        needed = reading_rank(item, rdef)
+        if needed and not _hero_reads(state):
             _add("You can't read, so it stays a riddle. A merchant buys it as it is.", "grey")
+            if aid := reading_aid(state, needed, rdef):
+                _add(aid, "cyan")
         else:
             way = "Put it on" if slot else "Use it"
             _add(f"{way} to find out what it is, or sell it: a merchant knows.", "grey")
@@ -543,6 +546,8 @@ def _detail_lines(
     if needed := reading_rank(item, rdef):
         rank = _hero_reads(state)
         _add(f"Takes Reading {needed}, yours is {rank}", "cyan" if rank >= needed else "red")
+        if rank < needed and (aid := reading_aid(state, needed, rdef)):
+            _add(aid, "cyan")
     if item.state.get("unique"):
         _add("Unique: the only one of its kind", "magenta")
     if slot:

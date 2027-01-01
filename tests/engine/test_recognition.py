@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-from udom.engine.actions import pickup, use_item
+from udom.engine.actions import equip, pickup, use_item
 from udom.engine.books import book_in_container, books_for_sale, forge_book, forge_rare_book
 from udom.engine.game import GameEngine, GameState, new_game
 from udom.engine.items import format_item_label
-from udom.engine.recognition import disguise, is_unknown, recognize, study_pack
+from udom.engine.recognition import disguise, is_unknown, reading_aid, recognize, study_pack
 from udom.engine.rng import Rng
 from udom.engine.skills import settle_literacy, skill_ranks
 from udom.gen.fallback._common import spawn_entity_from_template
@@ -90,6 +90,31 @@ def test_a_scroll_needs_reading_and_is_kept_without_it(state: GameState) -> None
     law = {"id": "page", "gifts": {"skill": "reading", "ranks": 1}}
     sync_gifts(state, [law], RDEF)
     assert use_item(state, hero.id, scroll.id, RULES).ok
+
+
+def test_gear_that_helps_to_read_is_named(state: GameState) -> None:
+    hero = state.player()
+    scroll = _find(state, "scroll_reveal")
+    hero.state["literate"] = False
+    hero.state["skills"].pop("reading", None)
+    blade, ring = (_find(state, t) for t in ("long_sword", "ring_might"))
+    blade.name, blade.stats["skill_reading_bonus"] = "Grail Blade", 3.0
+    ring.stats["skill_reading_bonus"] = 5.0
+    assert is_unknown(ring)  # Naming it would tell what it does.
+
+    def refusal() -> str:
+        assert not use_item(state, hero.id, scroll.id, RULES).ok
+        return state.messages[-1].text
+
+    assert "Equip your Grail Blade to read it: it gives +3 Reading." in refusal()
+    assert reading_aid(state, 4, RDEF) == ""
+    equip(state, hero.id, blade.id, RDEF, rules=RULES)
+    assert reading_aid(state, 4, RDEF) == ""  # It is in use already.
+    assert use_item(state, hero.id, scroll.id, RULES).ok
+    scroll = _find(state, "scroll_reveal")
+    hero.equipment.clear()
+    hero.inventory.remove(blade.id)
+    assert "Gear with Reading" in refusal()
 
 
 @pytest.mark.parametrize(

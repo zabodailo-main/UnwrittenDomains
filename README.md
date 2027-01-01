@@ -392,7 +392,7 @@ Every dungeon has 3 to 5 floors, and the log says how many when you enter. A bos
 
 - Potions, scrolls, rings, amulets, books and some odd weapons that you find have a plain name, such as "Unknown Red Potion", until you recognize them. When you pick one up you roll 25% + 8% per rank of Appraisal + 3% per point of INT above 10. You roll again when your chance grows. Using or wearing a thing also tells what it is. So does a merchant when you sell it.
 - Scrolls need Reading 1. Each further rank makes them 5% stronger. If you can't read a text, you keep it.
-- Most heroes start with Reading 1. Beasts and monsters, such as orcs or super mutants, can't learn to read unless a god's law gives them the gift.
+- Most heroes start with Reading 1. Beasts and monsters, such as orcs or super mutants, can't learn to read unless a god's law gives them the gift. Gear with a Reading bonus lets anyone read while they wear it; if you carry a piece that would be enough, the game names it.
 - Books are used up when read. A manual teaches an ability (Reading 3). A scripture gives +20 favor with its god and -10 with a rival (Reading 3). A unique book raises an attribute by 2 for good (Reading 5).
 - Books lie in containers from danger 5. Unique ones are in the main chest on the last floor of dungeons from danger 6. Merchants there sell both, and other merchants do once you are level 8 (unique: 12). Unique ones cost 3000 to 5000.
 - Book names, values and effects are data. A world can change them in the `books` section of its `content.json`.

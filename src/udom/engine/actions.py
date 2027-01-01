@@ -48,7 +48,7 @@ from udom.engine.locks import (
 )
 from udom.engine.loot import drop_loot, is_container, take_from_floor
 from udom.engine.ops import apply_ops
-from udom.engine.recognition import reading_rank, recognize, study
+from udom.engine.recognition import reading_aid, reading_rank, recognize, study
 from udom.engine.skills import (
     SCROLL_PCT_PER_RANK,
     SKILL_POINTS_PER_LEVEL,
@@ -781,10 +781,14 @@ def _cannot_read(state: GameState, item: Entity, rules_def: dict[str, Any]) -> s
     needed, rank = reading_rank(item, rules_def), _reading(state)
     if rank >= needed:
         return ""
+    aid = reading_aid(state, needed, rules_def)
     if not rank:
         why = cannot_learn(state.player(), "reading") or "You never learned to read."
+        if aid:
+            why = f"You can't read. {aid}"
         return f"{why} You keep the {item.name}."
-    return f"The {item.name} is too hard for you: it takes Reading {needed}, yours is {rank}."
+    why = f"The {item.name} is too hard for you: it takes Reading {needed}, yours is {rank}."
+    return f"{why} {aid}".rstrip()
 
 
 def _read_well(state: GameState, stats: dict[str, float]) -> dict[str, float]:

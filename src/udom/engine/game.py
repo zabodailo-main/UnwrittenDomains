@@ -749,7 +749,8 @@ class GameEngine:
         player = state.player()
         if settle_literacy(player, rdef) is False:
             state.add_message(
-                "Your kind cannot read scrolls and books. Only a god can give you that gift.",
+                "Your kind can't read scrolls and books. Gear with Reading lets you do it while "
+                "you wear it, and a god can give you the gift.",
                 "important",
             )
         if "known_items" not in player.state:

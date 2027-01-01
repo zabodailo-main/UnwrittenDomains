@@ -43,7 +43,7 @@ A thing of unknown nature shows no exact name or values. The hero tries to recog
 
 ## Reading, scrolls and books
 words: read, scroll, book, manual, scripture, tome, literate, illiterate
-Reading takes ranks of {{skill_reading}}: scrolls {{scroll_rank}}, ordinary books {{book_rank}}, unique books {{rare_rank}}. The hero {{reading_now}}. Each further rank makes scrolls {{scroll_pct}}% stronger. A text that can't be read yet is kept, not lost. Beast-like and monster-like heroes can't learn it, unless a god grants it by a law. Read with q or from the bag (b).
+Reading takes ranks of {{skill_reading}}: scrolls {{scroll_rank}}, ordinary books {{book_rank}}, unique books {{rare_rank}}. The hero {{reading_now}}. Each further rank makes scrolls {{scroll_pct}}% stronger. A text that can't be read yet is kept, not lost. Beast-like and monster-like heroes can't learn it, unless a god grants it by a law, but gear with a Reading bonus lets them read while they wear it. Read with q or from the bag (b).
 A manual teaches an ability. A scripture gives +{{scripture_favor}} favor with its god and {{scripture_rival}} with rivals. A unique book raises an attribute by {{rare_raise}} for good.
 Where: chests in places of danger {{book_danger}} or more; unique ones in the main chest on the lowest floor from danger {{rare_danger}}. Merchants there sell them too, and other merchants from hero level {{book_level}} (unique: {{rare_level}}). A unique book costs {{rare_low}} to {{rare_high}}.
 

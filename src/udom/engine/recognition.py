@@ -11,9 +11,16 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from udom.engine import feats
+from udom.engine.items import place_for
 from udom.engine.luck import hero_roll
 from udom.engine.rng import Rng, derive_seed
-from udom.engine.skills import BOOK_RANK, SCROLL_RANK, gear_attr_bonuses, skill_ranks
+from udom.engine.skills import (
+    BOOK_RANK,
+    SCROLL_RANK,
+    gear_attr_bonuses,
+    skill_bonus_key,
+    skill_ranks,
+)
 from udom.rules.gifts import gift
 
 if TYPE_CHECKING:
@@ -75,6 +82,29 @@ def reading_rank(item: Entity, rules_def: dict[str, Any]) -> int:
     if category == "scroll" and _TEXT.search(true_name(item).lower()):
         return SCROLL_RANK
     return 0
+
+
+def reading_aid(state: GameState, needed: int, rules_def: dict[str, Any]) -> str:
+    """Name gear in the pack that would let the hero read a text of rank ``needed``, if any.
+
+    Unknown things are left out, because that would tell what they are.
+    """
+    hero, key = state.player(), skill_bonus_key("reading")
+    rank = skill_ranks(hero.state, equipment=hero.equipment, store=state.entities)["reading"]
+    fits: list[tuple[int, str]] = []
+    for item in (state.entities.get(i) for i in hero.inventory):
+        if item is None or is_unknown(item) or not item.stats.get(key):
+            continue
+        slot = place_for(item, hero.equipment, rules_def)
+        worn = state.entities.get(hero.equipment.get(slot, -1)) if slot else item
+        bonus = int(item.stats[key])
+        lost = int(worn.stats.get(key, 0)) if worn is not None else 0
+        if slot and worn is not item and rank + bonus - lost >= needed:
+            fits.append((bonus, item.name))
+    if not fits:
+        return ""
+    bonus, name = max(fits)
+    return f"Equip your {name} to read it: it gives +{bonus} Reading."
 
 
 def _noun(item: Entity, rules_def: dict[str, Any]) -> str:

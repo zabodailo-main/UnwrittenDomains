@@ -411,7 +411,10 @@ def cannot_learn(player: Entity, skill_id: str) -> str:
         and not player.state.get("literate", True)
         and not gifted_ranks(player.state).get("reading")
     ):
-        return "Your kind cannot read. Only a god can give you that gift."
+        return (
+            "Your kind can't learn to read. Gear with Reading lets you do it while you wear it, "
+            "and a god can give you the gift."
+        )
     return ""
 
 
