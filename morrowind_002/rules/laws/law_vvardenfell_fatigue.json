@@ -1,0 +1,45 @@
+{
+  "god": null,
+  "great": false,
+  "id": "vvardenfell_fatigue",
+  "mechanics": "Skill checks gain +2 while above 75% HP and suffer -2 while below 30% HP. Using an item while below max HP restores +2 bonus HP.",
+  "rules": [
+    {
+      "effect": {
+        "delta": 2,
+        "type": "skill_bonus"
+      },
+      "hook": "skill_check",
+      "priority": 50,
+      "when": {
+        "actor_hp_pct_gt": 75
+      }
+    },
+    {
+      "effect": {
+        "delta": -2,
+        "type": "skill_bonus"
+      },
+      "hook": "skill_check",
+      "priority": 55,
+      "when": {
+        "actor_hp_pct_lt": 30
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "use_item",
+      "priority": 55,
+      "when": {
+        "actor_hp_below_max": true
+      }
+    }
+  ],
+  "text": "On Vvardenfell, a spry outlander charms Hlaalu clerks and picks Dwemer locks with ease, while a winded traveler chased by Cliff Racers fumbles every roll until a steadying swig of Sujamma restores their breath.",
+  "title": "The Law of Fatigue and Sujamma"
+}

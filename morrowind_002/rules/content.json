@@ -1,0 +1,5436 @@
+{
+  "abilities": {
+    "arcane_bolt": {
+      "desc": "Crackling violet magicka zipped straight at a foe",
+      "name": "Telvanni Bolt"
+    },
+    "cinder_burst": {
+      "desc": "A billowing blast of volcanic ash and roaring flame",
+      "name": "Red Mountain Burst"
+    },
+    "first_aid": {
+      "desc": "A hasty mash of Vvardenfell herbs that might just work",
+      "name": "Wickwheat Poultice"
+    },
+    "mend_wounds": {
+      "desc": "Soothing Tribunal grace sealing cuts and mending wounds",
+      "name": "Almsivi Balm"
+    },
+    "piercing_shot": {
+      "desc": "A whistling chitin arrow punched straight down a line",
+      "name": "Ashland Snipe"
+    },
+    "power_strike": {
+      "desc": "A thunderous blow worthy of Kagrenac's mighty hammer",
+      "name": "Sunder Strike"
+    },
+    "second_wind": {
+      "desc": "Warm golden Restoration light knitting bruised flesh",
+      "name": "Hearth Heal"
+    },
+    "smite": {
+      "desc": "Shimmering rune-light searing blighted and undead foes",
+      "name": "Ghostfence Ray"
+    }
+  },
+  "classes": {
+    "archer": {
+      "desc": "Chitin-armored tracker carrying a keen ash-wood bow",
+      "name": "Ashlander Scout"
+    },
+    "fighter": {
+      "desc": "Bonemold-clad House Redoran blade sworn to duty",
+      "name": "Redoran Guard"
+    },
+    "priest": {
+      "desc": "Gilded-mask healer swinging a blessed temple mace",
+      "name": "Tribunal Priest"
+    },
+    "wizard": {
+      "desc": "Mushroom-tower wizard flinging reckless arcane bolts",
+      "name": "Telvanni Mage"
+    }
+  },
+  "extra_items": [
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "Carved guar-bone feathers steadying both a wanderer's nerves and stray arrows.",
+      "glyph": "\"",
+      "id": "relic_lv2_1",
+      "name": "Ashlander Wind-Charm",
+      "slot": "neck",
+      "stats": {
+        "skill_small_guns_bonus": 1,
+        "value": 50,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "brown",
+      "desc": "A brass-bound shield engraved with coin tables that turns blows and bad deals.",
+      "glyph": ")",
+      "id": "relic_lv2_2",
+      "name": "Hlaalu Ledger-Shield",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 2,
+        "skill_persuasion_bonus": 2,
+        "value": 50
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "Level-3 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv3_1",
+      "name": "Runed Signet",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 1,
+        "cha_bonus": 1,
+        "con_bonus": 2,
+        "value": 66
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "grey",
+      "desc": "Level-3 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv3_2",
+      "name": "Blessed Seal",
+      "slot": "ring_r",
+      "stats": {
+        "skill_perception_bonus": 2,
+        "value": 66
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "green",
+      "desc": "Curved mushroom-trimmer balanced for nimble slashes and unruly spore-hedges.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv4_1",
+      "name": "Telvanni Pruning Blade",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 1,
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "to_hit": 2,
+        "value": 82
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "Heavy bronze gear-shield whose rim doubles as a suspiciously clever lockpick.",
+      "glyph": ")",
+      "id": "relic_lv4_2",
+      "name": "Dwemer Cog Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 3,
+        "skill_lockpicking_bonus": 3,
+        "str_bonus": 3,
+        "value": 82
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A shiny brass ring smelling of salve and suspiciously high resale value.",
+      "glyph": "=",
+      "id": "relic_lv5_1",
+      "name": "Fargoth's Lost Signet",
+      "slot": "ring_l",
+      "stats": {
+        "dex_bonus": 1,
+        "skill_appraisal_bonus": 2,
+        "skill_first_aid_bonus": 1,
+        "value": 98
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "A heavy ridged blade bolted from tough dreugh carapace; hacks and blocks alike.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv5_2",
+      "name": "Dreugh-Shell Cleaver",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "skill_endurance_bonus": 2,
+        "str_bonus": 2,
+        "to_hit": 2,
+        "value": 98
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A heavy two-handed brass crossbow humming softly as it fires cogs.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv6_1",
+      "name": "Whispering Cog-Arbalest",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "range": 6,
+        "skill_melee_bonus": 1,
+        "skill_stealth_bonus": 2,
+        "str_bonus": 1,
+        "to_hit": 2,
+        "value": 114
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:scatter_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A ridiculously tall striped helm that turns heads and spots trouble.",
+      "glyph": "[",
+      "id": "relic_lv6_2",
+      "name": "Dapper Colovian Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "cha_bonus": 3,
+        "skill_perception_bonus": 3,
+        "value": 114
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "A hefty ash-wood staff-sling built to lob basalt with stubborn grit.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv7_1",
+      "name": "Basalt Hurling-Staff",
+      "slot": "ranged",
+      "stats": {
+        "con_bonus": 4,
+        "dmg_max": 7,
+        "dmg_min": 4,
+        "range": 8,
+        "to_hit": 2,
+        "value": 130
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:light_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A snug ash-dyed hood that muffles footsteps and steadies wandering minds.",
+      "glyph": "[",
+      "id": "relic_lv7_2",
+      "name": "Velothi Whisper-Hood",
+      "slot": "head",
+      "stats": {
+        "armor": 3,
+        "skill_stealth_bonus": 4,
+        "value": 130,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Sturdy bone-plate lined with warm marsh-moss; turns blows and dampens drafts.",
+      "glyph": "[",
+      "id": "relic_lv8_1",
+      "name": "Cozy Bonemold Breastplate",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A glossy Dunmer charm that smooths awkward pauses and softens heavy footsteps.",
+      "glyph": "\"",
+      "id": "relic_lv8_2",
+      "name": "Smug Tribunal Locket",
+      "slot": "neck",
+      "stats": {
+        "cha_bonus": 2,
+        "skill_stealth_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Stitched for brisk swamp jogs, lined with herb-poultice pockets and grit.",
+      "glyph": "[",
+      "id": "relic_lv9_1",
+      "name": "Quilted Guar-Hide Jerkin",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "skill_athletics_bonus": 3,
+        "skill_first_aid_bonus": 4,
+        "str_bonus": 1,
+        "value": 162,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "magenta",
+      "desc": "Heavy one-handed mace etched with footnotes that bruise heads and educate.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv9_2",
+      "name": "Annotated Ebony Mace",
+      "slot": "main_hand",
+      "stats": {
+        "con_bonus": 3,
+        "dmg_max": 11,
+        "dmg_min": 6,
+        "skill_reading_bonus": 2,
+        "str_bonus": 4,
+        "to_hit": 4,
+        "value": 162
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Sturdy padded helm with a secret bobby-pin tucked inside its woolly brim.",
+      "glyph": "[",
+      "id": "relic_lv10_1",
+      "name": "Colovian Tinker-Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 3,
+        "skill_lockpicking_bonus": 1,
+        "value": 178
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Bonemold plates lined with tax receipts that steady the mind and hide picks.",
+      "glyph": "[",
+      "id": "relic_lv10_2",
+      "name": "Hlaalu Ledger-Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "skill_lockpicking_bonus": 1,
+        "value": 178,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "Quilted mushroom-silk boots humming with crisp thoughts and bold kicks.",
+      "glyph": "[",
+      "id": "relic_lv11_1",
+      "name": "Telvanni Thinking Slippers",
+      "slot": "feet",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 1,
+        "int_bonus": 4,
+        "skill_melee_bonus": 2,
+        "value": 194
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A braided ash-silk sling that snaps clean shots and knocks loose loot.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv11_2",
+      "name": "Cliff-Racer Whistling Sling",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 12,
+        "dmg_min": 7,
+        "skill_scavenging_bonus": 3,
+        "skill_small_guns_bonus": 5,
+        "to_hit": 4,
+        "value": 194
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Chitin plate studded with brass mortar tubes and questionable fungus lore.",
+      "glyph": "[",
+      "id": "relic_lv12_1",
+      "name": "Spore-Launcher Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "int_bonus": 5,
+        "skill_big_guns_bonus": 1,
+        "value": 210
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Squishy, tough boots with magnetic toe-caps for kicking up stray septims.",
+      "glyph": "[",
+      "id": "relic_lv12_2",
+      "name": "Netch-Hide Loot Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "skill_scavenging_bonus": 2,
+        "value": 210
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A warm ebony ring that steadies the stomach and stiffens wandering willpower.",
+      "glyph": "=",
+      "id": "relic_lv13_1",
+      "name": "Band of Stubborn Ash",
+      "slot": "ring_l",
+      "stats": {
+        "con_bonus": 1,
+        "value": 226,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Stately bonemold plate fitted with brass sling-racks for absurdly heavy ordnance.",
+      "glyph": "[",
+      "id": "relic_lv13_2",
+      "name": "Bonemold Bombard Coat",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "cha_bonus": 1,
+        "skill_big_guns_bonus": 2,
+        "str_bonus": 1,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Gleams persuasively while quoting prices and dabbing minor scrapes.",
+      "glyph": "=",
+      "id": "relic_lv14_1",
+      "name": "Hlaalu Appraiser Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 3,
+        "cha_bonus": 4,
+        "skill_appraisal_bonus": 3,
+        "skill_first_aid_bonus": 5,
+        "value": 242
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "grey",
+      "desc": "Dampens footsteps with dream-ash fluff and deflects clumsy blows.",
+      "glyph": "\"",
+      "id": "relic_lv14_2",
+      "name": "Amulet of Muffled Ash",
+      "slot": "neck",
+      "stats": {
+        "armor": 3,
+        "skill_stealth_bonus": 2,
+        "value": 242
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "Hushed silk over sturdy bone that flatters every noble eyebrow.",
+      "glyph": "[",
+      "id": "relic_lv15_1",
+      "name": "Velvety Bonemold Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 7,
+        "cha_bonus": 2,
+        "con_bonus": 3,
+        "skill_stealth_bonus": 3,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Bug-eyed shell helm with ground lenses for spotting stray ash.",
+      "glyph": "[",
+      "id": "relic_lv15_2",
+      "name": "Brass-Lensed Chitin Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "skill_perception_bonus": 2,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Level-16 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv16_1",
+      "name": "Runed Seal",
+      "slot": "ring_r",
+      "stats": {
+        "dex_bonus": 1,
+        "skill_melee_bonus": 4,
+        "value": 274,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "Level-16 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv16_2",
+      "name": "Runed Signet II",
+      "slot": "ring_l",
+      "stats": {
+        "skill_small_guns_bonus": 2,
+        "str_bonus": 1,
+        "value": 274
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "brown",
+      "desc": "Carved from a stubborn mudcrab's claw; makes your left hook feel oddly armored.",
+      "glyph": "=",
+      "id": "relic_lv17_1",
+      "name": "Signet of Crabby Grit",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "str_bonus": 1,
+        "value": 290
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A bouncy two-handed bow that hums Tribunal hymns as Cliff-Plume Arrows fly.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv17_2",
+      "name": "Singing Ashwood Longbow",
+      "slot": "ranged",
+      "stats": {
+        "cha_bonus": 1,
+        "con_bonus": 2,
+        "dmg_max": 15,
+        "dmg_min": 9,
+        "range": 7,
+        "skill_lore_bonus": 3,
+        "to_hit": 5,
+        "value": 290
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:arrow_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Overbuilt sea-chitin armor padded against ash storms and stray cliff racers.",
+      "glyph": "[",
+      "id": "relic_lv18_1",
+      "name": "Puffy Dreugh-Shell Plate",
+      "slot": "body",
+      "stats": {
+        "armor": 8,
+        "con_bonus": 2,
+        "value": 306
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A brass charm humming with nimble warding from misplaced wizard spires.",
+      "glyph": "\"",
+      "id": "relic_lv18_2",
+      "name": "Chime of Lost Towers",
+      "slot": "neck",
+      "stats": {
+        "armor": 4,
+        "dex_bonus": 5,
+        "skill_endurance_bonus": 2,
+        "value": 306,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Sturdy wax-rubbed shell armor that sheds ash-storms and stubborn curses.",
+      "glyph": "[",
+      "id": "relic_lv19_1",
+      "name": "Dreugh-Scale Raincoat",
+      "slot": "body",
+      "stats": {
+        "armor": 8,
+        "skill_survival_bonus": 2,
+        "value": 322,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky lucky ring that nudges your heels and turns trips into hops.",
+      "glyph": "=",
+      "id": "relic_lv19_2",
+      "name": "Guar-Sprint Brass Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "skill_athletics_bonus": 3,
+        "value": 322
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A gilded band that turns harsh blows aside with a courteous chime.",
+      "glyph": "=",
+      "id": "relic_lv20_1",
+      "name": "Tribunal Etiquette Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 5,
+        "cha_bonus": 4,
+        "value": 338
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A two-handed insect-plate blade wrapped in clean kwama-silk bandages.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv20_2",
+      "name": "Healer's Chitin Glaive",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 20,
+        "dmg_min": 12,
+        "skill_first_aid_bonus": 1,
+        "to_hit": 5,
+        "value": 338,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "Stretchy two-handed sling that whips basalt stones with startlingly smug accuracy.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv21_1",
+      "name": "Kagouti-Sinew Staff-Sling",
+      "slot": "ranged",
+      "stats": {
+        "dex_bonus": 5,
+        "dmg_max": 19,
+        "dmg_min": 11,
+        "range": 6,
+        "skill_endurance_bonus": 2,
+        "to_hit": 5,
+        "value": 354
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:light_ammo"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "white",
+      "desc": "Nimble bonemold sidearm favored by clever archers who prefer poking up close too.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv21_2",
+      "name": "Bonemold Fletcher's Dirk",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 4,
+        "dmg_max": 21,
+        "dmg_min": 12,
+        "int_bonus": 2,
+        "skill_small_guns_bonus": 1,
+        "to_hit": 5,
+        "value": 354
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "Level-23 relic imbued with honed prowess.",
+      "glyph": "\"",
+      "id": "relic_lv23_1",
+      "name": "Blessed Talisman",
+      "slot": "neck",
+      "stats": {
+        "armor": 5,
+        "con_bonus": 1,
+        "skill_survival_bonus": 3,
+        "value": 386
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "red",
+      "desc": "Level-23 relic imbued with honed prowess.",
+      "glyph": "[",
+      "id": "relic_lv23_2",
+      "name": "Blessed Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 8,
+        "cha_bonus": 5,
+        "skill_big_guns_bonus": 2,
+        "skill_first_aid_bonus": 5,
+        "value": 386
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Heavy ebony boots muffled with felt, surprisingly sneaky and tough.",
+      "glyph": "[",
+      "id": "relic_lv24_1",
+      "name": "Ebony Tip-Toe Sabatons",
+      "slot": "feet",
+      "stats": {
+        "armor": 9,
+        "skill_stealth_bonus": 1,
+        "str_bonus": 4,
+        "value": 402
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A jaunty feathered torc that steadies aim and spots dropped loot.",
+      "glyph": "\"",
+      "id": "relic_lv24_2",
+      "name": "Cliff-Plume Archer Torc",
+      "slot": "neck",
+      "stats": {
+        "int_bonus": 1,
+        "skill_scavenging_bonus": 1,
+        "skill_small_guns_bonus": 3,
+        "value": 402
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Polished bug-shell armor inlaid with velvet that charms even grumpy nobles.",
+      "glyph": "[",
+      "id": "relic_lv25_1",
+      "name": "Chitin Gala Breastplate",
+      "slot": "body",
+      "stats": {
+        "armor": 10,
+        "cha_bonus": 4,
+        "value": 418
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A brass pot-helm with rangefinder lenses that also helps you haggle prices.",
+      "glyph": "[",
+      "id": "relic_lv25_2",
+      "name": "Dwemer Mortar-Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 9,
+        "skill_big_guns_bonus": 3,
+        "skill_persuasion_bonus": 1,
+        "value": 418
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "brown",
+      "desc": "A lacquered kwama-shell shield that steadies nerves and serves bitter sujamma.",
+      "glyph": ")",
+      "id": "relic_lv26_1",
+      "name": "Chitin Tea-Tray Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 10,
+        "skill_melee_bonus": 1,
+        "value": 434,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Gilded dunmer plate etched with suspiciously favorable tax deductions.",
+      "glyph": "[",
+      "id": "relic_lv26_2",
+      "name": "Velothian Ledger-Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 10,
+        "int_bonus": 4,
+        "skill_persuasion_bonus": 4,
+        "value": 434
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "cyan",
+      "desc": "A light chitin buckler laced with runic moss that guides quick parries.",
+      "glyph": ")",
+      "id": "relic_lv27_1",
+      "name": "Telvanni Spore-Ward",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 11,
+        "dex_bonus": 5,
+        "int_bonus": 1,
+        "value": 450
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "Carved nix-shell pendant warming the joints for tireless foyada sprints.",
+      "glyph": "\"",
+      "id": "relic_lv27_2",
+      "name": "Chitin Runner's Torc",
+      "slot": "neck",
+      "stats": {
+        "armor": 6,
+        "dex_bonus": 2,
+        "skill_athletics_bonus": 1,
+        "value": 450
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "A polished shield etched with proud Tribunal seals.",
+      "glyph": ")",
+      "id": "relic_lv28_1",
+      "name": "Indoril Crest Aegis",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 11,
+        "cha_bonus": 2,
+        "value": 466
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A carved charm guiding sharp eyes and deft fingers.",
+      "glyph": "\"",
+      "id": "relic_lv28_2",
+      "name": "Ashlander Bone Talisman",
+      "slot": "neck",
+      "stats": {
+        "armor": 7,
+        "skill_lockpicking_bonus": 3,
+        "skill_scavenging_bonus": 3,
+        "value": 466
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "grey",
+      "desc": "Level-29 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv29_1",
+      "name": "Gilded Signet",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 7,
+        "dex_bonus": 1,
+        "value": 482,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Level-29 relic imbued with honed prowess.",
+      "glyph": "[",
+      "id": "relic_lv29_2",
+      "name": "Tempered Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 10,
+        "skill_melee_bonus": 1,
+        "value": 482
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "A heavy ash-glass ring that sharpens both a merchant's tongue and a fist.",
+      "glyph": "=",
+      "id": "relic_lv31_1",
+      "name": "Dagoth Signet",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 7,
+        "dex_bonus": 1,
+        "skill_persuasion_bonus": 2,
+        "str_bonus": 2,
+        "value": 514
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Scorched ebony-iron boots forged to tread slag fields without flinching.",
+      "glyph": "[",
+      "id": "relic_lv31_2",
+      "name": "Red Mountain Greaves",
+      "slot": "feet",
+      "stats": {
+        "armor": 11,
+        "skill_big_guns_bonus": 1,
+        "skill_endurance_bonus": 5,
+        "value": 514
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A jagged chitin-and-ebony blade humming with stolen Telvanni sorcery.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv32_1",
+      "name": "Telvanni Runeblade",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 30,
+        "dmg_min": 18,
+        "int_bonus": 2,
+        "skill_melee_bonus": 3,
+        "to_hit": 5,
+        "value": 530,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Layered netch leather and bonemold wards favored by keen-eyed outlanders.",
+      "glyph": "[",
+      "id": "relic_lv32_2",
+      "name": "Ash-Stalker Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 12,
+        "con_bonus": 2,
+        "int_bonus": 3,
+        "skill_small_guns_bonus": 5,
+        "value": 530
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Muffled marsh boots built for sneaking while lugging absurdly big launchers.",
+      "glyph": "[",
+      "id": "relic_lv8_1_1",
+      "name": "Quiet Guar-Hide Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 1,
+        "skill_big_guns_bonus": 3,
+        "skill_stealth_bonus": 4,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A smug silk robe lined with clever pockets for scrolls and stolen lockpicks.",
+      "glyph": "[",
+      "id": "relic_lv8_2_1",
+      "name": "Magister's Pocket Robe",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 1,
+        "int_bonus": 4,
+        "skill_lockpicking_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Softly padded boots built for sneaking quietly with bulky contraptions.",
+      "glyph": "[",
+      "id": "relic_lv8_1_2",
+      "name": "Cloud-Step Ash Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 1,
+        "skill_big_guns_bonus": 3,
+        "skill_stealth_bonus": 4,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A charming mushroom-silk coat lined with pockets for tiny brass picks.",
+      "glyph": "[",
+      "id": "relic_lv8_2_2",
+      "name": "Sly Telvanni Jerkin",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 1,
+        "int_bonus": 4,
+        "skill_lockpicking_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Sturdy chitin-lined finery that makes tax collectors salute twice.",
+      "glyph": "[",
+      "id": "relic_lv9_1_1",
+      "name": "Silt-Silk Magistrate Coat",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "cha_bonus": 3,
+        "value": 162
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "magenta",
+      "desc": "A tiny levitating saucer buzzing softly with borrowed tower-magic.",
+      "glyph": "\"",
+      "id": "relic_lv9_2_1",
+      "name": "Telvanni Teacup Pendant",
+      "slot": "neck",
+      "stats": {
+        "armor": 2,
+        "skill_athletics_bonus": 1,
+        "skill_lore_bonus": 4,
+        "value": 162
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Hums softly whenever a loose septim rolls beneath the ash.",
+      "glyph": "=",
+      "id": "relic_lv10_1_1",
+      "name": "Silt-Comber's Lucky Band",
+      "slot": "ring_r",
+      "stats": {
+        "luck_bonus": 3,
+        "skill_scavenging_bonus": 4,
+        "value": 178
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "Steadies your grip when lobbing oversized fungal ordnance.",
+      "glyph": "\"",
+      "id": "relic_lv10_2_1",
+      "name": "Telvanni Mortar Pendant",
+      "slot": "neck",
+      "stats": {
+        "armor": 2,
+        "skill_big_guns_bonus": 4,
+        "value": 178
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Heavy bonemold helm fitted with reading spectacles and a sturdy chinstrap.",
+      "glyph": "[",
+      "id": "relic_lv11_1_1",
+      "name": "Scholar-Helm of Red Ash",
+      "slot": "head",
+      "stats": {
+        "armor": 4,
+        "skill_reading_bonus": 2,
+        "str_bonus": 3,
+        "value": 194
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "A humming Telvanni ring that gently nudges misplaced spells back on track.",
+      "glyph": "=",
+      "id": "relic_lv11_2_1",
+      "name": "Band of Lost Towers",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 2,
+        "skill_lore_bonus": 5,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A lucky little dagger that makes shopkeepers squint and knock a coin off.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv12_1_1",
+      "name": "Gilded Hlaalu Dirk",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 14,
+        "dmg_min": 8,
+        "luck_bonus": 5,
+        "skill_persuasion_bonus": 2,
+        "to_hit": 5,
+        "value": 210
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "brown",
+      "desc": "Warm Red Mountain stone that shrugs off ash-sneezes and stray rocks.",
+      "glyph": "\"",
+      "id": "relic_lv12_2_1",
+      "name": "Pumice-Heart Pendant",
+      "slot": "neck",
+      "stats": {
+        "armor": 3,
+        "skill_endurance_bonus": 4,
+        "value": 210
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Quilted chitin armor sewn with magnifying monocles and lucky kwama-shell buttons.",
+      "glyph": "[",
+      "id": "relic_lv13_1_1",
+      "name": "Silt-Reader's Brigandine",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 3,
+        "skill_perception_bonus": 5,
+        "skill_reading_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Spongy leather boots that turn heavy stomps into barely audible squeaks.",
+      "glyph": "[",
+      "id": "relic_lv13_2_1",
+      "name": "Soft-Step Netch Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "skill_stealth_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A shiny brass kettle lined with velvet that steadies wandering wits.",
+      "glyph": "[",
+      "id": "relic_lv14_1_1",
+      "name": "Velothi Kettle Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "value": 242,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "Carved from amber resin; makes steep ash-slopes feel downhill.",
+      "glyph": "=",
+      "id": "relic_lv14_2_1",
+      "name": "Silt-Strider Signet",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 3,
+        "skill_athletics_bonus": 2,
+        "value": 242,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A plump, stitched cap that keeps ears sharp and outlander luck rosy.",
+      "glyph": "[",
+      "id": "relic_lv15_1_1",
+      "name": "Gilded Netch-Cap",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 1,
+        "skill_perception_bonus": 2,
+        "str_bonus": 2,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "magenta",
+      "desc": "A towering polearm blessed for lopping stray Telvanni fungi and trouble.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv15_2_1",
+      "name": "Mushroom-Bane Halberd",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 16,
+        "dmg_min": 9,
+        "luck_bonus": 5,
+        "skill_endurance_bonus": 1,
+        "to_hit": 5,
+        "value": 258
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A breezy pewter charm that makes its wearer sidestep like a startled netch.",
+      "glyph": "\"",
+      "id": "relic_lv16_1_1",
+      "name": "Cliff-Skimmer Locket",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 3,
+        "value": 274
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "A riveted bone-and-brass cap lined with tiny picks and smug Telvanni runes.",
+      "glyph": "[",
+      "id": "relic_lv16_2_1",
+      "name": "Tinker-Helm of Gnisis",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "skill_lockpicking_bonus": 3,
+        "value": 274
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "magenta",
+      "desc": "A crooked mushroom staff hums with clever spells and trail-finding moss.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv17_1_1",
+      "name": "Telvanni Pod-Staff",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 17,
+        "dmg_min": 10,
+        "int_bonus": 4,
+        "skill_survival_bonus": 1,
+        "to_hit": 5,
+        "value": 290
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A chunky brass ring that stiffens your grip for hefty catapult shots.",
+      "glyph": "=",
+      "id": "relic_lv17_2_1",
+      "name": "Dwemer Sling-Band",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "skill_big_guns_bonus": 1,
+        "value": 290
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Sturdy chitin plate that smells faintly of travel fees and moss.",
+      "glyph": "[",
+      "id": "relic_lv18_1_1",
+      "name": "Silt-Strider Shell Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 8,
+        "con_bonus": 2,
+        "value": 306
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A gleaming glass bauble that makes merchants nod before you speak.",
+      "glyph": "\"",
+      "id": "relic_lv18_2_1",
+      "name": "Hlaalu Haggle-Charm",
+      "slot": "neck",
+      "stats": {
+        "armor": 4,
+        "dex_bonus": 3,
+        "int_bonus": 5,
+        "skill_persuasion_bonus": 3,
+        "value": 306
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A brass amulet humming with bargains, spotting shiny salvage through thick ash.",
+      "glyph": "\"",
+      "id": "relic_lv19_1_1",
+      "name": "Telvanni Pawnshop Locket",
+      "slot": "neck",
+      "stats": {
+        "armor": 4,
+        "luck_bonus": 1,
+        "skill_appraisal_bonus": 2,
+        "skill_scavenging_bonus": 3,
+        "value": 322
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Reinforced guar-hide boots that keep your feet steady and your mind un-dreamt.",
+      "glyph": "[",
+      "id": "relic_lv19_2_1",
+      "name": "Dream-Ash Striders",
+      "slot": "feet",
+      "stats": {
+        "armor": 7,
+        "skill_athletics_bonus": 2,
+        "value": 322,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A springy curved blade carved from lucky carapace, light as a rumor.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv20_1_1",
+      "name": "Quickstep Chitin Rapier",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 4,
+        "dmg_max": 20,
+        "dmg_min": 12,
+        "to_hit": 5,
+        "value": 338
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A warm ash-glass charm that keeps your ankles steady on loose scree.",
+      "glyph": "\"",
+      "id": "relic_lv20_2_1",
+      "name": "Amulet of Bouncy Knees",
+      "slot": "neck",
+      "stats": {
+        "con_bonus": 2,
+        "dex_bonus": 3,
+        "skill_athletics_bonus": 4,
+        "skill_survival_bonus": 3,
+        "value": 338
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A heavy mace with a built-in coin scale and sling notch.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv21_1_1",
+      "name": "Assessor's Siege Mace",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 21,
+        "dmg_min": 12,
+        "skill_appraisal_bonus": 3,
+        "skill_big_guns_bonus": 2,
+        "str_bonus": 5,
+        "to_hit": 5,
+        "value": 354
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A crooked Tribunal relic that strangely strengthens punches.",
+      "glyph": "\"",
+      "id": "relic_lv21_2_1",
+      "name": "Vivec's Bent Spoon Amulet",
+      "slot": "neck",
+      "stats": {
+        "skill_melee_bonus": 5,
+        "str_bonus": 3,
+        "value": 354
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Heavy gilded visor with tiny flip-down lenses for reading dusty scrolls mid-brawl.",
+      "glyph": "[",
+      "id": "relic_lv22_1",
+      "name": "Ordinator Scholar Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 8,
+        "con_bonus": 3,
+        "skill_melee_bonus": 3,
+        "skill_reading_bonus": 1,
+        "value": 370
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "green",
+      "desc": "Warm moonstone band that steadies nerves, sprints, and hasty salve wraps.",
+      "glyph": "=",
+      "id": "relic_lv22_2",
+      "name": "Ring of Brisk Bandaging",
+      "slot": "ring_r",
+      "stats": {
+        "skill_athletics_bonus": 2,
+        "skill_first_aid_bonus": 5,
+        "value": 370,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A gleaming volcanic blade that hums cheerfully when you flatter foes.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv23_1_1",
+      "name": "Cinder-Wink Glass Saber",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 1,
+        "dmg_max": 22,
+        "dmg_min": 13,
+        "to_hit": 5,
+        "value": 386
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "Fungal-plated mail humming with stray Tribunal blessings and warm lint.",
+      "glyph": "[",
+      "id": "relic_lv23_2_1",
+      "name": "Spore-Weave Archon Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 9,
+        "con_bonus": 3,
+        "skill_lore_bonus": 3,
+        "value": 386
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "magenta",
+      "desc": "Hums gentle footnotes and flatters your cheekbones while you read.",
+      "glyph": "\"",
+      "id": "relic_lv24_1_1",
+      "name": "Telvanni Reading Locket",
+      "slot": "neck",
+      "stats": {
+        "cha_bonus": 2,
+        "skill_reading_bonus": 1,
+        "value": 402,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Squeaky boots stuffed with tiny picks for stubborn Dunmer doors.",
+      "glyph": "[",
+      "id": "relic_lv24_2_1",
+      "name": "Netch-Hide Nibblers",
+      "slot": "feet",
+      "stats": {
+        "armor": 9,
+        "skill_lockpicking_bonus": 5,
+        "value": 402
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "red",
+      "desc": "Level-25 relic imbued with honed prowess.",
+      "glyph": "[",
+      "id": "relic_lv25_1_1",
+      "name": "Tempered Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 10,
+        "int_bonus": 2,
+        "value": 418
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "cyan",
+      "desc": "Level-25 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv25_2_1",
+      "name": "Runed Seal II",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 1,
+        "skill_big_guns_bonus": 3,
+        "value": 418
+      },
+      "tags": [
+        "jewelry"
+      ]
+    }
+  ],
+  "extra_monsters": [
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 2,
+      "desc": "A plump, daydreaming brute trailed by kin wearing borrowed toadstool hats.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv2_1",
+      "name": "Moss-Capped Ogrim",
+      "stats": {
+        "armor": 0,
+        "atk": 6,
+        "cha": 4,
+        "con": 7,
+        "danger": 2,
+        "dex": 9,
+        "hp": 16,
+        "hp_max": 16,
+        "int": 6,
+        "level": 2,
+        "speed": 107,
+        "str": 7,
+        "wil": 6,
+        "xp_value": 42
+      },
+      "tags": [
+        "giant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 3,
+      "desc": "A cheerful two-legged lizard wandering off with someone's laundry and lunch.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv2_2",
+      "name": "Dream-Dazed Guar",
+      "stats": {
+        "armor": 1,
+        "atk": 6,
+        "cha": 4,
+        "con": 8,
+        "danger": 3,
+        "dex": 10,
+        "hp": 22,
+        "hp_max": 22,
+        "int": 7,
+        "level": 3,
+        "speed": 119,
+        "str": 8,
+        "wil": 7,
+        "xp_value": 59
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 3,
+      "desc": "Shuffles out of dusty tombs, swinging politely before fleeing to tidy up.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv3_1",
+      "name": "Bashful Bonewalker",
+      "stats": {
+        "armor": 2,
+        "atk": 7,
+        "cha": 4,
+        "con": 8,
+        "danger": 3,
+        "dex": 10,
+        "hp": 24,
+        "hp_max": 24,
+        "int": 7,
+        "level": 3,
+        "speed": 92,
+        "str": 8,
+        "wil": 7,
+        "xp_value": 59
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "magenta",
+      "danger": 4,
+      "desc": "Skips backward behind toadstools, flicking sneeze-ash bolts from afar.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv3_2",
+      "name": "Spore-Slinging Sprite",
+      "stats": {
+        "armor": 1,
+        "atk": 8,
+        "cha": 4,
+        "con": 9,
+        "danger": 4,
+        "dex": 10,
+        "hp": 30,
+        "hp_max": 30,
+        "int": 7,
+        "level": 4,
+        "speed": 106,
+        "str": 9,
+        "wil": 7,
+        "xp_value": 78
+      },
+      "tags": [
+        "other",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 4,
+      "desc": "A plump kwama meandering after fermented scuttle, bumping into rocks politely.",
+      "faction": "hostile",
+      "glyph": "k",
+      "id": "foe_lv4_1",
+      "name": "Tipsy Kwama Forager",
+      "stats": {
+        "armor": 2,
+        "atk": 9,
+        "cha": 4,
+        "con": 9,
+        "danger": 4,
+        "dex": 10,
+        "hp": 30,
+        "hp_max": 30,
+        "int": 7,
+        "level": 4,
+        "speed": 108,
+        "str": 9,
+        "wil": 7,
+        "xp_value": 78
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 5,
+      "desc": "A jittery ember-beetle that backpedals while belching tiny sparks of dream-ash.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv4_2",
+      "name": "Ash-Hiccuping Shalk",
+      "stats": {
+        "armor": 3,
+        "atk": 10,
+        "cha": 4,
+        "con": 10,
+        "danger": 5,
+        "dex": 11,
+        "hp": 33,
+        "hp_max": 33,
+        "int": 7,
+        "level": 5,
+        "speed": 117,
+        "str": 10,
+        "wil": 7,
+        "xp_value": 97
+      },
+      "tags": [
+        "insect",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 5,
+      "desc": "A carved Sixth House idol that waddles after you, muttering sleepy slogans.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv5_1",
+      "name": "Grumbling Ash Statue",
+      "stats": {
+        "armor": 2,
+        "atk": 10,
+        "cha": 4,
+        "con": 10,
+        "danger": 5,
+        "dex": 11,
+        "hp": 35,
+        "hp_max": 35,
+        "int": 7,
+        "level": 5,
+        "speed": 109,
+        "str": 10,
+        "wil": 7,
+        "xp_value": 97
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 6,
+      "desc": "A bloated crimson tick that chases heels to share stinging Red Mountain venom.",
+      "faction": "hostile",
+      "glyph": "t",
+      "id": "foe_lv5_2",
+      "name": "Spiteful Ash-Tick",
+      "stats": {
+        "armor": 3,
+        "atk": 11,
+        "cha": 4,
+        "con": 11,
+        "danger": 6,
+        "dex": 12,
+        "hp": 40,
+        "hp_max": 40,
+        "int": 8,
+        "level": 6,
+        "speed": 85,
+        "str": 11,
+        "wil": 8,
+        "xp_value": 118
+      },
+      "tags": [
+        "insect",
+        "poison"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 6,
+      "desc": "A grumpy Telvanni spirit fluttering loose scrolls that nick you.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv6_1",
+      "name": "Paper-Cut Phantom",
+      "stats": {
+        "armor": 2,
+        "atk": 12,
+        "cha": 4,
+        "con": 11,
+        "danger": 6,
+        "dex": 12,
+        "hp": 39,
+        "hp_max": 39,
+        "int": 8,
+        "level": 6,
+        "speed": 105,
+        "str": 11,
+        "wil": 8,
+        "xp_value": 118
+      },
+      "tags": [
+        "spirit",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 7,
+      "desc": "Clattering bones traveling in gossiping packs that sneeze venom.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv6_2",
+      "name": "Blight-Huff Skeleton",
+      "stats": {
+        "armor": 3,
+        "atk": 13,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 45,
+        "hp_max": 45,
+        "int": 8,
+        "level": 7,
+        "speed": 106,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "undead",
+        "pack",
+        "poison"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 7,
+      "desc": "Patrols in gilded armor while snoring vows of Vivec and swinging wildly.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv7_1",
+      "name": "Sleepwalking Ordinator",
+      "stats": {
+        "armor": 3,
+        "atk": 12,
+        "cha": 4,
+        "con": 12,
+        "danger": 7,
+        "dex": 12,
+        "hp": 42,
+        "hp_max": 42,
+        "int": 8,
+        "level": 7,
+        "speed": 93,
+        "str": 12,
+        "wil": 8,
+        "xp_value": 139
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 8,
+      "desc": "Skittering brass spider that backs away while puffing sour green soot.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv7_2",
+      "name": "Clockwork Fume-Spitter",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 8,
+        "level": 8,
+        "speed": 98,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "machine",
+        "ranged",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 8,
+      "desc": "A fussy undead clerk chasing down tomb visitors for overdue ancestral fees.",
+      "faction": "hostile",
+      "glyph": "L",
+      "id": "foe_lv8_1",
+      "name": "Lich of Unpaid Dues",
+      "stats": {
+        "armor": 3,
+        "atk": 15,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 51,
+        "hp_max": 51,
+        "int": 8,
+        "level": 8,
+        "speed": 100,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 9,
+      "desc": "A massive wandering scarab that oozes sour ash-venom whenever it bumps a rock.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv8_2",
+      "name": "Snoring Venom-Scarab",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 60,
+        "hp_max": 60,
+        "int": 9,
+        "level": 9,
+        "speed": 93,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "insect",
+        "poison"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 9,
+      "desc": "Wanders muttering recipes while sneezing harmless-looking green mushroom clouds.",
+      "faction": "hostile",
+      "glyph": "t",
+      "id": "foe_lv9_1",
+      "name": "Telvanni Spore-Brewer",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 56,
+        "hp_max": 56,
+        "int": 9,
+        "level": 9,
+        "speed": 111,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "person",
+        "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 10,
+      "desc": "Guards dusty tomb ledgers fiercely until a chip in its jaw sends it scurrying.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv9_2",
+      "name": "Fussy Ancestor Scribe",
+      "stats": {
+        "armor": 4,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 66,
+        "hp_max": 66,
+        "int": 9,
+        "level": 10,
+        "speed": 116,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 10,
+      "desc": "Patches its misty ribs with dream-ash while humming lullabies in reverse.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv10_1",
+      "name": "Wailing Dream-Mender",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 62,
+        "hp_max": 62,
+        "int": 9,
+        "level": 10,
+        "speed": 89,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "spirit",
+        "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 11,
+      "desc": "Lumbers through ash-drifts snapping its claws at suspiciously loud pebbles.",
+      "faction": "hostile",
+      "glyph": "D",
+      "id": "foe_lv10_2",
+      "name": "Crag-Snorting Dreugh",
+      "stats": {
+        "armor": 5,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 73,
+        "hp_max": 73,
+        "int": 9,
+        "level": 11,
+        "speed": 120,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "cyan",
+      "danger": 11,
+      "desc": "A testy Tribunal shade trailing dream-ash and relentless nasal complaints.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv11_1",
+      "name": "Ash-Sniffling Wraith",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 70,
+        "hp_max": 70,
+        "int": 9,
+        "level": 11,
+        "speed": 117,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 12,
+      "desc": "A lopsided corprus mutant sprouting cheerful, humming fungus bells.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv11_2",
+      "name": "Giggle-Cap Corprus",
+      "stats": {
+        "armor": 6,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 75,
+        "hp_max": 75,
+        "int": 10,
+        "level": 12,
+        "speed": 103,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 12,
+      "desc": "A lumpy, ash-dusted mutant chasing you while begging for a handkerchief.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv12_1",
+      "name": "Sneezy Corprus Brute",
+      "stats": {
+        "armor": 5,
+        "atk": 19,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 70,
+        "hp_max": 70,
+        "int": 10,
+        "level": 12,
+        "speed": 86,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 13,
+      "desc": "Hollow-faced dreamers trotting in giggly clusters to share their blight.",
+      "faction": "hostile",
+      "glyph": "g",
+      "id": "foe_lv12_2",
+      "name": "Giggling Ash-Ghoul",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 80,
+        "hp_max": 80,
+        "int": 10,
+        "level": 13,
+        "speed": 95,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "mutant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 13,
+      "desc": "A fussy ancestor spirit that mends with steam and bolts if its kettle dents.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv13_1",
+      "name": "Velothi Tea-Ghost",
+      "stats": {
+        "armor": 6,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 13,
+        "speed": 108,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "spirit",
+        "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 14,
+      "desc": "A dreamy spirit drifting through ash, shedding razor-sharp glass confetti.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv13_2",
+      "name": "Shard-Shedding Shade",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 83,
+        "hp_max": 83,
+        "int": 10,
+        "level": 14,
+        "speed": 103,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "spirit",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 14,
+      "desc": "A floating golden mask that giggles in harmony and bites ankles.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv14_1",
+      "name": "Rowdy Dream-Mask",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 86,
+        "hp_max": 86,
+        "int": 10,
+        "level": 14,
+        "speed": 86,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 15,
+      "desc": "An exasperated ghost that flees while flicking hexed incense ash.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv14_2",
+      "name": "Tutting Ancestor Shade",
+      "stats": {
+        "armor": 7,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 92,
+        "hp_max": 92,
+        "int": 11,
+        "level": 15,
+        "speed": 94,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "spirit",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 15,
+      "desc": "Guards dusty urns with cold fury until its kneecap rattles loose.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv15_1",
+      "name": "Peevish Barrow-Wight",
+      "stats": {
+        "armor": 8,
+        "atk": 25,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 89,
+        "hp_max": 89,
+        "int": 11,
+        "level": 15,
+        "speed": 100,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "undead"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 16,
+      "desc": "Recites Viva Vivec bravado loudly, then bolts when armor scuffs.",
+      "faction": "hostile",
+      "glyph": "A",
+      "id": "foe_lv15_2",
+      "name": "Flustered Buoyant Armiger",
+      "stats": {
+        "armor": 8,
+        "atk": 25,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 96,
+        "hp_max": 96,
+        "int": 11,
+        "level": 16,
+        "speed": 107,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 16,
+      "desc": "An uprooted mushroom room stomping furiously after misplaced rent scrolls.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv16_1",
+      "name": "Lost Telvanni Annex",
+      "stats": {
+        "armor": 7,
+        "atk": 25,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 16,
+        "speed": 108,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 17,
+      "desc": "A drifting green sigh of spoiled dream-ash humming off-key Sixth House lullabies.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv16_2",
+      "name": "Miasmic Nap-Specter",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 102,
+        "hp_max": 102,
+        "int": 11,
+        "level": 17,
+        "speed": 108,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "spirit",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 17,
+      "desc": "A crown-sized beetle with a royal grudge, charging anyone who disturbs her nap.",
+      "faction": "hostile",
+      "glyph": "K",
+      "id": "foe_lv17_1",
+      "name": "Sulky Kwama Matron",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 105,
+        "hp_max": 105,
+        "int": 11,
+        "level": 17,
+        "speed": 104,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 18,
+      "desc": "A lost wizard tower shuffling on tangled roots, humming off-key arcane wards.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv17_2",
+      "name": "Misplaced Telvanni Spire",
+      "stats": {
+        "armor": 8,
+        "atk": 29,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 115,
+        "hp_max": 115,
+        "int": 12,
+        "level": 18,
+        "speed": 103,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 18,
+      "desc": "A colossal drifting mushroom that bumps into walls and sheds grumpy spores.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv18_1",
+      "name": "Swaying Emperor Parasol",
+      "stats": {
+        "armor": 9,
+        "atk": 28,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 109,
+        "hp_max": 109,
+        "int": 12,
+        "level": 18,
+        "speed": 116,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 19,
+      "desc": "A prickly shelf-fungus clump that lashes out when stepped on or critiqued.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv18_2",
+      "name": "Fussy Bungler's Bane",
+      "stats": {
+        "armor": 10,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 107,
+        "hp_max": 107,
+        "int": 12,
+        "level": 19,
+        "speed": 87,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "brown",
+      "danger": 19,
+      "desc": "A towering ash-colossus who skips jagged obsidian pebbles at your shins.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv19_1",
+      "name": "Red Mountain Pebble-Hurler",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 120,
+        "hp_max": 120,
+        "int": 12,
+        "level": 19,
+        "speed": 102,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "giant",
+        "ranged",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 20,
+      "desc": "A giggly robed fanatic who sings in harmony while tossing flaming hymnbooks.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv19_2",
+      "name": "Cinder-Choir Pyromancer",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 101,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "pack",
+        "fire"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A brass dream-bell sprouted stubborn legs and chases tardy sleepers.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv20_1",
+      "name": "Sixth House Bell-Mimic",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 109,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "Grumpy family ghosts in damp packs puffing noxious tomb-mildew.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv20_2",
+      "name": "Mildewed Ancestor-Wisp",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 121,
+        "hp_max": 121,
+        "int": 12,
+        "level": 20,
+        "speed": 117,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "pack",
+        "poison"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A rogue Sixth House bell grown teeth, bounding with its off-key choir to bonk foes.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv21_1",
+      "name": "Chattering Ash-Chime",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 95,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A squeaky Dwemer turret on tiny wheels that backpedals fast while lobbing sharp bolts.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv21_2",
+      "name": "Prissy Brass Ballista",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 130,
+        "hp_max": 130,
+        "int": 12,
+        "level": 20,
+        "speed": 88,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A stubborn slice of mushroom tower that kicks intruders and hops away hurt.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv23_1",
+      "name": "Misplaced Tower-Mimic",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 106,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A lanky, tongue-lolling Daedra that claws furiously before darting off shyly.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv23_2",
+      "name": "Tip-Toeing Hunger",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 114,
+        "hp_max": 114,
+        "int": 12,
+        "level": 20,
+        "speed": 91,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "A goblin-bred lizard-hound snapping in grumpy, coordinated fits.",
+      "faction": "hostile",
+      "glyph": "d",
+      "id": "foe_lv24_1",
+      "name": "Tantrum-Prone Durzog",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 125,
+        "hp_max": 125,
+        "int": 12,
+        "level": 20,
+        "speed": 109,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "beast",
+        "pack"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "red",
+      "danger": 20,
+      "desc": "A wild-eyed sleeper chasing foes with a booming bronze chime.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv24_2",
+      "name": "Sixth House Bell-Ringer",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 115,
+        "hp_max": 115,
+        "int": 12,
+        "level": 20,
+        "speed": 113,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A squint-eyed wizard searching the ashlands for a misplaced mushroom keep.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv25_1",
+      "name": "Telvanni Tower-Locator",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 92,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A glossy beetle that spits sparks, then bolts behind the nearest mushroom.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv25_2",
+      "name": "Fainting Shalk Monarch",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 118,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A hulking Sixth House mutant flailing rubbery dream-ash limbs with glee.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv26_1",
+      "name": "Corprus Noodle-Brute",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 119,
+        "hp_max": 119,
+        "int": 12,
+        "level": 20,
+        "speed": 89,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 20,
+      "desc": "A runaway wizard shrub that politely pelts trespassers with prickly spores.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv26_2",
+      "name": "Telvanni Thorn-Launcher",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 87,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A towering, ash-fed shrub that uproots and bolts when its roots are clipped.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv27_1",
+      "name": "Ash-Woven Trama",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 97,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "Venomous vines that hunt in tangling packs through damp foyada hollows.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv27_2",
+      "name": "Bittergreen Creeper",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 96,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "pack",
+        "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A swift outlander-hunter who retreats once bloodied.",
+      "faction": "hostile",
+      "glyph": "d",
+      "id": "foe_lv28_1",
+      "name": "Ashland Spear-Dancer",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 101,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "A wandering mushroom-shoot that hunts in tangled packs.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv28_2",
+      "name": "Emperor Parasol Sprout",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 120,
+        "hp_max": 120,
+        "int": 12,
+        "level": 20,
+        "speed": 111,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "Ash-sculpted echoes of Dagoth's dreams howling in jagged, leaping packs.",
+      "faction": "hostile",
+      "glyph": "D",
+      "id": "foe_lv29_1",
+      "name": "Dream-Hound Chorus",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 120,
+        "hp_max": 120,
+        "int": 12,
+        "level": 20,
+        "speed": 105,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 20,
+      "desc": "A rogue mushroom-vine bristling with glass-sharp barbs that drink blood.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv29_2",
+      "name": "Red-Thorn Telvanni Creeper",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 118,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 20,
+      "desc": "A towering corprus-scarred colossus oozing hot ash-blood from cracked skin.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv31_1",
+      "name": "Ash-Vein Giant",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 95,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 20,
+      "desc": "A creeping fungal stalker dragging rotten Telvanni vines through dream-ash.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv31_2",
+      "name": "Blight-Root Strangler",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 108,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 20,
+      "desc": "A gaunt, ash-caked hound hunting in silent packs through choking blight winds.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv32_1",
+      "name": "Cinder-Maw Hound",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 117,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "beast",
+        "pack"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A towering Sixth House giant hurling jagged shards of glowing dream-ash.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv32_2",
+      "name": "Ash-Crowned Titan",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 116,
+        "hp_max": 116,
+        "int": 12,
+        "level": 20,
+        "speed": 85,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 8,
+      "desc": "A twitchy marsh beast that bolts the instant you reach for a handkerchief.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv8_1_1",
+      "name": "Sneezy Silt-Hopper",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 49,
+        "hp_max": 49,
+        "int": 8,
+        "level": 8,
+        "speed": 120,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 9,
+      "desc": "A misplaced wizard's mushroom strolling around in search of better soil.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv8_2_1",
+      "name": "Tiptoe Toadstool",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 53,
+        "hp_max": 53,
+        "int": 9,
+        "level": 9,
+        "speed": 85,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 8,
+      "desc": "A skittish hopper that bolts whenever its oversized ears catch a sneeze.",
+      "faction": "hostile",
+      "glyph": "h",
+      "id": "foe_lv8_1_2",
+      "name": "Jittery Silt-Hopper",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 49,
+        "hp_max": 49,
+        "int": 8,
+        "level": 8,
+        "speed": 120,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 9,
+      "desc": "A plump, drowsy stalk that meanders through ash drifts mumbling prophecies.",
+      "faction": "hostile",
+      "glyph": "m",
+      "id": "foe_lv8_2_2",
+      "name": "Muttering Marshmerrow",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 53,
+        "hp_max": 53,
+        "int": 9,
+        "level": 9,
+        "speed": 85,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 9,
+      "desc": "A spectral ancestor forever hunting a dry handkerchief in the ash.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv9_1_1",
+      "name": "Sneezy Tomb Wraith",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 61,
+        "hp_max": 61,
+        "int": 9,
+        "level": 9,
+        "speed": 113,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 10,
+      "desc": "A stout, ash-dusted lizard-hound with a very serious biting habit.",
+      "faction": "hostile",
+      "glyph": "D",
+      "id": "foe_lv9_2_1",
+      "name": "Bramble-Backed Durzog",
+      "stats": {
+        "armor": 4,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 64,
+        "hp_max": 64,
+        "int": 9,
+        "level": 10,
+        "speed": 92,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "brown",
+      "danger": 10,
+      "desc": "Charges wildly at anyone carrying unwashed ash-yam snacks.",
+      "faction": "hostile",
+      "glyph": "K",
+      "id": "foe_lv10_1_1",
+      "name": "Ash-Snorting Kagouti",
+      "stats": {
+        "armor": 4,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 63,
+        "hp_max": 63,
+        "int": 9,
+        "level": 10,
+        "speed": 85,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 11,
+      "desc": "A giant mushroom that forgot which wizard tower it supports.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv10_2_1",
+      "name": "Wandering Emperor Parasol",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 69,
+        "hp_max": 69,
+        "int": 9,
+        "level": 11,
+        "speed": 113,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 11,
+      "desc": "Tosses fizzing blight vials while muttering about misplaced Telvanni hats.",
+      "faction": "hostile",
+      "glyph": "A",
+      "id": "foe_lv11_1_1",
+      "name": "Ash-Hurler Alchemist",
+      "stats": {
+        "armor": 6,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 66,
+        "hp_max": 66,
+        "int": 9,
+        "level": 11,
+        "speed": 112,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "person",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 12,
+      "desc": "A jumpy silt beetle that spits dream-ash globs whenever it gets startled.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv11_2_1",
+      "name": "Sneezy Chitin-Skimmer",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 77,
+        "hp_max": 77,
+        "int": 10,
+        "level": 12,
+        "speed": 110,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "insect",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 12,
+      "desc": "Wanders in lazy spirals, humming Sixth House lullabies off-key.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv12_1_1",
+      "name": "Lullaby Ash-Beetle",
+      "stats": {
+        "armor": 5,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 78,
+        "hp_max": 78,
+        "int": 10,
+        "level": 12,
+        "speed": 103,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 13,
+      "desc": "Chases debtors with a dripping quill and a pocketful of toadstool brew.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv12_2_1",
+      "name": "Venom-Sipping Scribe",
+      "stats": {
+        "armor": 6,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 77,
+        "hp_max": 77,
+        "int": 10,
+        "level": 13,
+        "speed": 117,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "person",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 13,
+      "desc": "A brass teapot on gears, whistling furiously as it charges to boil intruders.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv13_1_1",
+      "name": "Dwemer Kettle-Golem",
+      "stats": {
+        "armor": 6,
+        "atk": 22,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 85,
+        "hp_max": 85,
+        "int": 10,
+        "level": 13,
+        "speed": 116,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 14,
+      "desc": "A polite alchemist lobbing steeped blight-leaf flasks while hopping backward.",
+      "faction": "hostile",
+      "glyph": "a",
+      "id": "foe_lv13_2_1",
+      "name": "Ash-Tea Apothecary",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 84,
+        "hp_max": 84,
+        "int": 10,
+        "level": 14,
+        "speed": 118,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "person",
+        "ranged",
+        "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 14,
+      "desc": "A prickly tuber that regrows petals fast, then bolts when bruised.",
+      "faction": "hostile",
+      "glyph": "c",
+      "id": "foe_lv14_1_1",
+      "name": "Prickly Corkbulb",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 87,
+        "hp_max": 87,
+        "int": 10,
+        "level": 14,
+        "speed": 86,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "plant",
+        "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 15,
+      "desc": "Oddly synchronized dreamers who hum off-key as they surround you.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv14_2_1",
+      "name": "Giggling Ash-Chorus",
+      "stats": {
+        "armor": 7,
+        "atk": 25,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 84,
+        "hp_max": 84,
+        "int": 11,
+        "level": 15,
+        "speed": 98,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "other",
+        "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 15,
+      "desc": "A fidgety thorny shrub that bites shins, then scurries off in a huff.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv15_1_1",
+      "name": "Razor-Briar Nipper",
+      "stats": {
+        "armor": 7,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 15,
+        "speed": 120,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "plant",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 16,
+      "desc": "A whistling Dwemer contraption that bolts away while lobbing hot rivets.",
+      "faction": "hostile",
+      "glyph": "k",
+      "id": "foe_lv15_2_1",
+      "name": "Brass Kettle-Turret",
+      "stats": {
+        "armor": 7,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 90,
+        "hp_max": 90,
+        "int": 11,
+        "level": 16,
+        "speed": 90,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "machine",
+        "ranged",
+        "regen"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 16,
+      "desc": "A bloated mutant that burps toxic red-mountain fog and bolts if poked hard.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv16_1_1",
+      "name": "Corprus Bog-Belcher",
+      "stats": {
+        "armor": 8,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 94,
+        "hp_max": 94,
+        "int": 11,
+        "level": 16,
+        "speed": 93,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "mutant",
+        "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 17,
+      "desc": "A skittish razor-jawed beast that nips deep and retreats to lick its ego.",
+      "faction": "hostile",
+      "glyph": "F",
+      "id": "foe_lv16_2_1",
+      "name": "Frazzled Fang-Hound",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 17,
+        "speed": 117,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "beast",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 17,
+      "desc": "A wandering ash-beetle whose cracked shell stitches itself back with sweet sap.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv17_1_1",
+      "name": "Mending Chitin-Beetle",
+      "stats": {
+        "armor": 9,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 104,
+        "hp_max": 104,
+        "int": 11,
+        "level": 17,
+        "speed": 89,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "insect",
+        "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "cyan",
+      "danger": 18,
+      "desc": "A giggling flock of ancestral wisps trailing clouds of itchy red ash.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv17_2_1",
+      "name": "Blight-Sneeze Wisp",
+      "stats": {
+        "armor": 8,
+        "atk": 29,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 108,
+        "hp_max": 108,
+        "int": 12,
+        "level": 18,
+        "speed": 88,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "spirit",
+        "pack",
+        "poison"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 18,
+      "desc": "A jittery brass automaton that clicks in frantic, synchronized packs.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv18_1_1",
+      "name": "Brass-Knee Dwemer Spider",
+      "stats": {
+        "armor": 9,
+        "atk": 28,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 103,
+        "hp_max": 103,
+        "int": 12,
+        "level": 18,
+        "speed": 85,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "machine",
+        "pack"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "grey",
+      "danger": 19,
+      "desc": "A rambling Dwemer bronze giant whose boiler hums off-key ballads.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv18_2_1",
+      "name": "Whistling Cog-Golem",
+      "stats": {
+        "armor": 9,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 19,
+        "speed": 101,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "machine"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 19,
+      "desc": "A frantic ancestral spirit waving misplaced tower deeds; flees when audited.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv19_1_1",
+      "name": "Fidgety Wisp-Bureaucrat",
+      "stats": {
+        "armor": 10,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 19,
+        "speed": 87,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A lumbering corprus brute sneezing pink ash-bubbles while wandering in a daze.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv19_2_1",
+      "name": "Dream-Hiccuping Ogrim",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 93,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A wobbling mutant that sheds warm ash and hums off-key lullabies.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv20_1_1",
+      "name": "Giggle-Lumped Corprus",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 105,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 20,
+      "desc": "A lumpy mutant whose polite sneezes coat nearby boots in green slime.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv20_2_1",
+      "name": "Sneezy Spore-Hulk",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 123,
+        "hp_max": 123,
+        "int": 12,
+        "level": 20,
+        "speed": 109,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A wandering Telvanni spire chasing you to demand rent.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv21_1_1",
+      "name": "Misplaced Mushroom Tower",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 120,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 20,
+      "desc": "A sprawling beast chewing dream-ash to regrow its hide.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv21_2_1",
+      "name": "Dream-Plumped Silt Calf",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 117,
+        "hp_max": 117,
+        "int": 12,
+        "level": 20,
+        "speed": 120,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "beast",
+        "regen"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A towering giant who swings hard, then dashes behind a mushroom when embarrassed.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv22_1",
+      "name": "Blushing Frost Giant",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 129,
+        "hp_max": 129,
+        "int": 12,
+        "level": 20,
+        "speed": 108,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A swarm of chatty spirits drifting in formation to share Sixth House rumors.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv22_2",
+      "name": "Chattering Ash Wisp",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 123,
+        "hp_max": 123,
+        "int": 12,
+        "level": 20,
+        "speed": 87,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 20,
+      "desc": "A jumpy pyromancer whose robes smoke whenever he forgets a fire ward.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv23_1_1",
+      "name": "Singe-Bearded Telvanni",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 123,
+        "hp_max": 123,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A colossal oaf who blunders into mushroom spires and apologizes to both.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv23_2_1",
+      "name": "Tower-Stubbing Ogrim",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 116,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "Chitinous locusts that rally in chirping swarms whenever ash falls.",
+      "faction": "hostile",
+      "glyph": "h",
+      "id": "foe_lv24_1_1",
+      "name": "Dream-Ash Hopper",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A nervous ancestor spirit that bolts the moment you frown at it.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv24_2_1",
+      "name": "Shy Wraith-Scroll",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 96,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A translucent ghost who drifts away whenever someone mentions taxes.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv25_1_1",
+      "name": "Timid Ash-Dream Wraith",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 121,
+        "hp_max": 121,
+        "int": 12,
+        "level": 20,
+        "speed": 87,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A jittery bronze contraption that bolts home to rivet itself shut.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv25_2_1",
+      "name": "Skittish Brass Automaton",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "regen"
+      ]
+    }
+  ],
+  "items": {
+    "amulet_focus": {
+      "color": "cyan",
+      "desc": "Three-faced silver medallion humming with temple chants",
+      "name": "Amulet of Almsivi"
+    },
+    "amulet_health": {
+      "color": "red",
+      "desc": "Warm volcanic-red gem suspended on braided copper wire",
+      "name": "Amulet of Heartheal"
+    },
+    "antidote": {
+      "color": "green",
+      "desc": "Emerald herb phial smelling faintly of kreshweed and mint",
+      "name": "Temple Cure Elixir"
+    },
+    "battle_axe": {
+      "color": "red",
+      "desc": "Massive bronze mallet that chimes like a volcanic gong",
+      "hands": 2,
+      "name": "Sixth House Bell Hammer"
+    },
+    "bless_potion": {
+      "color": "cyan",
+      "desc": "Amber glass bottle shimmering with a faint cyan sheen",
+      "name": "Quality Shield Potion"
+    },
+    "bread_loaf": {
+      "color": "brown",
+      "desc": "Chewy strip of salted bug-meat dusted with ash yam",
+      "name": "Scrib Jerky"
+    },
+    "chain_mail": {
+      "color": "yellow",
+      "desc": "Sculpted resin-and-bone breastplate in warm ochre tones",
+      "name": "Bonemold Cuirass"
+    },
+    "cloth_robe": {
+      "color": "magenta",
+      "desc": "Flowing magenta robe stitched with glowing fungal thread",
+      "name": "Telvanni Spore Robe"
+    },
+    "dagger": {
+      "color": "yellow",
+      "desc": "Pale insect-shell blade bound in frayed netch leather",
+      "hands": 1,
+      "name": "Chitin Dagger"
+    },
+    "ember_blade": {
+      "color": "red",
+      "desc": "Golden Dwemer-forged saber wreathed in roaring fire",
+      "hands": 1,
+      "name": "Trueflame"
+    },
+    "gold_pouch": {
+      "color": "yellow",
+      "desc": "Small leather drawstring pouch clinking with gold drakes",
+      "name": "Pouch of Drakes"
+    },
+    "greater_healing": {
+      "color": "red",
+      "desc": "Cut-crystal flask swirling with bright crimson alchemy",
+      "name": "Exclusive Restore Health"
+    },
+    "hand_axe": {
+      "color": "yellow",
+      "desc": "Heavy bronze-gold axe head stamped with Dwemer glyphs",
+      "hands": 1,
+      "name": "Dwarven War Axe"
+    },
+    "hand_cannon": {
+      "color": "grey",
+      "desc": "Crude iron-banded Dwemer brass tube lashed to ashwood",
+      "hands": 2,
+      "name": "Dwemer Brass Culverin"
+    },
+    "haste_potion": {
+      "color": "magenta",
+      "desc": "Slender curved bottle of sweet violet moon-sugar brew",
+      "name": "Skooma"
+    },
+    "healing_potion": {
+      "color": "red",
+      "desc": "Cloudy red potion in a lumpy, cork-plugged glass vial",
+      "name": "Bargain Restore Health"
+    },
+    "heavy_crossbow": {
+      "color": "yellow",
+      "desc": "Heavy brass-plated crossbow with a notched steel prod",
+      "hands": 2,
+      "name": "Dwarven Crossbow"
+    },
+    "heavy_shot": {
+      "color": "grey",
+      "desc": "Paper pouch of jagged iron pellets and tiny brass gears",
+      "name": "Dwemer Cog-Shot"
+    },
+    "iron_arrow": {
+      "color": "magenta",
+      "desc": "Iron-tipped shaft fletched with purple cliff racer plumes",
+      "name": "Cliff-Plume Arrow"
+    },
+    "iron_greaves": {
+      "color": "yellow",
+      "desc": "Clanking brass-plated boots riveted with tiny gears",
+      "name": "Dwemer Boots"
+    },
+    "iron_helm": {
+      "color": "brown",
+      "desc": "Curved chitin dome with staring insect-like eye slits",
+      "name": "Telvanni Cephalopod Helm"
+    },
+    "iron_shield": {
+      "color": "yellow",
+      "desc": "Gilded bronze shield embossed with the Tribunal crescent",
+      "name": "Indoril Shield"
+    },
+    "leather_armor": {
+      "color": "brown",
+      "desc": "Layered insect-shell vest laced tight over dusty linen",
+      "name": "Chitin Cuirass"
+    },
+    "leather_cap": {
+      "color": "yellow",
+      "desc": "Tall yellow-trimmed fur cone favored by falling wizards",
+      "name": "Colovian Fur Helm"
+    },
+    "lockpick": {
+      "color": "grey",
+      "desc": "Thin bent iron wire wrapped in worn netch-hide grip",
+      "name": "Apprentice's Lockpick"
+    },
+    "long_sword": {
+      "color": "green",
+      "desc": "Jagged emerald-green blade of volcanic malachite glass",
+      "hands": 1,
+      "name": "Glass Longsword"
+    },
+    "mace": {
+      "color": "grey",
+      "desc": "Flanged black volcanic-metal club gleaming with soot",
+      "hands": 1,
+      "name": "Ebony Mace"
+    },
+    "oak_staff": {
+      "color": "magenta",
+      "desc": "Twisted mushroom-wood staff crowned with glowing spores",
+      "hands": 2,
+      "name": "Telvanni Spore Staff"
+    },
+    "plate_armor": {
+      "color": "red",
+      "desc": "Jagged black-iron plate pulsing with crimson Oblivion glow",
+      "name": "Daedric Cuirass"
+    },
+    "ration": {
+      "color": "white",
+      "desc": "Warm speckled egg the size of a Dunmer helm",
+      "name": "Large Kwama Egg"
+    },
+    "ring_grace": {
+      "color": "cyan",
+      "desc": "Slender silver hoop cool as a Bitter Coast breeze",
+      "name": "Ring of the Wind"
+    },
+    "ring_might": {
+      "color": "red",
+      "desc": "Heavy scarab-carved bronze band pulsing with vigor",
+      "name": "Redoran Signet Ring"
+    },
+    "ring_ward": {
+      "color": "yellow",
+      "desc": "Etched gold-and-opal ring glowing with protective wards",
+      "name": "Ring of Phynaster"
+    },
+    "scroll_flame": {
+      "color": "red",
+      "desc": "Scorched parchment sealed in red wax and ash runes",
+      "name": "Scroll of Fire Storm"
+    },
+    "scroll_reveal": {
+      "color": "cyan",
+      "desc": "Indigo vellum scroll inked with glowing star-maps",
+      "name": "Scroll of Azura's Eye"
+    },
+    "scroll_ward": {
+      "color": "magenta",
+      "desc": "Shimmering rune-scroll tied with braided ash-silk",
+      "name": "Scroll of Ghostfence"
+    },
+    "short_bow": {
+      "color": "brown",
+      "desc": "Curved ashwood bow strung tight with braided guar sinew",
+      "hands": 2,
+      "name": "Ashlander Shortbow"
+    },
+    "short_sword": {
+      "color": "white",
+      "desc": "Gleaming straight blade etched with Tribunal wards",
+      "hands": 1,
+      "name": "Silver Longsword"
+    },
+    "sling": {
+      "color": "brown",
+      "desc": "Braided netch-hide strap with a worn ash-stained pouch",
+      "hands": 1,
+      "name": "Netch-Leather Sling"
+    },
+    "sling_stone": {
+      "color": "grey",
+      "desc": "Smooth dark volcanic stone worn round by ash storms",
+      "name": "Ashland Basalt Stone"
+    },
+    "spear": {
+      "color": "brown",
+      "desc": "Light ash-wood shaft tipped with sharp kagouti bone",
+      "hands": 1,
+      "name": "Ashlander Javelin"
+    },
+    "spiced_cider": {
+      "color": "green",
+      "desc": "Warm clay flask of steeped green hackle-lo leaf tea",
+      "name": "Hackle-Lo Tea"
+    },
+    "spirit_potion": {
+      "color": "blue",
+      "desc": "Tall glass phial brimming with sparkling cobalt elixir",
+      "name": "Standard Restore Magicka"
+    },
+    "steel_bolt": {
+      "color": "yellow",
+      "desc": "Heavy steel-tipped bolt with stubby brass vanes",
+      "name": "Dwarven Bolt"
+    },
+    "throwing_knife": {
+      "color": "green",
+      "desc": "Slender malachite blade balanced for spinning flight",
+      "name": "Glass Throwing Blade"
+    },
+    "travel_boots": {
+      "color": "brown",
+      "desc": "Worn netch-leather boots humming with reckless speed",
+      "name": "Boots of Blinding Speed"
+    },
+    "water_flask": {
+      "color": "yellow",
+      "desc": "Clay jug of frothy amber saltrice beer",
+      "name": "Mazte"
+    },
+    "wooden_shield": {
+      "color": "brown",
+      "desc": "Round bull-netch hide buckler stretched over ashwood",
+      "name": "Netch Leather Shield"
+    }
+  },
+  "monsters": {
+    "ashen_wyrm": {
+      "color": "red",
+      "desc": "A colossal brass-armored god-golem blazing with magma",
+      "glyph": "A",
+      "kind": "giant",
+      "name": "Akulakhan"
+    },
+    "bandit_cutthroat": {
+      "color": "yellow",
+      "desc": "A wiry horned imp with crooked claws and a sly grin",
+      "glyph": "s",
+      "kind": "other",
+      "name": "Scamp"
+    },
+    "bone_knight": {
+      "color": "yellow",
+      "desc": "A proud gold-skinned Daedra in gleaming gilded battle plate",
+      "glyph": "S",
+      "kind": "other",
+      "name": "Golden Saint"
+    },
+    "cave_rat": {
+      "color": "brown",
+      "desc": "A bumpy brown rock-shelled crab clicking jagged pincers",
+      "glyph": "c",
+      "kind": "beast",
+      "name": "Mudcrab"
+    },
+    "cave_troll": {
+      "color": "brown",
+      "desc": "A swollen hunched brute with gnarled self-mending flesh",
+      "glyph": "M",
+      "kind": "mutant",
+      "name": "Lame Corprus"
+    },
+    "cave_wolf": {
+      "color": "grey",
+      "desc": "A screeching winged reptile diving with razor-sharp talons",
+      "glyph": "r",
+      "kind": "beast",
+      "name": "Cliff Racer"
+    },
+    "cultist_mage": {
+      "color": "magenta",
+      "desc": "A hovering eccentric mage wrapped in glowing fungal silk",
+      "glyph": "T",
+      "kind": "person",
+      "name": "Telvanni Magister"
+    },
+    "dark_archer": {
+      "color": "brown",
+      "desc": "A weathered Dunmer nomad drawing a curved chitin bow",
+      "glyph": "p",
+      "kind": "person",
+      "name": "Ashlander Scout"
+    },
+    "fire_imp": {
+      "color": "red",
+      "desc": "A sleek hovering figure woven from swirling golden fire",
+      "glyph": "F",
+      "kind": "spirit",
+      "name": "Flame Atronach"
+    },
+    "flame_drake": {
+      "color": "red",
+      "desc": "A horned Daedra in spiked black plate hurling crimson fire",
+      "glyph": "D",
+      "kind": "other",
+      "name": "Dremora"
+    },
+    "fungus_crawler": {
+      "color": "green",
+      "desc": "A shambling pale mutant leaking noxious corprus blisters",
+      "glyph": "m",
+      "kind": "mutant",
+      "name": "Corprus Stalker"
+    },
+    "ghoul": {
+      "color": "green",
+      "desc": "A twitching blistered beetle dripping green blight ichor",
+      "glyph": "k",
+      "kind": "insect",
+      "name": "Blighted Kwama"
+    },
+    "giant_beetle": {
+      "color": "blue",
+      "desc": "A drifting blue gas-sac beast trailing venomous tendrils",
+      "glyph": "N",
+      "kind": "beast",
+      "name": "Bull Netch"
+    },
+    "goblin_archer": {
+      "color": "cyan",
+      "desc": "A glowing translucent Dunmer phantom glaring in disapproval",
+      "glyph": "G",
+      "kind": "spirit",
+      "name": "Ancestor Ghost"
+    },
+    "goblin_scout": {
+      "color": "grey",
+      "desc": "A tiny pale six-legged grub with nervous twitching feelers",
+      "glyph": "k",
+      "kind": "insect",
+      "name": "Scrib"
+    },
+    "iron_golem": {
+      "color": "yellow",
+      "desc": "A lumbering brass Dwemer colossus venting clouds of steam",
+      "glyph": "C",
+      "kind": "machine",
+      "name": "Steam Centurion"
+    },
+    "kobold_slinger": {
+      "color": "magenta",
+      "desc": "A flustered robed mage waving a sputtering fungal staff",
+      "glyph": "t",
+      "kind": "person",
+      "name": "Telvanni Novice"
+    },
+    "orc_champion": {
+      "color": "white",
+      "desc": "A four-armed floating skeleton clad in tattered gold silk",
+      "glyph": "B",
+      "kind": "undead",
+      "name": "Bonelord"
+    },
+    "orc_raider": {
+      "color": "brown",
+      "desc": "A hulking striped two-legged beast lowering ivory tusks",
+      "glyph": "K",
+      "kind": "beast",
+      "name": "Kagouti"
+    },
+    "shadow_hound": {
+      "color": "green",
+      "desc": "A crested Daedric reptile snapping with serrated claws",
+      "glyph": "f",
+      "kind": "other",
+      "name": "Clannfear"
+    },
+    "skeleton": {
+      "color": "brown",
+      "desc": "A squat two-legged lizard made mostly of grinning teeth",
+      "glyph": "a",
+      "kind": "beast",
+      "name": "Alit"
+    },
+    "void_stalker": {
+      "color": "cyan",
+      "desc": "A swift Tribunal templar in blue-trimmed gilded war plate",
+      "glyph": "O",
+      "kind": "person",
+      "name": "High Ordinator"
+    },
+    "wight": {
+      "color": "red",
+      "desc": "A bare-chested zealot lunging wildly with an iron club",
+      "glyph": "d",
+      "kind": "person",
+      "name": "Sixth House Dreamer"
+    },
+    "wild_dog": {
+      "color": "yellow",
+      "desc": "A gaunt yellow four-legged bug-hound with jagged mandibles",
+      "glyph": "n",
+      "kind": "insect",
+      "name": "Nix-Hound"
+    },
+    "wraith": {
+      "color": "yellow",
+      "desc": "A gleaming brass Dwemer orb unfolding into a bladed walker",
+      "glyph": "C",
+      "kind": "machine",
+      "name": "Centurion Sphere"
+    }
+  },
+  "places": {
+    "dungeon_feelings": [
+      "Brass Dwemer pipes wheeze off-key tunes while ancient centurion gears click behind the stone.",
+      "An opinionated ancestor ghost mutters about drafts and scolds you for tracking ash inside.",
+      "Sixth House sleepers have stacked every chair into a wobbling spire humming a dreamy lullaby.",
+      "Flickering candlelight dances over carved Daedric glyphs and suspiciously polished soul gems."
+    ],
+    "dungeons": [
+      "Arkngthand",
+      "Dagoth Ur",
+      "Addamasartus",
+      "Ilunibi",
+      "Kogoruhn",
+      "Nchuleftingth",
+      "Mzahnch",
+      "Bal Fell",
+      "Ald Daedroth",
+      "Ramimilk",
+      "Andrano Ancestral Tomb",
+      "Samarys Ancestral Tomb",
+      "Urshilaku Burial Caverns",
+      "Cavern of the Incarnate",
+      "Galom Daeus",
+      "Endusal"
+    ],
+    "first_names": [
+      "Jiub",
+      "Caius",
+      "Fargoth",
+      "Divayth",
+      "Aryon",
+      "Neloth",
+      "Therana",
+      "Dratha",
+      "Crassius",
+      "Sul-Matuul",
+      "Nibani",
+      "Ajira",
+      "Ahnassi",
+      "Bolvyn",
+      "Mehra",
+      "Socucius"
+    ],
+    "regions": [
+      "Bitter Coast",
+      "Ascadian Isles",
+      "West Gash",
+      "Ashlands",
+      "Grazelands",
+      "Azura's Coast",
+      "Molag Amur",
+      "Sheogorad",
+      "Red Mountain",
+      "Foyada Mamaea",
+      "Foyada Bani-Dad",
+      "Foyada Ashur-Dan",
+      "Odai River Valley",
+      "Ghostfence Rim",
+      "Telvanni Isles",
+      "Lake Amaya Basin"
+    ],
+    "senses": {
+      "dungeon": [
+        "wheezing brass steam pipes and ghostly muttering",
+        "old tomb ash, hot bronze oil, and stale incense",
+        "your spine tingles as if unseen cogs just clicked"
+      ],
+      "foe": [
+        "a shrill screech and clattering chitin claws",
+        "charred sulfur, sour ash, and angry beetle musk",
+        "your gut warns you that charm alone will not work"
+      ],
+      "person": [
+        "soft leather boots and a theatrical throat-clearing",
+        "corkbulb tea, parchment ink, and lavender spores",
+        "you suspect this local has a peculiar rumor to trade"
+      ],
+      "town": [
+        "mellow silt strider calls and clinking septims",
+        "spiced sujamma, roast scuttle, and warm fungus",
+        "you feel oddly welcome despite the nosy tax clerks"
+      ],
+      "wild": [
+        "thumping scrib tails and rattling parasol fronds",
+        "sweet heather, damp peat, and drifting red ash",
+        "you sense a wonderfully strange detour just ahead"
+      ]
+    },
+    "sights": [
+      "Telvanni Mushroom Tower: A spiraling giant fungus house with glowing windows and no stairs at all",
+      "Vivec Canton Pyramid: A tiered golden sandstone block bridged over shimmering blue canals",
+      "Ald'ruhn Skar Shell: A colossal emperor crab carapace hollowed into a bustling Redoran manor hall",
+      "Hlaalu Plaster Villa: A tidy dun-colored adobe house with neat timber eaves and ledgers in the window",
+      "Dwemer Brass Observatory: A domed bronze ruin spinning rusted astrolabe rings in the ash wind",
+      "Silt Strider: A towering insectoid mount with long spindly legs and a cushioned shell-back saddle",
+      "Pack Guar Caravan: Plump, grinning bipedal lizards waddling beneath teetering stacks of crates",
+      "Bitter Coast Gondola: A narrow curved wooden skiff poled smoothly between mossy marsh pilings",
+      "Levitating Telvanni Skiff: A whimsical wicker basket bobbing gently along an arcane magenta trail",
+      "Indoril Ordinator: A stern temple guard gleaming in golden faceplate helm and ornate blue robes",
+      "Telvanni Wizard-Lord: An eccentric Dunmer mage hovering three feet off the ground in spore-dusted silk",
+      "Ashlander Wise Woman: A weathered nomad draped in bone talismans and wind-bleached woven shawls",
+      "Khajiit Alchemist: A sleek feline scholar sorting glowing glass vials with flicking tufted ears",
+      "Argonian Dockhand: A brightly scaled marsh-folk sailor coiling kelp ropes with cheerful precision",
+      "Azura's Star: A radiant crystalline soul gem shaped like a faceted star pulsing with pale cyan light",
+      "Sixth House Bell Hammer: A chunky bronze mallet resting beside tuned chime-bells that hum on their own",
+      "Dwemer Puzzle Box: A tarnished brass cube etched with interlocking gears and stubborn sliding panels",
+      "Colovian Fur Helm: A tall, gloriously silly striped yellow fur hat favored by bold outlanders",
+      "Bottle of Sujamma: A squat dark-glass jug stoppered with wax and sloshing with fiery local brew",
+      "Baar Dau Over Vivec: A colossal jagged moonlet hanging frozen in the sky above the golden temple",
+      "Ghostfence Pylons: A sweeping wall of blue-white magical force crackling between towering spires",
+      "Red Mountain Caldera: A brooding volcanic peak puffing slow ribbons of rose-tinted dream-ash",
+      "Ascadian Parasol Grove: Sunlit meadows shaded by umbrella-like giant mushrooms and purple heather",
+      "Bitter Coast Boardwalk: Rickety weathered planks winding through misty cypress roots and lantern moss"
+    ],
+    "town_feelings": [
+      "A Silt Strider hoots overhead while merchants bicker over taxed Cliff Racer feathers.",
+      "Lanterns bob beneath curved chitin roofs as a Telvanni apprentice loses his floating hat.",
+      "Temple bells chime cheerfully while an Ordinator squints suspiciously at your mismatched boots.",
+      "Spiced sujamma fumes drift from the cornerclub where bards argue over Vivec's latest poem."
+    ],
+    "town_roles": [
+      "House Councilor",
+      "Temple Healer",
+      "Bonemold Smith"
+    ],
+    "towns": [
+      "Seyda Neen",
+      "Balmora",
+      "Vivec City",
+      "Ald'ruhn",
+      "Sadrith Mora",
+      "Caldera",
+      "Pelagiad",
+      "Gnisis",
+      "Khuul",
+      "Maar Gan",
+      "Suran",
+      "Molag Mar",
+      "Tel Mora",
+      "Tel Branora",
+      "Dagon Fel",
+      "Hla Oad"
+    ],
+    "wild_feelings": [
+      "Twin moons peek through drifting dream-ash as a plump scrib thumps a friendly rhythm nearby.",
+      "A distant Cliff Racer squawks indignant warnings from above the giant parasol mushrooms.",
+      "Shimmering Ghostfence runes ripple on the horizon while warm volcanic breezes tickle your cloak.",
+      "Glowing marshmerrow reeds sway along the foyada while a stray mushroom tower drifts sideways."
+    ]
+  },
+  "races": {
+    "dwarf": {
+      "desc": "Broad-shouldered Solstheim folk who shrug off frost",
+      "name": "Nord"
+    },
+    "elf": {
+      "desc": "Nimble feline wanderers with sharp eyes and quick wit",
+      "name": "Khajiit"
+    },
+    "human": {
+      "desc": "Ash-skinned elves with ember eyes and keen wits",
+      "name": "Dunmer"
+    },
+    "orc": {
+      "desc": "Tusked legion smiths built like volcanic boulders",
+      "name": "Orsimer"
+    }
+  },
+  "resources": {
+    "gold": {
+      "desc": "Stamped gold Imperial coins jingling in travel pouches",
+      "name": "Septims"
+    },
+    "pp": {
+      "desc": "Shimmering Aetherius energy fueling spells and feats",
+      "name": "Magicka"
+    }
+  },
+  "statuses": {
+    "bleeding": {
+      "desc": "Trailing crimson droplets across the ash-dusted floor",
+      "name": "Weeping Cuts"
+    },
+    "blessed": {
+      "desc": "Haloed in starlight that steadies guard and aim",
+      "name": "Azura Blessed"
+    },
+    "burning": {
+      "desc": "Crackling with unruly flames and drifting embers",
+      "name": "Firebitten"
+    },
+    "cursed": {
+      "desc": "Chipped bonemold and thinned wards leaving gaps open",
+      "name": "Corroded"
+    },
+    "hasted": {
+      "desc": "Skimming swiftly above the ash on buoyant magic",
+      "name": "Windborne"
+    },
+    "poisoned": {
+      "desc": "Choked by swirling Red Mountain blight spores",
+      "name": "Blighted"
+    },
+    "stunned": {
+      "desc": "Frozen wide-eyed in a hazy Sixth House daydream",
+      "name": "Dreamstruck"
+    },
+    "weakened": {
+      "desc": "Squinting wildly through swirling volcanic cinders",
+      "name": "Ashblind"
+    }
+  },
+  "tech_era": "medieval",
+  "terrain": {
+    "altar": {
+      "color": "cyan",
+      "desc": "A carved stone stele humming with gilded Vivec runes",
+      "name": "Tribunal Triolith Shrine"
+    },
+    "cave_floor": {
+      "color": "grey",
+      "desc": "Cracked volcanic rock inlaid with tarnished brass plates",
+      "name": "Dwemer Brass Grating"
+    },
+    "cave_wall": {
+      "color": "grey",
+      "desc": "Dark ribbed lava rock speckled with ancient bronze rivets",
+      "name": "Jagged Obsidian Basalt"
+    },
+    "door_closed": {
+      "color": "brown",
+      "desc": "A rounded timber door studded with chitin nailheads",
+      "name": "Redoran Oak Hatch"
+    },
+    "door_locked": {
+      "color": "yellow",
+      "desc": "A heavy brass bulkhead clamped shut by whistling cogs",
+      "name": "Dwemer Gear-Vault Seal"
+    },
+    "door_open": {
+      "color": "yellow",
+      "desc": "An unlatched timber leaf resting beside a curved frame",
+      "name": "Swung Fungal Archway"
+    },
+    "dungeon_entrance": {
+      "color": "red",
+      "desc": "A crooked obsidian archway humming with brass pipes",
+      "name": "Daedric Ruin Portal"
+    },
+    "floor": {
+      "color": "yellow",
+      "desc": "Warm dun stone tiles dusted with stray Telvanni spores",
+      "name": "Velothi Flagstone"
+    },
+    "forest": {
+      "color": "magenta",
+      "desc": "Towering giant mushrooms casting dappled violet shade",
+      "glyph": "T",
+      "name": "Emperor Parasol Canopy"
+    },
+    "grass": {
+      "color": "green",
+      "desc": "Soft mossy meadow dotted with plump purple corkbulbs",
+      "name": "Ascadian Heather Turf"
+    },
+    "hills": {
+      "color": "brown",
+      "desc": "Crumbly volcanic gravel tangled with prickly trama root",
+      "glyph": ",",
+      "name": "Foyada Scoria Scree"
+    },
+    "lava": {
+      "color": "red",
+      "desc": "Bubbling orange lava spitting sparks through cracked rock",
+      "name": "Red Mountain Magma Vent"
+    },
+    "mountain": {
+      "color": "grey",
+      "desc": "A steep basalt ridge too jagged for even a Cliff Racer",
+      "glyph": "^",
+      "name": "Sheer Ash-Crag Spire"
+    },
+    "road": {
+      "color": "yellow",
+      "desc": "Well-kept flagstones lined with mossy wooden signposts",
+      "name": "Imperial Cobble Way"
+    },
+    "sand": {
+      "color": "white",
+      "desc": "Powdery grey volcanic ash heaped in shifting wind-dunes",
+      "glyph": ":",
+      "name": "Drifting Ashlands Dust"
+    },
+    "stairs_down": {
+      "color": "magenta",
+      "desc": "Steep ash-strewn steps spiraling into lantern-lit depths",
+      "name": "Ancestral Tomb Descent"
+    },
+    "stairs_up": {
+      "color": "cyan",
+      "desc": "A glowing fungal chimney buoyed by gentle upward drafts",
+      "name": "Telvanni Levitation Shaft"
+    },
+    "swamp": {
+      "color": "cyan",
+      "desc": "Ankle-deep peat bog bubbling with luminous marshmerrow",
+      "name": "Bitter Coast Mire"
+    },
+    "town_gate": {
+      "color": "yellow",
+      "desc": "A bustling arched gate below a wooden strider platform",
+      "name": "Silt Strider Port Gate"
+    },
+    "wall": {
+      "color": "brown",
+      "desc": "Curved ochre plaster walls lined with bugshell trim",
+      "name": "Chitin-Plaster Masonry"
+    },
+    "water": {
+      "color": "blue",
+      "desc": "A crystal-clear basin of cool, fresh island springwater",
+      "name": "Sweet Ascadian Spring"
+    }
+  }
+}

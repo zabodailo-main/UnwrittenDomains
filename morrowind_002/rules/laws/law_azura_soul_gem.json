@@ -1,0 +1,46 @@
+{
+  "god": null,
+  "great": false,
+  "id": "azura_soul_gem",
+  "mechanics": "Killing a foe restores 3 PP and has a 35% chance to grant +8 XP from a chatty trapped spirit; damaging abilities have a 30% chance to deal +2 bonus fire damage.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 3,
+        "stat": "pp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 50
+    },
+    {
+      "effect": {
+        "amount": 8,
+        "type": "grant_xp",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 55,
+      "when": {
+        "chance_pct": 35
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "fire",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "ability",
+      "priority": 55,
+      "when": {
+        "chance_pct": 30,
+        "result_has_op": "damage"
+      }
+    }
+  ],
+  "text": "By twilight decree, no departing spirit slips quietly into the ash; every vanquished foe snaps into a soul gem to recharge spells, flare in enchanted fire, and offer unsolicited ancestral critique.",
+  "title": "The Law of Azura's Soul-Gems"
+}

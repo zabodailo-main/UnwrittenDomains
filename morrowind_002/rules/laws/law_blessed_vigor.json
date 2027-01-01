@@ -1,0 +1,22 @@
+{
+  "god": null,
+  "great": false,
+  "id": "blessed_vigor",
+  "mechanics": "Blessed actors move 10 speed faster.",
+  "rules": [
+    {
+      "effect": {
+        "delta": 10,
+        "max_val": 220,
+        "type": "add_value"
+      },
+      "hook": "speed",
+      "priority": 50,
+      "when": {
+        "actor_has_status": "blessed"
+      }
+    }
+  ],
+  "text": "Azura Blessed actors move 10 speed faster",
+  "title": "Azura's Tailwind"
+}

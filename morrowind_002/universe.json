@@ -1,0 +1,5241 @@
+{
+  "codex_history": [
+    {
+      "action": "add",
+      "god_id": "bren",
+      "law_id": "stone_oath_endurance",
+      "mechanics": "Grants the hero +8 max HP and 25% slower hunger and thirst. Every 5th turn, any actor below max HP heals 1 HP.",
+      "new_text": "Steady breath outlasts the storm, mending wounds and stretching meager rations.",
+      "old_text": "",
+      "title": "Stone-Oath Endurance",
+      "turn": 4019,
+      "version": 1
+    }
+  ],
+  "counts": {
+    "creatures": 121,
+    "items": 144,
+    "laws": 9,
+    "maps": 9,
+    "pictures": 404
+  },
+  "gm_lore": [],
+  "has_rules": true,
+  "name": "Morrowind_002",
+  "pantheon": [
+    {
+      "alignment": "lawful_good",
+      "altar_color": "yellow",
+      "altar_glyph": "_",
+      "dislikes": [
+        "person",
+        "betray",
+        "theft"
+      ],
+      "domain": "light",
+      "id": "solen",
+      "law_affinities": [
+        "blessed_vigor",
+        "ember_ash"
+      ],
+      "likes": [
+        "undead",
+        "mercy",
+        "heal"
+      ],
+      "name": "Solen the Ash-Lantern",
+      "temperament": "stern"
+    },
+    {
+      "alignment": "chaotic_neutral",
+      "altar_color": "red",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "spare"
+      ],
+      "domain": "blood",
+      "id": "vael",
+      "law_affinities": [
+        "blood_tithe",
+        "iron_momentum"
+      ],
+      "likes": [
+        "kill",
+        "near_death"
+      ],
+      "name": "Vael of the Red Ledger",
+      "temperament": "hungry"
+    },
+    {
+      "alignment": "neutral",
+      "altar_color": "cyan",
+      "altar_glyph": "_",
+      "dislikes": [
+        "machine",
+        "destroy"
+      ],
+      "domain": "arcana",
+      "id": "myrr",
+      "law_affinities": [
+        "arcane_echo"
+      ],
+      "likes": [
+        "discover",
+        "law_change"
+      ],
+      "name": "Myrr the Hollow Weaver",
+      "temperament": "curious"
+    },
+    {
+      "alignment": "neutral_evil",
+      "altar_color": "magenta",
+      "altar_glyph": "_",
+      "dislikes": [
+        "talk",
+        "mercy"
+      ],
+      "domain": "hunt",
+      "id": "korr",
+      "law_affinities": [
+        "pack_fury"
+      ],
+      "likes": [
+        "combat",
+        "beast"
+      ],
+      "name": "Korr the Pale Hound",
+      "temperament": "relentless"
+    },
+    {
+      "alignment": "lawful_neutral",
+      "altar_color": "white",
+      "altar_glyph": "_",
+      "dislikes": [
+        "betray"
+      ],
+      "domain": "endurance",
+      "id": "bren",
+      "law_affinities": [
+        "iron_momentum",
+        "blessed_vigor"
+      ],
+      "likes": [
+        "survival",
+        "pray"
+      ],
+      "name": "Bren Stone-Oath",
+      "temperament": "patient"
+    }
+  ],
+  "saved_at": "2027-01-01T20:49:24+00:00",
+  "seed": 3047155445,
+  "source_run_id": "run_1368410437",
+  "universe_id": "morrowind_002",
+  "world_concept": {
+    "aesthetic": {
+      "motif": "Giant fungal spires, brass Dwemer gears, drifting ash embers, and shimmering Ghostfence runes",
+      "palette": [
+        "yellow",
+        "red",
+        "grey",
+        "magenta",
+        "cyan"
+      ]
+    },
+    "cosmology": "Levitation spells, Dwemer brass contraptions, and mushroom towers bend reality beneath twin moons and Baar Dau hovering over Vivec. Locals worship the theatrical Tribunal gods and Azura, while the dead linger as opinionated ancestor ghosts unless trapped in soul gems.",
+    "cursor_glitter": {
+      "colors": [
+        "magenta",
+        "yellow",
+        "cyan",
+        "red"
+      ],
+      "glyphs": [
+        "*",
+        "+",
+        ".",
+        ":",
+        "~",
+        "o"
+      ],
+      "name": "Telvanni Spore Spark"
+    },
+    "deco_colors": [
+      "yellow",
+      "red"
+    ],
+    "deco_theme": "glitter",
+    "extra_items": [
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "Carved guar-bone feathers steadying both a wanderer's nerves and stray arrows.",
+        "glyph": "\"",
+        "id": "relic_lv2_1",
+        "name": "Ashlander Wind-Charm",
+        "slot": "neck",
+        "stats": {
+          "skill_small_guns_bonus": 1,
+          "value": 50,
+          "wil_bonus": 2
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "shield",
+        "color": "brown",
+        "desc": "A brass-bound shield engraved with coin tables that turns blows and bad deals.",
+        "glyph": ")",
+        "id": "relic_lv2_2",
+        "name": "Hlaalu Ledger-Shield",
+        "slot": "off_hand",
+        "stats": {
+          "armor": 2,
+          "skill_persuasion_bonus": 2,
+          "value": 50
+        },
+        "tags": [
+          "shield"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "magenta",
+        "desc": "Level-3 relic imbued with honed prowess.",
+        "glyph": "=",
+        "id": "relic_lv3_1",
+        "name": "Runed Signet",
+        "slot": "ring_l",
+        "stats": {
+          "armor": 1,
+          "cha_bonus": 1,
+          "con_bonus": 2,
+          "value": 66
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "grey",
+        "desc": "Level-3 relic imbued with honed prowess.",
+        "glyph": "=",
+        "id": "relic_lv3_2",
+        "name": "Blessed Seal",
+        "slot": "ring_r",
+        "stats": {
+          "skill_perception_bonus": 2,
+          "value": 66
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "green",
+        "desc": "Curved mushroom-trimmer balanced for nimble slashes and unruly spore-hedges.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv4_1",
+        "name": "Telvanni Pruning Blade",
+        "slot": "main_hand",
+        "stats": {
+          "dex_bonus": 1,
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "to_hit": 2,
+          "value": 82
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "shield",
+        "color": "yellow",
+        "desc": "Heavy bronze gear-shield whose rim doubles as a suspiciously clever lockpick.",
+        "glyph": ")",
+        "id": "relic_lv4_2",
+        "name": "Dwemer Cog Buckler",
+        "slot": "off_hand",
+        "stats": {
+          "armor": 3,
+          "skill_lockpicking_bonus": 3,
+          "str_bonus": 3,
+          "value": 82
+        },
+        "tags": [
+          "shield"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "yellow",
+        "desc": "A shiny brass ring smelling of salve and suspiciously high resale value.",
+        "glyph": "=",
+        "id": "relic_lv5_1",
+        "name": "Fargoth's Lost Signet",
+        "slot": "ring_l",
+        "stats": {
+          "dex_bonus": 1,
+          "skill_appraisal_bonus": 2,
+          "skill_first_aid_bonus": 1,
+          "value": 98
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "A heavy ridged blade bolted from tough dreugh carapace; hacks and blocks alike.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv5_2",
+        "name": "Dreugh-Shell Cleaver",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "skill_endurance_bonus": 2,
+          "str_bonus": 2,
+          "to_hit": 2,
+          "value": 98
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A heavy two-handed brass crossbow humming softly as it fires cogs.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv6_1",
+        "name": "Whispering Cog-Arbalest",
+        "slot": "ranged",
+        "stats": {
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "range": 6,
+          "skill_melee_bonus": 1,
+          "skill_stealth_bonus": 2,
+          "str_bonus": 1,
+          "to_hit": 2,
+          "value": 114
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:scatter_ammo"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "A ridiculously tall striped helm that turns heads and spots trouble.",
+        "glyph": "[",
+        "id": "relic_lv6_2",
+        "name": "Dapper Colovian Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 3,
+          "cha_bonus": 3,
+          "skill_perception_bonus": 3,
+          "value": 114
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "brown",
+        "desc": "A hefty ash-wood staff-sling built to lob basalt with stubborn grit.",
+        "glyph": "}",
+        "hands": 2,
+        "id": "relic_lv7_1",
+        "name": "Basalt Hurling-Staff",
+        "slot": "ranged",
+        "stats": {
+          "con_bonus": 4,
+          "dmg_max": 7,
+          "dmg_min": 4,
+          "range": 8,
+          "to_hit": 2,
+          "value": 130
+        },
+        "tags": [
+          "weapon",
+          "ranged",
+          "ammo_type:light_ammo"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "A snug ash-dyed hood that muffles footsteps and steadies wandering minds.",
+        "glyph": "[",
+        "id": "relic_lv7_2",
+        "name": "Velothi Whisper-Hood",
+        "slot": "head",
+        "stats": {
+          "armor": 3,
+          "skill_stealth_bonus": 4,
+          "value": 130,
+          "wil_bonus": 1
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "cyan",
+        "desc": "Softly padded boots built for sneaking quietly with bulky contraptions.",
+        "glyph": "[",
+        "id": "relic_lv8_1_2",
+        "name": "Cloud-Step Ash Boots",
+        "slot": "feet",
+        "stats": {
+          "armor": 3,
+          "dex_bonus": 1,
+          "skill_big_guns_bonus": 3,
+          "skill_stealth_bonus": 4,
+          "value": 146
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "A charming mushroom-silk coat lined with pockets for tiny brass picks.",
+        "glyph": "[",
+        "id": "relic_lv8_2_2",
+        "name": "Sly Telvanni Jerkin",
+        "slot": "body",
+        "stats": {
+          "armor": 4,
+          "cha_bonus": 1,
+          "int_bonus": 4,
+          "skill_lockpicking_bonus": 3,
+          "value": 146
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "Sturdy chitin-lined finery that makes tax collectors salute twice.",
+        "glyph": "[",
+        "id": "relic_lv9_1_1",
+        "name": "Silt-Silk Magistrate Coat",
+        "slot": "body",
+        "stats": {
+          "armor": 5,
+          "cha_bonus": 3,
+          "value": 162
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "magenta",
+        "desc": "A tiny levitating saucer buzzing softly with borrowed tower-magic.",
+        "glyph": "\"",
+        "id": "relic_lv9_2_1",
+        "name": "Telvanni Teacup Pendant",
+        "slot": "neck",
+        "stats": {
+          "armor": 2,
+          "skill_athletics_bonus": 1,
+          "skill_lore_bonus": 4,
+          "value": 162
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "yellow",
+        "desc": "Hums softly whenever a loose septim rolls beneath the ash.",
+        "glyph": "=",
+        "id": "relic_lv10_1_1",
+        "name": "Silt-Comber's Lucky Band",
+        "slot": "ring_r",
+        "stats": {
+          "luck_bonus": 3,
+          "skill_scavenging_bonus": 4,
+          "value": 178
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "Steadies your grip when lobbing oversized fungal ordnance.",
+        "glyph": "\"",
+        "id": "relic_lv10_2_1",
+        "name": "Telvanni Mortar Pendant",
+        "slot": "neck",
+        "stats": {
+          "armor": 2,
+          "skill_big_guns_bonus": 4,
+          "value": 178
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "brown",
+        "desc": "Heavy bonemold helm fitted with reading spectacles and a sturdy chinstrap.",
+        "glyph": "[",
+        "id": "relic_lv11_1_1",
+        "name": "Scholar-Helm of Red Ash",
+        "slot": "head",
+        "stats": {
+          "armor": 4,
+          "skill_reading_bonus": 2,
+          "str_bonus": 3,
+          "value": 194
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "magenta",
+        "desc": "A humming Telvanni ring that gently nudges misplaced spells back on track.",
+        "glyph": "=",
+        "id": "relic_lv11_2_1",
+        "name": "Band of Lost Towers",
+        "slot": "ring_r",
+        "stats": {
+          "armor": 2,
+          "skill_lore_bonus": 5,
+          "value": 194
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A lucky little dagger that makes shopkeepers squint and knock a coin off.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv12_1_1",
+        "name": "Gilded Hlaalu Dirk",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 14,
+          "dmg_min": 8,
+          "luck_bonus": 5,
+          "skill_persuasion_bonus": 2,
+          "to_hit": 5,
+          "value": 210
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "brown",
+        "desc": "Warm Red Mountain stone that shrugs off ash-sneezes and stray rocks.",
+        "glyph": "\"",
+        "id": "relic_lv12_2_1",
+        "name": "Pumice-Heart Pendant",
+        "slot": "neck",
+        "stats": {
+          "armor": 3,
+          "skill_endurance_bonus": 4,
+          "value": 210
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "cyan",
+        "desc": "Quilted chitin armor sewn with magnifying monocles and lucky kwama-shell buttons.",
+        "glyph": "[",
+        "id": "relic_lv13_1_1",
+        "name": "Silt-Reader's Brigandine",
+        "slot": "body",
+        "stats": {
+          "armor": 6,
+          "luck_bonus": 3,
+          "skill_perception_bonus": 5,
+          "skill_reading_bonus": 3,
+          "value": 226
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "brown",
+        "desc": "Spongy leather boots that turn heavy stomps into barely audible squeaks.",
+        "glyph": "[",
+        "id": "relic_lv13_2_1",
+        "name": "Soft-Step Netch Boots",
+        "slot": "feet",
+        "stats": {
+          "armor": 5,
+          "skill_stealth_bonus": 3,
+          "value": 226
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "A shiny brass kettle lined with velvet that steadies wandering wits.",
+        "glyph": "[",
+        "id": "relic_lv14_1_1",
+        "name": "Velothi Kettle Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 5,
+          "value": 242,
+          "wil_bonus": 5
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "cyan",
+        "desc": "Carved from amber resin; makes steep ash-slopes feel downhill.",
+        "glyph": "=",
+        "id": "relic_lv14_2_1",
+        "name": "Silt-Strider Signet",
+        "slot": "ring_r",
+        "stats": {
+          "armor": 3,
+          "skill_athletics_bonus": 2,
+          "value": 242,
+          "wil_bonus": 3
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "cyan",
+        "desc": "A plump, stitched cap that keeps ears sharp and outlander luck rosy.",
+        "glyph": "[",
+        "id": "relic_lv15_1_1",
+        "name": "Gilded Netch-Cap",
+        "slot": "head",
+        "stats": {
+          "armor": 6,
+          "luck_bonus": 1,
+          "skill_perception_bonus": 2,
+          "str_bonus": 2,
+          "value": 258
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "magenta",
+        "desc": "A towering polearm blessed for lopping stray Telvanni fungi and trouble.",
+        "glyph": "/",
+        "hands": 2,
+        "id": "relic_lv15_2_1",
+        "name": "Mushroom-Bane Halberd",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 16,
+          "dmg_min": 9,
+          "luck_bonus": 5,
+          "skill_endurance_bonus": 1,
+          "to_hit": 5,
+          "value": 258
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "A breezy pewter charm that makes its wearer sidestep like a startled netch.",
+        "glyph": "\"",
+        "id": "relic_lv16_1_1",
+        "name": "Cliff-Skimmer Locket",
+        "slot": "neck",
+        "stats": {
+          "dex_bonus": 3,
+          "value": 274
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "A riveted bone-and-brass cap lined with tiny picks and smug Telvanni runes.",
+        "glyph": "[",
+        "id": "relic_lv16_2_1",
+        "name": "Tinker-Helm of Gnisis",
+        "slot": "head",
+        "stats": {
+          "armor": 6,
+          "skill_lockpicking_bonus": 3,
+          "value": 274
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "magenta",
+        "desc": "A crooked mushroom staff hums with clever spells and trail-finding moss.",
+        "glyph": "/",
+        "hands": 2,
+        "id": "relic_lv17_1_1",
+        "name": "Telvanni Pod-Staff",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 17,
+          "dmg_min": 10,
+          "int_bonus": 4,
+          "skill_survival_bonus": 1,
+          "to_hit": 5,
+          "value": 290
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "yellow",
+        "desc": "A chunky brass ring that stiffens your grip for hefty catapult shots.",
+        "glyph": "=",
+        "id": "relic_lv17_2_1",
+        "name": "Dwemer Sling-Band",
+        "slot": "ring_l",
+        "stats": {
+          "armor": 4,
+          "skill_big_guns_bonus": 1,
+          "value": 290
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "brown",
+        "desc": "Sturdy chitin plate that smells faintly of travel fees and moss.",
+        "glyph": "[",
+        "id": "relic_lv18_1_1",
+        "name": "Silt-Strider Shell Cuirass",
+        "slot": "body",
+        "stats": {
+          "armor": 8,
+          "con_bonus": 2,
+          "value": 306
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "A gleaming glass bauble that makes merchants nod before you speak.",
+        "glyph": "\"",
+        "id": "relic_lv18_2_1",
+        "name": "Hlaalu Haggle-Charm",
+        "slot": "neck",
+        "stats": {
+          "armor": 4,
+          "dex_bonus": 3,
+          "int_bonus": 5,
+          "skill_persuasion_bonus": 3,
+          "value": 306
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "yellow",
+        "desc": "A brass amulet humming with bargains, spotting shiny salvage through thick ash.",
+        "glyph": "\"",
+        "id": "relic_lv19_1_1",
+        "name": "Telvanni Pawnshop Locket",
+        "slot": "neck",
+        "stats": {
+          "armor": 4,
+          "luck_bonus": 1,
+          "skill_appraisal_bonus": 2,
+          "skill_scavenging_bonus": 3,
+          "value": 322
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "brown",
+        "desc": "Reinforced guar-hide boots that keep your feet steady and your mind un-dreamt.",
+        "glyph": "[",
+        "id": "relic_lv19_2_1",
+        "name": "Dream-Ash Striders",
+        "slot": "feet",
+        "stats": {
+          "armor": 7,
+          "skill_athletics_bonus": 2,
+          "value": 322,
+          "wil_bonus": 4
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "cyan",
+        "desc": "A springy curved blade carved from lucky carapace, light as a rumor.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv20_1_1",
+        "name": "Quickstep Chitin Rapier",
+        "slot": "main_hand",
+        "stats": {
+          "dex_bonus": 4,
+          "dmg_max": 20,
+          "dmg_min": 12,
+          "to_hit": 5,
+          "value": 338
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "yellow",
+        "desc": "A warm ash-glass charm that keeps your ankles steady on loose scree.",
+        "glyph": "\"",
+        "id": "relic_lv20_2_1",
+        "name": "Amulet of Bouncy Knees",
+        "slot": "neck",
+        "stats": {
+          "con_bonus": 2,
+          "dex_bonus": 3,
+          "skill_athletics_bonus": 4,
+          "skill_survival_bonus": 3,
+          "value": 338
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "yellow",
+        "desc": "A heavy mace with a built-in coin scale and sling notch.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv21_1_1",
+        "name": "Assessor's Siege Mace",
+        "slot": "main_hand",
+        "stats": {
+          "dmg_max": 21,
+          "dmg_min": 12,
+          "skill_appraisal_bonus": 3,
+          "skill_big_guns_bonus": 2,
+          "str_bonus": 5,
+          "to_hit": 5,
+          "value": 354
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "cyan",
+        "desc": "A crooked Tribunal relic that strangely strengthens punches.",
+        "glyph": "\"",
+        "id": "relic_lv21_2_1",
+        "name": "Vivec's Bent Spoon Amulet",
+        "slot": "neck",
+        "stats": {
+          "skill_melee_bonus": 5,
+          "str_bonus": 3,
+          "value": 354
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "yellow",
+        "desc": "Heavy gilded visor with tiny flip-down lenses for reading dusty scrolls mid-brawl.",
+        "glyph": "[",
+        "id": "relic_lv22_1",
+        "name": "Ordinator Scholar Helm",
+        "slot": "head",
+        "stats": {
+          "armor": 8,
+          "con_bonus": 3,
+          "skill_melee_bonus": 3,
+          "skill_reading_bonus": 1,
+          "value": 370
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "green",
+        "desc": "Warm moonstone band that steadies nerves, sprints, and hasty salve wraps.",
+        "glyph": "=",
+        "id": "relic_lv22_2",
+        "name": "Ring of Brisk Bandaging",
+        "slot": "ring_r",
+        "stats": {
+          "skill_athletics_bonus": 2,
+          "skill_first_aid_bonus": 5,
+          "value": 370,
+          "wil_bonus": 2
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "weapon",
+        "color": "cyan",
+        "desc": "A gleaming volcanic blade that hums cheerfully when you flatter foes.",
+        "glyph": "/",
+        "hands": 1,
+        "id": "relic_lv23_1_1",
+        "name": "Cinder-Wink Glass Saber",
+        "slot": "main_hand",
+        "stats": {
+          "cha_bonus": 1,
+          "dmg_max": 22,
+          "dmg_min": 13,
+          "to_hit": 5,
+          "value": 386
+        },
+        "tags": [
+          "weapon"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "magenta",
+        "desc": "Fungal-plated mail humming with stray Tribunal blessings and warm lint.",
+        "glyph": "[",
+        "id": "relic_lv23_2_1",
+        "name": "Spore-Weave Archon Cuirass",
+        "slot": "body",
+        "stats": {
+          "armor": 9,
+          "con_bonus": 3,
+          "skill_lore_bonus": 3,
+          "value": 386
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "amulet",
+        "color": "magenta",
+        "desc": "Hums gentle footnotes and flatters your cheekbones while you read.",
+        "glyph": "\"",
+        "id": "relic_lv24_1_1",
+        "name": "Telvanni Reading Locket",
+        "slot": "neck",
+        "stats": {
+          "cha_bonus": 2,
+          "skill_reading_bonus": 1,
+          "value": 402,
+          "wil_bonus": 2
+        },
+        "tags": [
+          "jewelry"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "brown",
+        "desc": "Squeaky boots stuffed with tiny picks for stubborn Dunmer doors.",
+        "glyph": "[",
+        "id": "relic_lv24_2_1",
+        "name": "Netch-Hide Nibblers",
+        "slot": "feet",
+        "stats": {
+          "armor": 9,
+          "skill_lockpicking_bonus": 5,
+          "value": 402
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "armor",
+        "color": "red",
+        "desc": "Level-25 relic imbued with honed prowess.",
+        "glyph": "[",
+        "id": "relic_lv25_1_1",
+        "name": "Tempered Cuirass",
+        "slot": "body",
+        "stats": {
+          "armor": 10,
+          "int_bonus": 2,
+          "value": 418
+        },
+        "tags": [
+          "armor"
+        ]
+      },
+      {
+        "category": "ring",
+        "color": "cyan",
+        "desc": "Level-25 relic imbued with honed prowess.",
+        "glyph": "=",
+        "id": "relic_lv25_2_1",
+        "name": "Runed Seal II",
+        "slot": "ring_r",
+        "stats": {
+          "armor": 6,
+          "luck_bonus": 1,
+          "skill_big_guns_bonus": 3,
+          "value": 418
+        },
+        "tags": [
+          "jewelry"
+        ]
+      }
+    ],
+    "extra_monsters": [
+      {
+        "ai": "pack",
+        "color": "green",
+        "danger": 2,
+        "desc": "A plump, daydreaming brute trailed by kin wearing borrowed toadstool hats.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv2_1",
+        "name": "Moss-Capped Ogrim",
+        "stats": {
+          "armor": 0,
+          "atk": 6,
+          "cha": 4,
+          "con": 7,
+          "danger": 2,
+          "dex": 9,
+          "hp": 16,
+          "hp_max": 16,
+          "int": 6,
+          "level": 2,
+          "speed": 107,
+          "str": 7,
+          "wil": 6,
+          "xp_value": 42
+        },
+        "tags": [
+          "giant",
+          "pack"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "yellow",
+        "danger": 3,
+        "desc": "A cheerful two-legged lizard wandering off with someone's laundry and lunch.",
+        "faction": "hostile",
+        "glyph": "G",
+        "id": "foe_lv2_2",
+        "name": "Dream-Dazed Guar",
+        "stats": {
+          "armor": 1,
+          "atk": 6,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 22,
+          "hp_max": 22,
+          "int": 7,
+          "level": 3,
+          "speed": 119,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "grey",
+        "danger": 3,
+        "desc": "Shuffles out of dusty tombs, swinging politely before fleeing to tidy up.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv3_1",
+        "name": "Bashful Bonewalker",
+        "stats": {
+          "armor": 2,
+          "atk": 7,
+          "cha": 4,
+          "con": 8,
+          "danger": 3,
+          "dex": 10,
+          "hp": 24,
+          "hp_max": 24,
+          "int": 7,
+          "level": 3,
+          "speed": 92,
+          "str": 8,
+          "wil": 7,
+          "xp_value": 59
+        },
+        "tags": [
+          "undead"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "magenta",
+        "danger": 4,
+        "desc": "Skips backward behind toadstools, flicking sneeze-ash bolts from afar.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv3_2",
+        "name": "Spore-Slinging Sprite",
+        "stats": {
+          "armor": 1,
+          "atk": 8,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 30,
+          "hp_max": 30,
+          "int": 7,
+          "level": 4,
+          "speed": 106,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "other",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "brown",
+        "danger": 4,
+        "desc": "A plump kwama meandering after fermented scuttle, bumping into rocks politely.",
+        "faction": "hostile",
+        "glyph": "k",
+        "id": "foe_lv4_1",
+        "name": "Tipsy Kwama Forager",
+        "stats": {
+          "armor": 2,
+          "atk": 9,
+          "cha": 4,
+          "con": 9,
+          "danger": 4,
+          "dex": 10,
+          "hp": 30,
+          "hp_max": 30,
+          "int": 7,
+          "level": 4,
+          "speed": 108,
+          "str": 9,
+          "wil": 7,
+          "xp_value": 78
+        },
+        "tags": [
+          "insect"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "red",
+        "danger": 5,
+        "desc": "A jittery ember-beetle that backpedals while belching tiny sparks of dream-ash.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv4_2",
+        "name": "Ash-Hiccuping Shalk",
+        "stats": {
+          "armor": 3,
+          "atk": 10,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 33,
+          "hp_max": 33,
+          "int": 7,
+          "level": 5,
+          "speed": 117,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "insect",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "magenta",
+        "danger": 5,
+        "desc": "A carved Sixth House idol that waddles after you, muttering sleepy slogans.",
+        "faction": "hostile",
+        "glyph": "S",
+        "id": "foe_lv5_1",
+        "name": "Grumbling Ash Statue",
+        "stats": {
+          "armor": 2,
+          "atk": 10,
+          "cha": 4,
+          "con": 10,
+          "danger": 5,
+          "dex": 11,
+          "hp": 35,
+          "hp_max": 35,
+          "int": 7,
+          "level": 5,
+          "speed": 109,
+          "str": 10,
+          "wil": 7,
+          "xp_value": 97
+        },
+        "tags": [
+          "other"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "green",
+        "danger": 6,
+        "desc": "A bloated crimson tick that chases heels to share stinging Red Mountain venom.",
+        "faction": "hostile",
+        "glyph": "t",
+        "id": "foe_lv5_2",
+        "name": "Spiteful Ash-Tick",
+        "stats": {
+          "armor": 3,
+          "atk": 11,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 40,
+          "hp_max": 40,
+          "int": 8,
+          "level": 6,
+          "speed": 85,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "insect",
+          "poison"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "cyan",
+        "danger": 6,
+        "desc": "A grumpy Telvanni spirit fluttering loose scrolls that nick you.",
+        "faction": "hostile",
+        "glyph": "P",
+        "id": "foe_lv6_1",
+        "name": "Paper-Cut Phantom",
+        "stats": {
+          "armor": 2,
+          "atk": 12,
+          "cha": 4,
+          "con": 11,
+          "danger": 6,
+          "dex": 12,
+          "hp": 39,
+          "hp_max": 39,
+          "int": 8,
+          "level": 6,
+          "speed": 105,
+          "str": 11,
+          "wil": 8,
+          "xp_value": 118
+        },
+        "tags": [
+          "spirit",
+          "bleed"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "green",
+        "danger": 7,
+        "desc": "Clattering bones traveling in gossiping packs that sneeze venom.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv6_2",
+        "name": "Blight-Huff Skeleton",
+        "stats": {
+          "armor": 3,
+          "atk": 13,
+          "cha": 4,
+          "con": 12,
+          "danger": 7,
+          "dex": 12,
+          "hp": 45,
+          "hp_max": 45,
+          "int": 8,
+          "level": 7,
+          "speed": 106,
+          "str": 12,
+          "wil": 8,
+          "xp_value": 139
+        },
+        "tags": [
+          "undead",
+          "pack",
+          "poison"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "yellow",
+        "danger": 7,
+        "desc": "Patrols in gilded armor while snoring vows of Vivec and swinging wildly.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv7_1",
+        "name": "Sleepwalking Ordinator",
+        "stats": {
+          "armor": 3,
+          "atk": 12,
+          "cha": 4,
+          "con": 12,
+          "danger": 7,
+          "dex": 12,
+          "hp": 42,
+          "hp_max": 42,
+          "int": 8,
+          "level": 7,
+          "speed": 93,
+          "str": 12,
+          "wil": 8,
+          "xp_value": 139
+        },
+        "tags": [
+          "person"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 8,
+        "desc": "Skittering brass spider that backs away while puffing sour green soot.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv7_2",
+        "name": "Clockwork Fume-Spitter",
+        "stats": {
+          "armor": 3,
+          "atk": 14,
+          "cha": 4,
+          "con": 13,
+          "danger": 8,
+          "dex": 13,
+          "hp": 55,
+          "hp_max": 55,
+          "int": 8,
+          "level": 8,
+          "speed": 98,
+          "str": 13,
+          "wil": 8,
+          "xp_value": 162
+        },
+        "tags": [
+          "machine",
+          "ranged",
+          "poison"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "brown",
+        "danger": 8,
+        "desc": "A skittish hopper that bolts whenever its oversized ears catch a sneeze.",
+        "faction": "hostile",
+        "glyph": "h",
+        "id": "foe_lv8_1_2",
+        "name": "Jittery Silt-Hopper",
+        "stats": {
+          "armor": 3,
+          "atk": 14,
+          "cha": 4,
+          "con": 13,
+          "danger": 8,
+          "dex": 13,
+          "hp": 49,
+          "hp_max": 49,
+          "int": 8,
+          "level": 8,
+          "speed": 120,
+          "str": 13,
+          "wil": 8,
+          "xp_value": 162
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "green",
+        "danger": 9,
+        "desc": "A plump, drowsy stalk that meanders through ash drifts mumbling prophecies.",
+        "faction": "hostile",
+        "glyph": "m",
+        "id": "foe_lv8_2_2",
+        "name": "Muttering Marshmerrow",
+        "stats": {
+          "armor": 5,
+          "atk": 15,
+          "cha": 4,
+          "con": 14,
+          "danger": 9,
+          "dex": 14,
+          "hp": 53,
+          "hp_max": 53,
+          "int": 9,
+          "level": 9,
+          "speed": 85,
+          "str": 14,
+          "wil": 9,
+          "xp_value": 187
+        },
+        "tags": [
+          "plant"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "cyan",
+        "danger": 9,
+        "desc": "A spectral ancestor forever hunting a dry handkerchief in the ash.",
+        "faction": "hostile",
+        "glyph": "W",
+        "id": "foe_lv9_1_1",
+        "name": "Sneezy Tomb Wraith",
+        "stats": {
+          "armor": 5,
+          "atk": 15,
+          "cha": 4,
+          "con": 14,
+          "danger": 9,
+          "dex": 14,
+          "hp": 61,
+          "hp_max": 61,
+          "int": 9,
+          "level": 9,
+          "speed": 113,
+          "str": 14,
+          "wil": 9,
+          "xp_value": 187
+        },
+        "tags": [
+          "spirit"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "brown",
+        "danger": 10,
+        "desc": "A stout, ash-dusted lizard-hound with a very serious biting habit.",
+        "faction": "hostile",
+        "glyph": "D",
+        "id": "foe_lv9_2_1",
+        "name": "Bramble-Backed Durzog",
+        "stats": {
+          "armor": 4,
+          "atk": 18,
+          "cha": 4,
+          "con": 15,
+          "danger": 10,
+          "dex": 14,
+          "hp": 64,
+          "hp_max": 64,
+          "int": 9,
+          "level": 10,
+          "speed": 92,
+          "str": 15,
+          "wil": 9,
+          "xp_value": 212
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "brown",
+        "danger": 10,
+        "desc": "Charges wildly at anyone carrying unwashed ash-yam snacks.",
+        "faction": "hostile",
+        "glyph": "K",
+        "id": "foe_lv10_1_1",
+        "name": "Ash-Snorting Kagouti",
+        "stats": {
+          "armor": 4,
+          "atk": 18,
+          "cha": 4,
+          "con": 15,
+          "danger": 10,
+          "dex": 14,
+          "hp": 63,
+          "hp_max": 63,
+          "int": 9,
+          "level": 10,
+          "speed": 85,
+          "str": 15,
+          "wil": 9,
+          "xp_value": 212
+        },
+        "tags": [
+          "beast"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "magenta",
+        "danger": 11,
+        "desc": "A giant mushroom that forgot which wizard tower it supports.",
+        "faction": "hostile",
+        "glyph": "P",
+        "id": "foe_lv10_2_1",
+        "name": "Wandering Emperor Parasol",
+        "stats": {
+          "armor": 6,
+          "atk": 19,
+          "cha": 4,
+          "con": 16,
+          "danger": 11,
+          "dex": 15,
+          "hp": 69,
+          "hp_max": 69,
+          "int": 9,
+          "level": 11,
+          "speed": 113,
+          "str": 16,
+          "wil": 9,
+          "xp_value": 239
+        },
+        "tags": [
+          "plant"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "cyan",
+        "danger": 11,
+        "desc": "Tosses fizzing blight vials while muttering about misplaced Telvanni hats.",
+        "faction": "hostile",
+        "glyph": "A",
+        "id": "foe_lv11_1_1",
+        "name": "Ash-Hurler Alchemist",
+        "stats": {
+          "armor": 6,
+          "atk": 18,
+          "cha": 4,
+          "con": 16,
+          "danger": 11,
+          "dex": 15,
+          "hp": 66,
+          "hp_max": 66,
+          "int": 9,
+          "level": 11,
+          "speed": 112,
+          "str": 16,
+          "wil": 9,
+          "xp_value": 239
+        },
+        "tags": [
+          "person",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 12,
+        "desc": "A jumpy silt beetle that spits dream-ash globs whenever it gets startled.",
+        "faction": "hostile",
+        "glyph": "S",
+        "id": "foe_lv11_2_1",
+        "name": "Sneezy Chitin-Skimmer",
+        "stats": {
+          "armor": 6,
+          "atk": 19,
+          "cha": 4,
+          "con": 17,
+          "danger": 12,
+          "dex": 16,
+          "hp": 77,
+          "hp_max": 77,
+          "int": 10,
+          "level": 12,
+          "speed": 110,
+          "str": 17,
+          "wil": 10,
+          "xp_value": 266
+        },
+        "tags": [
+          "insect",
+          "ranged"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "yellow",
+        "danger": 12,
+        "desc": "Wanders in lazy spirals, humming Sixth House lullabies off-key.",
+        "faction": "hostile",
+        "glyph": "b",
+        "id": "foe_lv12_1_1",
+        "name": "Lullaby Ash-Beetle",
+        "stats": {
+          "armor": 5,
+          "atk": 20,
+          "cha": 4,
+          "con": 17,
+          "danger": 12,
+          "dex": 16,
+          "hp": 78,
+          "hp_max": 78,
+          "int": 10,
+          "level": 12,
+          "speed": 103,
+          "str": 17,
+          "wil": 10,
+          "xp_value": 266
+        },
+        "tags": [
+          "insect"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "green",
+        "danger": 13,
+        "desc": "Chases debtors with a dripping quill and a pocketful of toadstool brew.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv12_2_1",
+        "name": "Venom-Sipping Scribe",
+        "stats": {
+          "armor": 6,
+          "atk": 21,
+          "cha": 4,
+          "con": 18,
+          "danger": 13,
+          "dex": 16,
+          "hp": 77,
+          "hp_max": 77,
+          "int": 10,
+          "level": 13,
+          "speed": 117,
+          "str": 18,
+          "wil": 10,
+          "xp_value": 295
+        },
+        "tags": [
+          "person",
+          "poison"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "yellow",
+        "danger": 13,
+        "desc": "A brass teapot on gears, whistling furiously as it charges to boil intruders.",
+        "faction": "hostile",
+        "glyph": "G",
+        "id": "foe_lv13_1_1",
+        "name": "Dwemer Kettle-Golem",
+        "stats": {
+          "armor": 6,
+          "atk": 22,
+          "cha": 4,
+          "con": 18,
+          "danger": 13,
+          "dex": 16,
+          "hp": 85,
+          "hp_max": 85,
+          "int": 10,
+          "level": 13,
+          "speed": 116,
+          "str": 18,
+          "wil": 10,
+          "xp_value": 295
+        },
+        "tags": [
+          "machine"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "green",
+        "danger": 14,
+        "desc": "A polite alchemist lobbing steeped blight-leaf flasks while hopping backward.",
+        "faction": "hostile",
+        "glyph": "a",
+        "id": "foe_lv13_2_1",
+        "name": "Ash-Tea Apothecary",
+        "stats": {
+          "armor": 6,
+          "atk": 23,
+          "cha": 4,
+          "con": 19,
+          "danger": 14,
+          "dex": 17,
+          "hp": 84,
+          "hp_max": 84,
+          "int": 10,
+          "level": 14,
+          "speed": 118,
+          "str": 19,
+          "wil": 10,
+          "xp_value": 326
+        },
+        "tags": [
+          "person",
+          "ranged",
+          "poison"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "green",
+        "danger": 14,
+        "desc": "A prickly tuber that regrows petals fast, then bolts when bruised.",
+        "faction": "hostile",
+        "glyph": "c",
+        "id": "foe_lv14_1_1",
+        "name": "Prickly Corkbulb",
+        "stats": {
+          "armor": 6,
+          "atk": 23,
+          "cha": 4,
+          "con": 19,
+          "danger": 14,
+          "dex": 17,
+          "hp": 87,
+          "hp_max": 87,
+          "int": 10,
+          "level": 14,
+          "speed": 86,
+          "str": 19,
+          "wil": 10,
+          "xp_value": 326
+        },
+        "tags": [
+          "plant",
+          "regen"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "magenta",
+        "danger": 15,
+        "desc": "Oddly synchronized dreamers who hum off-key as they surround you.",
+        "faction": "hostile",
+        "glyph": "H",
+        "id": "foe_lv14_2_1",
+        "name": "Giggling Ash-Chorus",
+        "stats": {
+          "armor": 7,
+          "atk": 25,
+          "cha": 4,
+          "con": 20,
+          "danger": 15,
+          "dex": 18,
+          "hp": 84,
+          "hp_max": 84,
+          "int": 11,
+          "level": 15,
+          "speed": 98,
+          "str": 20,
+          "wil": 11,
+          "xp_value": 357
+        },
+        "tags": [
+          "other",
+          "pack"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "green",
+        "danger": 15,
+        "desc": "A fidgety thorny shrub that bites shins, then scurries off in a huff.",
+        "faction": "hostile",
+        "glyph": "P",
+        "id": "foe_lv15_1_1",
+        "name": "Razor-Briar Nipper",
+        "stats": {
+          "armor": 7,
+          "atk": 24,
+          "cha": 4,
+          "con": 20,
+          "danger": 15,
+          "dex": 18,
+          "hp": 99,
+          "hp_max": 99,
+          "int": 11,
+          "level": 15,
+          "speed": 120,
+          "str": 20,
+          "wil": 11,
+          "xp_value": 357
+        },
+        "tags": [
+          "plant",
+          "bleed"
+        ]
+      },
+      {
+        "ai": "ranged_kite",
+        "color": "yellow",
+        "danger": 16,
+        "desc": "A whistling Dwemer contraption that bolts away while lobbing hot rivets.",
+        "faction": "hostile",
+        "glyph": "k",
+        "id": "foe_lv15_2_1",
+        "name": "Brass Kettle-Turret",
+        "stats": {
+          "armor": 7,
+          "atk": 26,
+          "cha": 4,
+          "con": 21,
+          "danger": 16,
+          "dex": 18,
+          "hp": 90,
+          "hp_max": 90,
+          "int": 11,
+          "level": 16,
+          "speed": 90,
+          "str": 21,
+          "wil": 11,
+          "xp_value": 390
+        },
+        "tags": [
+          "machine",
+          "ranged",
+          "regen"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "green",
+        "danger": 16,
+        "desc": "A bloated mutant that burps toxic red-mountain fog and bolts if poked hard.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv16_1_1",
+        "name": "Corprus Bog-Belcher",
+        "stats": {
+          "armor": 8,
+          "atk": 26,
+          "cha": 4,
+          "con": 21,
+          "danger": 16,
+          "dex": 18,
+          "hp": 94,
+          "hp_max": 94,
+          "int": 11,
+          "level": 16,
+          "speed": 93,
+          "str": 21,
+          "wil": 11,
+          "xp_value": 390
+        },
+        "tags": [
+          "mutant",
+          "poison"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "red",
+        "danger": 17,
+        "desc": "A skittish razor-jawed beast that nips deep and retreats to lick its ego.",
+        "faction": "hostile",
+        "glyph": "F",
+        "id": "foe_lv16_2_1",
+        "name": "Frazzled Fang-Hound",
+        "stats": {
+          "armor": 8,
+          "atk": 27,
+          "cha": 4,
+          "con": 22,
+          "danger": 17,
+          "dex": 19,
+          "hp": 99,
+          "hp_max": 99,
+          "int": 11,
+          "level": 17,
+          "speed": 117,
+          "str": 22,
+          "wil": 11,
+          "xp_value": 423
+        },
+        "tags": [
+          "beast",
+          "bleed"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "green",
+        "danger": 17,
+        "desc": "A wandering ash-beetle whose cracked shell stitches itself back with sweet sap.",
+        "faction": "hostile",
+        "glyph": "B",
+        "id": "foe_lv17_1_1",
+        "name": "Mending Chitin-Beetle",
+        "stats": {
+          "armor": 9,
+          "atk": 27,
+          "cha": 4,
+          "con": 22,
+          "danger": 17,
+          "dex": 19,
+          "hp": 104,
+          "hp_max": 104,
+          "int": 11,
+          "level": 17,
+          "speed": 89,
+          "str": 22,
+          "wil": 11,
+          "xp_value": 423
+        },
+        "tags": [
+          "insect",
+          "regen"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "cyan",
+        "danger": 18,
+        "desc": "A giggling flock of ancestral wisps trailing clouds of itchy red ash.",
+        "faction": "hostile",
+        "glyph": "W",
+        "id": "foe_lv17_2_1",
+        "name": "Blight-Sneeze Wisp",
+        "stats": {
+          "armor": 8,
+          "atk": 29,
+          "cha": 4,
+          "con": 23,
+          "danger": 18,
+          "dex": 20,
+          "hp": 108,
+          "hp_max": 108,
+          "int": 12,
+          "level": 18,
+          "speed": 88,
+          "str": 23,
+          "wil": 12,
+          "xp_value": 458
+        },
+        "tags": [
+          "spirit",
+          "pack",
+          "poison"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "yellow",
+        "danger": 18,
+        "desc": "A jittery brass automaton that clicks in frantic, synchronized packs.",
+        "faction": "hostile",
+        "glyph": "s",
+        "id": "foe_lv18_1_1",
+        "name": "Brass-Knee Dwemer Spider",
+        "stats": {
+          "armor": 9,
+          "atk": 28,
+          "cha": 4,
+          "con": 23,
+          "danger": 18,
+          "dex": 20,
+          "hp": 103,
+          "hp_max": 103,
+          "int": 12,
+          "level": 18,
+          "speed": 85,
+          "str": 23,
+          "wil": 12,
+          "xp_value": 458
+        },
+        "tags": [
+          "machine",
+          "pack"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "grey",
+        "danger": 19,
+        "desc": "A rambling Dwemer bronze giant whose boiler hums off-key ballads.",
+        "faction": "hostile",
+        "glyph": "G",
+        "id": "foe_lv18_2_1",
+        "name": "Whistling Cog-Golem",
+        "stats": {
+          "armor": 9,
+          "atk": 30,
+          "cha": 4,
+          "con": 24,
+          "danger": 19,
+          "dex": 20,
+          "hp": 113,
+          "hp_max": 113,
+          "int": 12,
+          "level": 19,
+          "speed": 101,
+          "str": 24,
+          "wil": 12,
+          "xp_value": 495
+        },
+        "tags": [
+          "machine"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "cyan",
+        "danger": 19,
+        "desc": "A frantic ancestral spirit waving misplaced tower deeds; flees when audited.",
+        "faction": "hostile",
+        "glyph": "W",
+        "id": "foe_lv19_1_1",
+        "name": "Fidgety Wisp-Bureaucrat",
+        "stats": {
+          "armor": 10,
+          "atk": 30,
+          "cha": 4,
+          "con": 24,
+          "danger": 19,
+          "dex": 20,
+          "hp": 113,
+          "hp_max": 113,
+          "int": 12,
+          "level": 19,
+          "speed": 87,
+          "str": 24,
+          "wil": 12,
+          "xp_value": 495
+        },
+        "tags": [
+          "spirit"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "magenta",
+        "danger": 20,
+        "desc": "A lumbering corprus brute sneezing pink ash-bubbles while wandering in a daze.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv19_2_1",
+        "name": "Dream-Hiccuping Ogrim",
+        "stats": {
+          "armor": 10,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 126,
+          "hp_max": 126,
+          "int": 12,
+          "level": 20,
+          "speed": 93,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "mutant"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "magenta",
+        "danger": 20,
+        "desc": "A wobbling mutant that sheds warm ash and hums off-key lullabies.",
+        "faction": "hostile",
+        "glyph": "C",
+        "id": "foe_lv20_1_1",
+        "name": "Giggle-Lumped Corprus",
+        "stats": {
+          "armor": 10,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 122,
+          "hp_max": 122,
+          "int": 12,
+          "level": 20,
+          "speed": 105,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "mutant"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "green",
+        "danger": 20,
+        "desc": "A lumpy mutant whose polite sneezes coat nearby boots in green slime.",
+        "faction": "hostile",
+        "glyph": "S",
+        "id": "foe_lv20_2_1",
+        "name": "Sneezy Spore-Hulk",
+        "stats": {
+          "armor": 10,
+          "atk": 31,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 123,
+          "hp_max": 123,
+          "int": 12,
+          "level": 20,
+          "speed": 109,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "mutant",
+          "poison"
+        ]
+      },
+      {
+        "ai": "chase",
+        "color": "magenta",
+        "danger": 20,
+        "desc": "A wandering Telvanni spire chasing you to demand rent.",
+        "faction": "hostile",
+        "glyph": "T",
+        "id": "foe_lv21_1_1",
+        "name": "Misplaced Mushroom Tower",
+        "stats": {
+          "armor": 9,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 122,
+          "hp_max": 122,
+          "int": 12,
+          "level": 20,
+          "speed": 120,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "other"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "green",
+        "danger": 20,
+        "desc": "A sprawling beast chewing dream-ash to regrow its hide.",
+        "faction": "hostile",
+        "glyph": "S",
+        "id": "foe_lv21_2_1",
+        "name": "Dream-Plumped Silt Calf",
+        "stats": {
+          "armor": 9,
+          "atk": 31,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 117,
+          "hp_max": 117,
+          "int": 12,
+          "level": 20,
+          "speed": 120,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "beast",
+          "regen"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "cyan",
+        "danger": 20,
+        "desc": "A towering giant who swings hard, then dashes behind a mushroom when embarrassed.",
+        "faction": "hostile",
+        "glyph": "G",
+        "id": "foe_lv22_1",
+        "name": "Blushing Frost Giant",
+        "stats": {
+          "armor": 10,
+          "atk": 31,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 129,
+          "hp_max": 129,
+          "int": 12,
+          "level": 20,
+          "speed": 108,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "giant"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "magenta",
+        "danger": 20,
+        "desc": "A swarm of chatty spirits drifting in formation to share Sixth House rumors.",
+        "faction": "hostile",
+        "glyph": "W",
+        "id": "foe_lv22_2",
+        "name": "Chattering Ash Wisp",
+        "stats": {
+          "armor": 9,
+          "atk": 31,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 123,
+          "hp_max": 123,
+          "int": 12,
+          "level": 20,
+          "speed": 87,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "spirit",
+          "pack"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "red",
+        "danger": 20,
+        "desc": "A jumpy pyromancer whose robes smoke whenever he forgets a fire ward.",
+        "faction": "hostile",
+        "glyph": "P",
+        "id": "foe_lv23_1_1",
+        "name": "Singe-Bearded Telvanni",
+        "stats": {
+          "armor": 10,
+          "atk": 31,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 123,
+          "hp_max": 123,
+          "int": 12,
+          "level": 20,
+          "speed": 100,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "person",
+          "fire"
+        ]
+      },
+      {
+        "ai": "wander",
+        "color": "brown",
+        "danger": 20,
+        "desc": "A colossal oaf who blunders into mushroom spires and apologizes to both.",
+        "faction": "hostile",
+        "glyph": "O",
+        "id": "foe_lv23_2_1",
+        "name": "Tower-Stubbing Ogrim",
+        "stats": {
+          "armor": 10,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 127,
+          "hp_max": 127,
+          "int": 12,
+          "level": 20,
+          "speed": 116,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "giant"
+        ]
+      },
+      {
+        "ai": "pack",
+        "color": "yellow",
+        "danger": 20,
+        "desc": "Chitinous locusts that rally in chirping swarms whenever ash falls.",
+        "faction": "hostile",
+        "glyph": "h",
+        "id": "foe_lv24_1_1",
+        "name": "Dream-Ash Hopper",
+        "stats": {
+          "armor": 9,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 113,
+          "hp_max": 113,
+          "int": 12,
+          "level": 20,
+          "speed": 104,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "insect",
+          "pack"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "cyan",
+        "danger": 20,
+        "desc": "A nervous ancestor spirit that bolts the moment you frown at it.",
+        "faction": "hostile",
+        "glyph": "w",
+        "id": "foe_lv24_2_1",
+        "name": "Shy Wraith-Scroll",
+        "stats": {
+          "armor": 10,
+          "atk": 31,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 113,
+          "hp_max": 113,
+          "int": 12,
+          "level": 20,
+          "speed": 96,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "spirit"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "cyan",
+        "danger": 20,
+        "desc": "A translucent ghost who drifts away whenever someone mentions taxes.",
+        "faction": "hostile",
+        "glyph": "W",
+        "id": "foe_lv25_1_1",
+        "name": "Timid Ash-Dream Wraith",
+        "stats": {
+          "armor": 10,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 121,
+          "hp_max": 121,
+          "int": 12,
+          "level": 20,
+          "speed": 87,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "spirit"
+        ]
+      },
+      {
+        "ai": "flee_low_hp",
+        "color": "yellow",
+        "danger": 20,
+        "desc": "A jittery bronze contraption that bolts home to rivet itself shut.",
+        "faction": "hostile",
+        "glyph": "M",
+        "id": "foe_lv25_2_1",
+        "name": "Skittish Brass Automaton",
+        "stats": {
+          "armor": 9,
+          "atk": 32,
+          "cha": 4,
+          "con": 25,
+          "danger": 20,
+          "dex": 21,
+          "hp": 126,
+          "hp_max": 126,
+          "int": 12,
+          "level": 20,
+          "speed": 100,
+          "str": 25,
+          "wil": 12,
+          "xp_value": 532
+        },
+        "tags": [
+          "machine",
+          "regen"
+        ]
+      }
+    ],
+    "grown_levels": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "land": {
+      "climate": "mild",
+      "mountains": "much",
+      "water": "much"
+    },
+    "luck_tricks": [
+      {
+        "effect": "add",
+        "name": "Cliff Racer Nudge",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing Cliff Racer clips the die with a wingtip, nudging it up for {name}."
+      },
+      {
+        "effect": "reroll",
+        "name": "Dream-Ash Sneeze",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Red Mountain sneezes dream-ash across the table, scattering {name}'s dice for another throw."
+      },
+      {
+        "effect": "flip",
+        "name": "Telvanni Levitation",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A misplaced Telvanni spell flips the die upside down for {name}."
+      },
+      {
+        "effect": "double",
+        "name": "Tribunal Double-Take",
+        "rolls": [
+          "attack",
+          "damage"
+        ],
+        "text": "A misfiring Tribunal miracle makes {name}'s lucky blow count twice."
+      },
+      {
+        "effect": "mirror",
+        "name": "Sleeper's Backwards Glance",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A Sixth House sleeper reads the dice backwards, turning {name}'s bad luck around."
+      },
+      {
+        "effect": "reroll",
+        "name": "Guar Tail Slap",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing guar swats the dice with its tail, scattering them anew for {name}."
+      },
+      {
+        "effect": "flip",
+        "name": "Colovian Fur Flip",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name}'s Colovian fur helm tumbles onto the table, flipping the dice upside down."
+      },
+      {
+        "effect": "mirror",
+        "name": "Mudcrab Mirror",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A mudcrab scuttles by with a shiny shell, and {name} reads the dice backwards in the reflection."
+      },
+      {
+        "effect": "add",
+        "name": "Skooma Nudge",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name} accidentally bumps the table while reaching for skooma, nudging the dice."
+      },
+      {
+        "effect": "double",
+        "name": "Kwama Egg Double",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A kwama egg cracks open beside {name}, and the twin yolks make the roll count twice."
+      },
+      {
+        "effect": "reroll",
+        "name": "Silt Strider Stomp",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing silt strider shakes the ground, bouncing the dice into a fresh roll for {name}."
+      },
+      {
+        "effect": "flip",
+        "name": "Netch Tentacle",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A drifting netch tickles the die, flipping it upside down for {name}."
+      },
+      {
+        "effect": "mirror",
+        "name": "Almsivi Inkblot",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A Tribunal scribe smudges the parchment, so {name} reads the roll backwards."
+      },
+      {
+        "effect": "add",
+        "name": "Scrib Jelly",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name} drops sticky scrib jelly on the table, nudging the die a little higher."
+      },
+      {
+        "effect": "best",
+        "name": "Fargoth's Ring",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Fargoth's shiny ring blinds the table, and {name} swaps in the best die."
+      },
+      {
+        "effect": "reroll",
+        "name": "Khajiit Sleight",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing Khajiit swaps the dice for {name} and winks."
+      },
+      {
+        "effect": "best",
+        "name": "Azura's Starlight",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Azura's Star gleams on the table, and {name}'s dice turn to pure perfection."
+      },
+      {
+        "effect": "flip",
+        "name": "Scamp's Flip",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A mischievous scamp kicks the table, flipping {name}'s worst roll upside down."
+      },
+      {
+        "effect": "mirror",
+        "name": "Vivec's Poetry",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Vivec's sermon echoes backwards, so {name} reads the dice in reverse."
+      },
+      {
+        "effect": "add",
+        "name": "Ashlander's Charm",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A bone charm clatters against {name}'s die, nudging it a little higher."
+      },
+      {
+        "effect": "reroll",
+        "name": "Bittergreen Reroll",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A bittergreen petal blows across {name}'s dice, and they tumble into a fresh throw."
+      },
+      {
+        "effect": "flip",
+        "name": "Nix-Hound Kick",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing nix-hound kicks {name}'s die upside down, turning rock bottom into top."
+      },
+      {
+        "effect": "add",
+        "name": "Kagouti Snort",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A distant kagouti snorts, shaking the table just enough to nudge {name}'s die higher."
+      },
+      {
+        "effect": "double",
+        "name": "Saltrice Haze",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name} squints through a saltrice haze and sees the same lucky roll twice."
+      },
+      {
+        "effect": "best",
+        "name": "Dwemer Tumbler",
+        "rolls": [
+          "lock"
+        ],
+        "text": "A rusty Dwemer gear pops out of the lock for {name}, clicking straight to perfection."
+      },
+      {
+        "effect": "reroll",
+        "name": "Cliff Racer Swoop",
+        "rolls": [
+          "dodge"
+        ],
+        "text": "A cliff racer dives at {name}, making {name} duck and forcing a fresh roll."
+      },
+      {
+        "effect": "mirror",
+        "name": "Sheogorath's Wink",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Sheogorath winks, and {name}'s dice read backwards, turning a dismal total around."
+      },
+      {
+        "effect": "double",
+        "name": "Chitinous Ricochet",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A bouncing kwama shell clips {name}'s die, counting its pips twice."
+      },
+      {
+        "effect": "add",
+        "name": "Mudcrab Merchant's Pinch",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing mudcrab merchant pinches the table, nudging {name}'s die onto a better face."
+      },
+      {
+        "effect": "double",
+        "name": "Colovian Fur Helm",
+        "rolls": [
+          "damage"
+        ],
+        "text": "{name} trips over a Colovian fur helm, and the blow lands twice as hard."
+      },
+      {
+        "effect": "mirror",
+        "name": "Guar-Hide Mirror",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A polished guar-hide shield reflects {name}'s roll backwards."
+      },
+      {
+        "effect": "reroll",
+        "name": "Silt Strider Sneeze",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing silt strider sneezes ash over the table, forcing {name} to roll again."
+      },
+      {
+        "effect": "add",
+        "name": "Kwama Forager Nudge",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A tiny kwama forager nudges the die onto a slightly better face for {name}."
+      },
+      {
+        "effect": "double",
+        "name": "Skooma Double-Vision",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A whiff of sweet skooma makes the die count twice for {name}."
+      },
+      {
+        "effect": "mirror",
+        "name": "Ash-Glass Reflection",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Polished volcanic glass reflects the digits backwards for {name}."
+      },
+      {
+        "effect": "flip",
+        "name": "Telvanni Tower Drop",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A misplaced mushroom tower thuds nearby, flipping the dice upside down for {name}."
+      },
+      {
+        "effect": "double",
+        "name": "Scrib Jelly Bounce",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A wobbling scrib bounces on the dice, making {name}'s roll count twice."
+      },
+      {
+        "effect": "best",
+        "name": "Nerevarine's Wink",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Azura's prophet-to-be {name} winks at fate, and the dice show their very best."
+      },
+      {
+        "effect": "add",
+        "name": "Almsivi Slip",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A stray Tribunal coin nudges the die a fraction higher for {name}."
+      },
+      {
+        "effect": "mirror",
+        "name": "Dreamer's Squint",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing Sixth House sleeper squints sideways, reading the die backwards for {name}."
+      },
+      {
+        "effect": "double",
+        "name": "Swamp-Fever Blink",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name} blinks through Bitter Coast fog and sees the die's pips counted twice."
+      },
+      {
+        "effect": "flip",
+        "name": "Red Mountain Burp",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Red Mountain burps ash, flipping the die upside down for {name}."
+      },
+      {
+        "effect": "add",
+        "name": "Netch Bump",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing bull netch bumps the table, nudging the die higher for {name}."
+      },
+      {
+        "effect": "flip",
+        "name": "Nix-Hound Paw",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A curious nix-hound paws the die upside down for {name}."
+      },
+      {
+        "effect": "double",
+        "name": "Sixth House Haze",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Dream-ash swirls in the air, making {name}'s roll count twice."
+      },
+      {
+        "effect": "best",
+        "name": "Vivec's Scroll",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A floating Tribunal scroll bonks {name}'s die onto its highest face."
+      },
+      {
+        "effect": "flip",
+        "name": "Dwemer Gear Flip",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A loose Dwemer cog snaps under the table, flipping {name}'s die upside down."
+      },
+      {
+        "effect": "double",
+        "name": "Saltrice Wine Blur",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Too much saltrice wine makes {name} see two identical dice, and both count."
+      },
+      {
+        "effect": "best",
+        "name": "Bittergreen Polish",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "Someone's bittergreen salve polishes {name}'s die until only the best face sticks."
+      },
+      {
+        "effect": "add",
+        "name": "Kagouti Tail-Swipe",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing kagouti whacks the table, nudging {name}'s die a little higher."
+      },
+      {
+        "effect": "flip",
+        "name": "Ash-Yam Flip",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name} drops a hot ash-yam onto the die, flipping it clean upside down."
+      },
+      {
+        "effect": "double",
+        "name": "Sujamma Stumble",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "{name} blinks through cheap sujamma, seeing twice as much luck on the die."
+      },
+      {
+        "effect": "reroll",
+        "name": "Guar Sneeze",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing guar sneezes on the table, scattering the dice into a fresh tumble for {name}."
+      },
+      {
+        "effect": "best",
+        "name": "Cliff Racer Dive",
+        "rolls": [
+          "dodge"
+        ],
+        "text": "A screeching cliff racer swoops down, forcing {name} to duck just as the blow swings wide."
+      },
+      {
+        "effect": "add",
+        "name": "Mudcrab Pinch",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A grumpy mudcrab scuttles across the board and nudges {name}'s die onto a slightly higher pip."
+      },
+      {
+        "effect": "flip",
+        "name": "Silt Strider Sway",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "The ground lurches under a silt strider's step, flipping {name}'s bad die upside down."
+      },
+      {
+        "effect": "mirror",
+        "name": "Ordinator's Glare",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "An Ordinator's stern gaze makes {name} read the die backwards, just to be safe."
+      },
+      {
+        "effect": "reroll",
+        "name": "Scrib Thump",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A passing scrib thumps its tail, bouncing the dice into a fresh tumble for {name}."
+      },
+      {
+        "effect": "flip",
+        "name": "Telvanni Levitate",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A stray Telvanni levitation spell flips the dice upside down for {name}."
+      },
+      {
+        "effect": "add",
+        "name": "Kwama Egg Roll",
+        "rolls": [
+          "attack",
+          "dodge",
+          "damage",
+          "armor",
+          "heal",
+          "skill",
+          "find",
+          "lock",
+          "know"
+        ],
+        "text": "A rolling kwama egg nudges the dice just a bit higher for {name}."
+      }
+    ],
+    "name": "Wayward Vvardenfell",
+    "pinnacles": {
+      "appraisal": {
+        "amount": 33,
+        "key": "hidden_quality"
+      },
+      "athletics": {
+        "amount": 34,
+        "key": "flying_kick"
+      },
+      "big_guns": {
+        "amount": 20,
+        "key": "overkill"
+      },
+      "endurance": {
+        "amount": 19,
+        "key": "not_today"
+      },
+      "first_aid": {
+        "amount": 46,
+        "key": "adrenaline"
+      },
+      "lockpicking": {
+        "amount": 9,
+        "key": "to_hit"
+      },
+      "lore": {
+        "amount": 46,
+        "key": "chain"
+      },
+      "melee": {
+        "amount": 4,
+        "key": "crit"
+      },
+      "perception": {
+        "amount": 6,
+        "key": "sight"
+      },
+      "persuasion": {
+        "amount": 16,
+        "key": "on_the_house"
+      },
+      "reading": {
+        "amount": 10,
+        "key": "between_lines"
+      },
+      "scavenging": {
+        "amount": 4,
+        "key": "heirloom"
+      },
+      "small_guns": {
+        "amount": 6,
+        "key": "headshot"
+      },
+      "stealth": {
+        "amount": 53,
+        "key": "ambush"
+      },
+      "survival": {
+        "amount": 37,
+        "key": "feast"
+      }
+    },
+    "premise": "An unlikely outlander disembarks at Seyda Neen as Red Mountain sneezes dream-ash and Telvanni wizards misplace mushroom towers. With Cliff Racers swarming, Tribunal miracles misfiring, and Dagoth Ur's surreal Sixth House recruiting sleepers, Vvardenfell needs one wonderfully odd Nerevarine.",
+    "seed_conflicts": [
+      "Telvanni archmages duel over a runaway levitating mushroom tower blocking Balmora's Silt Strider.",
+      "Sixth House sleepers stack furniture into volcanic shrines while humming Dagoth Ur's lullabies.",
+      "House Hlaalu bureaucrats tax Cliff Racer feathers as Ashlanders smuggle forbidden Dwemer automatons."
+    ],
+    "sounds": {
+      "mountains": {
+        "clinking lantern ring": {
+          "attack": 0.02,
+          "color": [
+            2400.0,
+            1900.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.35,
+          "index": 1.8,
+          "len": 0.18,
+          "level": 0.4,
+          "loose": 0.45,
+          "noise": 0.25,
+          "pitch": [
+            1180.0,
+            1040.0
+          ],
+          "ratio": 2.76,
+          "repeat": 2,
+          "step": 1.0,
+          "width": 0.25
+        },
+        "distant cliff chime": {
+          "attack": 0.15,
+          "color": [
+            3200.0,
+            2600.0
+          ],
+          "fade": 0.7,
+          "flavors": [
+            "eerie",
+            "peaceful"
+          ],
+          "gap": 0.9,
+          "index": 1.2,
+          "len": 0.65,
+          "level": 0.4,
+          "loose": 0.6,
+          "noise": 0.15,
+          "pitch": [
+            1320.0,
+            1280.0,
+            1360.0
+          ],
+          "ratio": 2.41,
+          "repeat": 2,
+          "step": 3.0,
+          "trem": [
+            3.5,
+            0.25
+          ],
+          "vib": [
+            4.0,
+            0.2
+          ],
+          "width": 0.2
+        },
+        "dripping fern frond": {
+          "attack": 0.01,
+          "color": [
+            1800.0,
+            1300.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.55,
+          "index": 0.4,
+          "len": 0.07,
+          "level": 0.45,
+          "loose": 0.75,
+          "noise": 0.65,
+          "pitch": [
+            820.0,
+            560.0
+          ],
+          "repeat": 3,
+          "step": 1.0,
+          "width": 0.4
+        },
+        "kwama shell tap": {
+          "attack": 0.01,
+          "color": [
+            950.0,
+            620.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.28,
+          "index": 1.5,
+          "len": 0.09,
+          "level": 0.55,
+          "loose": 0.5,
+          "noise": 0.45,
+          "pitch": [
+            420.0,
+            310.0
+          ],
+          "ratio": 1.4,
+          "repeat": 3,
+          "step": -1.0,
+          "width": 0.35
+        },
+        "puffing ash blossom": {
+          "attack": 0.25,
+          "color": [
+            900.0,
+            1500.0,
+            1100.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.6,
+          "index": 0.6,
+          "len": 0.32,
+          "level": 0.65,
+          "loose": 0.7,
+          "noise": 0.85,
+          "pitch": [
+            360.0,
+            520.0,
+            290.0
+          ],
+          "ratio": 1.2,
+          "repeat": 2,
+          "trem": [
+            5.0,
+            0.2
+          ],
+          "width": 0.55
+        },
+        "rustling map parchment": {
+          "attack": 0.3,
+          "color": [
+            2200.0,
+            2900.0,
+            1800.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.5,
+          "index": 0.5,
+          "len": 0.48,
+          "level": 0.7,
+          "loose": 0.65,
+          "noise": 0.9,
+          "pitch": [
+            480.0,
+            540.0,
+            420.0
+          ],
+          "ratio": 1.1,
+          "repeat": 3,
+          "trem": [
+            4.0,
+            0.3
+          ],
+          "width": 0.6
+        },
+        "shuffling cliff pebbles": {
+          "attack": 0.08,
+          "color": [
+            1300.0,
+            900.0,
+            1600.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "eerie"
+          ],
+          "gap": 0.18,
+          "index": 1.6,
+          "len": 0.14,
+          "level": 0.55,
+          "loose": 0.8,
+          "noise": 0.78,
+          "pitch": [
+            520.0,
+            380.0
+          ],
+          "ratio": 1.4,
+          "repeat": 5,
+          "step": -1.0,
+          "width": 0.45
+        },
+        "shy nix-hound yip": {
+          "attack": 0.22,
+          "color": [
+            1400.0,
+            1800.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward",
+            "peaceful"
+          ],
+          "gap": 0.42,
+          "index": 2.1,
+          "len": 0.24,
+          "level": 0.5,
+          "loose": 0.65,
+          "noise": 0.12,
+          "pitch": [
+            680.0,
+            1020.0,
+            760.0
+          ],
+          "ratio": 1.5,
+          "repeat": 2,
+          "step": 2.0,
+          "trem": [
+            6.0,
+            0.15
+          ],
+          "vib": [
+            7.0,
+            0.4
+          ],
+          "width": 0.3
+        },
+        "sleepy mudcrab snap": {
+          "attack": 0.01,
+          "color": [
+            2100.0,
+            1500.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.32,
+          "index": 2.2,
+          "len": 0.06,
+          "level": 0.5,
+          "loose": 0.7,
+          "noise": 0.55,
+          "pitch": [
+            740.0,
+            510.0
+          ],
+          "ratio": 1.73,
+          "repeat": 2,
+          "width": 0.28
+        },
+        "spiced flin cork": {
+          "attack": 0.03,
+          "color": [
+            700.0,
+            1200.0
+          ],
+          "fade": 0.2,
+          "flavors": [
+            "awkward"
+          ],
+          "index": 0.8,
+          "len": 0.11,
+          "level": 0.6,
+          "loose": 0.4,
+          "noise": 0.35,
+          "pitch": [
+            290.0,
+            640.0,
+            480.0
+          ],
+          "repeat": 1,
+          "width": 0.3
+        }
+      },
+      "shore": {
+        "ash puff whoosh": {
+          "attack": 0.5,
+          "color": [
+            900.0,
+            1200.0,
+            850.0
+          ],
+          "flavors": [
+            "eerie"
+          ],
+          "len": 3.8,
+          "level": 0.9,
+          "loose": 0.7,
+          "noise": 0.97,
+          "pitch": [
+            300.0
+          ],
+          "repeat": 1,
+          "trem": [
+            0.8,
+            0.2
+          ],
+          "width": 0.5
+        },
+        "ashland beetle rattle": {
+          "attack": 0.05,
+          "color": [
+            2600.0,
+            3400.0,
+            2400.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.14,
+          "index": 2.1,
+          "len": 0.11,
+          "level": 0.45,
+          "loose": 0.6,
+          "noise": 0.58,
+          "pitch": [
+            1650.0,
+            1920.0,
+            1500.0
+          ],
+          "ratio": 2.4,
+          "repeat": 5,
+          "step": -1.0,
+          "trem": [
+            18.0,
+            0.45
+          ],
+          "width": 0.35
+        },
+        "cliff racer cry": {
+          "attack": 0.15,
+          "color": [
+            2200.0,
+            1500.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "eerie",
+            "awkward"
+          ],
+          "gap": 0.45,
+          "index": 2.2,
+          "len": 0.55,
+          "level": 0.45,
+          "loose": 0.5,
+          "noise": 0.15,
+          "pitch": [
+            1850.0,
+            1500.0,
+            980.0
+          ],
+          "ratio": 1.5,
+          "repeat": 2,
+          "step": -2.0,
+          "trem": [
+            6.0,
+            0.25
+          ],
+          "vib": [
+            9.0,
+            1.2
+          ],
+          "width": 0.3
+        },
+        "distant silt strider": {
+          "attack": 0.4,
+          "color": [
+            260.0,
+            340.0,
+            220.0
+          ],
+          "flavors": [
+            "eerie",
+            "epic"
+          ],
+          "index": 1.8,
+          "len": 4.2,
+          "level": 0.8,
+          "loose": 0.5,
+          "noise": 0.3,
+          "pitch": [
+            110.0,
+            165.0,
+            140.0,
+            95.0
+          ],
+          "ratio": 1.5,
+          "repeat": 1,
+          "trem": [
+            0.9,
+            0.25
+          ],
+          "vib": [
+            2.5,
+            0.6
+          ],
+          "width": 0.35
+        },
+        "dock plank groan": {
+          "attack": 0.25,
+          "color": [
+            320.0,
+            210.0
+          ],
+          "fade": 0.25,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.5,
+          "index": 1.9,
+          "len": 0.42,
+          "level": 0.75,
+          "loose": 0.6,
+          "noise": 0.45,
+          "pitch": [
+            165.0,
+            120.0,
+            140.0
+          ],
+          "ratio": 1.4,
+          "repeat": 2,
+          "step": -1.0,
+          "trem": [
+            3.0,
+            0.15
+          ],
+          "vib": [
+            4.0,
+            0.3
+          ],
+          "width": 0.3
+        },
+        "dream ash chime": {
+          "attack": 0.02,
+          "color": [
+            2800.0,
+            2200.0
+          ],
+          "fade": 0.75,
+          "flavors": [
+            "eerie",
+            "peaceful"
+          ],
+          "gap": 0.75,
+          "index": 0.4,
+          "len": 1.2,
+          "level": 0.42,
+          "loose": 0.7,
+          "noise": 0.12,
+          "pitch": [
+            1480.0,
+            1520.0,
+            1450.0
+          ],
+          "ratio": 2.76,
+          "repeat": 2,
+          "step": 3.0,
+          "trem": [
+            2.0,
+            0.2
+          ],
+          "vib": [
+            3.0,
+            0.25
+          ],
+          "width": 0.2
+        },
+        "jiub staff tap": {
+          "color": [
+            900.0,
+            550.0
+          ],
+          "fade": 0.35,
+          "flavors": [],
+          "gap": 0.48,
+          "index": 1.7,
+          "len": 0.09,
+          "level": 0.62,
+          "loose": 0.5,
+          "noise": 0.52,
+          "pitch": [
+            420.0,
+            280.0
+          ],
+          "ratio": 1.62,
+          "repeat": 3,
+          "width": 0.38
+        },
+        "kwama scrib thump": {
+          "color": [
+            280.0,
+            180.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.35,
+          "index": 1.4,
+          "len": 0.14,
+          "level": 0.7,
+          "loose": 0.55,
+          "noise": 0.55,
+          "pitch": [
+            145.0,
+            95.0
+          ],
+          "ratio": 1.3,
+          "repeat": 3,
+          "step": -1.0,
+          "width": 0.45
+        },
+        "marsh toad hiccup": {
+          "attack": 0.1,
+          "color": [
+            800.0,
+            1300.0
+          ],
+          "fade": 0.2,
+          "flavors": [
+            "awkward",
+            "peaceful"
+          ],
+          "gap": 0.45,
+          "index": 1.8,
+          "len": 0.16,
+          "level": 0.6,
+          "loose": 0.65,
+          "noise": 0.15,
+          "pitch": [
+            220.0,
+            540.0,
+            380.0
+          ],
+          "ratio": 1.5,
+          "repeat": 3,
+          "step": 1.0,
+          "vib": [
+            6.0,
+            0.4
+          ],
+          "width": 0.25
+        },
+        "merchant abacus click": {
+          "color": [
+            1400.0,
+            900.0
+          ],
+          "fade": 0.25,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.18,
+          "index": 1.4,
+          "len": 0.06,
+          "level": 0.55,
+          "loose": 0.45,
+          "noise": 0.45,
+          "pitch": [
+            950.0,
+            620.0
+          ],
+          "ratio": 2.1,
+          "repeat": 4,
+          "step": 1.0,
+          "width": 0.35
+        },
+        "mooring rope thrum": {
+          "attack": 0.05,
+          "color": [
+            380.0,
+            260.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "index": 1.6,
+          "len": 1.35,
+          "level": 0.7,
+          "loose": 0.4,
+          "noise": 0.35,
+          "pitch": [
+            135.0,
+            122.0,
+            128.0
+          ],
+          "ratio": 1.05,
+          "repeat": 1,
+          "trem": [
+            5.0,
+            0.35
+          ],
+          "vib": [
+            2.5,
+            0.4
+          ],
+          "width": 0.3
+        },
+        "mudcrab snip": {
+          "color": [
+            2800.0,
+            1900.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.22,
+          "index": 2.6,
+          "len": 0.06,
+          "level": 0.45,
+          "loose": 0.75,
+          "noise": 0.5,
+          "pitch": [
+            1250.0,
+            780.0
+          ],
+          "ratio": 2.76,
+          "repeat": 3,
+          "step": -1.0,
+          "width": 0.25
+        },
+        "netch bellows sigh": {
+          "attack": 0.45,
+          "color": [
+            420.0,
+            260.0
+          ],
+          "flavors": [
+            "peaceful",
+            "eerie"
+          ],
+          "index": 1.2,
+          "len": 3.6,
+          "level": 0.8,
+          "loose": 0.6,
+          "noise": 0.75,
+          "pitch": [
+            190.0,
+            155.0,
+            130.0
+          ],
+          "repeat": 1,
+          "trem": [
+            1.2,
+            0.3
+          ],
+          "vib": [
+            2.0,
+            0.4
+          ],
+          "width": 0.4
+        },
+        "parasol spore puff": {
+          "attack": 0.35,
+          "color": [
+            900.0,
+            1500.0,
+            700.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward",
+            "peaceful"
+          ],
+          "gap": 0.6,
+          "index": 0.8,
+          "len": 0.65,
+          "level": 0.7,
+          "loose": 0.55,
+          "noise": 0.88,
+          "pitch": [
+            260.0,
+            340.0,
+            210.0
+          ],
+          "ratio": 1.5,
+          "repeat": 2,
+          "step": -2.0,
+          "width": 0.55
+        },
+        "pelican gulp": {
+          "attack": 0.15,
+          "color": [
+            500.0,
+            320.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.35,
+          "index": 2.2,
+          "len": 0.38,
+          "level": 0.75,
+          "loose": 0.5,
+          "noise": 0.25,
+          "pitch": [
+            280.0,
+            145.0,
+            190.0
+          ],
+          "ratio": 1.2,
+          "repeat": 2,
+          "step": -2.0,
+          "trem": [
+            3.0,
+            0.25
+          ],
+          "vib": [
+            4.0,
+            0.5
+          ],
+          "width": 0.3
+        },
+        "salt crust crackle": {
+          "attack": 0.02,
+          "color": [
+            3100.0,
+            2200.0,
+            3600.0
+          ],
+          "fade": 0.65,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.28,
+          "index": 0.6,
+          "len": 0.24,
+          "level": 0.55,
+          "loose": 0.8,
+          "noise": 0.78,
+          "pitch": [
+            1850.0,
+            1300.0
+          ],
+          "ratio": 2.76,
+          "repeat": 4,
+          "step": 2.0,
+          "width": 0.25
+        },
+        "salt jar clink": {
+          "color": [
+            3600.0,
+            2800.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.28,
+          "index": 2.4,
+          "len": 0.12,
+          "level": 0.4,
+          "loose": 0.6,
+          "noise": 0.25,
+          "pitch": [
+            2100.0,
+            1850.0
+          ],
+          "ratio": 2.76,
+          "repeat": 2,
+          "step": 2.0,
+          "width": 0.15
+        },
+        "sea spray hiss": {
+          "attack": 0.4,
+          "color": [
+            3200.0,
+            4500.0,
+            2900.0
+          ],
+          "flavors": [
+            "peaceful"
+          ],
+          "len": 3.4,
+          "level": 0.9,
+          "loose": 0.7,
+          "noise": 0.98,
+          "pitch": [
+            600.0
+          ],
+          "repeat": 1,
+          "trem": [
+            1.5,
+            0.25
+          ],
+          "width": 0.45
+        },
+        "slaughterfish splash": {
+          "attack": 0.08,
+          "color": [
+            1200.0,
+            2200.0,
+            600.0
+          ],
+          "fade": 0.6,
+          "flavors": [],
+          "gap": 0.22,
+          "index": 0.5,
+          "len": 0.55,
+          "level": 0.85,
+          "loose": 0.6,
+          "noise": 0.96,
+          "pitch": [
+            320.0,
+            180.0
+          ],
+          "repeat": 2,
+          "step": -3.0,
+          "trem": [
+            4.0,
+            0.3
+          ],
+          "width": 0.45
+        },
+        "spiced tea slurp": {
+          "attack": 0.3,
+          "color": [
+            1400.0,
+            2400.0
+          ],
+          "fade": 0.2,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.6,
+          "index": 0.8,
+          "len": 0.38,
+          "level": 0.6,
+          "loose": 0.65,
+          "noise": 0.8,
+          "pitch": [
+            520.0,
+            680.0
+          ],
+          "ratio": 1.6,
+          "repeat": 2,
+          "step": 1.0,
+          "trem": [
+            5.0,
+            0.2
+          ],
+          "width": 0.35
+        }
+      },
+      "shrine": {
+        "blessing chime warble": {
+          "attack": 0.1,
+          "color": [
+            2800.0,
+            3200.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "awkward",
+            "peaceful"
+          ],
+          "gap": 0.35,
+          "index": 0.9,
+          "len": 0.55,
+          "level": 0.45,
+          "loose": 0.55,
+          "noise": 0.05,
+          "pitch": [
+            880.0,
+            990.0,
+            920.0,
+            1050.0
+          ],
+          "ratio": 2.01,
+          "repeat": 2,
+          "step": 3.0,
+          "trem": [
+            3.0,
+            0.3
+          ],
+          "vib": [
+            6.5,
+            1.2
+          ],
+          "width": 0.25
+        },
+        "copper coin drop": {
+          "color": [
+            3200.0,
+            2600.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.08,
+          "index": 1.2,
+          "len": 0.18,
+          "level": 0.45,
+          "loose": 0.35,
+          "noise": 0.15,
+          "pitch": [
+            2600.0,
+            2550.0
+          ],
+          "ratio": 2.76,
+          "repeat": 3,
+          "step": -1.0,
+          "width": 0.25
+        },
+        "distant cliff racer": {
+          "attack": 0.2,
+          "color": [
+            2100.0,
+            1800.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward",
+            "eerie"
+          ],
+          "gap": 0.55,
+          "index": 1.4,
+          "len": 0.65,
+          "level": 0.45,
+          "loose": 0.5,
+          "noise": 0.1,
+          "pitch": [
+            1350.0,
+            1950.0,
+            1200.0,
+            900.0
+          ],
+          "ratio": 1.5,
+          "repeat": 2,
+          "step": -2.0,
+          "vib": [
+            7.0,
+            1.5
+          ],
+          "width": 0.2
+        },
+        "distant netch hum": {
+          "attack": 0.35,
+          "color": [
+            350.0,
+            420.0
+          ],
+          "flavors": [
+            "peaceful",
+            "awkward"
+          ],
+          "index": 1.1,
+          "len": 1.8,
+          "level": 0.75,
+          "loose": 0.3,
+          "noise": 0.15,
+          "pitch": [
+            110.0,
+            132.0,
+            118.0,
+            108.0
+          ],
+          "ratio": 2.0,
+          "repeat": 1,
+          "trem": [
+            1.8,
+            0.25
+          ],
+          "vib": [
+            2.5,
+            0.6
+          ],
+          "width": 0.4
+        },
+        "parchment fan flutter": {
+          "attack": 0.25,
+          "color": [
+            1200.0,
+            2200.0,
+            1100.0
+          ],
+          "fade": 0.35,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.16,
+          "index": 0.3,
+          "len": 0.18,
+          "level": 0.7,
+          "loose": 0.45,
+          "noise": 0.92,
+          "pitch": [
+            400.0,
+            520.0
+          ],
+          "ratio": 1.6,
+          "repeat": 4,
+          "width": 0.6
+        },
+        "pestle herb grind": {
+          "attack": 0.15,
+          "color": [
+            1400.0,
+            900.0,
+            1500.0,
+            850.0
+          ],
+          "fade": 0.2,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.35,
+          "index": 0.8,
+          "len": 0.45,
+          "level": 0.65,
+          "loose": 0.45,
+          "noise": 0.72,
+          "pitch": [
+            280.0,
+            240.0
+          ],
+          "ratio": 1.4,
+          "repeat": 4,
+          "trem": [
+            2.2,
+            0.2
+          ],
+          "width": 0.5
+        },
+        "potion bottle clink": {
+          "color": [
+            3500.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.14,
+          "index": 0.7,
+          "len": 0.16,
+          "level": 0.45,
+          "loose": 0.4,
+          "noise": 0.12,
+          "pitch": [
+            1900.0,
+            1880.0
+          ],
+          "ratio": 2.41,
+          "repeat": 2,
+          "step": 2.0,
+          "width": 0.2
+        },
+        "scroll ribbon untie": {
+          "attack": 0.25,
+          "color": [
+            2400.0,
+            3200.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.25,
+          "index": 0.4,
+          "len": 0.35,
+          "level": 0.6,
+          "loose": 0.4,
+          "noise": 0.85,
+          "pitch": [
+            600.0,
+            820.0
+          ],
+          "ratio": 2.0,
+          "repeat": 2,
+          "step": 2.0,
+          "width": 0.65
+        },
+        "vial cork pop": {
+          "color": [
+            1600.0,
+            2800.0
+          ],
+          "flavors": [
+            "awkward"
+          ],
+          "index": 0.8,
+          "len": 0.09,
+          "level": 0.65,
+          "noise": 0.35,
+          "pitch": [
+            380.0,
+            1100.0
+          ],
+          "repeat": 1,
+          "width": 0.35
+        },
+        "wooden staff tap": {
+          "color": [
+            700.0,
+            400.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.42,
+          "index": 1.5,
+          "len": 0.08,
+          "level": 0.6,
+          "loose": 0.35,
+          "noise": 0.55,
+          "pitch": [
+            220.0,
+            140.0
+          ],
+          "ratio": 1.4,
+          "repeat": 3,
+          "width": 0.45
+        }
+      },
+      "swamp": {
+        "ash flake hiss": {
+          "attack": 0.45,
+          "color": [
+            3200.0,
+            3900.0,
+            2900.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful",
+            "eerie"
+          ],
+          "gap": 0.35,
+          "index": 0.2,
+          "len": 1.3,
+          "level": 0.9,
+          "loose": 0.7,
+          "noise": 0.98,
+          "pitch": [
+            680.0,
+            620.0
+          ],
+          "repeat": 1,
+          "trem": [
+            1.8,
+            0.15
+          ],
+          "width": 0.62
+        },
+        "cliff racer shriek": {
+          "attack": 0.22,
+          "color": [
+            1800.0,
+            1400.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward",
+            "eerie"
+          ],
+          "gap": 0.65,
+          "index": 2.2,
+          "len": 0.58,
+          "level": 0.42,
+          "loose": 0.55,
+          "noise": 0.18,
+          "pitch": [
+            1420.0,
+            1780.0,
+            1180.0
+          ],
+          "ratio": 1.42,
+          "repeat": 2,
+          "step": -1.5,
+          "trem": [
+            8.0,
+            0.25
+          ],
+          "vib": [
+            6.5,
+            1.2
+          ],
+          "width": 0.3
+        },
+        "distant bell buoy": {
+          "attack": 0.05,
+          "color": [
+            900.0,
+            720.0
+          ],
+          "fade": 0.75,
+          "flavors": [
+            "eerie",
+            "peaceful"
+          ],
+          "gap": 0.9,
+          "index": 2.8,
+          "len": 1.4,
+          "level": 0.45,
+          "loose": 0.7,
+          "noise": 0.15,
+          "pitch": [
+            440.0,
+            432.0
+          ],
+          "ratio": 2.76,
+          "repeat": 2,
+          "step": -1.0,
+          "trem": [
+            2.2,
+            0.35
+          ],
+          "vib": [
+            1.2,
+            0.3
+          ],
+          "width": 0.2
+        },
+        "distant silt strider moan": {
+          "attack": 0.4,
+          "color": [
+            240.0,
+            340.0,
+            220.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "epic",
+            "eerie"
+          ],
+          "index": 1.8,
+          "len": 2.4,
+          "level": 0.72,
+          "loose": 0.35,
+          "noise": 0.22,
+          "pitch": [
+            118.0,
+            162.0,
+            134.0,
+            98.0
+          ],
+          "ratio": 1.25,
+          "repeat": 1,
+          "trem": [
+            2.2,
+            0.3
+          ],
+          "vib": [
+            3.5,
+            0.7
+          ],
+          "width": 0.38
+        },
+        "ink bottle tap": {
+          "color": [
+            3200.0,
+            2600.0
+          ],
+          "fade": 0.6,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.14,
+          "index": 2.2,
+          "len": 0.09,
+          "level": 0.45,
+          "loose": 0.4,
+          "noise": 0.45,
+          "pitch": [
+            1480.0,
+            1320.0
+          ],
+          "ratio": 2.76,
+          "repeat": 2,
+          "step": -2.0,
+          "width": 0.2
+        },
+        "leather satchel pat": {
+          "attack": 0.05,
+          "color": [
+            320.0,
+            260.0
+          ],
+          "fade": 0.4,
+          "flavors": [],
+          "gap": 0.22,
+          "index": 1.6,
+          "len": 0.14,
+          "level": 0.7,
+          "loose": 0.45,
+          "noise": 0.75,
+          "pitch": [
+            160.0,
+            115.0
+          ],
+          "ratio": 1.3,
+          "repeat": 2,
+          "step": -1.0,
+          "width": 0.5
+        },
+        "merchant pack creak": {
+          "attack": 0.15,
+          "color": [
+            520.0,
+            380.0
+          ],
+          "fade": 0.25,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.4,
+          "index": 2.1,
+          "len": 0.42,
+          "level": 0.6,
+          "loose": 0.65,
+          "noise": 0.45,
+          "pitch": [
+            310.0,
+            430.0,
+            275.0
+          ],
+          "ratio": 2.1,
+          "repeat": 2,
+          "step": -1.0,
+          "trem": [
+            5.0,
+            0.2
+          ],
+          "vib": [
+            4.0,
+            0.4
+          ],
+          "width": 0.35
+        },
+        "merchant throat clear": {
+          "attack": 0.3,
+          "color": [
+            600.0,
+            480.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.35,
+          "index": 2.4,
+          "len": 0.42,
+          "level": 0.6,
+          "loose": 0.5,
+          "noise": 0.35,
+          "pitch": [
+            210.0,
+            260.0,
+            220.0
+          ],
+          "ratio": 1.5,
+          "repeat": 2,
+          "step": -1.0,
+          "trem": [
+            5.0,
+            0.4
+          ],
+          "vib": [
+            6.0,
+            0.8
+          ],
+          "width": 0.3
+        },
+        "mudcrab shell click": {
+          "color": [
+            1900.0,
+            1500.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.12,
+          "index": 2.5,
+          "len": 0.06,
+          "level": 0.5,
+          "loose": 0.55,
+          "noise": 0.55,
+          "pitch": [
+            820.0,
+            640.0
+          ],
+          "ratio": 2.76,
+          "repeat": 4,
+          "step": 1.0,
+          "width": 0.25
+        },
+        "mushroom cap plop": {
+          "attack": 0.1,
+          "color": [
+            520.0,
+            380.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.4,
+          "index": 1.4,
+          "len": 0.16,
+          "level": 0.6,
+          "loose": 0.6,
+          "noise": 0.35,
+          "pitch": [
+            340.0,
+            210.0,
+            260.0
+          ],
+          "ratio": 1.1,
+          "repeat": 2,
+          "step": -2.0,
+          "vib": [
+            4.0,
+            0.5
+          ],
+          "width": 0.3
+        },
+        "netch rubbery pop": {
+          "attack": 0.1,
+          "color": [
+            480.0,
+            760.0
+          ],
+          "fade": 0.2,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.55,
+          "index": 1.2,
+          "len": 0.22,
+          "level": 0.58,
+          "loose": 0.6,
+          "noise": 0.15,
+          "pitch": [
+            215.0,
+            490.0,
+            260.0
+          ],
+          "repeat": 2,
+          "step": 2.5,
+          "vib": [
+            5.0,
+            0.6
+          ],
+          "width": 0.25
+        },
+        "parchment rustle": {
+          "attack": 0.25,
+          "color": [
+            1400.0,
+            2200.0,
+            1600.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.2,
+          "index": 0.5,
+          "len": 0.45,
+          "level": 0.65,
+          "loose": 0.6,
+          "noise": 0.95,
+          "pitch": [
+            500.0,
+            620.0
+          ],
+          "ratio": 1.4,
+          "repeat": 2,
+          "step": -1.0,
+          "trem": [
+            4.0,
+            0.3
+          ],
+          "width": 0.55
+        },
+        "potion cork pop": {
+          "color": [
+            1100.0,
+            1950.0
+          ],
+          "fade": 0.1,
+          "flavors": [
+            "awkward"
+          ],
+          "index": 1.1,
+          "len": 0.09,
+          "level": 0.52,
+          "loose": 0.3,
+          "noise": 0.48,
+          "pitch": [
+            380.0,
+            920.0
+          ],
+          "repeat": 1,
+          "width": 0.32
+        },
+        "priest bead rattle": {
+          "color": [
+            2200.0,
+            1650.0
+          ],
+          "fade": 0.35,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.18,
+          "index": 1.6,
+          "len": 0.06,
+          "level": 0.45,
+          "loose": 0.75,
+          "noise": 0.62,
+          "pitch": [
+            1180.0,
+            860.0
+          ],
+          "ratio": 2.76,
+          "repeat": 4,
+          "step": 0.7,
+          "width": 0.28
+        },
+        "quill scratch": {
+          "attack": 0.15,
+          "color": [
+            2400.0,
+            3200.0,
+            2800.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.08,
+          "index": 0.8,
+          "len": 0.18,
+          "level": 0.55,
+          "loose": 0.55,
+          "noise": 0.9,
+          "pitch": [
+            950.0,
+            1200.0
+          ],
+          "ratio": 1.7,
+          "repeat": 5,
+          "step": 1.0,
+          "trem": [
+            6.0,
+            0.35
+          ],
+          "width": 0.35
+        },
+        "scrib thump": {
+          "attack": 0.02,
+          "color": [
+            280.0,
+            190.0
+          ],
+          "fade": 0.3,
+          "flavors": [
+            "awkward"
+          ],
+          "gap": 0.28,
+          "index": 1.4,
+          "len": 0.14,
+          "level": 0.65,
+          "loose": 0.45,
+          "noise": 0.55,
+          "pitch": [
+            145.0,
+            92.0
+          ],
+          "ratio": 1.5,
+          "repeat": 3,
+          "step": -0.4,
+          "width": 0.45
+        },
+        "slaughterfish fin flip": {
+          "attack": 0.05,
+          "color": [
+            1800.0,
+            1100.0,
+            650.0
+          ],
+          "fade": 0.5,
+          "flavors": [],
+          "gap": 0.18,
+          "index": 1.0,
+          "len": 0.26,
+          "level": 0.7,
+          "loose": 0.65,
+          "noise": 0.92,
+          "pitch": [
+            380.0,
+            220.0
+          ],
+          "ratio": 1.2,
+          "repeat": 3,
+          "step": -2.0,
+          "trem": [
+            8.0,
+            0.4
+          ],
+          "width": 0.45
+        },
+        "spore puff": {
+          "attack": 0.35,
+          "color": [
+            650.0,
+            920.0,
+            520.0
+          ],
+          "fade": 0.5,
+          "flavors": [
+            "peaceful",
+            "eerie"
+          ],
+          "gap": 0.45,
+          "index": 0.4,
+          "len": 0.65,
+          "level": 0.85,
+          "loose": 0.6,
+          "noise": 0.96,
+          "pitch": [
+            260.0,
+            210.0
+          ],
+          "repeat": 2,
+          "trem": [
+            3.0,
+            0.2
+          ],
+          "width": 0.55
+        },
+        "swamp kingfisher peep": {
+          "attack": 0.2,
+          "color": [
+            3400.0,
+            2900.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.16,
+          "index": 0.4,
+          "len": 0.22,
+          "level": 0.42,
+          "loose": 0.5,
+          "noise": 0.1,
+          "pitch": [
+            2850.0,
+            2450.0,
+            2100.0
+          ],
+          "repeat": 4,
+          "step": -1.0,
+          "vib": [
+            9.0,
+            0.9
+          ],
+          "width": 0.18
+        },
+        "wooden dock groan": {
+          "attack": 0.28,
+          "color": [
+            340.0,
+            480.0,
+            290.0
+          ],
+          "fade": 0.4,
+          "flavors": [
+            "peaceful"
+          ],
+          "gap": 0.9,
+          "index": 2.4,
+          "len": 0.85,
+          "level": 0.68,
+          "loose": 0.5,
+          "noise": 0.42,
+          "pitch": [
+            175.0,
+            245.0,
+            152.0
+          ],
+          "ratio": 1.73,
+          "repeat": 2,
+          "step": -0.8,
+          "trem": [
+            3.2,
+            0.22
+          ],
+          "vib": [
+            2.8,
+            0.5
+          ],
+          "width": 0.4
+        }
+      }
+    },
+    "source_universe_id": "morrowind_001",
+    "tech_era": "medieval",
+    "tone": "whimsical",
+    "weapon_hands": {
+      "relic_lv11_2": 1,
+      "relic_lv12_1_1": 1,
+      "relic_lv15_2_1": 2,
+      "relic_lv17_1_1": 2,
+      "relic_lv17_2": 2,
+      "relic_lv20_1_1": 1,
+      "relic_lv20_2": 2,
+      "relic_lv21_1": 2,
+      "relic_lv21_1_1": 1,
+      "relic_lv21_2": 1,
+      "relic_lv23_1_1": 1,
+      "relic_lv32_1": 1,
+      "relic_lv4_1": 1,
+      "relic_lv5_2": 1,
+      "relic_lv6_1": 2,
+      "relic_lv7_1": 2,
+      "relic_lv9_2": 1
+    }
+  },
+  "world_name": "Wayward Vvardenfell"
+}

@@ -1,0 +1,29 @@
+{
+  "api_version": 1,
+  "created_by": "prayer",
+  "files": {
+    "content.json": "7d0d9b9ce5a85c08f179d70c2c6056fd56d054a5e625f8ddd5fc53e924b46d99",
+    "laws/law_arcane_echo.json": "8c7210f3715a39ce06ba89bd8349786fb2a0dc4ee947b26ba1aaf5108a91073b",
+    "laws/law_azura_soul_gem.json": "18b4fa98efb9c9be156afcd37548cf8688296d19d87455548bf5a16243b66557",
+    "laws/law_blessed_vigor.json": "4d26e0db7dd167caa6c18a492d1ed7a55d631ad364bdacdf8c01065dce459a8e",
+    "laws/law_blood_tithe.json": "676c09068c0dfbb145dc08dbc1fe4da60ffac84881476a890656fd2da1ba7065",
+    "laws/law_ember_ash.json": "e8577895418e609c3a9ecfbe2ccb3709e3d378b62e3bedfb842e589c2f88d0ca",
+    "laws/law_iron_momentum.json": "a56c9faa6af419826a8f63e494478ce4462915e625289d2065c89baf71ca281a",
+    "laws/law_pack_fury.json": "6d55230a429eae9c2139564ae182a8b6eb2ed2b7e1673d9c9901ca8541020fb1",
+    "laws/law_stone_oath_endurance.json": "44d736eb3b35b11fdf165b1198cce160150f34ddd2198db62b20d81dd6fc32d2",
+    "laws/law_vvardenfell_fatigue.json": "6e6cf089d43083a9e373500241966b38822928013e5d1545342a22194c47f473"
+  },
+  "laws": [
+    "arcane_echo",
+    "azura_soul_gem",
+    "blessed_vigor",
+    "blood_tithe",
+    "ember_ash",
+    "iron_momentum",
+    "pack_fury",
+    "stone_oath_endurance",
+    "vvardenfell_fatigue"
+  ],
+  "parent": 0,
+  "version": 1
+}

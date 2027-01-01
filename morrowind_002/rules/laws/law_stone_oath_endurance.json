@@ -1,0 +1,28 @@
+{
+  "gifts": {
+    "hp_max": 8,
+    "thrift": 25
+  },
+  "god": "bren",
+  "great": false,
+  "id": "stone_oath_endurance",
+  "mechanics": "Grants the hero +8 max HP and 25% slower hunger and thirst. Every 5th turn, any actor below max HP heals 1 HP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 1,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_turn",
+      "priority": 50,
+      "when": {
+        "actor_hp_below_max": true,
+        "turn_mod": 5
+      }
+    }
+  ],
+  "text": "Steady breath outlasts the storm, mending wounds and stretching meager rations.",
+  "title": "Stone-Oath Endurance"
+}
