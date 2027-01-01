@@ -2194,6 +2194,44 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Heavy boots reinforced with enchanted leather to traverse treacherous ash-flats.",
+      "glyph": "[",
+      "id": "relic_lv8_1_3",
+      "name": "Silt-Walker Greaves",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "dex_bonus": 1,
+        "skill_big_guns_bonus": 3,
+        "skill_stealth_bonus": 4,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "A robe woven with fine silks and hidden pockets for arcane reagents.",
+      "glyph": "[",
+      "id": "relic_lv8_2_3",
+      "name": "Scholars Tunic",
+      "slot": "body",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 1,
+        "int_bonus": 4,
+        "skill_lockpicking_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5631,6 +5669,64 @@
       "tags": [
         "giant",
         "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 8,
+      "desc": "A twitchy, multi-legged predator lurking in the ash-choked marshes.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv8_1_3",
+      "name": "Silt-Strider Skitterer",
+      "stats": {
+        "armor": 3,
+        "atk": 14,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 49,
+        "hp_max": 49,
+        "int": 8,
+        "level": 8,
+        "speed": 120,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 9,
+      "desc": "A sentient, pulsating vine that feeds on the lingering echoes of the Red Mountain.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv8_2_3",
+      "name": "Dream-Bloom Briar",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 53,
+        "hp_max": 53,
+        "int": 9,
+        "level": 9,
+        "speed": 85,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "plant"
       ]
     }
   ],
