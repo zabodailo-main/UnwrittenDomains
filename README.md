@@ -376,7 +376,27 @@ There are 16 tricks built in. The AI invents more for your world while you play,
 Every world has the same 15 skills. Trained ranks go to 10, and [one more point](#pinnacle) gives a wild bonus, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
 
 <a id="pinnacle"></a>
-**PINNACLE.** The point after rank 10 takes a skill to its PINNACLE, shown as `[PINNACLE]`. It gives a wild bonus that suits the skill: First Aid may regrow your flesh every turn or save you from a deadly blow, and Melee may make you hit like thunder. Each world draws one bonus per skill, once, and all heroes of that world share them. The level-up screen shows them in advance. If you don't like them, stand on an altar and press `r`: for a unique item, the whole world gets new ones, and a hero who has reached a PINNACLE gets the new bonus instead of the old one.
+**PINNACLE.** The point after rank 10 takes a skill to its PINNACLE, shown as `[PINNACLE]`. It gives one wild bonus that suits the skill. Most of them are feats: things that may happen while you use the skill, each with a chance between 2% and 85%. The others are always in force, such as +80 maximum HP. The log tells when a feat happens. Each world draws one bonus per skill, once, and all heroes of that world share them. The level-up screen shows them in advance. If you don't like them, stand on an altar and press `r`: for a unique item, the whole world gets new ones, and a hero who has reached a PINNACLE gets the new bonus instead of the old one.
+
+These are the feats. A boss never dies at once; it takes triple damage.
+
+| Skill | Feats |
+|---|---|
+| Melee | A blow kills at once, hits everyone around you, or heals you by half the damage |
+| Bows & Slings | A shot kills at once, flies on to a second enemy, or costs the enemy 3 turns |
+| Heavy Launchers | A shot hurts all around the target, does triple damage, or throws the enemy back |
+| Toughness | A hit on you does nothing, hurts the attacker as much, or gives +1 maximum HP for good |
+| First Aid | Healing restores everything, makes you fast, or doesn't use up the item |
+| Survival | A meal fills you in every way; a kill leaves a meal or gives back HP |
+| Athletics | A step takes no time, you leap aside from a hit, or your blow throws the enemy back |
+| Stealth | You kill the unaware at once, vanish when hit, or empty a pocket while fighting |
+| Lockpicking | One lock opens all on the floor or hides one more item, or a failed lockpick stays whole |
+| Perception | Any hit does double damage; you know a new map at once or notice one more chest |
+| Scavenging | A kill leaves one more item, ten times the money, or a unique item |
+| Persuasion | A purchase is free or comes with a gift; an enemy lets you be until you hit it |
+| Appraisal | A find gets one more bonus or triple value, or you recognize your whole pack |
+| Reading | A text isn't used up, gives +1 to an attribute, or makes all enemies in sight lose 3 turns |
+| Lore | An ability costs nothing, hits twice, or leaps to one more enemy |
 
 | Skill | What it does |
 |---|---|

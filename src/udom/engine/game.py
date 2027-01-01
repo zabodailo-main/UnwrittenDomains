@@ -18,6 +18,7 @@ from udom.config import (
     save_settings,
     save_sound,
 )
+from udom.engine import feats
 from udom.engine.actions import (
     ascend_or_leave,
     descend_or_enter,
@@ -510,6 +511,7 @@ def update_fov(
         eff = skill_ranks(player.state, equipment=player.equipment, store=state.entities)
         radius = min(16, DEFAULT_FOV_RADIUS + eff["perception"] // 3 + gift(state, "sight"))
     level = state.levels[player.pos[0]]
+    feats.arrive(state, level, rules_def)
     vis = compute_fov(level, (player.pos[1], player.pos[2]), radius, terrain_map(rules_def))
     level.mark_visible(vis)
 
@@ -1633,7 +1635,7 @@ class GameEngine:
         if what.kind == "drink":
             return ACTION_COST if drink(state, self.rules) else 0
         if what.kind == "kick":
-            return kick_lock(state, what.tile).cost
+            return kick_lock(state, self.rules.define(), what.tile).cost
         if what.kind == "trade":
             return self._run_trade(*what.tile)
         if what.kind == "talk":
@@ -2374,7 +2376,7 @@ class GameEngine:
         if action == "throw":
             return self._run_shoot()
         if action == "kick":
-            return kick_lock(self.state).cost
+            return kick_lock(self.state, self.rules.define()).cost
         if action == "swap_weapon":
             return swap_weapon(self.state, player.id, self.rules.define(), rules=self.rules).cost
         if action == "eat":

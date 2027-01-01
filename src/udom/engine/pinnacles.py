@@ -1,7 +1,8 @@
 """Pinnacles: the wild bonus for the rank after mastery, drawn once for each world.
 
-A bonus is far beyond what ranks give, but it suits its skill. Everyone in a world finds the
-same ones, until a unique item on an altar shuffles them.
+A bonus is far beyond what ranks give, but it suits its skill. Most are feats: something that may
+happen while the skill is used (see ``feats``). The others are always in force. Everyone in a
+world finds the same ones, until a unique item on an altar shuffles them.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ PINNACLE_KEY = "pinnacles"  # Where a world keeps its bonuses, and a hero those 
 SHUFFLES_KEY = "pinnacle_shuffles"
 _STOCK_WORLD = "The Old Law"
 _DRAWS = 50
+_FEAT_PCT = 75  # How often a skill gets a feat instead of a bonus that is always in force.
 
 
 @dataclass(frozen=True)
@@ -68,12 +70,106 @@ BOONS: dict[str, Boon] = {
     "last_breath": _boon("Spare Life", 1, 1, "once in 1000 turns you survive a deadly blow",
                          "endurance first_aid survival"),
 }  # fmt: skip
+# What may happen while a skill is used. The amount is the chance in percent.
+FEATS: dict[str, Boon] = {
+    "behead": _boon("Off With Its Head", 6, 12, "{}% of your blows kill at once (bosses: x3)",
+                    "melee"),
+    "whirlwind": _boon("Whirlwind", 25, 40, "{}% of your blows hit everyone around you", "melee"),
+    "red_thirst": _boon("Red Thirst", 25, 40, "{}% of your blows heal you by half the damage",
+                        "melee"),
+    "headshot": _boon("Between the Eyes", 6, 12, "{}% of your shots kill at once (bosses: x3)",
+                      "small_guns"),
+    "ricochet": _boon("Ricochet", 30, 50, "{}% of your shots fly on and hit a second enemy",
+                      "small_guns"),
+    "pinned": _boon("Nailed Down", 25, 40, "{}% of your shots cost the enemy its next 3 turns",
+                    "small_guns"),
+    "explosion": _boon("Big Boom", 30, 50, "{}% of your shots also hurt all who stand around",
+                       "big_guns"),
+    "overkill": _boon("Overkill", 15, 25, "{}% of your shots do triple damage", "big_guns"),
+    "shockwave": _boon("Shockwave", 30, 50,
+                       "{}% of your shots throw the enemy back and cost it 2 turns", "big_guns"),
+    "not_today": _boon("Not Today", 15, 25, "{}% of the hits on you do nothing", "endurance"),
+    "porcupine": _boon("Porcupine", 30, 50, "{}% of the hits on you hurt the attacker as much",
+                       "endurance"),
+    "scars": _boon("What Doesn't Kill You", 15, 30,
+                   "{}% of the hits on you give +1 max HP for good (once per enemy)", "endurance"),
+    "miracle": _boon("Miracle Worker", 20, 35, "{}% of your healing restores all HP and cures you",
+                     "first_aid"),
+    "adrenaline": _boon("Adrenaline", 35, 60, "{}% of your healing makes you fast for 10 turns",
+                        "first_aid"),
+    "steady_hands": _boon("Steady Hands", 40, 60, "{}% of your healing items aren't used up",
+                          "first_aid"),
+    "feast": _boon("Feast", 30, 50, "{}% of your meals and drinks leave you full in every way",
+                   "survival"),
+    "butcher": _boon("Everything Is Edible", 20, 35, "{}% of your kills leave a meal",
+                     "survival"),
+    "trophy": _boon("Survival of the Fittest", 25, 40,
+                    "{}% of your kills give back a fifth of your HP",
+                    "survival"),
+    "quick_feet": _boon("Two Steps at Once", 20, 35, "{}% of your steps take no time",
+                        "athletics"),
+    "side_step": _boon("Side Step", 15, 25, "you leap aside from {}% of the hits on you",
+                       "athletics"),
+    "flying_kick": _boon("Flying Kick", 25, 40,
+                         "{}% of your blows throw the enemy back and cost it 2 turns",
+                         "athletics"),
+    "ambush": _boon("Out of Nowhere", 40, 60,
+                    "{}% of your hits on the unaware kill at once (bosses: x3)", "stealth"),
+    "vanish": _boon("Gone", 20, 35, "{}% of the hits on you make you vanish for 6 turns",
+                    "stealth"),
+    "light_fingers": _boon("Light Fingers", 30, 50,
+                           "{}% of your hits also empty a pocket (once per enemy)", "stealth"),
+    "open_sesame": _boon("Open Sesame", 25, 40, "{}% of the locks you open open all on the floor",
+                         "lockpicking"),
+    "double_bottom": _boon("Double Bottom", 35, 60, "{}% of the locks you open hide one more item",
+                           "lockpicking"),
+    "unbreakable": _boon("Bent, Not Broken", 60, 85, "{}% of your failed lockpicks stay whole",
+                         "lockpicking"),
+    "weak_spot": _boon("Weak Spot", 15, 25, "{}% of all your hits do double damage",
+                       "perception"),
+    "sixth_sense": _boon("Sixth Sense", 35, 60, "you know the map of {}% of new places at once",
+                         "perception"),
+    "hidden_cache": _boon("Nothing Stays Hidden", 35, 60,
+                          "you notice one more chest on {}% of new floors", "perception"),
+    "two_pockets": _boon("The Other Pocket", 25, 40, "{}% of your kills leave one more item",
+                         "scavenging"),
+    "gold_teeth": _boon("Gold Teeth", 15, 30, "{}% of your kills leave ten times the money",
+                        "scavenging"),
+    "heirloom": _boon("Heirloom", 2, 4, "{}% of your kills leave a unique item", "scavenging"),
+    "on_the_house": _boon("On the House", 15, 25,
+                          "{}% of your purchases are free (once per delivery)", "persuasion"),
+    "one_more": _boon("Take This Too", 30, 50,
+                      "{}% of your purchases come with a gift (once per delivery)", "persuasion"),
+    "let_us_talk": _boon("Let's Talk About It", 10, 20,
+                         "{}% of the enemies that notice you let you be until you hit them",
+                         "persuasion"),
+    "hidden_quality": _boon("Hidden Quality", 30, 50,
+                            "{}% of what you recognize or find to wear gets one more bonus",
+                            "appraisal"),
+    "eureka": _boon("Eureka", 40, 60,
+                    "{}% of what you recognize makes you recognize all in your pack",
+                    "appraisal"),
+    "collectors_eye": _boon("Collector's Eye", 30, 50,
+                            "{}% of what you recognize or find to wear is worth three times more",
+                            "appraisal"),
+    "photographic": _boon("Photographic Memory", 30, 50, "{}% of what you read isn't used up",
+                          "reading"),
+    "between_lines": _boon("Between the Lines", 5, 10,
+                           "{}% of what you read gives +1 to an attribute for good", "reading"),
+    "read_aloud": _boon("Reading Aloud", 40, 60,
+                        "{}% of what you read costs all enemies in sight 3 turns", "reading"),
+    "free_magic": _boon("It Was Nothing", 30, 50, "{}% of your abilities cost nothing", "lore"),
+    "echo": _boon("Echo", 20, 35, "{}% of your abilities hit twice", "lore"),
+    "chain": _boon("Chain Reaction", 30, 50, "{}% of your abilities leap to one more enemy",
+                   "lore"),
+}  # fmt: skip
+BOONS |= FEATS
 # These change the hero's own numbers. The rules ask for all others when they need them.
 _OWN_STATS = ("str", "dex", "con", "int", "wil", "cha", "luck", "hp_max", "pp_max")
 
 
 def draw_boons(seed: int, skills: Collection[str]) -> dict[str, dict[str, Any]]:
-    """Choose a bonus that suits each skill, and no bonus twice."""
+    """Choose a bonus that suits each skill, mostly feats, and no bonus twice."""
     rng = Rng(seed)
     drawn: dict[str, dict[str, Any]] = {}
     for _ in range(_DRAWS):
@@ -93,6 +189,8 @@ def _draw_once(rng: Rng, skills: Collection[str]) -> dict[str, dict[str, Any]]:
         skill = min(waiting, key=lambda s: sum(s in BOONS[k].kin for k in left))
         waiting.remove(skill)
         pool = [k for k in left if skill in BOONS[k].kin]
+        feats = rng.randint(1, 100) <= _FEAT_PCT
+        pool = [k for k in pool if (k in FEATS) == feats] or pool
         key = str(rng.choice(pool or [k for k, b in BOONS.items() if skill in b.kin]))
         if key in left:
             left.remove(key)
@@ -131,6 +229,8 @@ def settle_pinnacles(state: GameState) -> None:
     boons = world_boons(concept)
     if any(skill not in BOONS[b["key"]].kin for skill, b in boons.items()):
         boons = {}  # From before D-224, when the bonuses had nothing to do with the skills.
+    if not any(b["key"] in FEATS for b in boons.values()):
+        boons = {}  # From before D-225, when there were no feats.
     missing = {s.id for s in SKILLS} - set(boons)
     if missing:
         drawn = draw_boons(_seed(state, int(concept.get(SHUFFLES_KEY, 0) or 0)), missing)

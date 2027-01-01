@@ -603,7 +603,11 @@ def describe_skill_benefit(
         if not mastered:
             bullets.append(f"Next (rank {rank + 1}): {known.impact(rank + 1)}.")
     if boon := skill_row.get("pinnacle"):
-        bullets.append(f"PINNACLE{'' if mastered else f' (rank {PINNACLE_RANK})'}: {boon}.")
+        # The bonus that is there, or one point away, matters more than the plain numbers.
+        bullets.insert(
+            0 if base_rank >= MAX_SKILL_RANK else len(bullets),
+            f"PINNACLE{'' if mastered else f' (rank {PINNACLE_RANK})'}: {boon}.",
+        )
     if gear_b:
         bullets.append(
             f"Gear boost: {gear_b:+d} (trained {base_rank}/{MAX_SKILL_RANK} -> effective {rank})."

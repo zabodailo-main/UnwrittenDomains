@@ -120,11 +120,14 @@ def doom_words(level: int) -> str:
 def scale_hit(state: GameState, op: dict[str, Any]) -> dict[str, Any]:
     """Return the ``damage`` op with the difficulty and the hero's level applied.
 
-    Only hits between the hero and others change. Hunger, traps and burns have no source.
+    Only hits between the hero and others change. Hunger, traps and burns have no source, and a
+    ``deadly`` hit takes all the life there is.
     """
     level = current(state)
     source, target, amount = op.get("source"), op.get("target"), op.get("amount")
-    if source is None or source == target or state.player_id not in (source, target):
+    if op.get("deadly") or source is None or source == target:
+        return op
+    if state.player_id not in (source, target):
         return op
     hurt = target == state.player_id
     stats = state.player().stats

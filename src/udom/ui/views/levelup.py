@@ -59,12 +59,10 @@ def _draw_detail_panel(
             return
         screen.put(x, row, line, "white")
         row += 1
-    if row < limit:
+    texts = [textwrap.wrap(b, width=max(10, width - 2)) for b in bullets]
+    if row + sum(map(len, texts)) < limit:
         row += 1
-    for b in bullets:
-        if row >= limit:
-            return
-        wrapped = textwrap.wrap(b, width=max(10, width - 2))
+    for wrapped in texts:
         for i, line in enumerate(wrapped):
             if row >= limit:
                 return
@@ -81,7 +79,7 @@ def _compute_panel_layout(
     if screen_w >= 100:
         list_w = max(46, int(screen_w * 0.48))
         return "side", list_w, list_w + 3, 3, screen_w - list_w - 4, max(4, screen_h - 5)
-    detail_h = min(8, max(5, screen_h // 3))
+    detail_h = min(8, max(5, screen_h // 3)) + (2 if screen_h >= 24 else 0)
     detail_y = max(6, screen_h - 2 - detail_h)
     return "bottom", screen_w - 4, 2, detail_y, screen_w - 4, detail_h
 
@@ -377,9 +375,7 @@ def render_character_sheet(
         gov = str(sk["governing_stat"]).lower()
         gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)
         bonus = int((gov_val - 10.0) * 0.5) + rank
-        top = int(sk.get("base_rank", rank)) >= PINNACLE_RANK and sk.get("pinnacle")
-        text = top or sk.get("desc")
-        desc = f" — {text}" if text else ""
+        desc = f" — {sk['desc']}" if sk.get("desc") else ""
         skills.append(
             f"  {sk['name']:<18} {rank_tag(sk)} [{sk['tag']}] "
             f"({gov.upper()} {bonus:+d}){desc}"
@@ -508,9 +504,13 @@ def render_character_sheet(
     )
     page_size = max(1, screen.height - top - 3)
     start = max(0, min(offset, max(0, len(rows) - 1)))
-    for idx in range(start, min(len(rows), start + page_size)):
-        color = "white" if int(rows[idx]["rank"]) > 0 else "grey"
-        screen.put(left, top + 1 + idx - start, skills[idx][:width], color)
+    shown: list[tuple[str, str]] = []
+    for sk, line in zip(rows[start:], skills[start:], strict=True):
+        shown.append((line[:width], "white" if int(sk["rank"]) > 0 else "grey"))
+        if int(sk.get("base_rank", sk["rank"])) >= PINNACLE_RANK and sk.get("pinnacle"):
+            shown += [(f"    {t}", "yellow") for t in textwrap.wrap(sk["pinnacle"], width - 4)]
+    for i, (line, color) in enumerate(shown[:page_size]):
+        screen.put(left, top + 1 + i, line, color)
     screen.refresh()
 
 

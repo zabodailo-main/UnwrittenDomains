@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import feats
 from udom.engine.actions import _item_dict, _merge_or_append
 from udom.engine.books import books_for_sale, scripture
 from udom.engine.bosses import forge_unique
@@ -313,9 +314,12 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
     purse = int(player.stats.get("gold", 0))
     if cost > purse:
         return f"{item.name} costs {cost} {money}. You need {cost - purse} more."
+    if feats.is_free(state, merchant, item):
+        cost = 0
     player.stats["gold"] = float(player.stats.get("gold", 0)) - cost
     merchant.inventory.remove(item_id)
     recognize(state, item)
+    feats.appraise(state, item, rules.define(), bought=True)
     qty = item_qty(item)
     name = item.name
     _merge_or_append(state, player, item, rules.define())
@@ -325,6 +329,10 @@ def buy(state: GameState, merchant: Entity, item_id: int, rules: RulesInterface)
     if item.state.get("unique"):
         cue(state, "unique")
     state.add_message(text)
+    if (extra := feats.gift_with(state, merchant)) is not None:
+        merchant.inventory.remove(extra.id)
+        recognize(state, extra)
+        _merge_or_append(state, player, extra, rules.define())
     from udom.gm.quests import settle
 
     settle(state, rules)

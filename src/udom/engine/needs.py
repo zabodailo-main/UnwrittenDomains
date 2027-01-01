@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import feats
 from udom.engine.actions import _is_hostile, handle_post_effects
 from udom.engine.cues import cue
 from udom.engine.entities import Entity
@@ -145,7 +146,8 @@ def consume(state: GameState, item: Entity) -> None:
     if not food and not water:
         return
     before = levels(player)
-    now = _change(player, food=food, water=water)
+    full = feats.feasts(state)
+    now = _change(player, food=FULL if full else food, water=FULL if full else water)
     gains = [
         f"{n.label} {before[n.id]:.0f}->{now[n.id]:.0f}"
         for n in NEEDS

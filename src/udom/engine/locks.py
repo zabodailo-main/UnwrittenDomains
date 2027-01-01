@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import feats
 from udom.engine.cues import cue
 from udom.engine.items import _effective_attr, item_qty
 from udom.engine.luck import hero_roll
@@ -137,6 +138,22 @@ def _open(state: GameState, level: Level, tile: Tile, text: str) -> None:
     state.add_message(text)
 
 
+def open_all(state: GameState, level: Level) -> int:
+    """Unlock every door and chest of a level. Doors stay shut. Returns how many there were."""
+    count = 0
+    for y in range(level.height):
+        for x in range(level.width):
+            if level.tile_at(x, y) == LOCKED:
+                level.set_tile(x, y, "door_closed")
+                count += 1
+    level.locks.clear()
+    for box in state.entities.items_on(level.id):
+        if box.state.pop("lock", None):
+            box.name = box.name.removeprefix(_LOCKED_NAME)
+            count += 1
+    return count
+
+
 def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     """Work on a lock the hero ran into: with a lockpick, or else with a boot."""
     tool = _pick_stack(state)
@@ -155,6 +172,9 @@ def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     if opened:
         _open(state, level, tile, "The lock clicks open.")
         cue(state, "unlock")
+    elif feats.fires(state, "unbreakable"):
+        state.add_message(f"The lock holds, but so does the {tool.name}. Bent, Not Broken!")
+        cue(state, "snap")
     else:
         left = lockpicks(state) - 1
         if item_qty(tool) > 1:
@@ -168,7 +188,7 @@ def try_lock(state: GameState, level: Level, tile: Tile, rng: Rng) -> None:
     state.add_message(
         f"Lockpicking: d100 {roll} x{mult:.2f} = {roll * mult:.0f} vs lock {strength}"
         f"{' (100 always opens)' if roll == 100 else ''}{bent.note}"
-        f" -> {'open' if opened else 'broken pick'}",
+        f" -> {'open' if opened else 'failed'}",
         importance="math",
     )
 

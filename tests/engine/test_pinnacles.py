@@ -179,3 +179,17 @@ def test_pinnacle_is_listed_on_both_screens() -> None:
         sheet = BufferScreen(w, h)
         render_character_sheet(sheet, state, rules)
         assert "[PINNACLE]" in sheet.render_text()
+
+
+def test_the_longest_bonus_is_shown_to_its_last_word() -> None:
+    for spent in (False, True):
+        rules, state = _hero("scars", 30, "endurance")
+        if spent:
+            spend_skill_point(state, "endurance", rules.define())
+        for w, h in ((80, 24), (80, 25), (106, 30), (149, 39)):
+            screen = BufferScreen(w, h)
+            if spent:
+                render_character_sheet(screen, state, rules)
+            else:
+                render_levelup_skill_step(screen, state, rules.define())
+            assert "enemy)" in screen.render_text(), (spent, w, h)

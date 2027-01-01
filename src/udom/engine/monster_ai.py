@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import feats
 from udom.engine.actions import ActionResult, move_or_bump, terrain_map, wait
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
@@ -137,7 +138,7 @@ def _monster_ranged_attack(
     rules: RulesInterface,
     rdef: dict[str, Any],
 ) -> ActionResult:
-    from udom.engine.actions import handle_post_effects
+    from udom.engine.actions import settle_attack
 
     atk = float(actor.stats.get("atk", 4))
     proj = {
@@ -153,8 +154,8 @@ def _monster_ranged_attack(
             item=proj,
         )
     )
-    res = apply_ops(state, out, rdef)
-    handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
+    res = apply_ops(state, feats.suffer(state, out, actor, rdef), rdef)
+    settle_attack(state, rules, actor.id, res.damaged)
     return ActionResult(True, 100)
 
 
@@ -194,6 +195,12 @@ def run_monster_turn(
         )["stealth"]
         notices = max(2, notices - stealth // 2)
     sees_player = dist <= notices and has_line_of_sight(level, mpos, ppos, tdefs)
+
+    if feats.overlooks(state, actor, sees_player):
+        step = _random_wander_step(state, level, actor, tdefs)
+        if step is not None:
+            return move_or_bump(state, actor.id, step[0], step[1], rules)
+        return wait(state, actor.id, rules)
 
     if sees_player:
         actor.state["alerted"] = True

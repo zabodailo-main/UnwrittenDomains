@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from udom.engine import difficulty
+from udom.engine import difficulty, feats
 from udom.engine.books import book_problem, read_book
 from udom.engine.bosses import drop_unique
 from udom.engine.cues import cue
@@ -53,6 +53,7 @@ from udom.engine.skills import (
     STAT_POINTS_PER_LEVEL,
     ability_cost,
     cannot_learn,
+    ranged_skill,
     skill_ranks,
 )
 from udom.gm.chat_subjects import item_taken
@@ -258,6 +259,8 @@ def handle_post_effects(
                 # Check level-up.
                 if "player" in killer.tags and xp_table:
                     _check_level_up(state, killer, rules, xp_table)
+            if killer_id == state.player_id:
+                gold = feats.spoils(state, victim, gold, rdef)
             drop_loot(state, victim, rdef, gold=gold)
             if victim.state.get("boss"):
                 drop_unique(state, victim, rdef)
@@ -282,6 +285,19 @@ def handle_post_effects(
                 )
             elif hp > hp_max * 0.35:
                 state.near_death_warned = False
+        elif killer_id == state.player_id:
+            feats.provoke(state, victim)
+
+
+def settle_attack(
+    state: GameState, rules: RulesInterface, actor_id: int, damaged: list[tuple[int, float, Any]]
+) -> None:
+    """Resolve an attack by ``actor_id``. What the hero did in return counts for the hero."""
+    hero = state.player_id
+    back = [t for t, _, source in damaged if actor_id != hero and source == hero]
+    handle_post_effects(state, rules, actor_id, [d[0] for d in damaged if d[0] not in back])
+    if back and state.alive:
+        handle_post_effects(state, rules, hero, back)
 
 
 def check_level_up(
@@ -394,11 +410,14 @@ def move_or_bump(
                     weapon=_item_dict(weapon) if weapon is not None else None,
                 )
             )
+            if actor.id == state.player_id:
+                out = feats.strike(state, out, target, "melee", rdef)
+            elif target.id == state.player_id:
+                out = feats.suffer(state, out, actor, rdef)
             res = apply_ops(state, out, rdef)
-            damaged = [d[0] for d in res.damaged]
-            if not damaged:
+            if not res.damaged:
                 cue(state, "miss", target)
-            handle_post_effects(state, rules, actor.id, damaged)
+            settle_attack(state, rules, actor.id, res.damaged)
             return ActionResult(True, 100)
         if actor.id == state.player_id and "merchant" in target.tags:
             return ActionResult(False, 0, "merchant")
@@ -421,6 +440,8 @@ def move_or_bump(
 
     if actor.id == state.player_id and is_locked(state, level, (nx, ny)):
         try_lock(state, level, (nx, ny), _call_rng(state, "locks"))
+        if not is_locked(state, level, (nx, ny)):
+            feats.lock_opened(state, level, rdef)
         return ActionResult(True, 100)
 
     if not level.is_passable(nx, ny, tdefs):
@@ -488,6 +509,8 @@ def move_or_bump(
                     )
                 else:
                     state.add_message("An ancient silent altar stands here. Press j to commune.")
+
+        feats.step(state, max(50, move_cost))
 
     return ActionResult(True, max(50, move_cost))
 
@@ -589,6 +612,7 @@ def pickup(
         else:
             state.add_message(f"You pick up the {format_item_label(stored)}.")
         study(state, stored, rules_def or {})
+        feats.appraise(state, stored, rules_def or {})
         cue(state, "pickup", stored)
         item_taken(state, stored.name)
     return ActionResult(True, 100)
@@ -818,8 +842,10 @@ def use_item(
                 return ActionResult(False, 0, "nothing to learn")
             read_book(state, item, rdef)
             cue(state, "read", item)
-            actor.inventory.remove(item.id)
-            state.entities.remove(item.id)
+            feats.after_reading(state, rdef)
+            if not feats.keeps(state, item, text=True):
+                actor.inventory.remove(item.id)
+                state.entities.remove(item.id)
             return ActionResult(True, 100)
         ware = _item_dict(item)
         if reading_rank(item, rdef):
@@ -852,24 +878,37 @@ def use_item(
             item=ware,
         )
     )
+    kept = False
+    if actor.id == state.player_id:
+        out = feats.heal(out, state, rdef)
     res = apply_ops(state, out, rdef)
-    actor.inventory.remove(item.id)
-    state.entities.remove(item.id)
     if actor.id == state.player_id:
         from udom.engine.needs import consume
 
         consume(state, item)
+        text = bool(reading_rank(item, rdef))
+        if text:
+            feats.after_reading(state, rdef)
+        kept = feats.keeps(state, item, text=text)
+    if not kept:
+        actor.inventory.remove(item.id)
+        state.entities.remove(item.id)
     handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged])
     return ActionResult(True, 100)
 
 
-def kick_lock(state: GameState, tile: tuple[int, int] | None = None) -> ActionResult:
+def kick_lock(
+    state: GameState, rules_def: dict[str, Any], tile: tuple[int, int] | None = None
+) -> ActionResult:
     """Kick the locked door or chest next to the hero, even with lockpicks in the pack."""
     tile = tile or lock_beside(state)
     if tile is None:
         state.add_message("There is nothing locked next to you to kick.")
         return ActionResult(False, 0, "nothing locked")
-    kick(state, state.current_level(), tile, _call_rng(state, "locks"))
+    level = state.current_level()
+    kick(state, level, tile, _call_rng(state, "locks"))
+    if not is_locked(state, level, tile):
+        feats.lock_opened(state, level, rules_def)
     return ActionResult(True, 100)
 
 
@@ -1043,6 +1082,9 @@ def throw_or_shoot(
                 item=_item_dict(ammo if ammo is not None else item),
             )
         )
+        if actor.id == state.player_id:
+            source = launcher or ammo or item
+            out = feats.strike(state, out, target, ranged_skill(source.tags), rdef)
         res = apply_ops(state, out, rdef)
         if not res.damaged:
             cue(state, "miss", target)
@@ -1135,6 +1177,8 @@ def use_ability(
     refund = {cost_stat: cost_amt / 2}
     cue(state, "spell", actor)
     out = _cap_heals(rules.ability(ctx), actor.id, refund)
+    if actor.id == state.player_id:
+        out = feats.cast(state, out, (cost_stat, cost_amt), rdef)
     res = apply_ops(state, out, rdef)
     handle_post_effects(state, rules, actor.id, [d[0] for d in res.damaged], refund=refund)
     return ActionResult(True, 100)

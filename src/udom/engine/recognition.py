@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import feats
 from udom.engine.luck import hero_roll
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import BOOK_RANK, SCROLL_RANK, gear_attr_bonuses, skill_ranks
@@ -196,6 +197,7 @@ def study(state: GameState, item: Entity, rules_def: dict[str, Any]) -> bool:
             f"You recognize the {look}: {format_item_label(item, rules_def=rules_def)}.",
             "important",
         )
+        feats.appraise(state, item, rules_def, recognized=True)
     return known
 
 
