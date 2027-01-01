@@ -1571,6 +1571,43 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "A brass amulet humming with bargains, spotting shiny salvage through thick ash.",
+      "glyph": "\"",
+      "id": "relic_lv19_1_1",
+      "name": "Telvanni Pawnshop Locket",
+      "slot": "neck",
+      "stats": {
+        "armor": 4,
+        "luck_bonus": 1,
+        "skill_appraisal_bonus": 2,
+        "skill_scavenging_bonus": 3,
+        "value": 322
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Reinforced guar-hide boots that keep your feet steady and your mind un-dreamt.",
+      "glyph": "[",
+      "id": "relic_lv19_2_1",
+      "name": "Dream-Ash Striders",
+      "slot": "feet",
+      "stats": {
+        "armor": 7,
+        "skill_athletics_bonus": 2,
+        "value": 322,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4002,6 +4039,64 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 19,
+      "desc": "A frantic ancestral spirit waving misplaced tower deeds; flees when audited.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv19_1_1",
+      "name": "Fidgety Wisp-Bureaucrat",
+      "stats": {
+        "armor": 10,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 19,
+        "speed": 87,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A lumbering corprus brute sneezing pink ash-bubbles while wandering in a daze.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv19_2_1",
+      "name": "Dream-Hiccuping Ogrim",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 126,
+        "hp_max": 126,
+        "int": 12,
+        "level": 20,
+        "speed": 93,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
       ]
     }
   ],
