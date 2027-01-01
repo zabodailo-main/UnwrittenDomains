@@ -127,6 +127,13 @@ NO_DRAWING_INSTRUCTION: str = (
     " Drawing is paused at the moment: the game shows the closest picture it already has. Never "
     "say that you draw something new or that a new picture will appear."
 )
+MUSIC_INSTRUCTION: str = (
+    "You control the music of the game. Only when the player asks for it, set `music`: "
+    '`{"do": "play", "query": "<artist and title>"}` for one track, "mix" with a `query` for '
+    'several tracks by an artist or in a style, "next" to skip, "default" to let the game choose '
+    'again, "off" or "on". The query is a search on YouTube, so name real artists and titles. '
+    "Any real music is fine, whatever the world is like. This needs no `autopilot`. "
+)
 PICTURE_STATUS_INSTRUCTION: str = (
     "\nWhen the player asks which pictures exist, are missing or are waiting, answer from this "
     "status, and name the command that helps. Otherwise don't mention it.\n"
@@ -940,6 +947,7 @@ def handle_chat_command(
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
             "  /web hero does the same for your turning picture on the character screen (@)\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
+            "  /music [play <words> | mix <words> | next | default | on | off]\n"
             "  /quests [drop N] | /difficulty [level]\n"
             "  Keys: \\ (fold), Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E, PgUp/PgDn\n"
             '  Autopilot: /autopilot for full list (zero-LLM & AI); '
@@ -1379,6 +1387,7 @@ def send_chat_message(
     handover: bool = False,
     last_run: dict[str, Any] | None = None,
     open_item: dict[str, Any] | None = None,
+    music_now: str | None = None,
 ) -> dict[str, Any]:
     """Process one user turn in the Game Master session chat.
 
@@ -1389,6 +1398,9 @@ def send_chat_message(
     Without ``can_draw``, pictures only come from the library, and the GM must say so.
     ``picture_status`` tells which pictures exist and which web prompt waits.
 
+    ``music_now`` tells what is playing, or is ``None`` if the GM can't change the music. The
+    result's ``music`` is an unchecked order about it.
+
     The result's ``illustration`` is a picture subject the caller should draw, or empty.
     Its ``autopilot`` is an unchecked order to walk the hero, or ``None``.
     """
@@ -1397,6 +1409,7 @@ def send_chat_message(
         picture_rules = ILLUSTRATION_INSTRUCTION + ("" if can_draw else NO_DRAWING_INSTRUCTION)
     if picture_status:
         picture_rules += PICTURE_STATUS_INSTRUCTION + picture_status
+    music_rules = "Omit `music`." if music_now is None else MUSIC_INSTRUCTION + music_now
     cleaned = user_text.strip()
     if not cleaned:
         return {"reply": "", "used_ai": False}
@@ -1517,6 +1530,7 @@ def send_chat_message(
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
                 illustration_instruction=picture_rules,
+                music_instruction=music_rules,
                 autopilot_instruction=AUTOPILOT_INSTRUCTION if may_act else "Omit `autopilot`.",
             )
         else:
@@ -1528,6 +1542,7 @@ def send_chat_message(
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
                 illustration_instruction=picture_rules,
+                music_instruction=music_rules,
                 autopilot_instruction=AUTOPILOT_INSTRUCTION if may_act else "Omit `autopilot`.",
             )
         req = AIRequest(
@@ -1654,4 +1669,5 @@ def send_chat_message(
         "illustration": illustration.strip() if isinstance(illustration, str) else "",
         "autopilot": payload.get("autopilot"),
         "only_words": only_words,
+        "music": payload.get("music") if music_now is not None and not only_asks else None,
     }

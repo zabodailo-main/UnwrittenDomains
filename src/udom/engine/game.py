@@ -132,6 +132,7 @@ from udom.rules.gifts import gift, sync_gifts
 from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard
 from udom.sound.composer import Composer, delete_piece
+from udom.sound.desk import MusicDesk
 from udom.sound.music import styles
 from udom.sound.scenery import Scenery
 from udom.sound.shelf import MOST_STRIKES
@@ -783,18 +784,26 @@ class GameEngine:
             self.state.add_message("There is no way to play sound here.")
             return
         config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
-        config["music_on"] = not config.get("music_on", True)
+        self.state.add_message(self._set_music(not config.get("music_on", True)))
+
+    def _set_music(self, on: bool) -> str:
+        """Turn the music on or off, remember it and say so."""
+        assert self.sound is not None
+        config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
+        config["music_on"] = on
         save_sound(self.settings)
         self.sound.settle()
-        muted = config["music_on"] and not self.sound.loudness("music")
-        self.state.add_message(
-            f"Music {'on' if config['music_on'] else 'off'}."
-            + (" It starts once the sound is on (v) and not at level 0." if muted else "")
+        muted = on and not self.sound.loudness("music")
+        return f"Music {'on' if on else 'off'}." + (
+            " It starts once the sound is on (v) and not at level 0." if muted else ""
         )
 
     def _delete_tune(self) -> str:
         """Take the current tune out of the playlist and say what became of it."""
-        tune = self.sound.band.drop() if self.sound is not None else None
+        board = self.sound
+        tune = None
+        if board is not None:
+            tune = board.tape.drop() if board.streams else board.band.drop()
         if tune is None:
             return "No tune is playing that could be deleted."
         if tune.piece is None:
@@ -812,6 +821,8 @@ class GameEngine:
         if self.sound is None:
             return
         self.sound.look(self.state, self.rules.define())
+        for note in self.sound.tape.news():
+            self.state.add_message(note, "content")
         self.creature_voices.collect(self.state)
         self.scenery.collect(self.state)
         self.composer.collect(self.state)
@@ -830,10 +841,12 @@ class GameEngine:
 
     def _wants_new_music(self) -> bool:
         config = self.settings.get("sound") or SOUND_DEFAULTS
-        heard = self.sound is not None and self.sound.loudness("music") > 0
+        heard = self.sound is not None and self.sound.loudness("midi") > 0
         return heard and bool(config.get("new_sounds", True))
 
     def _ask_for_music(self) -> str:
+        if self.sound is not None and self.sound.streams:
+            return "The AI only composes while Music source is Generated MIDI."
         scene = self.sound.scene if self.sound is not None else None
         return self.composer.request(self.state, scene, self._music_style())
 
@@ -1970,6 +1983,11 @@ class GameEngine:
             universe_sync=self.universe_sync,
             view=self.chat_view,
             page=page,
+            music=(
+                MusicDesk(self.sound, self._set_music)
+                if self.sound is not None and self.sound.available
+                else None
+            ),
         )
         if handoff is not None:
             return self.handle_player_key(handoff)

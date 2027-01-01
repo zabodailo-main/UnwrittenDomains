@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from udom.config import SOUND_DEFAULTS, save_sound
+from udom.config import ALBUM, MIDI, SOUND_DEFAULTS, save_sound
 from udom.sound.music import AUTO, styles
 from udom.ui.keymap import menu_key
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
@@ -34,11 +34,19 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
     ("music_on", "Music", "Also switched by V in the game."),
     ("music", "Music volume", "ENTER plays another tune, N deletes this one."),
-    ("music_style", "Music style", "AUTO lets the world decide."),
+    ("music_source", "Music source", ""),
+    ("music_style", "Music style", "For Generated MIDI. AUTO lets the world decide."),
     ("pieces", "Written music", "ENTER asks the AI for seven more pieces, in the chosen style."),
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
-    ("new_sounds", "New sounds", "The AI writes music and place sounds as you play."),
+    ("new_sounds", "New sounds", "The AI writes place sounds (and MIDI music) as you play."),
 )
+_SOURCES = {
+    ALBUM: (
+        "APHEX TWIN ALBUM",
+        "Richard D. James Album from YouTube, jungle and techno in fights. No AI.",
+    ),
+    MIDI: ("GENERATED MIDI", "The game plays it, and the AI composes more."),
+}
 _SAMPLES = (
     *("critical", "door", "spell", "coins", "yawn"),
     *("quest_done", "unique", "stomach", "drink", "cough"),
@@ -97,6 +105,8 @@ def render_sound(
             value = "ON" if config["enabled"] else "OFF"
         elif key == "music_on":
             value = "ON" if config.get("music_on", True) else "OFF"
+        elif key == "music_source":
+            value = _SOURCES[str(config.get(key, ALBUM))][0]
         elif key == "music_style":
             value = _style_label(config, menu)
         elif key == "pieces":
@@ -127,6 +137,11 @@ def render_sound(
     if not silent and not note and _ROWS[selected][0] == "music_style":
         style = str(config.get("music_style", AUTO))
         hint = _first_words(styles()[style]["like"]) if style in styles() else hint
+    if not silent and _ROWS[selected][0] == "music_source":
+        hint = _SOURCES[str(config.get("music_source", ALBUM))][1]
+    if not silent and _ROWS[selected][0] == "music" and menu and menu.board:
+        name = menu.board.tune_name()
+        hint += f" Now: {name}" if name else ""
     text = (note or hint)[: frame.width]
     line = frame.centered(len(text), 1)
     screen.put(line.left, box.top + len(rows) + 2, text, "green" if note else "grey")
@@ -158,7 +173,7 @@ def run_sound_view(
             return
         tried += 1
         if key == "music":
-            board.band.next_tune()
+            board.next_tune()
         elif key == "places":
             board.sound_of_place(board.place or "forest")
         elif key == "creatures":
@@ -185,6 +200,12 @@ def run_sound_view(
         elif key == "V" or (row == "music_on" and key in ("LEFT", "RIGHT", "ENTER", " ")):
             config["music_on"] = not config.get("music_on", True)
             _changed()
+        elif row == "music_source":
+            if key in ("LEFT", "RIGHT", "ENTER", " "):
+                config[row] = MIDI if config.get(row, ALBUM) == ALBUM else ALBUM
+                _changed()
+                if config[row] == ALBUM and board is not None and not board.tape.available:
+                    note = "This needs the programs mpv and yt-dlp, which were not found here."
         elif row == "music_style":
             if key in ("LEFT", "RIGHT", "ENTER", " "):
                 names = [AUTO, *styles()]

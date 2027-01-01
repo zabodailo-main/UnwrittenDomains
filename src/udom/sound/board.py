@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
+from udom.config import ALBUM
 from udom.engine.cues import listen
 from udom.engine.needs import levels
 from udom.rules.api import chebyshev
@@ -35,6 +36,7 @@ from udom.sound.body import (
     urges,
     wait_turns,
 )
+from udom.sound.deck import Streamer
 from udom.sound.folk import render_folk
 from udom.sound.library import (
     Scene,
@@ -53,6 +55,7 @@ from udom.sound.pages import SHEETS, TURNS, render_reading
 from udom.sound.steps import PLANKS, STEPS, WALKS, render_walk
 from udom.sound.struck import close_echo, render_struck
 from udom.sound.synth import NO_ECHO, Echo, random_lowpass, render_sound, render_voice, write_wav
+from udom.sound.tape import Tape
 
 if TYPE_CHECKING:
     from udom.engine.entities import Entity
@@ -134,6 +137,7 @@ class SoundBoard:
         start: Start | None = None,
         *,
         pause: tuple[float, float] = PAUSE_S,
+        streamer: Streamer | None = None,
     ) -> None:
         self._settings = settings
         self._start = start
@@ -158,6 +162,7 @@ class SoundBoard:
         self._dir: Path | None = None
         self._threads: list[threading.Thread] = []
         self.band = Band(self, lambda: str(self._config.get("music_style", "")))
+        self.tape = Tape(self, self._has_album, streamer, self.band.settle)
 
     @property
     def place(self) -> str:
@@ -179,6 +184,30 @@ class SoundBoard:
         found = self._settings.get("sound")
         return found if isinstance(found, Mapping) else {}
 
+    def _has_album(self) -> bool:
+        return self._config.get("music_source") == ALBUM
+
+    @property
+    def streams(self) -> bool:
+        """Whether the music comes from YouTube, and not from the game's own synthesizer."""
+        return self._has_album() or self.tape.wishing
+
+    def next_tune(self) -> None:
+        """Play another tune."""
+        if self.streams:
+            self.tape.next_tune()
+        else:
+            self.band.next_tune()
+
+    def tune_name(self) -> str:
+        """Return the name of the tune that is heard, if any."""
+        if self.streams:
+            return self.tape.playing.name if self.tape.playing is not None else ""
+        tune = self.band.playing
+        if tune is None:
+            return ""
+        return str(tune.piece["name"]) if tune.piece else "a tune made up just now"
+
     def _gain(self, group: str) -> float:
         config = self._config
         level = int(config.get(group, 0)) / _USUAL
@@ -187,7 +216,12 @@ class SoundBoard:
         return int(config.get("volume", 0)) / _USUAL * level
 
     def loudness(self, group: str) -> float:
-        """Return how loud a group is now, 0 if it is switched off."""
+        """Return how loud a group is now, 0 if it is switched off.
+
+        Of the ``music``, either the ``midi`` or the ``stream`` is heard.
+        """
+        if group in ("midi", "stream"):
+            return self.loudness("music") if self.streams == (group == "stream") else 0.0
         if not self.on or (group == "music" and not self._config.get("music_on", True)):
             return 0.0
         return self._gain(group)
@@ -202,7 +236,7 @@ class SoundBoard:
             self._start = None
             return
         atexit.register(self.close)
-        for work in (self._play_jobs, self._play_place, self._play_music):
+        for work in (self._play_jobs, self._play_place, self._play_music, self._play_tape):
             thread = threading.Thread(target=work, name="udom-sound", daemon=True)
             self._threads.append(thread)
             thread.start()
@@ -216,6 +250,7 @@ class SoundBoard:
         listen(None)
         self._changed.set()
         self.band.close()
+        self.tape.close()
         self._jobs.put(None)
         self.hush()
         for thread in self._threads:
@@ -243,6 +278,7 @@ class SoundBoard:
             self.hush()
         self._changed.set()
         self.band.settle()
+        self.tape.settle()
 
     def look(self, state: GameState, rules_def: Mapping[str, Any]) -> None:
         """Follow the hero: to another place, and to creatures that come into sight."""
@@ -273,11 +309,12 @@ class SoundBoard:
                 self._voice(state, who, "call")
         self._feel(state, hero, threatened)
         if self.scene is not None and state.alive:
-            self.band.follow(
-                self.scene, state.turn, "boss" if boss else "fight" if threatened else ""
-            )
+            fight = "boss" if boss else "fight" if threatened else ""
+            self.band.follow(self.scene, state.turn, fight)
+            self.tape.follow(f"{state.run_id} {level.id}", state.turn, fight)
         else:
             self.band.rest()
+            self.tape.rest()
 
     def _feel(self, state: GameState, hero: Entity, threatened: bool) -> None:
         """Let a tired, hungry or thirsty body be heard, the more often the worse it is."""
@@ -561,6 +598,12 @@ class SoundBoard:
     def _play_music(self) -> None:
         try:
             self.band.play()
+        except Exception:  # Sound must never disturb the game.
+            self._failures += 1
+
+    def _play_tape(self) -> None:
+        try:
+            self.tape.play()
         except Exception:  # Sound must never disturb the game.
             self._failures += 1
 

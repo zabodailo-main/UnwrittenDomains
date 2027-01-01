@@ -139,6 +139,8 @@ def universes_dir() -> Path:
     return data_dir() / "universes"
 
 
+ALBUM, MIDI = "album", "midi"  # Where the music comes from: YouTube, or the synthesizer.
+
 # Levels go from 0 to 10. "places" is what is heard around the hero.
 SOUND_DEFAULTS: dict[str, Any] = {
     "enabled": True,
@@ -148,6 +150,7 @@ SOUND_DEFAULTS: dict[str, Any] = {
     "places": 7,
     "music_on": True,
     "music": 5,
+    "music_source": ALBUM,
     "music_style": "auto",  # Or one of the styles in sound/music.json, for every world.
     "new_sounds": True,  # The AI may write music and add sounds of places while playing.
 }
@@ -162,6 +165,8 @@ def _clean_sound(raw: Any) -> dict[str, Any]:
                 out[key] = value if isinstance(value, bool) else usual
             elif isinstance(usual, str):
                 out[key] = value if isinstance(value, str) else usual
+                if key == "music_source" and value not in (ALBUM, MIDI):
+                    out[key] = usual
             elif isinstance(value, (int, float)) and not isinstance(value, bool):
                 out[key] = int(max(0, min(10, value)))
     return out

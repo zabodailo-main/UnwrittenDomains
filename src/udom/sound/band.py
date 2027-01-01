@@ -29,6 +29,21 @@ _AHEAD = 1  # New ones are wanted when no more than this many are still unheard.
 _BREATH_S = 0.004  # Between two notes that are made, so that the game stays quick.
 
 
+class Fights:
+    """Tells when a fight is over: not before nobody was in sight for a few turns."""
+
+    def __init__(self) -> None:
+        self._last = ("", -1)  # Which kind of fight, and the turn until which it lasts.
+
+    def kind(self, turn: int, seen: str) -> str:
+        """Return the kind of fight that goes on, if what is ``seen`` now is one or nothing."""
+        if seen:
+            self._last = (seen, turn + _CALM_TURNS)
+        elif turn > self._last[1] or turn < self._last[1] - _CALM_TURNS:
+            self._last = ("", -1)
+        return self._last[0]
+
+
 class Stage(Protocol):
     """What the band needs from the sound board."""
 
@@ -46,7 +61,7 @@ class Band:
         self._style = style  # What the player has chosen in the settings.
         self._scene: Scene | None = None
         self._mood = ""
-        self._fight = ("", -1)  # Which kind of fight, and the turn until which it lasts.
+        self._fights = Fights()
         self._changed = threading.Event()
         self._closed = False
         self._skip = False
@@ -59,11 +74,7 @@ class Band:
 
     def follow(self, scene: Scene, turn: int, fight: str = "") -> None:
         """Tell the band where the hero is, and which kind of ``fight`` is going on, if any."""
-        if fight:
-            self._fight = (fight, turn + _CALM_TURNS)
-        elif turn > self._fight[1] or turn < self._fight[1] - _CALM_TURNS:
-            self._fight = ("", -1)
-        mood = self._fight[0] or mood_of(scene.place)
+        mood = self._fights.kind(turn, fight) or mood_of(scene.place)
         before, self._scene = self._scene, scene
         changed = before is None or before.style != scene.style or before.world != scene.world
         if mood != self._mood or changed:
@@ -127,7 +138,7 @@ class Band:
         dropped: Tune | None = None
         while not self._closed:
             self._changed.clear()
-            scene, mood, wanted = self._scene, self._mood, self._stage.loudness("music")
+            scene, mood, wanted = self._scene, self._mood, self._stage.loudness("midi")
             if scene is None or not mood or wanted <= 0:
                 self._stage.hush("music")
                 self.playing, now_playing, seam = None, "", 0.0

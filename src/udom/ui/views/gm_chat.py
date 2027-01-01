@@ -142,6 +142,7 @@ from udom.ui.world_theme import world_theme
 
 if TYPE_CHECKING:
     from udom.engine.game import GameMessage, GameState
+    from udom.sound.desk import MusicDesk
 
 _SPINNER = "|/-\\"
 _THINKING = "GM thinking... [ESC cancel]"
@@ -174,6 +175,7 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/quests",
     "/difficulty",
     "/library",
+    "/music",
     "/web",
     "/import",
     "/save-universe",
@@ -1859,6 +1861,7 @@ def _send_with_spinner(
     job: Callable[[], dict[str, Any]] | None = None,
     open_item: dict[str, Any] | None = None,
     page: ChatPage | None = None,
+    music_now: str | None = None,
     any_key_cancels: bool = False,
 ) -> dict[str, Any]:
     """Send ``text`` to the GM, or run ``job``, while the chat shows that it thinks."""
@@ -1904,6 +1907,7 @@ def _send_with_spinner(
                 handover=handover,
                 last_run=last_run,
                 open_item=open_item,
+                music_now=music_now,
             )
         except BaseException as exc:
             done_box["error"] = exc
@@ -2022,6 +2026,7 @@ def run_gm_chat(
     universe_sync: Any = None,
     view: ChatScroll | None = None,
     page: ChatPage | None = None,
+    music: MusicDesk | None = None,
 ) -> str | None:
     """Run the docked GM chat session loop while keeping the live map visible.
 
@@ -2499,6 +2504,17 @@ def run_gm_chat(
                 view.offset = 0
                 continue
 
+            if low_cmd == "/music":
+                _append_chat(state, "user", msg, kind="chat")
+                text = (
+                    music.command(msg[len(low_cmd) :])
+                    if music is not None
+                    else "There is no way to play music here."
+                )
+                _append_chat(state, "gm", text, kind="system")
+                view.offset = 0
+                continue
+
             if low_cmd == "/view":
                 art_entry = _latest_art(state)
                 if art_entry is not None:
@@ -2620,6 +2636,7 @@ def run_gm_chat(
                 last_run=autopilot.last_report if autopilot is not None else None,
                 open_item=open_item,
                 page=page,
+                music_now=music.now() if music is not None else None,
             )
             result = ask(model=active_model)
 
@@ -2672,6 +2689,8 @@ def run_gm_chat(
                     )
                     result = ask(model=stronger, handover=True)
                     order, problem = _order_in(result)
+            if result.get("music") and music is not None:
+                _append_chat(state, "gm", music.obey(result["music"]), kind="system")
             if result.get("illustration"):
                 illustrator.request(
                     state, rules.define(), str(result["illustration"]), explain=False

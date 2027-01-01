@@ -25,6 +25,7 @@ Examples:
 "sell the ring and the lamp" -> {"steps": [{"action": "sell_all", "only": ["ring", "lamp"]}]}
 "sell all but my scrolls" -> {"steps": [{"action": "sell_all", "only": ["everything"], "except": ["scroll"]}]}
 "how strong am I?" -> {"steps": []}
+"play some music by Bach" -> {"steps": []}
 
 Rules:
 - Do only what the player asked for. Several things need one step each, in order.

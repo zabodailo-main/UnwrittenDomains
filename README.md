@@ -103,7 +103,7 @@ In Settings, `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `
 
 ### Sound
 
-The game makes all its sounds itself, from short recipes. There are no sound files to download. It plays its own [music](#music) too.
+The game makes all its sounds itself, from short recipes. There are no sound files to download. The [music](#music) comes from YouTube, or from the same synthesizer.
 
 - **Events:** blows, misses, shots, spells, doors, locks, coins, picking up and using things, quests, levels, low health and death. Each has four different sounds that are shuffled: all are heard before one comes again, and never the same twice in a row.
 - **Stairs and gates:** on stairs you hear three slow steps, heel and toe, about a second apart, and boards that creak. The hero takes longer with one leg than with the other. The sound gets duller on the way down and brighter on the way up. Every staircase has six steps of its own that stay the same, up and down, and each time you hear three of them, starting with another one. The gate of a town has three quicker, even steps without creaks.
@@ -127,11 +127,21 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 
 All AI calls for sound belong to the task *Sounds* in the Settings, with its own model, its own limit of 60 calls per run and its own token count. The Sound screen shows what they have used so far.
 
-Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures`, `places` and `music` from 0 to 10, `music_on`, `music_style` and `new_sounds`.
+Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures`, `places` and `music` from 0 to 10, `music_on`, `music_source` (`album` or `midi`), `music_style` and `new_sounds`.
 
 ### Music
 
-The same synthesizer plays music, well behind the other sounds: at a quarter of their loudness, and the low levels of *Music volume* are much quieter still. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause. `V` switches only the music off and on.
+By default you hear the *Richard D. James Album* by Aphex Twin, streamed from YouTube. Each place gets a random track of it, which goes on where it was when you come back. Fights cut in at once with a random classic jungle or techno track, from Goldie and Dead Dred to Jeff Mills and Underground Resistance; afterwards the tune of the place goes on. The AI composes nothing then, so this costs no tokens. `V` switches only the music off and on.
+
+This needs the programs `mpv` and `yt-dlp` (`brew install mpv yt-dlp`, or the packages of your Linux). A new tune takes about 8 seconds to load; the next fight track waits loaded. Without these programs or without network there is no music, and the log says so once. The game runs its own hidden mpv, which ends with the game; other players on your computer stay as they are. Nothing is stored.
+
+**Ask the GM for other music:** "play Windowlicker" or "put on some Boards of Canada" in the chat plays it, through fights too, and then the album goes on. Without AI, the commands do the same: `/music play <words>` plays the best find, `/music mix <words>` up to ten, then `/music next`, `default` (back to the album), `on` and `off`. `/music` alone tells what is playing.
+
+**Generated MIDI** is the other *Music source* on the Sound screen (`=`, then `f`). The rest of this chapter is about it, except for `N`, which deletes tracks of both kinds.
+
+#### Generated MIDI
+
+The same synthesizer that makes the sounds plays this music, well behind the other sounds: at a quarter of their loudness, and the low levels of *Music volume* are much quieter still. It follows what happens: there are pieces for travel, towns, dungeons, deserts, altars, fights and dungeon lords. A fight cuts in at once; everything else waits for the end of a part. Fights are rhythm: war drums, driving low strings and brass strikes, with a few long calls instead of a melody. Between two tunes there is a pause.
 
 Each world has a style, in the manner of a kind of game. All melodies are new; no tune of a real game is copied.
 

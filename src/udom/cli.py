@@ -59,6 +59,7 @@ from udom.gm.picture_sync import PictureSync
 from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.sound.board import SoundBoard, system_player
+from udom.sound.deck import system_streamer
 from udom.sound.sync import SoundSync
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.deco import resolve_world_deco, set_active_deco
@@ -718,7 +719,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
             on_death=_on_death,
             illustrator=illustrator,
             universe_sync=universe_sync,
-            sound=SoundBoard(settings, system_player()),
+            sound=SoundBoard(settings, system_player(), streamer=system_streamer()),
         )
         if sync is not None:
             engine.illustrator.sync = sync

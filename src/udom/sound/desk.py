@@ -1,0 +1,71 @@
+"""Take orders about the music from the player and the GM."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any
+
+from udom.sound.tape import MOST_WISHES
+
+if TYPE_CHECKING:
+    from udom.sound.board import SoundBoard
+
+USAGE = (
+    "Music: /music play <words> plays the best find on YouTube, /music mix <words> plays up to "
+    f"{MOST_WISHES} of them. /music next | default | on | off. Without anything, it tells what "
+    "is playing."
+)
+_MOST_WORDS = 100
+_SAME = {
+    "default": ("album", "back", "reset", "usual"),
+    "next": ("skip", "n"),
+    "off": ("stop", "pause"),
+    "on": ("resume", "start"),
+}
+
+
+class MusicDesk:
+    """Carries out the few orders there are. ``switch`` turns the music on or off and says so."""
+
+    def __init__(self, board: SoundBoard, switch: Callable[[bool], str]) -> None:
+        self._board = board
+        self._switch = switch
+
+    def now(self) -> str:
+        """Say what is playing."""
+        name = self._board.tune_name()
+        return f"Now playing: {name}." if name else "No music is playing."
+
+    def command(self, text: str) -> str:
+        """Carry out what was typed after ``/music``."""
+        what, _, words = text.strip().partition(" ")
+        if not what:
+            return f"{self.now()}\n{USAGE}"
+        return self.obey({"do": what.lower(), "query": words})
+
+    def obey(self, raw: Any) -> str:
+        """Carry out an order, which may come from a model, and say what comes of it."""
+        order = raw if isinstance(raw, Mapping) else {}
+        what = str(order.get("do", ""))
+        what = next((name for name, same in _SAME.items() if what in same), what)
+        words = "".join(c if c.isprintable() else " " for c in str(order.get("query") or ""))
+        words = " ".join(words.split())[:_MOST_WORDS].strip()
+        board = self._board
+        if what in ("on", "off"):
+            return self._switch(what == "on")
+        if what in ("play", "mix"):
+            if not words:
+                return USAGE
+            if not board.tape.available:
+                return "That needs the programs mpv and yt-dlp, which were not found here."
+            if not board.loudness("music"):
+                return "The music is off. Turn on the sound (v) and the music (V) first."
+            board.tape.wish(words, MOST_WISHES if what == "mix" else 1)
+            return f'Looking for "{words}". It starts in a few seconds.'
+        if what == "next":
+            board.next_tune()
+            return "Another tune follows."
+        if what == "default":
+            board.tape.forget_wishes()
+            return "The game chooses the music again."
+        return USAGE
