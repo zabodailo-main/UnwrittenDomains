@@ -1935,6 +1935,45 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "grey",
+      "desc": "Level-29 relic imbued with honed prowess.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv29_1_1",
+      "name": "Gilded Longbow",
+      "slot": "ranged",
+      "stats": {
+        "con_bonus": 4,
+        "dmg_max": 25,
+        "dmg_min": 15,
+        "range": 7,
+        "to_hit": 5,
+        "value": 482
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:scatter_ammo"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "white",
+      "desc": "Level-29 relic imbued with honed prowess.",
+      "glyph": "=",
+      "id": "relic_lv29_2_1",
+      "name": "Tempered Seal",
+      "slot": "ring_r",
+      "stats": {
+        "skill_persuasion_bonus": 2,
+        "value": 482
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4958,6 +4997,64 @@
       },
       "tags": [
         "mutant"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A rumbling heap of sneezing Red Mountain soot wearing a gilded Sixth House helmet.",
+      "faction": "hostile",
+      "glyph": "J",
+      "id": "foe_lv29_1_1",
+      "name": "Dream-Ash Juggernaut",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 94,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 20,
+      "desc": "A towering fungal spire stomping through ash in search of the wizard who lost it.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv29_2_1",
+      "name": "Runaway Emperor Parasol",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 112,
+        "hp_max": 112,
+        "int": 12,
+        "level": 20,
+        "speed": 96,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant"
       ]
     }
   ],
