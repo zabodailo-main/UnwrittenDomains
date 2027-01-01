@@ -59,7 +59,7 @@ class MusicDesk:
             if not board.tape.available:
                 return "That needs the programs mpv and yt-dlp, which were not found here."
             if not board.loudness("music"):
-                return "The music is off. Turn on the sound (v) and the music (V) first."
+                return "The music is off. Turn on the sound and the music first (v)."
             board.tape.wish(words, MOST_WISHES if what == "mix" else 1)
             return f'Looking for "{words}". It starts in a few seconds.'
         if what == "next":

@@ -253,17 +253,22 @@ def test_settings_survive_old_and_broken_files() -> None:
     assert load_settings()["sound"] == {**SOUND_DEFAULTS, "enabled": False, "volume": 10}
 
 
-def test_v_switches_the_sound_and_saves_only_that(make_board: Make) -> None:
+def test_v_opens_the_sound_screen_and_v_there_saves_only_the_switch(make_board: Make) -> None:
     board, _, settings = make_board()
     save_settings({"theme": "morrowind"})
     settings["theme"] = "changed but not saved"
     screen = BufferScreen(106, 30)
     rules = InProcessRules()
     engine = GameEngine(new_game(rules), rules, screen, settings=settings, sound=board)
+    screen.push_keys("ESC")
+    assert engine.handle_player_key("v") == 0
+    assert board.on
+    screen.push_keys("v", "ESC")
     engine.handle_player_key("v")
     assert not board.on
     saved = json.loads(settings_path().read_text())
     assert (saved["theme"], saved["sound"]["enabled"]) == ("morrowind", False)
+    screen.push_keys("ENTER", "ESC")
     engine.handle_player_key("v")
     assert board.on
 

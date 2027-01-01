@@ -313,14 +313,14 @@ def test_the_third_deletion_is_for_good() -> None:
     assert {fresh._choose(old, "travel", "folk").name for _ in range(9)} == {"", "No 1"}
 
 
-def test_the_key_switches_only_the_music(tmp_path: Path) -> None:
+def test_the_key_opens_the_screen_at_the_music_switch(tmp_path: Path) -> None:
     from udom.config import SOUND_DEFAULTS, load_settings
     from udom.sound.board import SoundBoard
 
     settings: dict[str, Any] = {"sound": dict(SOUND_DEFAULTS)}
     board = SoundBoard(settings, lambda _path: None)
-    engine = GameEngine(new_game(RULES), RULES, BufferScreen(100, 30), settings=settings,
-                        sound=board)
+    screen = BufferScreen(100, 30, keys=["ENTER", "ESC"])
+    engine = GameEngine(new_game(RULES), RULES, screen, settings=settings, sound=board)
     settings["sound"].update(music=1, places=1)
     assert 0 < board.loudness("music") < board.loudness("places") / 2, "low is really quiet"
     engine.handle_player_key("V")

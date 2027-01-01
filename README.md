@@ -85,7 +85,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `C` / `K` / `H` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
-| `v` / `V` | [Sound](#sound) on / off / only the [music](#music) on / off |
+| `v` / `V` | Open the [Sound](#sound) screen, with the cursor on the sound / on the [music](#music) |
 | `N` | Delete the [tune](#music) that is playing, and go on with another one |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving (asks first, only `y` quits) |
 
@@ -115,7 +115,7 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 - **People and cattle:** towns and cities of ancient and medieval worlds are alive with cows, calves, sheep, goats, pigs and oxen, and with people who talk and murmur without words. Towns have more cattle, cities more people. They are as quiet as the other sounds of places, and fall silent if nobody lives there any more.
 - **Places:** quiet sounds at random moments, each at a random 10-50% of full loudness, ten for each of 12 kinds of place: forest, swamp, field, steppe, desert, shore, mountains, town, city, dungeon, cave and shrine. The walls around you make the echo: near walls answer soon, far ones late, and open land not at all. Next to another kind of land you hear that too, such as waves from a forest at the sea. Each time, a low-pass filter with random cutoff and resonance gives the sound another color.
 
-`v` switches the sound on or off at any time, and the game remembers it. For the levels, open Settings (`=`) and press `f`: the up and down arrows pick a row, left and right change it, `ENTER` plays a sample. Changes are saved at once.
+`v` and `V` open the Sound screen with everything about sound and music; `f` in the Settings (`=`) opens it too. There, `v` switches all sound on or off and `V` only the music, so `v` `v` silences the game. The up and down arrows pick a row, left and right change it, `ENTER` plays a sample. Changes are saved at once.
 
 **Voices made by the AI:** in a new universe, the AI invents voices that suit its creatures. This is one call per session at most, only while the sound is on and only if creatures still lack a voice. It costs about 13,000 tokens plus 200 per creature. Older universes keep the built-in voices until you press `ENTER` on *Creature voices* in the Sound screen.
 
@@ -131,13 +131,13 @@ Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or
 
 ### Music
 
-By default you hear the *Richard D. James Album* by Aphex Twin, streamed from YouTube. Each place gets a random track of it, which goes on where it was when you come back. Fights cut in at once with a random classic jungle or techno track, from Goldie and Dead Dred to Jeff Mills and Underground Resistance; afterwards the tune of the place goes on. The AI composes nothing then, so this costs no tokens. `V` switches only the music off and on.
+By default you hear the *Richard D. James Album* by Aphex Twin, streamed from YouTube. Each place gets a random track of it, which goes on where it was when you come back. Fights cut in at once with a random classic jungle or techno track, from Goldie and Dead Dred to Jeff Mills and Underground Resistance; afterwards the tune of the place goes on. The AI composes nothing then, so this costs no tokens.
 
 This needs the programs `mpv` and `yt-dlp` (`brew install mpv yt-dlp`, or the packages of your Linux). A new tune takes about 8 seconds to load; the next fight track waits loaded. Without these programs or without network there is no music, and the log says so once. The game runs its own hidden mpv, which ends with the game; other players on your computer stay as they are. Nothing is stored.
 
 **Ask the GM for other music:** "play Windowlicker" or "put on some Boards of Canada" in the chat plays it, through fights too, and then the album goes on. Without AI, the commands do the same: `/music play <words>` plays the best find, `/music mix <words>` up to ten, then `/music next`, `default` (back to the album), `on` and `off`. `/music` alone tells what is playing.
 
-**Generated MIDI** is the other *Music source* on the Sound screen (`=`, then `f`). The rest of this chapter is about it, except for `N`, which deletes tracks of both kinds.
+**Generated MIDI** is the other *Music source* on the Sound screen (`v`). The rest of this chapter is about it, except for `N`, which deletes tracks of both kinds.
 
 #### Generated MIDI
 
@@ -155,7 +155,7 @@ Each world has a style, in the manner of a kind of game. All melodies are new; n
 | `synth` | science fiction: warm pads and pulses |
 | `chip` | 8-bit consoles |
 
-The game picks the style from the name, premise and era of the world, or the AI does. To choose it yourself, open Settings (`=`), press `f` and change *Music style*. `ENTER` on *Music volume* plays another tune.
+The game picks the style from the name, premise and era of the world, or the AI does. To choose it yourself, press `V` and change *Music style*. `ENTER` on *Music volume* plays another tune.
 
 **Music by the AI:** a few turns after the start, the AI writes seven pieces for a world that has none, one for each mood, and they stay with the universe. `ENTER` on *Written music* asks for seven more, up to 140. This happens by itself only while the music and *New sounds* are on.
 

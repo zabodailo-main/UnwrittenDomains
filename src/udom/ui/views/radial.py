@@ -48,8 +48,8 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         "System",
         (
             ("Settings", "="),
-            ("Sound On/Off", "v"),
-            ("Music On/Off", "V"),
+            ("Sound Settings", "v"),
+            ("Music Settings", "V"),
             ("Delete This Tune", "N"),
             ("Help", "?"),
             ("Save & Quit", "S"),

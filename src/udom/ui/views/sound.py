@@ -23,16 +23,16 @@ _HINTS = (
     "[UP/DOWN] row",
     "[LEFT/RIGHT] change",
     "[ENTER] try",
-    "[v] on/off",
+    "[v/V] on/off",
     "[ESC] back",
 )
 _ROWS: tuple[tuple[str, str, str], ...] = (
-    ("enabled", "Sound", "Also switched by v in the game."),
+    ("enabled", "Sound", "v switches it here. In the game, v opens this screen."),
     ("volume", "Volume", "How loud everything is."),
     ("events", "Events", "Blows, shots, spells, doors, coins, quests, meals, yawns."),
     ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
-    ("music_on", "Music", "Also switched by V in the game."),
+    ("music_on", "Music", "V switches it here. In the game, V opens this screen."),
     ("music", "Music volume", "ENTER plays another tune, N deletes this one."),
     ("music_source", "Music source", ""),
     ("music_style", "Music style", "For Generated MIDI. AUTO lets the world decide."),
@@ -154,12 +154,21 @@ def _first_words(text: str) -> str:
 
 
 def run_sound_view(
-    screen: Screen, settings: dict[str, Any], menu: SoundMenu | None, *, path: Path | None = None
+    screen: Screen,
+    settings: dict[str, Any],
+    menu: SoundMenu | None,
+    *,
+    path: Path | None = None,
+    start: str = "sound",
 ) -> None:
-    """Change the sound settings. They count and are saved at once."""
+    """Change the sound settings. They count and are saved at once.
+
+    The cursor starts on the switch of the ``"sound"`` or the ``"music"``.
+    """
     config = settings.setdefault("sound", dict(SOUND_DEFAULTS))
     board = menu.board if menu is not None else None
-    selected = tick = tried = 0
+    selected = [key for key, *_ in _ROWS].index("music_on" if start == "music" else "enabled")
+    tick = tried = 0
     note = ""
 
     def _changed() -> None:

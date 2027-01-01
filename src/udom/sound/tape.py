@@ -197,8 +197,8 @@ class Tape:
             self._silence()
             return None
         if self._streamer is None:
-            self._tell("There is no music: it needs the programs mpv and yt-dlp. Settings (=, "
-                       "then f) can turn on Generated MIDI instead.")
+            self._tell("There is no music: it needs the programs mpv and yt-dlp. Music "
+                       "source (V) can be set to Generated MIDI instead.")
             return None
         if self._decks is None:
             self._decks = tuple(self._streamer.deck(self._wake.set) for _ in range(3))

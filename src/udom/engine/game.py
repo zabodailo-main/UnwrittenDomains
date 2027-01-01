@@ -190,7 +190,7 @@ from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.quit import confirm_quit
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
-from udom.ui.views.sound import SoundMenu
+from udom.ui.views.sound import SoundMenu, run_sound_view
 from udom.ui.views.status import (
     format_hint_bar,
 )
@@ -544,7 +544,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "M                      : view Message Log history",
         "Tab                    : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
-        "v / V                  : sound / only music on / off (levels: =, then f)",
+        "v / V                  : sound and music: on / off, levels, source",
         "S                      : save and quit",
         "U                      : save this world as a reusable universe",
         "Q                      : quit without saving (asks first)",
@@ -765,26 +765,17 @@ class GameEngine:
             self.screen, self.state, self.rules.define(), folded=self._chat_folded
         )
 
-    def _switch_sound(self) -> None:
-        """Turn the sound on or off, and remember it."""
-        if self.sound is None or not self.sound.available:
-            self.state.add_message("There is no way to play sound here.")
-            return
-        config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
-        config["enabled"] = not config.get("enabled")
-        save_sound(self.settings)
-        self.sound.settle()
-        self.state.add_message(
-            f"Sound {'on' if config['enabled'] else 'off'}. Settings (=, then f) has the levels."
+    def _sound_menu(self) -> SoundMenu:
+        return SoundMenu(
+            self.sound,
+            self._voices_label,
+            self._ask_for_voices,
+            self._new_sounds_label,
+            self.sound_ai.usage,
+            self._music_label,
+            self._ask_for_music,
+            self._delete_tune,
         )
-
-    def _switch_music(self) -> None:
-        """Turn the music on or off, and remember it. The other sounds stay as they are."""
-        if self.sound is None or not self.sound.available:
-            self.state.add_message("There is no way to play sound here.")
-            return
-        config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
-        self.state.add_message(self._set_music(not config.get("music_on", True)))
 
     def _set_music(self, on: bool) -> str:
         """Turn the music on or off, remember it and say so."""
@@ -1542,16 +1533,7 @@ class GameEngine:
             state=self.state,
             calls=getattr(self.ai_provider, "calls", None)
             or CallLog(saves_dir() / self.state.run_id),
-            sound=SoundMenu(
-                self.sound,
-                self._voices_label,
-                self._ask_for_voices,
-                self._new_sounds_label,
-                self.sound_ai.usage,
-                self._music_label,
-                self._ask_for_music,
-                self._delete_tune,
-            ),
+            sound=self._sound_menu(),
         )
         if self.sound is not None:
             self.sound.settle()
@@ -2424,11 +2406,8 @@ class GameEngine:
             return 0
         if action == "gm_chat":
             return self._run_gm_chat()
-        if action == "sound":
-            self._switch_sound()
-            return 0
-        if action == "music":
-            self._switch_music()
+        if action in ("sound", "music"):
+            run_sound_view(self.screen, self.settings, self._sound_menu(), start=action)
             return 0
         if action == "delete_tune":
             self.state.add_message(self._delete_tune(), "content")

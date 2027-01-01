@@ -151,7 +151,7 @@ UI_CONTROLS_SUMMARY: str = (
     "Any other action in plain words: '&'. "
     "Character sheet, level-up points: '@'. Codex (laws, gods, races, classes): 'K'. "
     "Message log: 'M'. Chronicle: 'C'. Hall of Legends: 'H'. "
-    "Action menu: Tab. Settings and AI models: '='. Sound on or off: 'v', only the music: 'V'. "
+    "Action menu: Tab. Settings and AI models: '='. Sound and music settings: 'v' or 'V'. "
     "Delete the tune that is playing: 'N'. "
     "Help: '?'. "
     "Save and quit: 'S'. Quit without saving: 'Q', then 'y'. Save the world as a universe: 'U'. "
