@@ -455,6 +455,7 @@ def render_altar_menu(
             "[s] sacrifice",
             "[o] patron",
             "[c] convert",
+            "[r] reshuffle",
             "[X] desecrate",
             "[ESC] back",
         )
@@ -474,7 +475,7 @@ def render_altar_menu(
     about = [] if shattered else _god_lines(state, god, text_w)
     div = compute_divine_effects(state.piety, state.pantheon, state.patron_god_id)
     odds = textwrap.wrap(f"Active odds: {div['summary']}", text_w) if div.get("summary") else []
-    body_needed = (11 if mode == "menu" else 9) + max(0, len(about) + len(odds) - 2)
+    body_needed = (12 if mode == "menu" else 9) + max(0, len(about) + len(odds) - 2)
     max_art_h = max(0, min(8, box.height - body_needed))
     if not shattered and max_art_h >= 4:
         cur_y = _draw_altar_picture(
@@ -582,6 +583,7 @@ def render_altar_menu(
         else:
             patron_note = f"needs {PATRON_MIN_PIETY} favor ({favor}/{PATRON_MIN_PIETY})"
         pack_cnt = len(state.player().inventory)
+        unique_cnt = len(pack_ids(state, rules_def, item_filter=_is_unique))
         patron_col = "yellow" if favor >= PATRON_MIN_PIETY and not is_patron else "grey"
         offer_mark = _QUEST_MARK if quest_at_altar(state, "sacrifice") else ""
         rows = (
@@ -595,6 +597,10 @@ def render_altar_menu(
                 f"  [c] Convert altar to another god (+{CONVERT_GAIN} / prev -{CONVERT_WRATH})"
                 f"{convert_mark}",
                 "white",
+            ),
+            (
+                f"  [r] Reshuffle every PINNACLE (costs a unique item, {unique_cnt} in pack)",
+                "white" if unique_cnt else "grey",
             ),
             (
                 f"  [X] Desecrate altar (-{DESECRATE_LOSS} favor / "
@@ -613,12 +619,18 @@ def render_altar_menu(
     screen.refresh()
 
 
+def _is_unique(item: Entity) -> bool:
+    return bool(item.state.get("unique")) and not item.state.get("unknown")
+
+
 def _pick_offering(
     screen: Screen,
     state: GameState,
     rules_def: dict[str, Any],
     god: dict[str, Any] | None,
     pane: ItemPane | None = None,
+    item_filter: Callable[[Entity], bool] | None = None,
+    verb: str = "sacrifice",
 ) -> int | None:
     """Let the player choose an offering from the inventory list."""
 
@@ -633,14 +645,16 @@ def _pick_offering(
 
     # The cursor starts below what is worn, so that ENTER doesn't offer the hero's weapon.
     worn = set(state.player().equipment.values())
-    ids = pack_ids(state, rules_def)
+    ids = pack_ids(state, rules_def, item_filter=item_filter)
     start = next((i for i, item_id in enumerate(ids) if item_id not in worn), 0)
     return pick_item(
         screen,
         state,
         rules_def,
         title="Sacrifice",
-        verb="sacrifice",
+        verb=verb,
+        item_filter=item_filter,
+        empty_text="(You carry nothing unique.)" if item_filter else "(Your pack is empty.)",
         cursor=start,
         note=_favor,
         pane=pane,
@@ -670,7 +684,7 @@ def run_altar_menu(
     god_id = str(god.get("id", "")) if god and not shattered else ""
     mode = "menu"
     tick = cursor = 0
-    actions = ("c",) if shattered else ("p", "s", "o", "c", "X")
+    actions = ("c",) if shattered else ("p", "s", "o", "c", "r", "X")
 
     while True:
         if illustrator is not None and subjects and illustrator.collect(state):
@@ -727,6 +741,13 @@ def run_altar_menu(
                 item_id = _pick_offering(screen, state, rules_def, god, item_pane)
                 if item_id is not None:
                     return "sacrifice", item_id
+                continue
+            if key == "r":
+                item_id = _pick_offering(
+                    screen, state, rules_def, god, item_pane, _is_unique, "reshuffle with"
+                )
+                if item_id is not None:
+                    return "shuffle", item_id
                 continue
             if key == "o":
                 return "patron", None

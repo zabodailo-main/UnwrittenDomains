@@ -340,7 +340,10 @@ A law can also give something to you alone: ranks in a skill (named or random), 
 
 ### Skills and locks
 
-Every world has the same 15 skills. Trained ranks stop at 10, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
+Every world has the same 15 skills. Trained ranks go to 10, and [one more point](#pinnacle) gives a wild bonus, while equipped gear with attribute or skill boosts pushes effective bonuses past 10 (shown as `[base+bonus/10]` on `@`). In worlds with guns some have other names (in brackets). `@` shows what your rank does and what the next one adds. An item's window in the inventory names the skill its weapon uses, with your rank.
+
+<a id="pinnacle"></a>
+**PINNACLE.** The point after rank 10 takes a skill to its PINNACLE, shown as `[PINNACLE]`. It gives a wild bonus that hardly has to do with the skill: Lockpicking may regrow your flesh, and First Aid may make you hit like thunder. Each world draws one bonus per skill, once, and all heroes of that world share them. The level-up screen shows them in advance. If you don't like them, stand on an altar and press `r`: for a unique item, the whole world gets new ones, and a hero who has reached a PINNACLE gets the new bonus instead of the old one.
 
 | Skill | What it does |
 |---|---|

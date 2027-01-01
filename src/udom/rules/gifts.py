@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.pinnacles import pinnacle
+
 if TYPE_CHECKING:
     from udom.engine.game import GameState
 
@@ -79,10 +81,11 @@ def describe_gifts(gifts: Mapping[str, Any], *, skill: str = "") -> list[str]:
 
 
 def gift(state: GameState, key: str) -> int:
-    """Return how much of a benefit the laws give the hero now."""
+    """Return how much of a benefit the laws and the pinnacles give the hero now."""
     player = state.entities.get(state.player_id)
     gifts = player.state.get("gifts") if player is not None else None
-    return int(gifts.get(key, 0) or 0) if isinstance(gifts, Mapping) else 0
+    given = int(gifts.get(key, 0) or 0) if isinstance(gifts, Mapping) else 0
+    return given + (pinnacle(player.state, key) if player is not None else 0)
 
 
 def _pick_skill(state: GameState, law_id: str, taken: Iterable[str]) -> str:

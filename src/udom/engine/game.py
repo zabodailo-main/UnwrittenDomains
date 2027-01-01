@@ -65,6 +65,7 @@ from udom.engine.level import (
 from udom.engine.loot import is_container
 from udom.engine.monster_ai import run_monster_turn
 from udom.engine.needs import drink, drink_label, sleep, tick_needs
+from udom.engine.pinnacles import settle_pinnacles, shuffle_pinnacles
 from udom.engine.priests import ensure_priests, is_priest
 from udom.engine.recognition import learn_kinds
 from udom.engine.rng import RngManager, derive_seed
@@ -709,6 +710,7 @@ class GameEngine:
             carried = (state.entities.get(i) for i in player.inventory)
             learn_kinds(state, [e.template_id for e in carried if e is not None])
         sync_gifts(state, self.rules.laws_metadata(), rdef)
+        settle_pinnacles(state)
 
     def _settle_hands(self) -> None:
         """Apply what this world says about the hands of weapons to the rules and the hero."""
@@ -2229,10 +2231,12 @@ class GameEngine:
         if choice == "cancel":
             return 0
         cue(self.state, "prayer")
-        if choice == "sacrifice":
+        if choice in ("sacrifice", "shuffle"):
             sac_item = self.state.entities.get(int(payload))
             sac_tpl = sac_item.template_id if sac_item is not None else ""
             ok, _, _ = self.piety_tracker.sacrifice_item(self.state, god_id, int(payload))
+            if ok and choice == "shuffle":
+                shuffle_pinnacles(self.state, rdef)
             if ok and sac_tpl:
                 src_dir = Path(self.state.rules_dir) if self.state.rules_dir else STOCK_DIR
                 versions_root = data_dir() / "runs" / self.state.run_id / "rules"

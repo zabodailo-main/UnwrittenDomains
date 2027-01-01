@@ -7,6 +7,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine.pinnacles import describe_boon, settle_pinnacles, world_boons
 from udom.story.chronicle import append_event
 
 if TYPE_CHECKING:
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
     from udom.engine.game import GameState
 
 MAX_SKILL_RANK = 10
+PINNACLE_RANK = MAX_SKILL_RANK + 1  # One more point, for the world's wild bonus.
 STAT_POINTS_PER_LEVEL = 1
 SKILL_POINTS_PER_LEVEL = 2
 SKILL_BONUS_PREFIX = "skill_"
@@ -276,7 +278,7 @@ def skill_ranks(
     equipment: Mapping[str, Any] | None = None,
     store: Any = None,
 ) -> dict[str, int]:
-    """Return effective skill ranks: trained base (0..10) plus boosts from gear and gods."""
+    """Return effective skill ranks: trained base (0..11) plus boosts from gear and gods."""
     raw = actor_state.get("skills") if isinstance(actor_state, Mapping) else None
     trained = raw if isinstance(raw, Mapping) else {}
     bonuses = gear_skill_bonuses(equipment, store) if equipment is not None else {}
@@ -284,7 +286,7 @@ def skill_ranks(
     out: dict[str, int] = {}
     for sid in _BY_ID:
         try:
-            base = max(0, min(MAX_SKILL_RANK, int(trained.get(sid) or 0)))
+            base = max(0, min(PINNACLE_RANK, int(trained.get(sid) or 0)))
         except (TypeError, ValueError):
             base = 0
         out[sid] = max(0, base + bonuses.get(sid, 0) + gifts.get(sid, 0))
@@ -429,6 +431,16 @@ def refund_old_skills(player: Entity) -> int | None:
     return points
 
 
+def rank_tag(row: Mapping[str, Any]) -> str:
+    """Return the trained rank of a skill and what gear and gods add, such as ``[7+2/10]``."""
+    base = int(row.get("base_rank", row["rank"]))
+    more = int(row.get("gear_bonus", 0)) + int(row.get("gift", 0))
+    extra = f"{more:+d}" if more else ""
+    if base >= PINNACLE_RANK:
+        return f"[PINNACLE{extra}]"
+    return f"[{base}{extra}/{MAX_SKILL_RANK}]"
+
+
 def player_skill_rows(
     player: Entity,
     rules_def: Mapping[str, Any],
@@ -441,11 +453,12 @@ def player_skill_rows(
     ranks = raw if isinstance(raw, Mapping) else {}
     bonuses = gear_skill_bonuses(player.equipment, store) if store is not None else {}
     gifts = gifted_ranks(player.state)
+    boons = world_boons(world_concept)
     rows: list[dict[str, Any]] = []
     for sdef in collect_available_skills(rules_def, world_concept):
         sid = str(sdef["id"])
         try:
-            base = max(0, min(MAX_SKILL_RANK, int(ranks.get(sid, 0) or 0)))
+            base = max(0, min(PINNACLE_RANK, int(ranks.get(sid, 0) or 0)))
         except (TypeError, ValueError):
             base = 0
         gear_b = int(bonuses.get(sid, 0))
@@ -458,6 +471,7 @@ def player_skill_rows(
                 "gift": gift,
                 "rank": max(0, base + gear_b + gift),
                 "blocked": cannot_learn(player, sid),
+                "pinnacle": describe_boon(boons[sid], rules_def) if sid in boons else "",
             }
         )
     rows.sort(key=lambda r: (-r["rank"], r["name"].lower()))
@@ -570,7 +584,7 @@ def describe_skill_benefit(
     base_rank = int(skill_row.get("base_rank", skill_row.get("rank", 0)) or 0)
     gear_b = int(skill_row.get("gear_bonus", 0) or 0)
     rank = int(skill_row.get("rank", max(0, base_rank + gear_b)) or 0)
-    mastered = base_rank >= MAX_SKILL_RANK
+    mastered = base_rank >= PINNACLE_RANK
     known = _BY_ID.get(str(skill_row.get("id", "")))
 
     meaning = str(skill_row.get("desc") or "").strip() or (
@@ -581,6 +595,8 @@ def describe_skill_benefit(
         bullets.append(f"Now (rank {rank}): {known.impact(rank)}.")
         if not mastered:
             bullets.append(f"Next (rank {rank + 1}): {known.impact(rank + 1)}.")
+    if boon := skill_row.get("pinnacle"):
+        bullets.append(f"PINNACLE{'' if mastered else f' (rank {PINNACLE_RANK})'}: {boon}.")
     if gear_b:
         bullets.append(
             f"Gear boost: {gear_b:+d} (trained {base_rank}/{MAX_SKILL_RANK} -> effective {rank})."
@@ -595,8 +611,7 @@ def describe_skill_benefit(
     )
     if mastered:
         bullets.append(
-            f"Mastered at Rank {base_rank}/{MAX_SKILL_RANK} "
-            f"(effective {rank}, total check bonus {gov_mod + rank:+d})."
+            f"At its PINNACLE (effective rank {rank}, total check bonus {gov_mod + rank:+d})."
         )
     else:
         bullets.append(
@@ -661,7 +676,7 @@ def spend_skill_point(
     skill_id: str,
     rules_def: Mapping[str, Any],
 ) -> tuple[bool, str]:
-    """Spend one pending skill point raising ``skill_id`` rank up to ``MAX_SKILL_RANK``."""
+    """Spend one pending skill point raising ``skill_id`` rank up to ``PINNACLE_RANK``."""
     player = state.player()
     _, skill_pts = pending_points(player)
     if skill_pts <= 0:
@@ -677,13 +692,18 @@ def spend_skill_point(
         skills = {}
         player.state["skills"] = skills
     cur = int(skills.get(skill_id, 0) or 0)
-    if cur >= MAX_SKILL_RANK:
-        return False, f"{sdef['name']} is already mastered ({MAX_SKILL_RANK}/{MAX_SKILL_RANK})."
+    if cur >= PINNACLE_RANK:
+        return False, f"{sdef['name']} is already at its PINNACLE."
     new_rank = cur + 1
     skills[skill_id] = new_rank
     player.state["pending_skill_pts"] = skill_pts - 1
     verb = "learn" if cur == 0 else "improve"
     msg = f"You {verb} {sdef['name']} (Rank {new_rank}/{MAX_SKILL_RANK})!"
+    if new_rank == PINNACLE_RANK:
+        msg = f"You reach the PINNACLE of {sdef['name']}!"
+        settle_pinnacles(state)
+        if boon := world_boons(state.world_concept).get(skill_id):
+            msg += f" {describe_boon(boon, rules_def)}."
     state.add_message(msg, importance="important")
     append_event(
         state,
@@ -698,6 +718,6 @@ def spend_skill_point(
         state.add_message(
             f"You learn the ability {names.get(ability, ability)} (press z).", "important"
         )
-    if skill_id in ("appraisal", "reading"):
+    if skill_id in ("appraisal", "reading") or new_rank == PINNACLE_RANK:
         study_pack(state, rules_def)
     return True, msg

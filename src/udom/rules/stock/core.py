@@ -6,6 +6,7 @@ import math as maths
 
 from udom_api import Ctx, Rng, Snapshot, clamp, ops
 
+from udom.engine.pinnacles import pinnacle
 from udom.engine.skills import (
     SPELL_CRIT_PCT_PER_RANK,
     SPELL_MISS_SHARE,
@@ -422,6 +423,7 @@ def derive(e: Snapshot) -> dict:
     if e.has_status("cursed"):
         base_armor = max(0.0, base_armor - 2.0)
     base_armor = max(0.0, base_armor + float(div.get("armor", 0.0) or 0.0))
+    base_armor += pinnacle(e.state, "armor")
 
     to_hit = (
         eff_dex * 0.8
@@ -430,6 +432,7 @@ def derive(e: Snapshot) -> dict:
         + eff["perception"] * 0.4
         + eff["melee"] * _MELEE_HIT
         + float(div.get("to_hit", 0.0) or 0.0)
+        + pinnacle(e.state, "to_hit")
     )
     if e.has_status("blessed"):
         to_hit += BLESSED_TO_HIT
@@ -441,29 +444,31 @@ def derive(e: Snapshot) -> dict:
         + base_armor * 1.4
         + eff["stealth"] * 0.8
         + float(div.get("defense", 0.0) or 0.0)
+        + pinnacle(e.state, "defense")
     )
     atk_bonus = max(0.0, (eff_str - 8.0) * 0.5)
     dmg_lo, dmg_hi = _base_damage(e, gear)
-    div_dmg = int(div.get("dmg", 0) or 0)
-    div_crit = int(div.get("crit_shift", 0) or 0)
+    more_dmg = int(div.get("dmg", 0) or 0) + pinnacle(e.state, "dmg")
+    crit_shift = int(div.get("crit_shift", 0) or 0) + pinnacle(e.state, "crit")
 
     return {
         "to_hit": round(to_hit, 2),
         "defense": round(defense, 2),
         "armor": round(base_armor, 2),
-        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["melee"] // 2 + div_dmg),
-        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["melee"] + div_dmg),
+        "dmg_min": max(1, int(dmg_lo + atk_bonus * 0.5) + eff["melee"] // 2 + more_dmg),
+        "dmg_max": max(2, int(dmg_hi + atk_bonus) + eff["melee"] + more_dmg),
         "spell_power": round(
             eff_int * 0.8
             + eff_wil * 0.5
             + e.stat("level", 1)
             + eff["lore"] * 1.2
-            + float(div.get("spell_power", 0.0) or 0.0),
+            + float(div.get("spell_power", 0.0) or 0.0)
+            + pinnacle(e.state, "spell_power"),
             2,
         ),
         "eff_con": eff_con,
         "speed": speed(e),
-        "crit_threshold": max(12, crit_threshold(eff["stealth"]) - div_crit),
+        "crit_threshold": max(12, crit_threshold(eff["stealth"]) - crit_shift),
         "fov_bonus": eff["perception"] // 3,
     }
 
@@ -478,7 +483,7 @@ def speed(e: Snapshot) -> int:
         base += int((e.stat("dex", 10.0) + gear["dex_b"] - 10.0) * 2.0)
     if "player" in e.tags or e.state.get("skills"):
         base += skill_ranks(e.state, equipment=e.equipment)["athletics"] * 3
-    base += int(_divine(e).get("speed", 0) or 0)
+    base += int(_divine(e).get("speed", 0) or 0) + pinnacle(e.state, "speed")
     if e.has_status("hasted"):
         base = int(base * 1.4)
     if e.has_status("stunned"):
@@ -695,7 +700,7 @@ def ranged(ctx: Ctx) -> list[dict]:
     r_hit_bonus += guns * _GUNS_HIT - eff["melee"] * _MELEE_HIT
     total_to_hit = ad["to_hit"] + r_hit_bonus + (_POINT_BLANK_TO_HIT if close else 0.0)
     dex_bonus = max(0, int((actor.stat("dex", 10) + gear["dex_b"] - 8) * 0.35))
-    ranged_bonus = guns // 2
+    ranged_bonus = guns // 2 + pinnacle(actor.state, "dmg")
     div_dmg = int(a_div.get("dmg", 0) or 0)
     roll, roll_expr, wrath_fumble = _roll_divine_d20(ctx.rng, a_div)
     hit_math = _hit_math(
@@ -1004,6 +1009,9 @@ def on_turn(ctx: Ctx, data: dict | None = None) -> list[dict]:
         pp_iv = max(2, 8 - eff["survival"] // 2)
         if ctx.turn % hp_iv == 0 and actor.stat("hp") < actor.stat("hp_max"):
             out.append(ops.heal(actor.id, 1, "hp"))
+        regen = pinnacle(actor.state, "regen")
+        if regen and actor.stat("hp") < actor.stat("hp_max"):
+            out.append(ops.heal(actor.id, regen, "hp"))
         if ctx.turn % pp_iv == 0 and actor.stat("pp") < actor.stat("pp_max"):
             out.append(ops.heal(actor.id, 1, "pp"))
     if actor.has_tag("regen") and ctx.turn % 4 == 0 and actor.stat("hp") < actor.stat("hp_max"):
@@ -1140,5 +1148,7 @@ def price(ctx: Ctx) -> int:
         else 0
     )
     price_pct = int(_divine(ctx.actor).get("price_pct", 0) or 0)
+    if ctx.actor is not None:
+        price_pct -= pinnacle(ctx.actor.state, "price_pct")
     factor = clamp(1.15 - (cha - 10.0) * 0.02 - bargaining * 0.04 + price_pct / 100.0, 0.30, 1.75)
     return max(1, int(round(base * factor)))

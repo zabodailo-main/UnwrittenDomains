@@ -109,7 +109,7 @@ def tick_needs(state: GameState, rules: RulesInterface, *, asleep: bool = False)
     before = levels(player)
     use = {n.id: -FULL / n.lasts * (_SLEEP_THRIFT if asleep else 1.0) for n in NEEDS}
     surv = skill_ranks(player.state, equipment=player.equipment, store=state.entities)["survival"]
-    thrift = max(0.20, 1.0 - 0.04 * surv) * (1.0 - gift(state, "thrift") / 100)
+    thrift = max(0.20, 1.0 - 0.04 * surv) * (1.0 - min(90, gift(state, "thrift")) / 100)
     use = {nid: v if nid == "sleep" else v * thrift for nid, v in use.items()}
     if asleep:
         use["sleep"] = _SLEEP_GAIN

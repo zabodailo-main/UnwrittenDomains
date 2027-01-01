@@ -119,6 +119,12 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "stat_points": skills.STAT_POINTS_PER_LEVEL,
         "skill_points": skills.SKILL_POINTS_PER_LEVEL,
         "max_rank": skills.MAX_SKILL_RANK,
+        "pinnacle_rank": skills.PINNACLE_RANK,
+        "pinnacles": "; ".join(
+            f"{row['name']} - {row['pinnacle']}"
+            for row in skills.player_skill_rows(hero, rdef, state.world_concept)
+            if row["pinnacle"]
+        ),
         "chat_max": chat.MAX_CHAT_HISTORY,
         "chat_chars": f"{chat.MAX_CHAT_CHARS:,}",
         "log_max": MAX_LOG,

@@ -9,18 +9,20 @@ from typing import TYPE_CHECKING, Any
 from udom.config import DEFAULT_FOV_RADIUS
 from udom.engine.needs import NEEDS, SKIN_SIPS, levels, sips, tier
 from udom.engine.skills import (
-    MAX_SKILL_RANK,
+    PINNACLE_RANK,
     describe_skill_benefit,
     describe_stat_benefit,
     gear_attr_bonuses,
     pending_points,
     player_skill_rows,
+    rank_tag,
     spend_skill_point,
     spend_stat_point,
     trainable_stats,
 )
 from udom.gods.religion import compute_divine_effects
 from udom.rules.client import RulesInterface, snapshot_entity
+from udom.rules.gifts import gift
 from udom.ui.art import THUMB_WIDTH, art_size
 from udom.ui.keymap import ROW_LETTERS, letter_row, menu_key, row_letter
 from udom.ui.screen import Screen
@@ -190,23 +192,17 @@ def render_levelup_skill_step(
 
     for idx, sk in enumerate(visible):
         ch = row_letter(idx)
-        base_r = int(sk.get("base_rank", sk["rank"]))
-        gear_b = int(sk.get("gear_bonus", 0)) + int(sk.get("gift", 0))
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
         gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)
         gov_mod = int((gov_val - 10.0) * 0.5)
         cur_b = gov_mod + rank
-        nxt_b = gov_mod + (rank if base_r >= MAX_SKILL_RANK else rank + 1)
-        rtag = (
-            f"[{base_r}{gear_b:+d}/{MAX_SKILL_RANK}]"
-            if gear_b
-            else f"[{base_r}/{MAX_SKILL_RANK}]"
-        )
+        done = int(sk.get("base_rank", rank)) >= PINNACLE_RANK
+        gain = f"{cur_b:+d}" if done else f"{cur_b:+d}->{cur_b + 1:+d}"
         marker = ">" if idx == sel else " "
         line = (
-            f"{marker} {ch}) {sk['name']:<17} {rtag} "
-            f"[{sk['tag']}] ({gov.upper()} {cur_b:+d}->{nxt_b:+d})"
+            f"{marker} {ch}) {sk['name']:<17} {rank_tag(sk)} "
+            f"[{sk['tag']}] ({gov.upper()} {gain})"
         )
         if idx == sel:
             color, bold = "yellow", True
@@ -377,20 +373,15 @@ def render_character_sheet(
     )
     skills: list[str] = []
     for sk in rows:
-        base_r = int(sk.get("base_rank", sk["rank"]))
-        gear_b = int(sk.get("gear_bonus", 0)) + int(sk.get("gift", 0))
         rank = int(sk["rank"])
         gov = str(sk["governing_stat"]).lower()
         gov_val = float(player.stats.get(gov, 10.0)) + gear_attrs.get(gov, 0)
         bonus = int((gov_val - 10.0) * 0.5) + rank
-        rtag = (
-            f"[{base_r}{gear_b:+d}/{MAX_SKILL_RANK}]"
-            if gear_b
-            else f"[{base_r}/{MAX_SKILL_RANK}]"
-        )
-        desc = f" — {sk['desc']}" if sk.get("desc") else ""
+        top = int(sk.get("base_rank", rank)) >= PINNACLE_RANK and sk.get("pinnacle")
+        text = top or sk.get("desc")
+        desc = f" — {text}" if text else ""
         skills.append(
-            f"  {sk['name']:<18} {rtag} [{sk['tag']}] "
+            f"  {sk['name']:<18} {rank_tag(sk)} [{sk['tag']}] "
             f"({gov.upper()} {bonus:+d}){desc}"
         )
     # The needs take about 76 columns, and on a small screen one column more than the frame.
@@ -432,7 +423,7 @@ def render_character_sheet(
     screen.put(left, 2, " ".join(stat_chunks)[: width], "white", bold=True)
 
     # Derived combat numbers on row 3.
-    vis_r = min(16, DEFAULT_FOV_RADIUS + int(derived.get("fov_bonus", 0)))
+    vis_r = min(16, DEFAULT_FOV_RADIUS + int(derived.get("fov_bonus", 0)) + gift(state, "sight"))
     crit_thr = int(derived.get("crit_threshold", 20))
     crit_txt = f"  Crit:{crit_thr}-20" if crit_thr < 20 else ""
     drv_line = (

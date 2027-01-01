@@ -13,6 +13,7 @@ from typing import Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest, role_is_off, works_online
+from udom.engine.pinnacles import PINNACLE_KEY
 from udom.engine.rng import Rng
 from udom.gen.scene_store import load_scene, save_scene
 from udom.gen.validators.ruleset import (
@@ -859,7 +860,7 @@ async def generate_backstory(
             {
                 k: v
                 for k, v in world_concept.items()
-                if k not in (VOICES_KEY, MADE_KEY, SCORE_KEY)
+                if k not in (VOICES_KEY, MADE_KEY, SCORE_KEY, PINNACLE_KEY)
             }
         ),
         player_name=player_name,

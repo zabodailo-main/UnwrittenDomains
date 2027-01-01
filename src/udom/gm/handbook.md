@@ -9,7 +9,7 @@ the best page to the player, so write whole sentences.
 
 ## Altars and favor
 words: altar, consecrat, convert, sacrific, offering, patron, oath, desecrat, shatter, favor, favour, piety, god, deity, worship
-Stand on an altar and press j. Then: p prays for a World Law, s sacrifices an item, o swears a patron oath, c consecrates the altar to another god, X desecrates it.
+Stand on an altar and press j. Then: p prays for a World Law, s sacrifices an item, r reshuffles the PINNACLE bonuses for a unique item, o swears a patron oath, c consecrates the altar to another god, X desecrates it.
 Consecrate: j, then c, then the letter before the god's name in the list. The present owner is not in the list, so the letters differ between altars: go by the name. The new god gives +{{convert_gain}} favor, the previous owner -{{convert_wrath}}. It can be done again at once, so a wrong choice is put right by pressing j, then c, and choosing the right god; that costs {{convert_wrath}} favor with the god who loses the altar. There is no need to desecrate first.
 Desecrate: -{{desecrate_loss}} favor with the owner, +{{desecrate_rival}} with rivals, and the oath is lost if it was the patron. A shattered altar only offers c, and then no god gets angry.
 Sacrifice: a quarter of the item's value as favor, {{offer_min}} to {{offer_max}}. An item that suits the god gives half as much again, at most {{offer_best}}. The item is gone.
@@ -76,8 +76,8 @@ words: trade, merchant, buy, sell, shop, price, gold, money, caps, coin, expensi
 Walk into a merchant, or ask "What do you sell?" in a talk; one stands at every dungeon entrance. A priest beside every altar sells only scrolls, potions and books. The hero now pays {{buy_now}}% of an item's value and gets {{sell_now}}%. Charisma and {{skill_persuasion}} improve that. What the hero wears and the other weapon set are not for sale; equip that weapon and take it off to sell it. Goods are renewed after about {{restock}} turns.
 
 ## Levels and skills
-words: level up, levelup, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress
-Experience comes from kills and quests. Each level gives {{stat_points}} attribute point and {{skill_points}} skill points; spend them on the character screen (@). A skill goes up to rank {{max_rank}}. Gear, laws and unique books can raise values too.
+words: level up, levelup, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress, pinnacle, reshuffl
+Experience comes from kills and quests. Each level gives {{stat_points}} attribute point and {{skill_points}} skill points; spend them on the character screen (@). A skill goes up to rank {{max_rank}}, and one more point takes it to its PINNACLE (rank {{pinnacle_rank}}): a wild bonus that has little to do with the skill. Only trained ranks count for it, not gear or gifts. Each world draws its bonuses once. Here they are: {{pinnacles}}. To draw new ones for all skills, stand on an altar, press j, then r, and give up a unique item; a hero with a PINNACLE then loses its old bonus and gets the new one. Gear, laws and unique books can raise values too.
 
 ## Saving and death
 words: save, saving, universe, die, dying, death, dead, grave, quit, load, permadeath

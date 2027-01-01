@@ -14,7 +14,6 @@ from udom.engine.save import load_game, save_game
 from udom.engine.skills import (
     MAX_SKILL_RANK,
     skill_ranks,
-    spend_skill_point,
 )
 from udom.engine.universe import (
     grow_saved_universe,
@@ -106,8 +105,6 @@ def test_skill_and_attr_boosts_extrapolate_past_rank_10() -> None:
         "lore": 10,
     }
     player.state["pending_skill_pts"] = 1
-    ok, msg = spend_skill_point(state, "melee", rules.define())
-    assert not ok and "mastered" in msg
 
     snap_base = snapshot_entity(player, state.entities)
     derive_base = rules.derive(snap_base)
