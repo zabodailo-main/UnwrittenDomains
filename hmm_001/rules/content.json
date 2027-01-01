@@ -2272,6 +2272,45 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "white",
+      "desc": "Оберегает разум от шепота некромантов Дейджи.",
+      "glyph": "[",
+      "id": "relic_lv14_1_1",
+      "name": "Шлем Смиренной Веры",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "con_bonus": 5,
+        "skill_persuasion_bonus": 3,
+        "skill_small_guns_bonus": 4,
+        "value": 242,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Позволяют бесшумно скользить по руинам древних королевств.",
+      "glyph": "[",
+      "id": "relic_lv14_2_1",
+      "name": "Сапоги Странника",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "cha_bonus": 4,
+        "skill_perception_bonus": 3,
+        "skill_scavenging_bonus": 5,
+        "value": 242
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5798,6 +5837,65 @@
       "tags": [
         "mutant",
         "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "grey",
+      "danger": 14,
+      "desc": "Огромный страж из обломков рухнувших башен Стедвичка.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv14_1_1",
+      "name": "Каменный Страж Осколков",
+      "stats": {
+        "armor": 7,
+        "atk": 22,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 90,
+        "hp_max": 90,
+        "int": 10,
+        "level": 14,
+        "speed": 87,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "giant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 15,
+      "desc": "Одичавшие воины, чей разум поглотил мрак Эофола.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv14_2_1",
+      "name": "Разбойник Пустоты",
+      "stats": {
+        "armor": 8,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 96,
+        "hp_max": 96,
+        "int": 11,
+        "level": 15,
+        "speed": 120,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "person",
+        "pack"
       ]
     }
   ],
