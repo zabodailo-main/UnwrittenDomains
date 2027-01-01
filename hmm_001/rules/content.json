@@ -2203,6 +2203,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A ring forged from a fallen Gryphon's claw to sharpen your resolve.",
+      "glyph": "=",
+      "id": "relic_lv12_1_1",
+      "name": "Band of the Gilded Talon",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 3,
+        "con_bonus": 1,
+        "value": 210
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "A cowl woven from enchanted leaves that muffle your footsteps.",
+      "glyph": "[",
+      "id": "relic_lv12_2_1",
+      "name": "Veil of the Whispering Wood",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "skill_stealth_bonus": 5,
+        "value": 210,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5610,6 +5645,65 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 12,
+      "desc": "A mutated scavenger that fires jagged shards of crystallized mana.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv12_1_1",
+      "name": "Arcane Bolt-Weaver",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 12,
+        "speed": 94,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "mutant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 13,
+      "desc": "A twitching mass of muscle and bone seeking a warm host.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv12_2_1",
+      "name": "Marrow-Stitched Lurker",
+      "stats": {
+        "armor": 7,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 13,
+        "speed": 105,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "mutant"
       ]
     }
   ],
