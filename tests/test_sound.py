@@ -558,8 +558,8 @@ def test_stairs_take_their_time_and_lead_into_the_dark_or_the_light(
     way: str, brighter: bool
 ) -> None:
     for seed in range(1, 9):
-        samples = render_walk(way, seed=seed)
-        assert 1.6 < len(samples) / RATE < 5
+        samples = render_walk(way, seed=seed, first=seed % 4)
+        assert 1.8 < len(samples) / RATE < 4
         third = len(samples) // 3
 
         def _brightness(part: list[float]) -> float:
@@ -568,6 +568,38 @@ def test_stairs_take_their_time_and_lead_into_the_dark_or_the_light(
 
         first, last = _brightness(samples[:third]), _brightness(samples[-third:])
         assert (last > first) == brighter
+
+
+def test_stairs_keep_their_sound_in_both_directions(
+    make_board: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from udom.engine.actions import ascend_or_leave, descend_or_enter
+    from udom.engine.level import provide_location_level
+    from udom.sound import board as module
+
+    walks: list[tuple[str, int, int]] = []
+
+    def _render(name: str, *, echo: Any, seed: int, first: int) -> list[float]:
+        walks.append((name, seed, first))
+        return [0.0] * 10
+
+    monkeypatch.setattr(module, "render_walk", _render)
+    board, _, _ = make_board()
+    rules = InProcessRules()
+    state = new_game(rules)
+    board.look(state, rules.define())
+    hero, surface = state.player(), state.current_level()
+    way = next(ex for ex in surface.exits if ex.get("loc_kind") == "dungeon")
+    hero.pos = (surface.id, *way["pos"])
+    for trip in range(2):
+        down = descend_or_enter(state, hero.id, rules, level_provider=provide_location_level)
+        assert down.transitioned
+        assert _soon(lambda trip=trip: len(walks) == 2 * trip + 1)
+        assert ascend_or_leave(state, hero.id, rules).transitioned
+        assert _soon(lambda trip=trip: len(walks) == 2 * trip + 2)
+    assert [name for name, _, _ in walks] == ["stairs_down", "stairs_up"] * 2
+    assert len({seed for _, seed, _ in walks}) == 1
+    assert {first for _, _, first in walks} == {0, 1, 2, 3}
 
 
 def test_creatures_and_stairs_are_heard_and_sound_different_each_time(make_board: Make) -> None:

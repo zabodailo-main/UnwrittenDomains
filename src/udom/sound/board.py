@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,7 +49,7 @@ from udom.sound.library import (
     voice_of,
 )
 from udom.sound.materials import material_of, material_recipe
-from udom.sound.steps import WALKS, render_walk
+from udom.sound.steps import PLANKS, STEPS, WALKS, render_walk
 from udom.sound.struck import close_echo, render_struck
 from udom.sound.synth import NO_ECHO, Echo, random_lowpass, render_sound, render_voice, write_wav
 
@@ -356,10 +357,13 @@ class SoundBoard:
             )
 
     def _walk(self, name: str) -> None:
+        """Play three steps of these stairs, starting with another one each time."""
+        seed = _way_seed(self._state) if self._state is not None else 1
+        first = self._deal(("way", seed), range(PLANKS - STEPS + 1))
         echo = close_echo(self.scene.echo) if self.scene is not None else NO_ECHO
 
         def _make(_variant: int) -> list[float]:
-            return render_walk(name, echo=echo, seed=random.randrange(1 << 30))
+            return render_walk(name, echo=echo, seed=seed, first=first)
 
         self._put(_Job(None, _make, "events", time.monotonic()))
 
@@ -573,6 +577,14 @@ class SoundBoard:
                 if entry[0] in ("events", "creatures")
             )
         return fresh >= _MOST_EVENTS or whole >= _MOST_WITH_ECHOES
+
+
+def _way_seed(state: GameState) -> int:
+    """Return the number of the stairs or gate at the hero, the same at both of its ends."""
+    hero, level = state.player(), state.current_level()
+    way = level.exit_at(*hero.pos[1:]) if hero.pos else None
+    ends = sorted({level.id, str((way or {}).get("to_level") or level.id)})
+    return zlib.crc32(" ".join([state.run_id, *ends]).encode())
 
 
 def _of_place(recipe: Mapping[str, Any], echo: Echo) -> list[float]:
