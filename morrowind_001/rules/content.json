@@ -1974,6 +1974,40 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Polished boot-armor with jaunty cuffs that somehow make silt-walking look regal.",
+      "glyph": "[",
+      "id": "relic_lv30_1",
+      "name": "Colovian Velvet Greaves",
+      "slot": "feet",
+      "stats": {
+        "armor": 11,
+        "cha_bonus": 5,
+        "value": 498
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A warm glass charm humming with stray gossip lifted from Telvanni study halls.",
+      "glyph": "\"",
+      "id": "relic_lv30_2",
+      "name": "Amulet of Borrowed Wit",
+      "slot": "neck",
+      "stats": {
+        "armor": 7,
+        "skill_lore_bonus": 4,
+        "value": 498
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5055,6 +5089,65 @@
       },
       "tags": [
         "plant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 20,
+      "desc": "A sleepy giant draped in drifting mushroom-cap moss that knits itself back together.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv30_1",
+      "name": "Mossy Tower-Warden",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 85,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "red",
+      "danger": 20,
+      "desc": "A lanky, grinning beast that bounds through ash-drifts sniffing out loud outlanders.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv30_2",
+      "name": "Cinder-Snouted Hunger",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 121,
+        "hp_max": 121,
+        "int": 12,
+        "level": 20,
+        "speed": 91,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "beast"
       ]
     }
   ],
