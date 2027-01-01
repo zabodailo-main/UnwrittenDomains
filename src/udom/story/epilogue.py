@@ -1,4 +1,4 @@
-"""Closing words of the narrator for a hero who died, written while the grave is shown."""
+"""Closing words of the narrator for a hero who died or won, written while the end is shown."""
 
 from __future__ import annotations
 
@@ -17,6 +17,17 @@ if TYPE_CHECKING:
 
 _ROLE = "flavor"
 _MAX_CHARS = 900
+_DIED = (
+    "A hero has died, and this run is over. Write the end of the story, to be read at the grave.",
+    "Say how the hero fell, name one or two of the deeds, and end with what remains of them in "
+    "this world. Do not turn the death into a victory.",
+)
+_WON = (
+    "A hero has won the game: alive, and grown beyond the laws of this world. Write the end of "
+    "the story, to be read under the fireworks.",
+    "Say how the hero outgrew the world, name one or two of the deeds, and end with where the "
+    "hero goes now. The hero did not die.",
+)
 
 
 def epilogue_request(state: GameState) -> AIRequest:
@@ -31,6 +42,9 @@ def epilogue_request(state: GameState) -> AIRequest:
         schema_id="epilogue",
         prompt=render_prompt(
             "epilogue",
+            occasion=(_WON if state.won else _DIED)[0],
+            shape=(_WON if state.won else _DIED)[1],
+            fate="Won at" if state.won else "Died at",
             world_name=str(concept.get("name") or state.world_name),
             premise=str(concept.get("premise") or "(unknown)")[:600],
             tone=str(concept.get("tone") or "grim"),
@@ -38,7 +52,7 @@ def epilogue_request(state: GameState) -> AIRequest:
             kin=f"{state.player_race} {state.player_class}",
             level=int(hero.stats.get("level", 1)) if hero is not None else 1,
             place=str(getattr(level, "name", "") or "the wilds"),
-            cause=state.cause_of_death or "unknown",
+            cause="none, the hero lives" if state.won else state.cause_of_death or "unknown",
             deeds=json.dumps(deeds, ensure_ascii=False),
         ),
         max_latency_s=45.0,

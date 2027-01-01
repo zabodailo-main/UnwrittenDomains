@@ -32,6 +32,14 @@ DIFFICULTIES: tuple[Difficulty, ...] = (
 )
 _BY_ID = {d.id: d for d in DIFFICULTIES}
 
+# Above this level the world gets deadlier with every level, and fights no longer get easier.
+LAST_CALM_LEVEL = 30
+_TAKEN_PER_LEVEL = 1.3
+_DEALT_PER_LEVEL = 1.1
+# A hit costs at least this share of the full health, times the growth of the hits.
+_LEAST_SHARE = 0.015
+_WORTHY_PART = 3  # Creatures need this part of the hero's level as danger to give experience.
+
 _LEVEL = r"(whims\w*|whyms\w*|heroic|grim)"
 _CHANGE = re.compile(r"\b(chang|set|switch|mak|put|turn|rais|lower|increas|decreas|start)\w*\b")
 _ASKS = re.compile(r"^\W*(what|how|why|which|when|is|are|does|did|should)\b")
@@ -80,8 +88,37 @@ def asked_for(text: str) -> str:
     return levels.pop() if len(levels) == 1 else ""
 
 
+def doom(level: int) -> tuple[float, float]:
+    """Return by how much enemies hit harder, and the hero weaker, at ``level``."""
+    steps = max(0, level - LAST_CALM_LEVEL)
+    return _TAKEN_PER_LEVEL**steps, _DEALT_PER_LEVEL**-steps
+
+
+def least_hit(level: int) -> float:
+    """Return the share of the hero's full health that every hit costs at least."""
+    return _LEAST_SHARE * doom(level)[0] if level > LAST_CALM_LEVEL else 0.0
+
+
+def teaches(level: int, danger: float) -> bool:
+    """Whether a hero of ``level`` gets experience for a creature of that danger."""
+    return level <= LAST_CALM_LEVEL or danger * _WORTHY_PART >= level
+
+
+def doom_words(level: int) -> str:
+    """Tell a hero who just reached ``level`` how deadly the world is now, or ``""``."""
+    if level <= LAST_CALM_LEVEL:
+        return ""
+    taken, dealt = doom(level)
+    weakest = -(-level // _WORTHY_PART)
+    return (
+        f"The world turns against you: enemies hit {taken:.1f} times as hard and take at least "
+        f"{least_hit(level):.0%} of your full health, and you hit {1 - dealt:.0%} weaker. "
+        f"Creatures below danger {weakest} teach you nothing any more."
+    )
+
+
 def scale_hit(state: GameState, op: dict[str, Any]) -> dict[str, Any]:
-    """Return the ``damage`` op with the difficulty applied.
+    """Return the ``damage`` op with the difficulty and the hero's level applied.
 
     Only hits between the hero and others change. Hunger, traps and burns have no source.
     """
@@ -89,14 +126,21 @@ def scale_hit(state: GameState, op: dict[str, Any]) -> dict[str, Any]:
     source, target, amount = op.get("source"), op.get("target"), op.get("amount")
     if source is None or source == target or state.player_id not in (source, target):
         return op
-    factor = level.taken if target == state.player_id else level.dealt
+    hurt = target == state.player_id
+    stats = state.player().stats
+    hero_level = int(stats.get("level", 1))
+    grown = doom(hero_level)[0 if hurt else 1]
+    factor = (level.taken if hurt else level.dealt) * grown
     if factor == 1.0 or isinstance(amount, bool) or not isinstance(amount, (int, float)):
         return op
     if not 0 < amount < float("inf"):
         return op
-    scaled = max(1.0, float(int(amount * factor + 0.5)))
+    least = float(stats.get("hp_max", 0)) * least_hit(hero_level) if hurt else 0.0
+    scaled = max(1.0, float(int(max(amount * factor, least) + 0.5)))
     out = {**op, "amount": scaled}
     if op.get("math"):
-        note = f" | x{factor:g} {level.name} ={scaled:g}"
+        why = level.name if grown == 1.0 else f"{level.name}, level {hero_level}"
+        floor = " (minimum)" if least > amount * factor else ""
+        note = f" | x{factor:.3g} {why} ={scaled:g}{floor}"
         out["math"] = f"{str(op['math'])[: 200 - len(note)]}{note}"
     return out

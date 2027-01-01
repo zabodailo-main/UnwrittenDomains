@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from udom.engine import difficulty
+from udom.engine.actions import handle_post_effects
 from udom.engine.game import GameState, new_game
 from udom.engine.ops import apply_ops
 from udom.engine.save import deserialize_state, serialize_state
@@ -93,3 +94,42 @@ def test_saving_the_universe_again_keeps_its_own_tone(tmp_path) -> None:
     concept = save_universe(state, rules.define(), **dirs)["world_concept"]
     assert concept["tone"] == "whimsical"
     assert "difficulty" not in concept
+
+
+def test_the_last_levels_grow_deadlier_on_top_of_the_difficulty() -> None:
+    state, rules, hero, foe = _game()
+    stats = state.player().stats
+    stats["level"] = 30.0
+    assert (_hit(state, rules, hero, foe), _hit(state, rules, foe, hero)) == (10, 10)
+    stats["level"] = 33.0
+    assert (_hit(state, rules, hero, foe), _hit(state, rules, foe, hero)) == (22, 8)
+    assert _hit(state, rules, hero, None) == 10
+    difficulty.change(state, "heroic")
+    assert _hit(state, rules, hero, foe) == 33
+
+
+def test_armor_does_not_save_a_hero_of_the_last_levels() -> None:
+    state, _, hero, foe = _game()
+    op = {"op": "damage", "target": hero, "amount": 1.0, "source": foe}
+    stats = state.player().stats
+    stats.update(level=30.0, hp_max=1000.0)
+    assert difficulty.scale_hit(state, op)["amount"] == 1
+    stats["level"] = 40.0
+    assert difficulty.scale_hit(state, op)["amount"] == 207
+
+
+@pytest.mark.parametrize(
+    ("level", "danger", "teaches"), [(30, 1, True), (40, 13, False), (40, 14, True)]
+)
+def test_weak_creatures_teach_a_hero_of_the_last_levels_nothing(
+    level: int, danger: int, teaches: bool
+) -> None:
+    state, rules, hero, foe = _game()
+    stats = state.player().stats
+    stats.update(level=float(level), xp=0.0)
+    victim = state.entities.get(foe)
+    assert victim is not None
+    victim.stats.update(danger=float(danger), hp=0.0)
+    handle_post_effects(state, rules, hero, [foe])
+    assert (stats["xp"] > 0) is teaches
+    assert any("too weak" in m.text for m in state.messages) is not teaches

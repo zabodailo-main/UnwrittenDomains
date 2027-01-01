@@ -183,6 +183,19 @@ Every new universe also gets its own map: other roads, another starting place, t
 
 A saved universe asks too, so you can play the same world again on another difficulty; the universe itself doesn't change. During a game, type `/difficulty heroic` in the GM chat or just "set the difficulty to heroic". It counts from the next hit and needs no AI and no God Mode. Games saved before this existed stay on Whimsical.
 
+**The last levels:** above level 30, the world gets deadlier with every level, whatever the tone, and creatures worth fighting keep up with you:
+
+| Your level | Enemies hit you | Every hit costs at least | You hit enemies |
+|---|---|---|---|
+| 30 | normally | - | normally |
+| 33 | 2.2 times as hard | 3% of your full health | 25% weaker |
+| 36 | 4.8 times as hard | 7% | 44% weaker |
+| 40 | 13.8 times as hard | 21% | 61% weaker |
+
+This comes on top of the tone. Above level 30, creatures whose danger is below a third of your level give no XP, so there is no safe way up.
+
+**Winning:** reach level 41 and you have won. The run ends with fireworks, the narrator writes the end of your story, and you enter the Hall of Legends as a winner.
+
 The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once. In every menu, `u` `m` `h` `k` also work as the arrows and `j` as ENTER, so those five letters never name a row.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
@@ -451,8 +464,7 @@ The log says where to go and which way everything is: outside it points to the t
 inside it points to the target, cell door, or person. Any copy of a requested item counts, also a bought one.
 
 Talk to that person, or walk into them, with the item in your pack; a wielded one has to come off
-first. The reward is 30% to 75% (1d10) of the XP that your next level takes. At the highest level you
-also get money. If the recipient dies, the quest fails.
+first. The reward is 30% to 75% (1d10) of the XP that your next level takes. If the recipient dies, the quest fails.
 
 `J` shows your quests and what to do next, with the keys to press. In the altar menu, `← quest` marks what a quest wants there. `J` costs no turn and no tokens. The current quest glitters
 on the map: on the exact spot of the dungeon, item or person, even in the dark, or at the edge of the

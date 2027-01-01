@@ -2113,7 +2113,7 @@ class Autopilot:
             return {}
         now, was = self._measure(state, rules_def), self._start
         turns = now["turn"] - was["turn"]
-        why = self._why if state.alive else "died"
+        why = self._why if state.alive else "won" if state.won else "died"
         gained = [i for i, qty in now["pack"].items() if qty > was["pack"].get(i, 0)]
         foes = sorted(now["foes"] - was["foes"])
         self.last_report = {

@@ -7,7 +7,7 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from udom.engine import books, luck, needs, recognition, skills, trade
+from udom.engine import books, difficulty, luck, needs, recognition, skills, trade
 from udom.gm import quests
 from udom.gods import pantheon, piety, religion
 from udom.rules.content import stat_name
@@ -66,6 +66,8 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         f"skill_{s['id']}": s["name"]
         for s in skills.collect_available_skills(rdef, state.world_concept)
     }
+    win_level = len(rdef["xp_table"])
+    doom_hits, doom_dealt = difficulty.doom(win_level - 1)
     return {
         **named,
         "convert_gain": pantheon.CONVERT_GAIN,
@@ -116,6 +118,12 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "buy_now": buy,
         "sell_now": sell,
         "restock": trade.RESTOCK_TURNS,
+        "calm_level": difficulty.LAST_CALM_LEVEL,
+        "win_level": win_level,
+        "last_level": win_level - 1,
+        "doom_hits": f"{doom_hits:.1f}",
+        "doom_weaker": f"{1 - doom_dealt:.0%}",
+        "doom_least": f"{difficulty.least_hit(win_level - 1):.0%}",
         "stat_points": skills.STAT_POINTS_PER_LEVEL,
         "skill_points": skills.SKILL_POINTS_PER_LEVEL,
         "max_rank": skills.MAX_SKILL_RANK,

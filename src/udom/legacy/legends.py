@@ -22,7 +22,7 @@ def legends_path(base_dir: Path | None = None) -> Path:
 
 @dataclass
 class LegendEntry:
-    """Compact fallen-hero record persisted in ``legends.jsonl``."""
+    """Compact record of a finished run, persisted in ``legends.jsonl``."""
 
     run_id: str
     seed: int
@@ -35,6 +35,7 @@ class LegendEntry:
     rules_version: int = 0
     highlights: list[str] = field(default_factory=list)
     notable_items: list[dict[str, Any]] = field(default_factory=list)
+    won: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -49,6 +50,7 @@ class LegendEntry:
             "rules_version": int(self.rules_version),
             "highlights": [str(h)[:160] for h in self.highlights[:5]],
             "notable_items": [dict(i) for i in self.notable_items[:3]],
+            "won": self.won,
         }
 
     @classmethod
@@ -65,6 +67,7 @@ class LegendEntry:
             rules_version=int(data.get("rules_version", 0)),
             highlights=[str(h) for h in data.get("highlights", ())],
             notable_items=[dict(i) for i in data.get("notable_items", ()) if isinstance(i, dict)],
+            won=bool(data.get("won", False)),
         )
 
     @classmethod
@@ -101,6 +104,7 @@ class LegendEntry:
             rules_version=state.rules_version,
             highlights=highlights,
             notable_items=notable,
+            won=state.won,
         )
 
 

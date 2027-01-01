@@ -28,7 +28,7 @@ def select_legends_for_world(
     seen: set[str] = set()
     unique: list[LegendEntry] = []
     for entry in legends:
-        if entry.run_id not in seen:
+        if entry.run_id not in seen and not entry.won:  # Winners left no bones.
             seen.add(entry.run_id)
             unique.append(entry)
     pool = list(unique)

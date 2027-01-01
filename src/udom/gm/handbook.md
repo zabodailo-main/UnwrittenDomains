@@ -56,9 +56,10 @@ Look (x) starts on the first thing in sight, x/X step to the next/previous, move
 If a fight goes badly: walk away, use stairs, drink a potion (q), or stand in a doorway so that fewer can reach the hero.
 
 ## Difficulty
-words: difficult, difficulty, whimsical, heroic, grim, too easy, too hard, harder, easier
+words: difficult, difficulty, deadly, win, victory, end of the game, whimsical, heroic, grim, too easy, too hard, harder, easier
 "/difficulty heroic" in this chat changes it at any time, in every mode; the choices are whimsical, heroic and grim. "Set the difficulty to heroic" works too. It counts from the next hit and also sets the tone of the stories.
 Whimsical: normal fights. Heroic: enemies hit 50% harder and the hero hits 25% weaker. Grim: enemies hit twice as hard and the hero hits 40% weaker. Traps, hunger and burns stay the same, and so do experience and loot.
+Above level {{calm_level}}, every level makes the world deadlier, in every mode, and fights no longer get easier: at level {{last_level}} enemies hit {{doom_hits}} times as hard, each hit costs at least {{doom_least}} of the full health, and the hero hits {{doom_weaker}} weaker. Creatures whose danger is less than a third of the hero's level give no experience then.
 A saved universe asks for it at the start of each new game, so the same world can be played again on another difficulty.
 
 ## Food, water and sleep
@@ -76,8 +77,8 @@ words: trade, merchant, buy, sell, shop, price, gold, money, caps, coin, expensi
 Walk into a merchant, or ask "What do you sell?" in a talk; one stands at every dungeon entrance. A priest beside every altar sells only scrolls, potions and books. The hero now pays {{buy_now}}% of an item's value and gets {{sell_now}}%. Charisma and {{skill_persuasion}} improve that. What the hero wears and the other weapon set are not for sale; equip that weapon and take it off to sell it. Goods are renewed after about {{restock}} turns.
 
 ## Levels and skills
-words: level up, levelup, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress, pinnacle, reshuffl
-Experience comes from kills and quests. Each level gives {{stat_points}} attribute point and {{skill_points}} skill points; spend them on the character screen (@). A skill goes up to rank {{max_rank}}, and one more point takes it to its PINNACLE (rank {{pinnacle_rank}}): a wild bonus that has little to do with the skill. Only trained ranks count for it, not gear or gifts. Each world draws its bonuses once. Here they are: {{pinnacles}}. To draw new ones for all skills, stand on an altar, press j, then r, and give up a unique item; a hero with a PINNACLE then loses its old bonus and gets the new one. Gear, laws and unique books can raise values too.
+words: level up, levelup, highest level, max level, win, victory, leveling, skill, attribute, experience, xp, rank, point, train, stronger, progress, pinnacle, reshuffl
+Experience comes from kills and quests. Who reaches level {{win_level}} wins: the run ends with a victory and a place in the Hall of Legends. Few survive the levels before it. Each level gives {{stat_points}} attribute point and {{skill_points}} skill points; spend them on the character screen (@). A skill goes up to rank {{max_rank}}, and one more point takes it to its PINNACLE (rank {{pinnacle_rank}}): a wild bonus that has little to do with the skill. Only trained ranks count for it, not gear or gifts. Each world draws its bonuses once. Here they are: {{pinnacles}}. To draw new ones for all skills, stand on an altar, press j, then r, and give up a unique item; a hero with a PINNACLE then loses its old bonus and gets the new one. Gear, laws and unique books can raise values too.
 
 ## Luck
 words: luck, lucky, fortune, trick, tonic, unlucky, cheat

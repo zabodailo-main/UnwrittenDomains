@@ -24,12 +24,13 @@ from udom.engine.skills import (
 )
 
 META = {"api_version": 1, "name": "The Old Law", "summary": "Balanced dark-fantasy baseline."}
-# The XP that each level needs. The last one is the highest level.
+# The XP that each level needs. Who reaches the last level wins the game.
 _XP_TABLE = [
     0, 30, 75, 140, 230, 350, 500, 690, 920, 1200,
     1540, 1940, 2400, 2940, 3560, 4270, 5080, 6000, 7040, 8200,
     9490, 10920, 12500, 14240, 16150, 18240, 20520, 23000, 25690, 28600,
     31740, 35120, 38750, 42640, 46800, 51240, 55970, 61000, 66340, 72000,
+    78000,
 ]
 
 # fmt: off

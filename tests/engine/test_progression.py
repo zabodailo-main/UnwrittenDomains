@@ -21,6 +21,8 @@ from udom.engine.skills import (
     trainable_stats,
 )
 from udom.gm.adjudicator import apply_gm_ops
+from udom.legacy.bones import select_legends_for_world
+from udom.legacy.legends import LegendEntry
 from udom.rules.api import Ctx
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import InProcessRules, snapshot_entity
@@ -404,9 +406,28 @@ def test_surplus_xp_gives_the_missed_levels() -> None:
     assert hero.stats["level"] == 24
     assert hero.state["pending_stat_pts"] == 4 and hero.state["pending_skill_pts"] == 8
 
-    top = len(rules.define()["xp_table"])
-    hero.stats.update(level=float(top), xp=9e6)
+
+def test_reaching_the_highest_level_wins_the_run() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=9)
+    hero = state.player()
+    table = rules.define()["xp_table"]
+    hero.stats.update(level=39.0, xp=float(table[39]))
+    assert check_level_up(state, hero, rules) == 1
+    assert hero.stats["level"] == 40 and state.alive and not state.won
+    hero.stats["xp"] = 9e6
+    assert check_level_up(state, hero, rules) == 1
+    assert hero.stats["level"] == len(table) == 41 and state.won and not state.alive
+    assert [e["summary"] for e in state.chronicle if "victory" in e["tags"]]
     assert check_level_up(state, hero, rules) == 0
+
+    data = serialize_state(state)
+    assert deserialize_state(data).won
+    legend = LegendEntry.from_dict(LegendEntry.from_game_state(state).to_dict())
+    assert legend.won
+    assert select_legends_for_world([legend], state.rng.stream("bones")) == []
+    del data["won"]  # Saves from before the victory existed.
+    assert not deserialize_state(data).won
 
 
 def test_floors_beyond_the_strongest_monster_have_strong_ones() -> None:

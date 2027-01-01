@@ -180,21 +180,6 @@ def test_the_recipient_takes_the_item_and_the_hero_gets_xp(
     assert hero.stats["level"] == 1
 
 
-def test_at_the_highest_level_the_reward_includes_money(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _deliver_only(monkeypatch)
-    state, giver = _in_town()
-    _ask(state, giver)
-    (quest,) = state.quests
-    hero = state.player()
-    hero.stats["level"] = len(RULES.define()["xp_table"])
-    _give(state, quest)
-    gold = hero.stats.get("gold", 0)
-    assert quests.deliver(state, quest["to_id"], RULES) is quest
-    assert hero.stats["gold"] > gold
-
-
 def test_a_quest_fails_when_its_recipient_is_dead(monkeypatch: pytest.MonkeyPatch) -> None:
     _deliver_only(monkeypatch)
     state, giver = _in_town()

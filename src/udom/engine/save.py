@@ -50,6 +50,7 @@ def serialize_state(state: GameState) -> dict[str, Any]:
             str(k): str(v) for k, v in sorted(state.altar_overrides.items())
         },
         "alive": state.alive,
+        "won": state.won,
         "cause_of_death": state.cause_of_death,
         "rules_version": state.rules_version,
         "world_name": state.world_name,
@@ -102,6 +103,7 @@ def deserialize_state(data: dict[str, Any]) -> GameState:
             str(k): str(v) for k, v in (data.get("altar_overrides") or {}).items()
         },
         alive=bool(data.get("alive", True)),
+        won=bool(data.get("won", False)),
         cause_of_death=str(data.get("cause_of_death", "")),
         rules_version=int(data.get("rules_version", 0)),
         world_name=str(data.get("world_name", "The Old Law")),
@@ -171,6 +173,7 @@ def _write_run_dir(run_dir: Path, state: GameState) -> Path:
         "player_class": state.player_class,
         "world_name": state.world_name,
         "alive": state.alive,
+        "won": state.won,
         "cause_of_death": state.cause_of_death,
     }
     _atomic_write(run_dir / "run.json", json.dumps(run_meta, indent=2, sort_keys=True) + "\n")
@@ -198,12 +201,12 @@ def load_game(run_dir: Path | str, *, graveyard_root: Path | None = None) -> Gam
     if run_file.is_file():
         meta = json.loads(run_file.read_text(encoding="utf-8"))
         if not meta.get("alive", True):
-            raise PermadeathError(f"Run {meta.get('run_id', target.name)} has already died.")
+            raise PermadeathError(f"Run {meta.get('run_id', target.name)} is already over.")
     state_file = target / "state.json"
     data = json.loads(state_file.read_text(encoding="utf-8"))
     state = deserialize_state(data)
     if not state.alive:
-        raise PermadeathError(f"Run {state.run_id} has already died.")
+        raise PermadeathError(f"Run {state.run_id} is already over.")
     return state
 
 

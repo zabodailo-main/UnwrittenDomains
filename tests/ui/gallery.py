@@ -29,6 +29,7 @@ from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.radial import render_radial_menu
 from udom.ui.views.sound import render_sound
 from udom.ui.views.story import show_story
+from udom.ui.views.win import render_win
 
 STORY = (
     "Born in the flooded salt-vaults beneath Old Halcyon, Wanderer grew into a towering "
@@ -167,6 +168,7 @@ def gallery() -> dict[str, Callable[[Screen], Any]]:
         ),
         "quests": lambda s: render_quest_log(s, busy),
         "death": lambda s: render_death(s, state),
+        "win": lambda s: render_win(s, state),
         "hall of legends": lambda s: render_legends(s, legends),
         "message log": lambda s: render_message_history(s, state),
         "sleep": lambda s: render_sleep(s, state, rdef),

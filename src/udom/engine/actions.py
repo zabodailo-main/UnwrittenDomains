@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from udom.engine import difficulty
 from udom.engine.books import book_problem, read_book
 from udom.engine.bosses import drop_unique
 from udom.engine.cues import cue
@@ -228,6 +229,10 @@ def handle_post_effects(
                     kill_ops = _cap_heals(kill_ops, killer.id, refund)
                 if killer.id == state.player_id:
                     # The gold of a kill lands on the floor instead of in the purse.
+                    danger = float(victim.stats.get("danger", 1))
+                    if not difficulty.teaches(int(killer.stats.get("level", 1)), danger):
+                        kill_ops = [op for op in kill_ops if op.get("op") != "grant_xp"]
+                        state.add_message(f"{victim.name} was too weak to teach you anything.")
                     earned = [op for op in kill_ops if _is_gold_for(op, killer.id)]
                     kill_ops = [op for op in kill_ops if op not in earned]
                     gold = int(sum(op["delta"] for op in earned))
@@ -311,7 +316,30 @@ def check_level_up(
             break
     if gained and "player" in actor.tags:
         cue(state, "level_up")
+        reached = int(actor.stats.get("level", 1))
+        if reached >= len(table):
+            _win(state, actor, reached)
+        elif words := difficulty.doom_words(reached):
+            state.add_message(words, "important")
     return gained
+
+
+def _win(state: GameState, hero: Entity, level: int) -> None:
+    """End the run as a victory. It stops everything that a death stops."""
+    if state.won or not state.alive:
+        return
+    state.won = True
+    state.alive = False
+    state.cause_of_death = f"Nothing. Reached level {level} and won."
+    state.add_message(f"You have reached level {level}. You have won!", "important")
+    _record_chronicle(
+        state,
+        "victory",
+        f"Reached level {level} and outgrew the laws of the world.",
+        actors=[f"e:{hero.id}"],
+        weight=1.0,
+        tags=["growth", "victory"],
+    )
 
 
 _check_level_up = check_level_up

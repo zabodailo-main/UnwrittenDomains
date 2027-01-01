@@ -1841,9 +1841,7 @@ def _grant_quest_xp(
     actors: list[str],
 ) -> int:
     from udom.engine.actions import check_level_up
-    from udom.engine.loot import _add_gold
     from udom.engine.ops import apply_ops
-    from udom.rules.content import stat_name
     from udom.story.chronicle import append_event
 
     hero = state.player()
@@ -1860,11 +1858,6 @@ def _grant_quest_xp(
         f"Reward: 1d10 = {roll} -> {percent}% of a level ({whole} XP){scale_note}", "math"
     )
     apply_ops(state, [{"op": "grant_xp", "target": hero.id, "amount": xp}], rdef)
-    table = rdef.get("xp_table", ())
-    if level >= len(table):
-        money = math.ceil(xp / 10)
-        _add_gold(state, money)
-        state.add_message(f"You also earn {money} {stat_name(rdef, 'gold')}.")
     check_level_up(state, hero, rules)
     append_event(state, "quest", chronicle_text, actors=actors, weight=0.7, tags=["quest"])
     return xp

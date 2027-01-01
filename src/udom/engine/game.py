@@ -195,6 +195,7 @@ from udom.ui.views.status import (
     format_hint_bar,
 )
 from udom.ui.views.trade import run_trade
+from udom.ui.views.win import WIN_TICK_MS, render_win
 
 # Autopilot pace: a walk to a known place lasts about three seconds.
 _KIT_LOCKPICKS = 3
@@ -274,6 +275,7 @@ class GameState:
     patron_god_id: str | None = None
     altar_overrides: dict[str, str] = field(default_factory=dict)
     alive: bool = True
+    won: bool = False  # The run is over, so ``alive`` is False, but the hero lives.
     cause_of_death: str = ""
     rules_version: int = 0
     world_name: str = "The Old Law"
@@ -2642,16 +2644,21 @@ class GameEngine:
             epilogue = Epilogue(self.ai_provider, self.budget)
             if self.settings.get("gm_narrator_ai", True):
                 epilogue.start(self.state)
+            show = render_win if self.state.won else render_death
             try:
                 tick = 0
                 while True:
                     key, tick = wait_animated_key(
                         self.screen,
-                        lambda t: render_death(
+                        lambda t: show(
                             self.screen, self.state, money, tick=t, epilogue=epilogue
                         ),
+                        tick_ms=WIN_TICK_MS if self.state.won else None,
                         start_tick=tick,
                     )
+                    # The keys of the last fight must not skip the one picture of a victory.
+                    if self.state.won and key not in ("ENTER", "ESC", "q"):
+                        continue
                     if key not in ("SCROLL_UP", "SCROLL_DOWN"):
                         break
             except EOFError:

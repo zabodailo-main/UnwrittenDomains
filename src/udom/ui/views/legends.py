@@ -46,7 +46,7 @@ def render_legends(
             f"{idx}. {entry.player_name} ({entry.player_race} {entry.player_class}) "
             f"— {entry.world_name}, {entry.turn} turns"
         )
-        detail = f"   Slain by: {entry.cause_of_death}"
+        detail = "   WON THE GAME" if entry.won else f"   Slain by: {entry.cause_of_death}"
         if entry.highlights:
             detail += f" | {entry.highlights[0]}"
         rows.append((header, detail))
@@ -69,7 +69,8 @@ def format_legends_text(legends: Sequence[LegendEntry]) -> str:
     for idx, entry in enumerate(legends, start=1):
         lines.append(
             f"{idx}. {entry.player_name} ({entry.player_race} {entry.player_class}) "
-            f"— {entry.world_name}, {entry.turn} turns | {entry.cause_of_death}"
+            f"— {entry.world_name}, {entry.turn} turns | "
+            + ("WON THE GAME" if entry.won else entry.cause_of_death)
         )
         if entry.highlights:
             lines.append(f"   Highlight: {entry.highlights[0]}")
