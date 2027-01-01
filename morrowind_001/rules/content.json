@@ -2374,6 +2374,42 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Toughened leather treated with salt to resist the corrosive mists.",
+      "glyph": "[",
+      "id": "relic_lv13_1_2",
+      "name": "Silt-Strider Hide",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 3,
+        "skill_perception_bonus": 5,
+        "skill_reading_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Softened leather boots designed to dampen footsteps on stone.",
+      "glyph": "[",
+      "id": "relic_lv13_2_2",
+      "name": "Muffled Sole-Wraps",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "skill_stealth_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6103,6 +6139,66 @@
       },
       "tags": [
         "person",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "grey",
+      "danger": 13,
+      "desc": "A rusted Telvanni guardian leaking pressurized steam and oily ichor.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv13_1_2",
+      "name": "Silt-Gear Automaton",
+      "stats": {
+        "armor": 6,
+        "atk": 22,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 85,
+        "hp_max": 85,
+        "int": 10,
+        "level": 13,
+        "speed": 116,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 14,
+      "desc": "A desperate cultist spitting acidic spores from a distance.",
+      "faction": "hostile",
+      "glyph": "Z",
+      "id": "foe_lv13_2_2",
+      "name": "Corprus-Bound Zealot",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 84,
+        "hp_max": 84,
+        "int": 10,
+        "level": 14,
+        "speed": 118,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "person",
+        "ranged",
         "poison"
       ]
     }
