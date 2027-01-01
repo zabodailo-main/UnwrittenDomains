@@ -1315,6 +1315,44 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A lucky little dagger that makes shopkeepers squint and knock a coin off.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv12_1_1",
+      "name": "Gilded Hlaalu Dirk",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 14,
+        "dmg_min": 8,
+        "luck_bonus": 5,
+        "skill_persuasion_bonus": 2,
+        "to_hit": 5,
+        "value": 210
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "brown",
+      "desc": "Warm Red Mountain stone that shrugs off ash-sneezes and stray rocks.",
+      "glyph": "\"",
+      "id": "relic_lv12_2_1",
+      "name": "Pumice-Heart Pendant",
+      "slot": "neck",
+      "stats": {
+        "armor": 3,
+        "skill_endurance_bonus": 4,
+        "value": 210
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3326,6 +3364,65 @@
       "tags": [
         "insect",
         "ranged"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 12,
+      "desc": "Wanders in lazy spirals, humming Sixth House lullabies off-key.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv12_1_1",
+      "name": "Lullaby Ash-Beetle",
+      "stats": {
+        "armor": 5,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 78,
+        "hp_max": 78,
+        "int": 10,
+        "level": 12,
+        "speed": 103,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "insect"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 13,
+      "desc": "Chases debtors with a dripping quill and a pocketful of toadstool brew.",
+      "faction": "hostile",
+      "glyph": "s",
+      "id": "foe_lv12_2_1",
+      "name": "Venom-Sipping Scribe",
+      "stats": {
+        "armor": 6,
+        "atk": 21,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 77,
+        "hp_max": 77,
+        "int": 10,
+        "level": 13,
+        "speed": 117,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "person",
+        "poison"
       ]
     }
   ],
