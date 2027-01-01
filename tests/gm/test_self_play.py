@@ -11,7 +11,7 @@ from tests.gm.test_quests import _ask, _beside, _in_town
 from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse
 from udom.ai.schemas import load_schema
 from udom.engine.game import GameEngine, update_fov
-from udom.gm.autopilot import OrderError, parse_order_from_ai
+from udom.gm.autopilot import OrderError, parse_order, parse_order_from_ai
 from udom.gm.quests import current_quest
 from udom.gm.self_play import SelfPlay, parse_goal, situation
 from udom.ui.screen import BufferScreen
@@ -301,6 +301,27 @@ def test_travel_leaves_town_crosses_the_land_and_finds_the_way_back() -> None:
             state.entities.remove(ent.id)
     _run(engine, {"action": "travel", "target": name, "ignore_enemies": True})
     assert state.current_level_id == town and engine.autopilot.arrived
+
+
+def test_plain_words_lead_to_a_town() -> None:
+    state, _ = _in_town()
+    engine = GameEngine(state, RULES, BufferScreen(100, 30), settings={})
+    town, name = state.current_level_id, state.current_level().name
+    assert parse_order(state, RDEF, f"go to {name}") is None  # The hero is there.
+    _run(engine, {"action": "ascend"})
+    for ent in list(state.entities.actors_on(state.current_level_id)):
+        if ent.id != state.player_id:
+            state.entities.remove(ent.id)
+    for text in ("go to town", "return to the nearest town", f"go back to {name}"):
+        order = parse_order(state, RDEF, text)
+        assert order is not None and (order.kind, order.names) == ("travel", (name,)), text
+    for text in ("should i go to town?", "go to town and sell all", "go to nowhereville"):
+        assert parse_order(state, RDEF, text) is None, text
+    for raw in ({"action": "go", "target": name}, {"action": "travel", "target": "town"}):
+        order, problem = parse_order_from_ai(state, RDEF, raw)
+        assert problem is None and order is not None and order.kind == "travel"
+    _run(engine, {"action": "travel", "target": "town", "ignore_enemies": True})
+    assert state.current_level_id == town
 
 
 def test_quest_order_needs_a_quest() -> None:

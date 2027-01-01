@@ -142,6 +142,9 @@ AUTOPILOT_INSTRUCTION = (
     "Whole jobs are one action, and the engine finds the way and the items: "
     "`go_to_exit` walks to the way up; `ascend` also climbs it, one floor; "
     "`climb_to_surface` climbs every floor until out of the dungeon; "
+    "`travel` walks to a town or dungeon of `known_places` and enters it, from anywhere and across "
+    "maps (`target`: its exact name; never `go` with a direction for that), or outdoors to the "
+    "next map (`direction` n, e, s or w); "
     "`sell_all` walks to the merchant and sells many items not equipped. Always name them: "
     "`only`: [\"everything\"], or `only`/`except` with kinds (weapon, armor, shield, ammo, food, "
     "drink, potion) or item names; "
@@ -744,7 +747,7 @@ def format_autopilot_help() -> str:
         '    "loot, don\'t stop" (also explores the rest of the floor),\n'
         '    "grab <item>", "take <item> to the east"\n'
         '  Move: "walk north 5 steps", "go to <npc/item>", "approach the altar",\n'
-        '    "walk to the stairs"\n'
+        '    "walk to the stairs", "go to town", "go to <known town or dungeon>"\n'
         '  Exits: "go down", "enter the dungeon", "ascend the stairs", "leave this level"\n'
         '  Rest/Drink: "sleep until rested", "wait 10 turns",\n'
         '    "drink from waterskin", "drink <pack drink>"\n'
@@ -899,6 +902,26 @@ def _means_loot_and_explore(text: str) -> bool:
     )
 
 
+def _place_order(state: GameState, text: str) -> Order | None:
+    """Understand "go to town" and "go back to <name of a known town or dungeon>"."""
+    from udom.gm import quests
+
+    verb, rest, direction = _read(text)
+    if verb not in _GO_VERBS | {"return"} or _has_non_direct_phrasing(text):
+        return None
+    goal = [w for w in rest if w != "back"]
+    place = ""
+    if not direction and "town" in goal and set(goal) <= {"town", "nearest", "closest"}:
+        if state.current_level().kind != "town":
+            place = quests.nearest_town(state)
+    elif goal or direction:
+        # A name such as "North Keep" holds a direction, so it is read the same way.
+        names = sorted(quests.place_names(state))
+        place = next((n for n in names if _read(f"go {n}")[1:] == (goal, direction)), "")
+    order = _travel_order(state, {"target": place}, _ValidationSim(), "", bold=False)
+    return order if isinstance(order, Order) else None
+
+
 def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
     """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
     verb, rest, direction = _read(text)
@@ -912,6 +935,8 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
         and not _has_non_direct_phrasing(text)
     ):
         return Order("climb", "climbing to the surface", surface=True)
+    if (order := _place_order(state, text)) is not None:
+        return order
     if verb in _EXPLORE_VERBS and set(rest) <= _EXPLORE_WORDS:
         return Order("explore", "exploring", direction=direction)
     if verb in _PICKUP_VERBS and not direction and set(rest) <= _SWEEP_WORDS:
@@ -1443,6 +1468,8 @@ def _travel_order(
 
     name = str(raw.get("target") or raw.get("name") or "").strip()
     if name:
+        if name.lower() in ("town", "nearest town"):
+            name = quests.nearest_town(state) or name
         spot = quests.place_entrance(state, name)
         if spot is None:
             return OrderError("unknown_place", f"I know no town or dungeon called {name[:40]}.")
@@ -1604,6 +1631,8 @@ def _validate_step(
         return _item_order(thing)
 
     if action == "go":
+        from udom.gm import quests
+
         raw_pos = raw.get("pos") or raw.get("target")
         pos = _tile_arg(raw_pos)
         if pos is not None and not level.is_remembered(*pos):
@@ -1625,6 +1654,8 @@ def _validate_step(
             sim.will_move = True
             place = _terrain_name(level.tile_at(*pos), terrain_map(rules_def))
             return Order("go", f"walking to the {place.lower()}", pos=pos, bold=bold)
+        if pos is None and isinstance(name, str) and quests.place_entrance(state, name):
+            return _travel_order(state, {"target": name}, sim, "", bold=bold)
         steps = raw.get("steps")
         if direction:
             order = _go_direction(

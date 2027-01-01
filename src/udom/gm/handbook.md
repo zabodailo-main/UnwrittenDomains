@@ -100,7 +100,7 @@ Type "/autopilot go" in this chat and the GM plays: explores, fights, does quest
 words: explor, travel, walk, move, moving, movement, stair, floor, dungeon, town, entrance, exit, leave, enter, climb, descend, ascend, surface, loot, pick up
 j on stairs or an entrance takes them; walking off the border of a town leaves it. x, then j, walks to any spot, also towards an unexplored one. g walks to the quest goal. Walks stop for a new enemy, a wound or any key.
 Gold and containers (&) are taken by walking onto them, other items with j. l gathers all in sight and opens containers; L does so past enemies.
-Orders in this chat do the same in plain words: "explore", "go to the stairs", "pick up everything on this floor", "climb to the surface", "continue".
+Orders in this chat do the same in plain words: "explore", "go to the stairs", "go to town" (the nearest), "go to" and the name of a known town or dungeon, "pick up everything on this floor", "climb to the surface", "continue".
 
 ## The screen and the GM chat
 words: screen, chat, layout, interface, ui, sided, folded, fold, unfold, window, panel, pane, column, sidebar, mouse wheel, pin, unpin, bar, full screen, fullscreen, history, context, remember, memory, forget

@@ -522,6 +522,22 @@ def place_entrance(state: GameState, name: str) -> tuple[str, str, tuple[str, in
     return _place_name(ex), str(ex.get("to_level") or ""), pos
 
 
+def nearest_town(state: GameState) -> str:
+    """Return the name of the nearest known town that the hero is not in, or an empty string."""
+    here = _hero_spot(state)
+    found = [
+        (chebyshev(here, spot), _place_name(ex))
+        for _, ex, spot in _entrances(state, "town")
+        if here is not None and ex.get("to_level") != state.current_level_id
+    ]
+    return min(found)[1] if found else ""
+
+
+def place_names(state: GameState) -> set[str]:
+    """Return the names of all known towns and dungeons."""
+    return {_place_name(ex) for kind in ("town", "dungeon") for _, ex, _ in _entrances(state, kind)}
+
+
 def _giver_place_name(state: GameState, giver: Entity) -> str:
     if giver.pos is None:
         return "here"
