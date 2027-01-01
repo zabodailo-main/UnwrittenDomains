@@ -1831,6 +1831,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "A weighty Telvanni signet that lends heft to your swing and sharpens your haggling eye.",
+      "glyph": "=",
+      "id": "relic_lv26_1_1",
+      "name": "Magister's Appraiser Ring",
+      "slot": "ring_r",
+      "stats": {
+        "skill_appraisal_bonus": 2,
+        "str_bonus": 5,
+        "value": 434
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "brown",
+      "desc": "A stout bonemold buckler etched with guild tallies, shrugging off blows and bad bargains.",
+      "glyph": ")",
+      "id": "relic_lv26_2_1",
+      "name": "Elder Buckler",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 10,
+        "skill_appraisal_bonus": 5,
+        "skill_endurance_bonus": 2,
+        "value": 434
+      },
+      "tags": [
+        "shield"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4674,6 +4709,66 @@
       "tags": [
         "machine",
         "regen"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A humming Tribunal spirit that lobs polite bolts of misplaced ash and sighs from afar.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv26_1_1",
+      "name": "Ash-Sigh Wisp-Cantor",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A gangly Corprus-touched pack runner that cackles in chorus and trips over its own toes.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv26_2_1",
+      "name": "Giggling Corprus Hound",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 112,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "pack"
       ]
     }
   ],
