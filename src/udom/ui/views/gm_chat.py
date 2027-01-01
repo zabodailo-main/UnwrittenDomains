@@ -2108,7 +2108,10 @@ def run_gm_chat(
     auto_art = bool((settings or {}).get("auto_illustrate_mentions", True))
     art_style = str((settings or {}).get("art_style", "blocks"))
     glitter_gen = cursor_glitter_gen or CursorGlitterGenerator(provider, budget)
-    glitter_gen.ensure_started(state, rules.define(), model=flavor_model)
+    from udom.engine.universe import why_nothing_new
+
+    if not why_nothing_new(state, rules, settings or {}):
+        glitter_gen.ensure_started(state, rules.define(), model=flavor_model)
     est_ctx = estimate_model_context_tokens(state, rules, active_model)
     if status_cache is not None and provider is not None and not state.offline_mode:
         status_cache.refresh_async()

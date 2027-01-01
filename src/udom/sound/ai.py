@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.budget import BudgetManager
@@ -33,6 +34,7 @@ class SoundAI:
         self.role = role
         self.provider = provider
         self.budget = budget
+        self.stopped: Callable[[], str] = lambda: ""  # Why the world gets nothing new, if so.
         self.kind = ""  # What the last request was for.
         self.thread: threading.Thread | None = None
         self._answers: dict[tuple[str, str], dict[str, Any]] = {}
@@ -46,6 +48,7 @@ class SoundAI:
         """Return whether a request can be made now."""
         return (
             self.provider is not None
+            and not self.stopped()
             and not self.pending
             and not state.offline_mode
             and not role_is_off(self.provider, self.role)

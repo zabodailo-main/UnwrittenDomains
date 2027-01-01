@@ -81,6 +81,8 @@ class Composer:
         """Ask for more music because the player wants it, in ``style`` if there is one."""
         if self.ai.pending:
             return "The AI is still at work."
+        if stopped := self.ai.stopped():
+            return stopped
         if scene is None or not self.ai.ready(state):
             return "The AI is not available now."
         if len(pieces_of(state)) >= MOST:

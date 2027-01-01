@@ -86,7 +86,7 @@ from udom.engine.skills import (
     skill_ranks,
 )
 from udom.engine.trade import ensure_merchants, greet, merchant_at
-from udom.engine.universe import save_universe
+from udom.engine.universe import count_objects, save_universe, why_nothing_new
 from udom.engine.wilds import roam, settle_chunk
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gen.level_growth import UniverseGrowth
@@ -294,6 +294,7 @@ class GameState:
     next_dungeon_id: int = 1
     next_town_id: int = 1
     near_death_warned: bool = False
+    past_limit: bool = False  # The player lets this game add to a world that is full.
     budget: dict[str, Any] = field(default_factory=dict)
     offline_mode: bool = True
     world_concept: dict[str, Any] = field(default_factory=dict)
@@ -717,6 +718,8 @@ class GameEngine:
         if sound is not None:
             self.composer.on_new = sound.band.queue
         self.trick_maker = TrickMaker(SoundAI(ai_provider, budget, "flavor"))
+        for maker in (self.illustrator, self.sound_ai, self.trick_maker.ai):
+            maker.stopped = self._why_nothing_new
         self.universe_growth = UniverseGrowth(ai_provider, budget)
         add_extra = getattr(self.rules, "add_extra_templates", None)
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -773,6 +776,9 @@ class GameEngine:
                 f"the {held.name if held else 'weapon'} leaves no hand free.",
                 "important",
             )
+
+    def _why_nothing_new(self) -> str:
+        return why_nothing_new(self.state, self.rules, self.settings)
 
     def _flavor_model(self) -> str:
         if self.ai_provider is None or self.state.offline_mode:
@@ -1617,6 +1623,7 @@ class GameEngine:
             budget=budget,
             models_catalog=models_catalog,
             state=self.state,
+            objects=count_objects(self.state, self.rules),
             calls=getattr(self.ai_provider, "calls", None)
             or CallLog(saves_dir() / self.state.run_id),
             sound=self._sound_menu(),
@@ -2404,7 +2411,8 @@ class GameEngine:
             if ok and sac_tpl:
                 src_dir = Path(self.state.rules_dir) if self.state.rules_dir else STOCK_DIR
                 versions_root = data_dir() / "runs" / self.state.run_id / "rules"
-                live_ai = self.ai_provider is not None and not self.state.offline_mode
+                lawgiver = None if self._why_nothing_new() else self.ai_provider
+                live_ai = lawgiver is not None and not self.state.offline_mode
                 res_s = on_altar_sacrificed(
                     self.state,
                     god_id,
@@ -2413,7 +2421,7 @@ class GameEngine:
                     self.rules,
                     source_rules_dir=src_dir,
                     versions_root=versions_root,
-                    provider=self.ai_provider,
+                    provider=lawgiver,
                     budget=self.budget,
                     wait_fn=(
                         (
@@ -2485,7 +2493,7 @@ class GameEngine:
                 source_rules_dir=src_dir,
                 versions_root=versions_root,
                 tracker=self.piety_tracker,
-                provider=self.ai_provider,
+                provider=None if self._why_nothing_new() else self.ai_provider,
                 budget=self.budget,
             ),
             illustrator=self.illustrator,
@@ -2784,7 +2792,8 @@ class GameEngine:
                 flash("red")
 
     def _run_loop(self) -> GameState:
-        self.weapon_hands.ensure_started(self.state, self.rules, model=self._minor_model())
+        if not self._why_nothing_new():
+            self.weapon_hands.ensure_started(self.state, self.rules, model=self._minor_model())
         while self.running and self.state.alive:
             if self.weapon_hands.collect(self.state):
                 self._settle_hands()
@@ -2801,7 +2810,8 @@ class GameEngine:
             self._follow_sound()
             self.render()
             self._maybe_flash_red_hp()
-            self.illustrator.checks.ensure_started(self.state, self._minor_model())
+            if not self._why_nothing_new():
+                self.illustrator.checks.ensure_started(self.state, self._minor_model())
             try:
                 key = self._wait_for_key()
             except EOFError:
@@ -2812,7 +2822,7 @@ class GameEngine:
             if self.state.alive:
                 player = self.state.player()
                 lvl_after = int(player.stats.get("level", 1))
-                if lvl_after > lvl_before:
+                if lvl_after > lvl_before and not self._why_nothing_new():
                     for new_lvl in range(lvl_before + 1, lvl_after + 1):
                         self.universe_growth.request_for_level(
                             self.state,

@@ -42,7 +42,8 @@ class Scenery:
         if self.pending:
             return "the AI is making some"
         count = sum(len(made_sounds(state, place)) for place in _stored(state))
-        return f"{'ON' if wanted else 'OFF'}, {count} made so far"
+        switch = "OFF" if not wanted else "no new ones" if self.ai.stopped() else "ON"
+        return f"{switch}, {count} made so far"
 
     def ensure_started(self, state: GameState, scene: Scene) -> None:
         """Ask when it is time, unless the place has enough sounds."""

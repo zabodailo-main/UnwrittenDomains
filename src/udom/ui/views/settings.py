@@ -38,6 +38,7 @@ from udom.config import (
     LOCAL_AI_DEFAULTS,
     ROLE_DEFAULTS,
     ROLE_LABELS,
+    generates,
     role_label,
     save_settings,
 )
@@ -215,6 +216,21 @@ def _task_line(
     return next((form for form in forms if len(form) <= width), forms[-1][:width])
 
 
+def _is_full(settings: dict[str, Any], objects: int) -> bool:
+    limit = int(settings.get("content_limit", 0))
+    return bool(limit) and objects >= limit
+
+
+def _new_content(settings: dict[str, Any], objects: int, past_limit: bool) -> str:
+    """Return whether the world gets new things. ``objects`` is what it has, 0 outside a game."""
+    limit = int(settings.get("content_limit", 0))
+    if not generates(settings):
+        return "OFF"
+    if _is_full(settings, objects):
+        return "ON for this game" if past_limit else f"full, {objects} of {limit}"
+    return f"ON, {objects} of {limit}" if limit and objects else "ON"
+
+
 def render_settings(
     screen: Screen,
     settings: dict[str, Any],
@@ -225,6 +241,8 @@ def render_settings(
     smart_map: dict[str, str] | None = None,
     models_catalog: Sequence[tuple[str, str]] = (),
     tick: int = 0,
+    objects: int = 0,
+    past_limit: bool = False,
 ) -> None:
     """Render the settings, the model of each AI task, and what the tasks have used."""
     theme = str(settings.get("theme", DEFAULT_THEME))
@@ -264,6 +282,7 @@ def render_settings(
         f"[p] GM Chat       : {'sided' if settings.get('gm_chat_pinned', True) else 'folded'}",
         f"[a] Auto Pictures : {_on('auto_illustrate_mentions')}",
         f"[n] Narrator AI   : {_on('gm_narrator_ai')}",
+        f"[e] New Content   : {_new_content(settings, objects, past_limit)}",
         f"[+/-] Mists Limit : {float(settings.get('mists_timeout_s', 20.0)):.1f} s",
         f"[w] AI Writes In  : {LANGUAGES[content_language()]}",
     )
@@ -351,6 +370,7 @@ def run_settings_view(
     state: GameState | None = None,
     calls: CallLog | None = None,
     sound: SoundMenu | None = None,
+    objects: int = 0,
 ) -> dict[str, Any]:
     """Run the settings loop. With ``state``, "auto" decorations are those of its world.
 
@@ -399,6 +419,8 @@ def run_settings_view(
             selected_role_idx=sel_idx,
             smart_map=smart_map,
             models_catalog=cloud_catalog,
+            objects=objects,
+            past_limit=state is not None and state.past_limit,
         )
         key, tick = wait_animated_key(screen, lambda t, _draw=draw: _draw(tick=t), start_tick=tick)
         key = menu_key(key)
@@ -490,6 +512,18 @@ def run_settings_view(
             )
         elif key == "n":
             settings["gm_narrator_ai"] = not bool(settings.get("gm_narrator_ai", True))
+        elif key == "e":
+            if state is not None and _is_full(settings, objects):
+                state.past_limit = not (generates(settings) and state.past_limit)
+                if state.past_limit:
+                    settings["content_generation"] = True
+                    note = "This game goes on making new things. Other games in full worlds don't."
+                else:
+                    note = "This world is full and gets nothing new."
+            else:
+                on = settings["content_generation"] = not generates(settings)
+                note = "The world gets new things again." if on else "The world gets nothing new."
+                note += " s keeps it for the next start."
         elif key == "w":
             codes = list(LANGUAGES)
             code = codes[(codes.index(content_language()) + 1) % len(codes)]

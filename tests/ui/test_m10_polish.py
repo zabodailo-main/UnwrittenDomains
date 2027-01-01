@@ -213,7 +213,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     # chat (sided -> folded), auto art (True -> False), pixel art (blocks -> ascii),
     # narrator AI (True -> False), +5s timeout, save, exit.
     run_settings_view(
-        _FakeScreen(["t", "v", "v", "g", "p", "a", "r", "n", "+", "s", "ESC"]),
+        _FakeScreen(["t", "v", "v", "g", "p", "a", "r", "n", "e", "+", "s", "ESC"]),
         settings,
         budget=budget,
         path=cfg_path,
@@ -239,6 +239,7 @@ def test_settings_view_persistence_and_budget_dashboard(tmp_path: Path) -> None:
     assert reloaded["auto_illustrate_mentions"] is False
     assert reloaded["art_style"] == "ascii"
     assert reloaded["gm_narrator_ai"] is False
+    assert reloaded["content_generation"] is False
     assert reloaded["mists_timeout_s"] == 25.0
 
     scr_pinned = _FakeScreen()

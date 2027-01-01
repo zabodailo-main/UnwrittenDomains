@@ -63,6 +63,8 @@ class CreatureVoices:
         """Ask for the voices that are missing because the player wants them."""
         if self.ai.pending:
             return "The AI is still at work."
+        if stopped := self.ai.stopped():
+            return stopped
         if not self.ai.ready(state):
             return "The AI is not available now."
         if not isinstance(state.world_concept, dict):

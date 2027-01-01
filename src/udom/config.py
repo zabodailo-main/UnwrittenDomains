@@ -111,6 +111,14 @@ RETIRED_ROLES: frozenset[str] = frozenset({"arc", "map", "summarize", "loading_a
 SPLIT_ROLES: dict[str, str] = {"autopilot": "gm", "minor": "flavor"}
 
 
+GENERATION_OFF = "New content is off. Settings (=) turns it on with e."
+
+
+def generates(settings: dict[str, Any] | None) -> bool:
+    """Return whether the running game may make new content for its world."""
+    return bool((settings or {}).get("content_generation", True))
+
+
 def role_label(role: str) -> str:
     """Return the name of an AI task, as shown to the player."""
     return ROLE_LABELS[role][0] if role in ROLE_LABELS else role
@@ -203,6 +211,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "gm_chat_pinned": True,
         "auto_illustrate_mentions": True,
         "gm_narrator_ai": True,
+        "content_generation": True,
+        "content_limit": 500,  # A world with so many things gets no new ones. 0: no limit.
         "mouse_clicks": True,
         "art_style": "blocks",
         "content_language": DEFAULT_LANGUAGE,
@@ -245,6 +255,11 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["auto_illustrate_mentions"] = bool(raw["auto_illustrate_mentions"])
             if "gm_narrator_ai" in raw:
                 out["gm_narrator_ai"] = bool(raw["gm_narrator_ai"])
+            if "content_generation" in raw:
+                out["content_generation"] = bool(raw["content_generation"])
+            limit = raw.get("content_limit")
+            if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0:
+                out["content_limit"] = limit
             if "mouse_clicks" in raw:
                 out["mouse_clicks"] = bool(raw["mouse_clicks"])
             if "share_pictures" in raw:

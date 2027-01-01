@@ -11,14 +11,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from udom.ai.language import latin
-from udom.config import data_dir
+from udom.config import GENERATION_OFF, data_dir, generates
 from udom.config import universes_dir as default_universes_dir
 from udom.engine.entities import Entity
 from udom.engine.level import Level, Overworld
+from udom.engine.luck import TRICKS_KEY
 from udom.gm.picture_library import PictureLibrary, read_json, subject_key, write_json
 from udom.rules.client import RulesInterface, load_rules
 from udom.rules.content import CONTENT_NAME, write_content
 from udom.rules.manifest import MANIFEST_NAME, build_manifest, write_manifest
+from udom.sound.library import MADE_KEY, VOICES_KEY, pieces_of
 from udom.ui.world_theme import register_world_themes
 
 if TYPE_CHECKING:
@@ -190,6 +192,34 @@ def autosave_universe(
         return None
     refresh_world_themes(universes_dir)
     return meta
+
+
+def count_objects(state: GameState, rules: RulesInterface) -> int:
+    """Count what a world is made of: kinds of things, laws, tricks, sounds, voices and tunes."""
+    rdef = rules.define()
+    concept = state.world_concept if isinstance(state.world_concept, dict) else {}
+    sounds = concept.get(MADE_KEY)
+    places = sounds.values() if isinstance(sounds, dict) else ()
+    parts = (
+        rdef.get("monster_templates"),
+        rdef.get("item_templates"),
+        getattr(rules, "laws", None),
+        concept.get(TRICKS_KEY),
+        concept.get(VOICES_KEY),
+        pieces_of(state),
+        *places,
+    )
+    return sum(len(part) for part in parts if isinstance(part, (dict, list, tuple)))
+
+
+def why_nothing_new(state: GameState, rules: RulesInterface, settings: dict[str, Any]) -> str:
+    """Return why the running game makes nothing new for its world, or "" if it may."""
+    if not generates(settings):
+        return GENERATION_OFF
+    limit = int(settings.get("content_limit", 0))
+    if limit and not state.past_limit and (count := count_objects(state, rules)) >= limit:
+        return f"This world is full ({count} things). Settings (=) lets this game go on with e."
+    return ""
 
 
 def save_universe(

@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
-from udom.engine.game import new_game
+from udom.config import load_settings
+from udom.engine.game import GameEngine, new_game
 from udom.engine.items import format_item_stats
 from udom.engine.locks import pick_chance
 from udom.engine.save import load_game, save_game
@@ -16,9 +19,11 @@ from udom.engine.skills import (
     skill_ranks,
 )
 from udom.engine.universe import (
+    count_objects,
     grow_saved_universe,
     prepare_universe_run,
     save_universe,
+    why_nothing_new,
 )
 from udom.gen.level_growth import UniverseGrowth, plan_level_growth
 from udom.rules.api import Ctx, Rng
@@ -26,6 +31,7 @@ from udom.rules.client import InProcessRules, snapshot_entity
 from udom.rules.manifest import build_manifest, verify_manifest, write_manifest
 from udom.ui.screen import BufferScreen
 from udom.ui.views.levelup import render_character_sheet
+from udom.ui.views.settings import run_settings_view
 
 
 class _FakeContentProvider:
@@ -280,3 +286,79 @@ def test_level_growth_uses_content_role_and_grows_saved_universe(tmp_path: Path)
     )
     assert len(u_rules2.define()["item_templates"]) == base_items + 4
     assert len(u_rules2.define()["monster_templates"]) == base_mons + 4
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_switch_for_new_content_stops_everything_that_adds_to_the_world(
+    on: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=5, offline_mode=False)
+    settings = {**load_settings(), "content_generation": True}
+    asked: list[int] = []
+    engine = GameEngine(
+        state,
+        rules,
+        BufferScreen(106, 30, keys=["."]),
+        settings=settings,
+        ai_provider=_FakeContentProvider(),
+        budget=BudgetManager(offline=False),
+    )
+    monkeypatch.setattr(engine.illustrator, "_generate", lambda *_, **__: None)
+    settings["content_generation"] = on  # As the Settings do in a running game.
+    monkeypatch.setattr(
+        engine.universe_growth, "request_for_level", lambda _s, _r, lvl, **_: asked.append(lvl)
+    )
+    monkeypatch.setattr("udom.engine.game.run_levelup_picker", lambda *_: None)
+
+    def _level_up(_key: str) -> int:
+        state.player().stats["level"] += 1
+        engine.running = False
+        return 0
+
+    monkeypatch.setattr(engine, "handle_player_key", _level_up)
+    monkeypatch.setattr(engine.weapon_hands, "ensure_started", lambda *_, **__: asked.append(-1))
+    engine.run()
+    assert asked == ([-1, 2] if on else [])
+    assert engine.sound_ai.ready(state) is on
+    assert engine.trick_maker.ai.ready(state) is on
+    assert ("New content is off" in engine.illustrator.unavailable_reason(state)) is not on
+    assert ("New content is off" in engine._ask_for_voices()) is not on
+
+
+def test_a_full_world_gets_nothing_new_until_the_player_lets_this_game_go_on(
+    tmp_path: Path,
+) -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=5, offline_mode=False)
+    state.world_concept["sounds"] = {}
+    before = count_objects(state, rules)
+    state.world_concept["sounds"] = {"cave": {"drip": {}, "wind": {}}}
+    assert count_objects(state, rules) == before + 2
+    settings = {**load_settings(), "content_limit": before + 3}
+    assert why_nothing_new(state, rules, settings) == ""
+    settings["content_limit"] = before + 2
+    assert "full" in why_nothing_new(state, rules, settings)
+    assert why_nothing_new(state, rules, {**settings, "content_limit": 0}) == ""
+
+    def _press_e() -> None:
+        run_settings_view(
+            BufferScreen(80, 25, keys=["e", "ESC"]),
+            settings,
+            path=tmp_path / "settings.json",
+            local_models=[],
+            models_catalog=[],
+            state=state,
+            objects=before + 2,
+        )
+
+    _press_e()
+    assert why_nothing_new(state, rules, settings) == ""
+    assert load_game(save_game(state, tmp_path)).past_limit
+    other = new_game(rules, seed=6)
+    assert "full" in why_nothing_new(other, rules, {**settings, "content_limit": 1})
+    _press_e()
+    assert "full" in why_nothing_new(state, rules, settings)
+    settings["content_generation"] = False
+    _press_e()  # From off, it turns on for this game, too.
+    assert why_nothing_new(state, rules, settings) == ""

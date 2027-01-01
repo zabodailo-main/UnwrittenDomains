@@ -678,6 +678,7 @@ class Illustrator:
         *,
         gallery_dir: Path | None = None,
     ) -> None:
+        self.stopped: Callable[[], str] = lambda: ""  # Why the world gets nothing new, if so.
         self._provider = provider
         self._generate = getattr(provider, "generate_image", None)
         self._budget = budget
@@ -834,6 +835,8 @@ class Illustrator:
     def _blocked_reason(self) -> str:
         if not callable(self._generate):
             return _OFFLINE_REASON
+        if stopped := self.stopped():
+            return f"{stopped} Pictures you already have still work."
         if role_is_off(self._provider, "illustration"):
             return (
                 "Drawing is off with the current AI models. Settings (=) changes that. "
@@ -1534,6 +1537,8 @@ class Illustrator:
 
     def _announce_hero(self, state: GameState) -> None:
         """Tell once per game that the web can draw the hero while the game itself cannot."""
+        if self.stopped():
+            return
         reason = self.unavailable_reason(state)
         if not reason or reason == _OFFLINE_REASON or not pillow_available():
             return
@@ -1559,6 +1564,8 @@ class Illustrator:
         if self._rules_def is None or self._gallery is None or now < self._next_missing_check:
             return
         self._next_missing_check = now + _MISSING_CHECK_S
+        if self.stopped():
+            return
         reason = self.unavailable_reason(state)
         if not reason or reason == _OFFLINE_REASON or not pillow_available():
             return
