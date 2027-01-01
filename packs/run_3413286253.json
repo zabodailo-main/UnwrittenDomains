@@ -1,0 +1,305 @@
+{
+ "gone": {},
+ "materials": {},
+ "music": {},
+ "sounds": {
+  "mountains": {
+   "ash wind gust": {
+    "attack": 0.5,
+    "color": [
+     380.0,
+     680.0,
+     740.0,
+     510.0
+    ],
+    "flavors": [
+     "eerie"
+    ],
+    "len": 4.4,
+    "level": 0.9,
+    "loose": 0.7,
+    "noise": 0.98,
+    "pitch": [
+     220.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.6,
+     0.25
+    ],
+    "width": 0.3
+   },
+   "cliff racer squawk": {
+    "attack": 0.15,
+    "color": [
+     1400.0,
+     2100.0,
+     1200.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.35,
+    "index": 2.2,
+    "len": 0.42,
+    "level": 0.55,
+    "loose": 0.45,
+    "noise": 0.18,
+    "pitch": [
+     1150.0,
+     820.0,
+     640.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     6.0,
+     0.25
+    ],
+    "vib": [
+     9.0,
+     1.2
+    ],
+    "width": 0.35
+   },
+   "distant guar grumble": {
+    "attack": 0.3,
+    "color": [
+     260.0,
+     340.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.65,
+    "index": 2.1,
+    "len": 0.7,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.16,
+    "pitch": [
+     135.0,
+     108.0,
+     122.0
+    ],
+    "ratio": 1.2,
+    "repeat": 2,
+    "step": -1.5,
+    "trem": [
+     4.0,
+     0.2
+    ],
+    "vib": [
+     2.5,
+     0.6
+    ],
+    "width": 0.45
+   },
+   "kwama scurry": {
+    "attack": 0.05,
+    "color": [
+     2200.0,
+     2900.0,
+     1800.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.09,
+    "index": 1.1,
+    "len": 0.07,
+    "level": 0.45,
+    "loose": 0.75,
+    "noise": 0.78,
+    "pitch": [
+     480.0,
+     360.0
+    ],
+    "ratio": 2.76,
+    "repeat": 7,
+    "step": -0.3,
+    "width": 0.55
+   },
+   "marsh gas bubble": {
+    "color": [
+     450.0,
+     950.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 0.5,
+    "len": 0.14,
+    "level": 0.55,
+    "loose": 0.65,
+    "noise": 0.35,
+    "pitch": [
+     180.0,
+     520.0
+    ],
+    "repeat": 3,
+    "step": 2.5,
+    "width": 0.4
+   },
+   "mushroom cap spore": {
+    "attack": 0.1,
+    "color": [
+     1100.0,
+     1900.0,
+     1500.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.9,
+    "index": 0.3,
+    "len": 0.55,
+    "level": 0.65,
+    "loose": 0.6,
+    "noise": 0.88,
+    "pitch": [
+     310.0,
+     240.0
+    ],
+    "ratio": 1.7,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     2.0,
+     0.1
+    ],
+    "width": 0.6
+   },
+   "netch jelly warble": {
+    "attack": 0.25,
+    "color": [
+     600.0,
+     850.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.4,
+    "index": 0.8,
+    "len": 0.85,
+    "level": 0.5,
+    "loose": 0.6,
+    "noise": 0.1,
+    "pitch": [
+     260.0,
+     340.0,
+     290.0,
+     310.0
+    ],
+    "ratio": 2.0,
+    "repeat": 2,
+    "step": 1.0,
+    "trem": [
+     3.2,
+     0.35
+    ],
+    "vib": [
+     4.5,
+     1.8
+    ],
+    "width": 0.4
+   },
+   "scrib thump": {
+    "color": [
+     520.0,
+     380.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.14,
+    "index": 1.6,
+    "len": 0.09,
+    "level": 0.6,
+    "loose": 0.5,
+    "noise": 0.55,
+    "pitch": [
+     165.0,
+     95.0
+    ],
+    "ratio": 1.4,
+    "repeat": 5,
+    "step": -0.5,
+    "width": 0.5
+   },
+   "sea salt spray": {
+    "attack": 0.45,
+    "color": [
+     1200.0,
+     2400.0,
+     2600.0,
+     1500.0
+    ],
+    "fade": 0.15,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 3.4,
+    "level": 0.85,
+    "loose": 0.6,
+    "noise": 0.97,
+    "pitch": [
+     400.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.9,
+     0.2
+    ],
+    "width": 0.45
+   },
+   "silt strider low": {
+    "attack": 0.35,
+    "color": [
+     320.0,
+     420.0,
+     280.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "index": 1.4,
+    "len": 3.6,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.12,
+    "pitch": [
+     140.0,
+     175.0,
+     130.0,
+     98.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.8,
+     0.15
+    ],
+    "vib": [
+     1.2,
+     0.5
+    ],
+    "width": 0.45
+   }
+  }
+ }
+}
