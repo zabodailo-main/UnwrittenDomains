@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.ai.agy_info import model_context_window, model_display_name, model_quota_group
 from udom.ai.budget import BudgetManager
+from udom.ai.cli_backend import MAX_PROMPT_BYTES
 from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
     check_ollama_health,
@@ -23,6 +24,7 @@ from udom.engine.interact import interactions
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
 from udom.engine.skills import ability_cost, pending_points, trainable_stats
+from udom.gen.concept import concept_for_prompt
 from udom.gm.adjudicator import _call_provider
 from udom.gm.autopilot import (
     AUTOPILOT_INSTRUCTION,
@@ -443,7 +445,7 @@ def pack_chat_context(
         {"turn": m.turn, "text": m.text, "importance": m.importance}
         for m in state.story_messages()[-12:]
     ]
-    ctx["world_concept"] = dict(state.world_concept)
+    ctx["world_concept"] = concept_for_prompt(state.world_concept)
     fights = difficulty.current(state)
     ctx["difficulty"] = f"{fights.name}: {fights.summary}. /difficulty changes it."
     ctx["pantheon"] = [
@@ -1163,6 +1165,26 @@ def item_note(open_item: dict[str, Any] | None) -> str:
     )
 
 
+# What an answer needs most. Anything else may go if the prompt gets too long.
+_ALWAYS_SENT = frozenset({"player", "quests", "handbook", "open_item", "controls_guide"})
+
+
+def _render_within_limit(ctx: dict[str, Any], **fields: str) -> str:
+    """Render the chat prompt, without the largest parts of ``ctx`` if it would be cut off.
+
+    The player's message is at the end, so it would be the first thing to get lost.
+    """
+    ctx = dict(ctx)
+    while True:
+        prompt = render_prompt("gm_chat", context=json.dumps(ctx, sort_keys=True), **fields)
+        spare = [k for k in ctx if k not in _ALWAYS_SENT and k != "left_out_for_space"]
+        if len(prompt.encode()) <= MAX_PROMPT_BYTES or not spare:
+            return prompt
+        largest = max(spare, key=lambda k: len(json.dumps(ctx[k])))
+        del ctx[largest]
+        ctx["left_out_for_space"] = [*ctx.get("left_out_for_space", ()), largest]
+
+
 _ITEM_ADVICE = (
     "\n(`open_item` in the context says what the page shows. If the player asks for advice, "
     'compare it with their other things and name one short order they can type, like "equip it". '
@@ -1211,7 +1233,7 @@ def _offline_reply(
         }
 
     # Without a model the handbook itself is the answer to "how do I ...?".
-    asks = re.search(r"\b(how|why|what|where|when|can i|explain|help)\b", low)
+    asks = re.search(r"\b(how|why|what|where|when|can i|explain|help|tell me)\b", low)
     if asks and not open_item:
         found = look_up(state, rules, user_text, limit=1)
         if found:
@@ -1515,17 +1537,12 @@ def send_chat_message(
             if show_reasoning
             else "Omit `reasoning`."
         )
-        ctx_json = (
-            json.dumps(ctx, sort_keys=True, separators=(",", ":"))
-            if local_mode
-            else json.dumps(ctx, sort_keys=True)
-        )
         if local_mode:
             prompt = render_prompt(
                 "gm_chat_local",
                 mode="GOD" if state.god_mode else "GAMER",
                 mode_rules=_LOCAL_GOD_MODE_RULES if state.god_mode else _LOCAL_GAMER_MODE_RULES,
-                context=ctx_json,
+                context=json.dumps(ctx, sort_keys=True, separators=(",", ":")),
                 history="\n".join(hist_lines) or "(start of conversation)",
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,
@@ -1534,10 +1551,9 @@ def send_chat_message(
                 autopilot_instruction=AUTOPILOT_INSTRUCTION if may_act else "Omit `autopilot`.",
             )
         else:
-            prompt = render_prompt(
-                "gm_chat",
+            prompt = _render_within_limit(
+                ctx,
                 mode="GOD" if state.god_mode else "GAMER",
-                context=ctx_json,
                 history="\n".join(hist_lines) or "(start of conversation)",
                 user_message=asked,
                 reasoning_instruction=reasoning_hint,

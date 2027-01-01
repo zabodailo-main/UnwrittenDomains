@@ -87,6 +87,10 @@ class ImageResult:
     busy: bool = False
 
 
+# ``agy`` cuts off the end of a prompt after about 192,000 characters, without an error.
+MAX_PROMPT_BYTES = 180_000
+
+
 def default_image_root() -> Path:
     """Return the folder where ``agy`` stores generated files per conversation."""
     return Path.home() / ".gemini" / "antigravity-cli" / "brain"

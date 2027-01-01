@@ -151,6 +151,32 @@ def _hits(page: Page, low: str) -> int:
     return len(set(page.words.findall(low)))
 
 
+def _trick_pages(state: GameState, text: str) -> list[str]:
+    """Return the facts of the luck tricks that ``text`` calls by name."""
+    low = text.casefold().replace("\u2019", "'")
+    about_luck = re.search(r"\b(luck\w*|tricks?)\b", low)
+    named = [
+        t
+        for t in luck.all_tricks(state.world_concept)
+        # Names such as "Rust" are also everyday words.
+        if (about_luck or " " in t["name"])
+        and re.search(rf"(?<!\w){re.escape(t['name'].casefold())}(?!\w)", low)
+    ]
+    names = [t["name"].casefold() for t in named]
+    hero = state.player()
+    pct = luck.trick_pct(luck.luck_of(hero, state))
+    return [
+        f"Luck trick: {t['name']}\n"
+        f"What the log says: {t['text'].replace('{name}', hero.name)}\n"
+        f"What it does: {luck.EFFECTS[t['effect']]}. "
+        f"It can help with: {'; '.join(luck.ROLLS[r] for r in t['rolls'])}. "
+        "It happens by itself and can't be called. When such a roll goes badly, luck steps in "
+        f"with a chance of {pct}%, and then picks one of the tricks that would help."
+        for t in named
+        if not any(t["name"].casefold() in n for n in names if n != t["name"].casefold())
+    ]
+
+
 def look_up(
     state: GameState, rules: RulesInterface, question: str, earlier: str = "", limit: int = 3
 ) -> list[str]:
@@ -159,9 +185,11 @@ def look_up(
     A question that opens no page, such as "and why didn't it work?", is about ``earlier``.
     """
     ranked: list[Page] = []
+    tricks: list[str] = []
     for text in (question.lower(), earlier.lower()):
         ranked = sorted((p for p in pages() if _hits(p, text)), key=lambda p: -_hits(p, text))
-        if ranked:
+        tricks = _trick_pages(state, text)
+        if ranked or tricks:
             break
     current = quests.current_quest(state)
     if current is not None and any(p.title == _QUESTS for p in ranked):
@@ -169,9 +197,9 @@ def look_up(
         first = [p for p in pages() if p.title in (_QUESTS, also)]
         ranked = first + [p for p in ranked if p not in first]
     if not ranked:
-        return []
+        return tricks[:limit]
     values = _values(state, rules)
-    return [
+    return tricks[:limit] + [
         f"{p.title}\n" + re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), p.text)
-        for p in ranked[:limit]
+        for p in ranked[: max(0, limit - len(tricks))]
     ]

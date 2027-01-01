@@ -13,9 +13,8 @@ from typing import Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest, role_is_off, works_online
-from udom.engine.luck import TRICKS_KEY
-from udom.engine.pinnacles import PINNACLE_KEY
 from udom.engine.rng import Rng
+from udom.gen.concept import concept_for_prompt
 from udom.gen.scene_store import load_scene, save_scene
 from udom.gen.validators.ruleset import (
     RulesetValidationResult,
@@ -39,7 +38,7 @@ from udom.rules.content import (
 )
 from udom.rules.laws import load_json_laws, validate_law_dict, write_law_json
 from udom.rules.manifest import build_manifest, write_manifest
-from udom.sound.library import MADE_KEY, SCORE_KEY, VOICES_KEY
+from udom.sound.library import VOICES_KEY
 from udom.ui.cursor_glitter import fallback_cursor_glitter, normalize_cursor_glitter
 from udom.ui.deco import (
     resolve_world_deco,
@@ -856,14 +855,7 @@ async def generate_backstory(
 
     prompt = render_prompt(
         "character_backstory",
-        # Played universes also keep their sounds and music here, which would cost many tokens.
-        world_concept_json=json.dumps(
-            {
-                k: v
-                for k, v in world_concept.items()
-                if k not in (VOICES_KEY, MADE_KEY, SCORE_KEY, PINNACLE_KEY, TRICKS_KEY)
-            }
-        ),
+        world_concept_json=json.dumps(concept_for_prompt(world_concept)),
         player_name=player_name,
         race_name=race_def.get("name", "Human"),
         race_desc=race_def.get("desc", ""),

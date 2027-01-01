@@ -9,6 +9,7 @@ import pytest
 from tests.gm.test_quests import _in_town, _stand_at
 from tests.gods.test_prayer_and_laws import _sample_pantheon
 
+from udom.ai.cli_backend import MAX_PROMPT_BYTES
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import new_game
 from udom.gm import handbook, quests
@@ -150,3 +151,60 @@ def test_the_texts_name_the_keys_that_work() -> None:
     for page in handbook.pages():
         for key in re.findall(r"\(([^\w\s]|[A-Za-z])\)", page.text):
             assert key == "&" or not str(Keymap().resolve(key) or "move").startswith("move"), key
+
+
+class _Scribe:
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    async def generate(self, req: AIRequest) -> AIResponse:
+        self.prompts.append(req.prompt)
+        return AIResponse(data={"reply": "ok"}, raw="", model="m", latency_s=0.0)
+
+
+_EFREET = {
+    "name": "Efreet's Sneeze",
+    "effect": "flip",
+    "text": "A spark makes the dice of {name} jump.",
+    "rolls": ["lock"],
+}
+
+
+def test_what_a_world_stores_for_itself_stays_out_of_the_prompt() -> None:
+    state = new_game(RULES, seed=3, offline_mode=False)
+    state.world_concept |= {
+        "premise": "The king is slain.",
+        "sounds": {"cave": "x" * 150_000},
+        "extra_monsters": [{"name": "Hidden Horror"}],
+    }
+    scribe = _Scribe()
+    send_chat_message(state, "where am I?", RULES, provider=scribe)
+    assert "The king is slain." in scribe.prompts[0]
+    assert "xxxx" not in scribe.prompts[0] and "Hidden Horror" not in scribe.prompts[0]
+
+
+def test_a_prompt_too_long_for_agy_loses_facts_but_not_the_question() -> None:
+    state = new_game(RULES, seed=3, offline_mode=False)
+    state.world_concept["epic"] = "\u0436" * 60_000
+    scribe = _Scribe()
+    send_chat_message(state, "what do I carry?", RULES, provider=scribe)
+    prompt = scribe.prompts[0]
+    assert len(prompt.encode()) <= MAX_PROMPT_BYTES
+    assert '"left_out_for_space": ["world_concept"]' in prompt and '"inventory"' in prompt
+    assert prompt.rstrip().endswith("what do I carry?\n\nReturn JSON matching `gm_chat`.")
+
+
+def test_a_luck_trick_called_by_name_is_explained() -> None:
+    state = new_game(RULES, seed=3)
+    state.world_concept["luck_tricks"] = [_EFREET]
+    for asked in ("tell me more about the efreet's sneeze", "what is the Efreet\u2019s Sneeze?"):
+        found = handbook.look_up(state, RULES, asked)
+        # The built-in trick "Sneeze" is not meant.
+        assert [p.splitlines()[0] for p in found if p.startswith("Luck trick")] == [
+            "Luck trick: Efreet's Sneeze"
+        ]
+        assert "upside down" in found[0] and "opening a lock" in found[0]
+        assert "Efreet's Sneeze" in _offline_reply(state, asked, RULES)["reply"]
+    assert not any(
+        p.startswith("Luck trick") for p in handbook.look_up(state, RULES, "can armor rust?")
+    )
