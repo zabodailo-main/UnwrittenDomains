@@ -60,7 +60,7 @@ def test_rules_client_parity_and_inprocess_turn_latency() -> None:
 
         state = new_game(client, seed=1234, player_name="DeclarativeHero")
         keys = ["6"] * 10 + [">"] + ["4", "6", ".", "2", "8"] * 6
-        scr = BufferScreen(80, 25, keys=[*keys, "Q"])
+        scr = BufferScreen(80, 25, keys=[*keys, "Q", "y"])
         eng = GameEngine(state, client, scr)
         timings_ms: list[float] = []
         eng._run_world_until_player()

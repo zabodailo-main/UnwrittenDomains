@@ -137,7 +137,7 @@ def test_new_run_saves_and_continues(launch: Launch, tmp_path: Path) -> None:
 
     term = launch("--offline", "--continue", "--deck")
     term.expect("Welcome")
-    term.send("Q")
+    term.send("Qy")
     assert term.wait() == 0
 
 
@@ -216,7 +216,7 @@ def test_pinned_chat_focus_and_pgup_scroll_in_pty(launch: Launch) -> None:
     term.expect("XP:0/30")
     term.send("\\")
     term.expect("MAP FOCUS]")
-    term.send("Q")
+    term.send("Qy")
     assert term.wait() == 0
 
 
@@ -269,7 +269,7 @@ def test_gm_chat_history_and_readline_controls_in_pty(launch: Launch) -> None:
     # Clear draft with ESC, return to map focus with second ESC.
     term.send("\x1b\x1b")
     term.expect("MAP FOCUS]")
-    term.send("Q")
+    term.send("Qy")
     assert term.wait() == 0
 
 

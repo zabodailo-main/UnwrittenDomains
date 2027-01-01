@@ -35,7 +35,7 @@ def test_codex_all_four_tabs_render() -> None:
 def test_codex_opens_via_K_key_in_engine() -> None:
     rules = InProcessRules()
     state = new_game(rules, seed=12, pantheon=list(DEFAULT_PANTHEON))
-    scr = BufferScreen(80, 25, keys=["K", "2", "3", "4", "ESC", "Q"])
+    scr = BufferScreen(80, 25, keys=["K", "2", "3", "4", "ESC", "Q", "y"])
     eng = GameEngine(state, rules, scr)
     eng.run()
     assert scr.refresh_count >= 5

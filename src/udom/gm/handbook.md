@@ -81,7 +81,7 @@ Experience comes from kills and quests. Each level gives {{stat_points}} attribu
 
 ## Saving and death
 words: save, saving, universe, die, dying, death, dead, grave, quit, load, permadeath
-S saves and quits; the game goes on from there. Q quits without saving. U, or "/save-universe name" in this chat, saves the world with its maps and pictures, so that new games can start in it. Death is final: the hero goes to the Hall of Legends (H).
+S saves and quits; the game goes on from there. Q quits without saving, but asks first: only y quits, any other key goes back to the game. U, or "/save-universe name" in this chat, saves the world with its maps and pictures, so that new games can start in it. Death is final: the hero goes to the Hall of Legends (H).
 
 ## Talking and free actions
 words: talk, npc, speak, persuade, free-text, free text, anything, special action

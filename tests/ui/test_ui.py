@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from udom.engine.game import GameEngine, new_game, render_help
+import pytest
+
+from udom.engine.game import GameEngine, GameState, new_game, render_help
 from udom.rules.client import InProcessRules
 from udom.ui.keymap import Keymap
 from udom.ui.screen import BufferScreen
@@ -14,7 +16,7 @@ def test_render_at_80x25_and_120x35() -> None:
     state = new_game(rules, seed=101, race_id="dwarf", class_id="fighter", player_name="Torin")
 
     for w, h in ((80, 25), (120, 35)):
-        scr = BufferScreen(w, h, keys=["Q"])
+        scr = BufferScreen(w, h, keys=["Q", "y"])
         eng = GameEngine(state, rules, scr)
         eng.render()
         text = scr.render_text()
@@ -50,7 +52,7 @@ def test_more_paging_and_modal_flows() -> None:
         "Something shifts inside the shadow of the old tower.",
         "You feel a sudden chill along the iron hilt of your blade.",
     ]
-    keys = [" ", "b", " ", "X", "ESC", "C", "ESC", "?", " ", " ", "6", "Q"]
+    keys = [" ", "b", " ", "X", "ESC", "C", "ESC", "?", " ", " ", "6", "Q", "y"]
     scr = BufferScreen(80, 25, keys=keys)
     eng = GameEngine(state, rules, scr, keymap=Keymap())
     eng.run()
@@ -70,7 +72,7 @@ def test_scripted_movement_and_town_entry() -> None:
             state.entities.remove(other.id)
     state.player().pos = (level.id, gate[0] + 8, gate[1])
     # 8 steps west, then j goes in and 5 comes out again.
-    keys = ["4"] * 8 + ["j", "5", "Q"]
+    keys = ["4"] * 8 + ["j", "5", "Q", "y"]
     scr = BufferScreen(80, 25, keys=keys)
     eng = GameEngine(state, rules, scr)
     eng.run()
@@ -727,3 +729,19 @@ def test_the_help_shows_every_line_in_full_on_a_small_terminal() -> None:
     for line in filter(None, (row.strip(" │·├┤┃┌┐└┘") for row in wide.render_text().split("\n"))):
         if "  : " in line:
             assert line in "\n".join(seen)
+
+
+@pytest.mark.parametrize(
+    ("answer", "quits"),
+    [("y", True), ("Y", True), ("n", False), ("ENTER", False), ("ESC", False), ("Q", False)],
+)
+def test_quitting_without_a_save_asks_first(answer: str, quits: bool) -> None:
+    rules = InProcessRules()
+    saves: list[GameState] = []
+    screen = BufferScreen(80, 25, keys=["SCROLL_DOWN", answer])
+    engine = GameEngine(new_game(rules, seed=3), rules, screen, on_save=saves.append)
+    engine.running = True
+    assert engine.handle_player_key("Q") == 0
+    assert "Quit without saving? [y/N]" in screen.render_text()
+    assert engine.running is not quits
+    assert not saves and engine.state.turn == 0

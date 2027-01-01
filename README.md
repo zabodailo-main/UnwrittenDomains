@@ -85,7 +85,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `v` / `V` | [Sound](#sound) on / off / only the [music](#music) on / off |
-| `?` / `S` / `Q` | Help / Save & Quit / Quit without saving |
+| `?` / `S` / `Q` | Help / Save & Quit / Quit without saving (asks first, only `y` quits) |
 
 Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors, animated border, rulers and status bar animation. The start screens use the chosen theme too.
 

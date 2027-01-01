@@ -181,6 +181,7 @@ from udom.ui.views.look import format_look_header, look_subject, look_targets
 from udom.ui.views.menu import pick_option
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
+from udom.ui.views.quit import confirm_quit
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
 from udom.ui.views.sound import SoundMenu
@@ -532,7 +533,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "v / V                  : sound / only music on / off (levels: =, then f)",
         "S                      : save and quit",
         "U                      : save this world as a reusable universe",
-        "Q                      : quit without saving",
+        "Q                      : quit without saving (asks first)",
         "?                      : this help screen",
     ]
     box = render_fairy_frame(
@@ -2409,7 +2410,7 @@ class GameEngine:
             self.running = False
             return 0
         if action == "quit":
-            self.running = False
+            self.running = not confirm_quit(self.screen)
             return 0
         return 0
 

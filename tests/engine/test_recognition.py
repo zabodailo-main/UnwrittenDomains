@@ -199,5 +199,5 @@ def test_an_older_hero_keeps_knowing_what_they_carry(state: GameState) -> None:
     recognize(state, potion)
     for key in ("literate", "known_items"):
         hero.state.pop(key)
-    GameEngine(state, RULES, BufferScreen(80, 25, keys=["Q"]))
+    GameEngine(state, RULES, BufferScreen(80, 25, keys=["Q", "y"]))
     assert hero.state["literate"] and "antidote" in hero.state["known_items"]
