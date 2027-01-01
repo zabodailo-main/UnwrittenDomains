@@ -2311,6 +2311,40 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "white",
+      "desc": "Украшение из потемневшего серебра, дарующее удачу.",
+      "glyph": "=",
+      "id": "relic_lv15_1_1",
+      "name": "Кольцо Скитальщика",
+      "slot": "ring_r",
+      "stats": {
+        "dex_bonus": 2,
+        "luck_bonus": 5,
+        "value": 258
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Прочные и удобные сапоги для долгих переходов по руинам.",
+      "glyph": "[",
+      "id": "relic_lv15_2_1",
+      "name": "Сапоги Путника",
+      "slot": "feet",
+      "stats": {
+        "armor": 6,
+        "skill_scavenging_bonus": 2,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5896,6 +5930,66 @@
       "tags": [
         "person",
         "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "grey",
+      "danger": 15,
+      "desc": "Механический скрап-голем с шипящими поршнями.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv15_1_1",
+      "name": "Паровой Стриж",
+      "stats": {
+        "armor": 8,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 85,
+        "hp_max": 85,
+        "int": 11,
+        "level": 15,
+        "speed": 97,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "machine",
+        "pack"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "blue",
+      "danger": 16,
+      "desc": "Машина с авторемонтом, собранная из обломков крепостей.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv15_2_1",
+      "name": "Самозаводящий Скрап",
+      "stats": {
+        "armor": 8,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 89,
+        "hp_max": 89,
+        "int": 11,
+        "level": 16,
+        "speed": 104,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "machine",
+        "regen"
       ]
     }
   ],
