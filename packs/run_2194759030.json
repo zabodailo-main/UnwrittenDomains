@@ -3211,6 +3211,276 @@
     "width": 0.35
    }
   },
+  "city": {
+   "alchemist bottle clink": {
+    "color": [
+     3400.0,
+     2600.0
+    ],
+    "fade": 0.65,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 1.2,
+    "len": 0.12,
+    "level": 0.4,
+    "loose": 0.6,
+    "noise": 0.12,
+    "pitch": [
+     2200.0,
+     1850.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": 3.0,
+    "width": 0.12
+   },
+   "broom sweeping cobbles": {
+    "attack": 0.35,
+    "color": [
+     1200.0,
+     1900.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.55,
+    "len": 0.5,
+    "level": 0.85,
+    "loose": 0.4,
+    "noise": 0.96,
+    "pitch": [
+     260.0,
+     300.0
+    ],
+    "repeat": 4,
+    "width": 0.55
+   },
+   "cat meowing": {
+    "attack": 0.25,
+    "color": [
+     1400.0,
+     900.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.65,
+    "index": 1.5,
+    "len": 0.55,
+    "level": 0.5,
+    "loose": 0.55,
+    "noise": 0.05,
+    "pitch": [
+     480.0,
+     720.0,
+     690.0,
+     420.0
+    ],
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     3.0,
+     0.1
+    ],
+    "vib": [
+     5.0,
+     0.6
+    ],
+    "width": 0.2
+   },
+   "chisel on stone": {
+    "color": [
+     2600.0,
+     1700.0
+    ],
+    "fade": 0.35,
+    "flavors": [],
+    "gap": 0.45,
+    "index": 2.1,
+    "len": 0.06,
+    "level": 0.45,
+    "loose": 0.5,
+    "noise": 0.5,
+    "pitch": [
+     1450.0,
+     820.0
+    ],
+    "ratio": 1.4,
+    "repeat": 5,
+    "step": -1.0,
+    "width": 0.25
+   },
+   "dog barking": {
+    "attack": 0.05,
+    "color": [
+     1100.0,
+     600.0
+    ],
+    "fade": 0.25,
+    "flavors": [],
+    "gap": 0.35,
+    "index": 2.6,
+    "len": 0.18,
+    "level": 0.6,
+    "loose": 0.6,
+    "noise": 0.15,
+    "pitch": [
+     380.0,
+     520.0,
+     240.0
+    ],
+    "ratio": 1.2,
+    "repeat": 3,
+    "step": -1.0,
+    "width": 0.35
+   },
+   "loose cobblestone clack": {
+    "color": [
+     900.0,
+     450.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.8,
+    "len": 0.09,
+    "level": 0.65,
+    "loose": 0.45,
+    "noise": 0.55,
+    "pitch": [
+     320.0,
+     180.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -3.0,
+    "width": 0.35
+   },
+   "rain gutter drip": {
+    "color": [
+     1600.0,
+     2200.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "gap": 0.42,
+    "index": 0.4,
+    "len": 0.07,
+    "level": 0.55,
+    "loose": 0.65,
+    "noise": 0.4,
+    "pitch": [
+     950.0,
+     1450.0
+    ],
+    "repeat": 4,
+    "step": 2.0,
+    "width": 0.25
+   },
+   "rooster crowing": {
+    "attack": 0.25,
+    "color": [
+     1800.0,
+     2400.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.12,
+    "index": 2.2,
+    "len": 0.85,
+    "level": 0.55,
+    "loose": 0.5,
+    "noise": 0.08,
+    "pitch": [
+     580.0,
+     820.0,
+     1150.0,
+     1080.0,
+     680.0
+    ],
+    "repeat": 1,
+    "trem": [
+     4.0,
+     0.15
+    ],
+    "vib": [
+     6.0,
+     0.4
+    ],
+    "width": 0.2
+   },
+   "tavern door thud": {
+    "attack": 0.02,
+    "color": [
+     320.0,
+     180.0
+    ],
+    "fade": 0.4,
+    "flavors": [],
+    "gap": 0.2,
+    "index": 1.6,
+    "len": 0.16,
+    "level": 0.75,
+    "loose": 0.3,
+    "noise": 0.65,
+    "pitch": [
+     160.0,
+     85.0
+    ],
+    "ratio": 1.3,
+    "repeat": 1,
+    "width": 0.4
+   },
+   "weathervane squeak": {
+    "attack": 0.3,
+    "color": [
+     2100.0,
+     1500.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "eerie",
+     "awkward"
+    ],
+    "gap": 0.55,
+    "index": 1.9,
+    "len": 0.45,
+    "level": 0.4,
+    "loose": 0.7,
+    "noise": 0.15,
+    "pitch": [
+     1100.0,
+     1380.0,
+     1020.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     3.0,
+     0.2
+    ],
+    "vib": [
+     4.0,
+     0.5
+    ],
+    "width": 0.15
+   }
+  },
   "dungeon": {
    "brass bell chime": {
     "attack": 0.02,
