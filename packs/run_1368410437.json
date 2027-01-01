@@ -856,6 +856,278 @@
     "width": 0.35
    }
   },
+  "shrine": {
+   "blessing chime warble": {
+    "attack": 0.1,
+    "color": [
+     2800.0,
+     3200.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 0.9,
+    "len": 0.55,
+    "level": 0.45,
+    "loose": 0.55,
+    "noise": 0.05,
+    "pitch": [
+     880.0,
+     990.0,
+     920.0,
+     1050.0
+    ],
+    "ratio": 2.01,
+    "repeat": 2,
+    "step": 3.0,
+    "trem": [
+     3.0,
+     0.3
+    ],
+    "vib": [
+     6.5,
+     1.2
+    ],
+    "width": 0.25
+   },
+   "copper coin drop": {
+    "color": [
+     3200.0,
+     2600.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.08,
+    "index": 1.2,
+    "len": 0.18,
+    "level": 0.45,
+    "loose": 0.35,
+    "noise": 0.15,
+    "pitch": [
+     2600.0,
+     2550.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": -1.0,
+    "width": 0.25
+   },
+   "distant cliff racer": {
+    "attack": 0.2,
+    "color": [
+     2100.0,
+     1800.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.55,
+    "index": 1.4,
+    "len": 0.65,
+    "level": 0.45,
+    "loose": 0.5,
+    "noise": 0.1,
+    "pitch": [
+     1350.0,
+     1950.0,
+     1200.0,
+     900.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -2.0,
+    "vib": [
+     7.0,
+     1.5
+    ],
+    "width": 0.2
+   },
+   "distant netch hum": {
+    "attack": 0.35,
+    "color": [
+     350.0,
+     420.0
+    ],
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "index": 1.1,
+    "len": 1.8,
+    "level": 0.75,
+    "loose": 0.3,
+    "noise": 0.15,
+    "pitch": [
+     110.0,
+     132.0,
+     118.0,
+     108.0
+    ],
+    "ratio": 2.0,
+    "repeat": 1,
+    "trem": [
+     1.8,
+     0.25
+    ],
+    "vib": [
+     2.5,
+     0.6
+    ],
+    "width": 0.4
+   },
+   "parchment fan flutter": {
+    "attack": 0.25,
+    "color": [
+     1200.0,
+     2200.0,
+     1100.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 0.3,
+    "len": 0.18,
+    "level": 0.7,
+    "loose": 0.45,
+    "noise": 0.92,
+    "pitch": [
+     400.0,
+     520.0
+    ],
+    "ratio": 1.6,
+    "repeat": 4,
+    "width": 0.6
+   },
+   "pestle herb grind": {
+    "attack": 0.15,
+    "color": [
+     1400.0,
+     900.0,
+     1500.0,
+     850.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 0.8,
+    "len": 0.45,
+    "level": 0.65,
+    "loose": 0.45,
+    "noise": 0.72,
+    "pitch": [
+     280.0,
+     240.0
+    ],
+    "ratio": 1.4,
+    "repeat": 4,
+    "trem": [
+     2.2,
+     0.2
+    ],
+    "width": 0.5
+   },
+   "potion bottle clink": {
+    "color": [
+     3500.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.14,
+    "index": 0.7,
+    "len": 0.16,
+    "level": 0.45,
+    "loose": 0.4,
+    "noise": 0.12,
+    "pitch": [
+     1900.0,
+     1880.0
+    ],
+    "ratio": 2.41,
+    "repeat": 2,
+    "step": 2.0,
+    "width": 0.2
+   },
+   "scroll ribbon untie": {
+    "attack": 0.25,
+    "color": [
+     2400.0,
+     3200.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.25,
+    "index": 0.4,
+    "len": 0.35,
+    "level": 0.6,
+    "loose": 0.4,
+    "noise": 0.85,
+    "pitch": [
+     600.0,
+     820.0
+    ],
+    "ratio": 2.0,
+    "repeat": 2,
+    "step": 2.0,
+    "width": 0.65
+   },
+   "vial cork pop": {
+    "color": [
+     1600.0,
+     2800.0
+    ],
+    "flavors": [
+     "awkward"
+    ],
+    "index": 0.8,
+    "len": 0.09,
+    "level": 0.65,
+    "noise": 0.35,
+    "pitch": [
+     380.0,
+     1100.0
+    ],
+    "repeat": 1,
+    "width": 0.35
+   },
+   "wooden staff tap": {
+    "color": [
+     700.0,
+     400.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.42,
+    "index": 1.5,
+    "len": 0.08,
+    "level": 0.6,
+    "loose": 0.35,
+    "noise": 0.55,
+    "pitch": [
+     220.0,
+     140.0
+    ],
+    "ratio": 1.4,
+    "repeat": 3,
+    "width": 0.45
+   }
+  },
   "swamp": {
    "ash flake hiss": {
     "attack": 0.45,
