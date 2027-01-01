@@ -2485,6 +2485,39 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "blue",
+      "desc": "A silver pendant that hums with the resonance of a distant breeze.",
+      "glyph": "\"",
+      "id": "relic_lv16_1_2",
+      "name": "Sigil of the Shifting Wind",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 3,
+        "value": 274
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "A heavy, reinforced cowl favored by those traveling the ash-wastes.",
+      "glyph": "[",
+      "id": "relic_lv16_2_2",
+      "name": "Iron-Bound Pilgrim Hood",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "skill_lockpicking_bonus": 3,
+        "value": 274
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6396,6 +6429,66 @@
         "machine",
         "ranged",
         "regen"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "grey",
+      "danger": 16,
+      "desc": "A twisted, shivering beast choked by thick, caustic dream-ash.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv16_1_2",
+      "name": "Soot-Choked Ravager",
+      "stats": {
+        "armor": 8,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 94,
+        "hp_max": 94,
+        "int": 11,
+        "level": 16,
+        "speed": 93,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "mutant",
+        "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 17,
+      "desc": "A jagged-toothed predator that hunts in the crimson wastes.",
+      "faction": "hostile",
+      "glyph": "R",
+      "id": "foe_lv16_2_2",
+      "name": "Cinnabar Ravine Stalker",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 17,
+        "speed": 117,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "beast",
+        "bleed"
       ]
     }
   ],
