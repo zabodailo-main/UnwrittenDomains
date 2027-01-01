@@ -115,7 +115,7 @@ from udom.gm.dialogue import (
 )
 from udom.gm.illustrator import Illustrator, hero_subject
 from udom.gm.narrator import GMNarrator
-from udom.gm.quests import choose, current_quest, give_up, goal, open_quests
+from udom.gm.quests import choose, current_quest, give_up, goal, open_quests, stock_hunts
 from udom.gm.quests import settle as settle_quests
 from udom.gm.tricks import TrickMaker
 from udom.gm.weapon_hands import WeaponHands, stored_hands
@@ -699,6 +699,7 @@ class GameEngine:
             ensure_merchants(state, level, rules.define())
             ensure_priests(state, level, rules.define())
         if state.entities.get(state.player_id) is not None:
+            stock_hunts(state, rules.define())
             self._settle_hands()
             refund = refund_old_skills(state.player())
             if refund is not None:

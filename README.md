@@ -528,6 +528,9 @@ inside it points to the target, cell door, or person. Any copy of a requested it
 Talk to that person, or walk into them, with the item in your pack; a wielded one has to come off
 first. The reward is 30% to 75% (1d10) of the XP that your next level takes. If the recipient dies, the quest fails.
 
+A hunt names the nearest prey and the way there. If none is left and every dungeon floor is explored,
+the missing ones come to a dungeon near you, and the log says which.
+
 `J` shows your quests and what to do next, with the keys to press. In the altar menu, `← quest` marks what a quest wants there. `J` costs no turn and no tokens. The current quest glitters
 on the map: on the exact spot of the dungeon, item or person, even in the dark, or at the edge of the
 map if the way leads further. On a dungeon floor that you have to leave, it marks the stairs up. With

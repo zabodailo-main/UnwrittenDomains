@@ -57,6 +57,7 @@ QUEST_KINDS: tuple[str, ...] = (
 ALTAR_KINDS = ("sacrifice", "consecrate", "desecrate")  # These end at an altar.
 _ERRANDS = ("deliver", "supply")  # Somebody waits for an item.
 _HUNT_REACH = 120  # A noble asks for the death of what lives so near.
+_PREY_GAP = 12  # New prey on the hero's own level appears further away than this.
 _SUPPLY_PAY = 1.25  # What a merchant pays for a wanted item, as a share of its value.
 _NEAREST = 4  # The destination is one of so many places.
 _KINDS = ("weapon", "shield")
@@ -1211,6 +1212,7 @@ def offer(
         quest = builder(state, giver, rules_def, rng) if builder is not None else None
         if quest is not None:
             add(state, quest)
+            stock_hunts(state, rules_def)
         return quest
 
     role = roles.role_of(giver, rules_def)
@@ -1223,6 +1225,7 @@ def offer(
             quest = _BUILDERS[cand_kind](state, giver, rules_def, rng)
             if quest is not None:
                 add(state, quest)
+                stock_hunts(state, rules_def)
                 return quest
         if role != roles.PRIEST or attempt:
             return None
@@ -1391,6 +1394,30 @@ def _owner_note(state: GameState, owner: str) -> str:
     return f"The altar now belongs to {name}." if name else "The altar is shattered."
 
 
+def _prey_step(state: GameState, quest: dict[str, Any]) -> str:
+    """Say where the goal of an unfinished hunt is, in step with ``_goal_tile``."""
+    found = _goal_tile(state, quest)
+    hero = state.player().pos
+    if found is None or hero is None:
+        return ""
+    level = state.levels[found[0]]
+    here, there = _hero_spot(state), world_spot(state, level.id, found[1:])
+    ex = level.exit_at(*found[1:])
+    unexplored = ex is not None and ex.get("to_level") not in state.levels
+    if level.id == hero[0]:
+        way = _way(hero[1:], found[1:])
+        if not unexplored:
+            return f" The nearest is {way}."
+        way = f" ({way})"
+    else:
+        way = f" ({_way(here, there)})" if here != there else ""
+    if ex is None or not unexplored:
+        return f" The nearest is in {level.name}{way}."
+    if ex.get("kind") == "down":
+        return f" Look on the floor below {level.name}{way}."
+    return f" Look in {_place_name(ex) or 'the unexplored dungeon'}{way}."
+
+
 def next_step(state: GameState, quest: dict[str, Any]) -> str:
     """Say what to do next, and which way that is from where the hero is now."""
     here = _hero_spot(state)
@@ -1490,7 +1517,7 @@ def next_step(state: GameState, quest: dict[str, Any]) -> str:
                 there = world_spot(state, giver.pos[0])
                 return f"Return to {quest['to']} in {quest['place']} ({_way(here, there)})."
             return f"Return to {quest['to']} for your reward."
-        return f"Progress: {kills}/{need} {quest['monster_name']} slain."
+        return f"Progress: {kills}/{need} {quest['monster_name']} slain.{_prey_step(state, quest)}"
 
     pack, worn = _copies(state, quest)
     target = state.entities.get(quest["to_id"])
@@ -1595,6 +1622,73 @@ def place_quest_cells(state: GameState, level: Level, rules_def: dict[str, Any])
             rng.shuffle(tiles)
             for tx, ty in tiles[:2]:
                 spawn_entity_from_template(state.entities, "actor", tpl, level.id, tx, ty)
+
+
+def stock_hunts(state: GameState, rules_def: dict[str, Any]) -> None:
+    """Bring new prey for each hunt that has none left, or it could never be finished.
+
+    Unexplored floors get theirs from ``place_quest_cells``, so they come first.
+    """
+    from udom.gen.fallback._common import spawn_entity_from_template
+
+    for quest in open_quests(state):
+        missing = int(quest.get("target_count", 1)) - int(quest.get("kills", 0))
+        if quest_kind(quest) != "hunt" or missing <= 0 or _goal_tile(state, quest) is not None:
+            continue
+        tpl = next(
+            (
+                t
+                for t in rules_def.get("monster_templates", ())
+                if t["id"] == quest["monster_template"]
+            ),
+            None,
+        )
+        rng = Rng(derive_seed(state.seed, f"hunt:{quest['id']}:{quest.get('kills', 0)}"))
+        found = _lair(state, rules_def, rng) if tpl is not None else None
+        if tpl is None or found is None:
+            continue
+        level, tiles = found
+        for x, y in tiles[:missing]:
+            spawn_entity_from_template(state.entities, "actor", tpl, level.id, x, y)
+        state.add_message(
+            f"Quest update: more {quest['monster_name']} have come to {level.name}.", "important"
+        )
+
+
+def _lair(
+    state: GameState, rules_def: dict[str, Any], rng: Rng
+) -> tuple[Level, list[Spot]] | None:
+    """Return a level for new prey and its free tiles: if possible a floor of the nearest dungeon.
+
+    The hero's own level is the last choice, and there only tiles out of sight count.
+    """
+    from udom.engine.locks import _reach
+    from udom.engine.needs import free_tiles
+
+    here, hero = _hero_spot(state), state.player().pos
+    terrain = {t["id"]: t for t in rules_def.get("terrain", ())}
+    ranked = []
+    for level in state.levels.values():
+        if level.kind == "dungeon" or level.kind == "overworld_chunk":
+            spot = world_spot(state, level.id)
+            away = chebyshev(here, spot) if here is not None and spot is not None else 10**9
+            mine = hero is not None and level.id == hero[0]
+            ranked.append((mine, level.kind != "dungeon", away, rng.randint(0, 999), level.id))
+    for mine, *_, level_id in sorted(ranked):
+        level = state.levels[level_id]
+        ways = [(int(e["pos"][0]), int(e["pos"][1])) for e in level.exits]
+        near = _reach(level, terrain, ways or [level.crossroads])
+        tiles = [t for t in free_tiles(state, level, rules_def) if t in near]
+        if mine and hero is not None:
+            tiles = [
+                t
+                for t in tiles
+                if t not in level.visible and chebyshev(t, hero[1:]) > _PREY_GAP
+            ]
+        if tiles:
+            rng.shuffle(tiles)
+            return level, tiles
+    return None
 
 
 def on_monster_killed(state: GameState, victim: Entity, rules_def: dict[str, Any]) -> None:
@@ -2062,6 +2156,7 @@ def settle(state: GameState, rules: RulesInterface) -> None:
 
     rumors.settle(state, rules)
     directions.settle(state)
+    stock_hunts(state, rules.define())
 
 
 def describe(state: GameState) -> str:

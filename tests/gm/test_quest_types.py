@@ -8,6 +8,7 @@ from tests.gm.test_quests import _beside, _enter, _give, _in_town, _stand_at
 from tests.gods.test_prayer_and_laws import _sample_pantheon
 
 from udom.engine.bosses import boss_of, drop_unique
+from udom.engine.game import GameEngine
 from udom.engine.level import provide_location_level
 from udom.engine.loot import _drop
 from udom.engine.save import deserialize_state, serialize_state
@@ -15,6 +16,7 @@ from udom.gm import quests
 from udom.gm.dialogue import greeting
 from udom.gods.pantheon import convert_altar, desecrate_altar
 from udom.rules.client import STOCK_DIR, InProcessRules, load_rules
+from udom.ui.screen import BufferScreen
 
 RULES = InProcessRules()
 
@@ -230,6 +232,67 @@ def test_hunt_quest_tracks_kills_and_turns_in() -> None:
     assert quest["status"] == "done"
     assert state.player().stats.get("xp", 0) > xp_before
     assert any(quest["monster_name"] in ln.text for ln in lines)
+
+
+def _hunt_in_explored_world(seed: int = 17):
+    """Return a hunt with one kill, no living prey and no unexplored dungeon floor."""
+    state, giver = _in_town(seed=seed)
+    rdef = RULES.define()
+    quest = quests.offer(state, giver, rdef, kind="hunt")
+    assert quest is not None
+    for level, ex, _ in list(quests._entrances(state, "dungeon")):
+        _descend_to_boss(state, level, ex)
+    quest["kills"] = 1
+    for foe in _prey(state, quest):
+        state.entities.remove(foe.id)
+    return state, quest
+
+
+def _prey(state, quest):
+    return [
+        e
+        for e in state.entities.all()
+        if e.kind == "actor"
+        and e.template_id == quest["monster_template"]
+        and e.faction != "peaceful"
+        and not e.state.get("boss")
+    ]
+
+
+def test_a_hunt_without_prey_gets_the_missing_ones_and_names_the_place() -> None:
+    state, quest = _hunt_in_explored_world()
+    assert quests._goal_tile(state, quest) is None
+    quests.settle(state, RULES)
+    prey = _prey(state, quest)
+    assert len(prey) == quest["target_count"] - 1
+    homes = {e.pos[0] for e in prey}
+    assert len(homes) == 1
+    home = state.levels[homes.pop()]
+    assert home.kind == "dungeon" and home.id != state.current_level_id
+    assert home.name in quests.next_step(state, quest)
+    assert quests.pointer(state) is not None
+
+    quests.settle(state, RULES)
+    assert len(_prey(state, quest)) == len(prey)  # Not again while some are alive.
+
+
+def test_loading_a_save_repairs_a_hunt_without_prey() -> None:
+    state, quest = _hunt_in_explored_world()
+    loaded = deserialize_state(serialize_state(state))
+    GameEngine(loaded, RULES, BufferScreen(106, 30), settings={})
+    mine = next(q for q in loaded.quests if q["id"] == quest["id"])
+    assert len(_prey(loaded, mine)) == mine["target_count"] - 1
+
+
+def test_a_hunt_points_to_unexplored_floors_before_new_prey_comes() -> None:
+    state, giver = _in_town(seed=17)
+    quest = quests.offer(state, giver, RULES.define(), kind="hunt")
+    assert quest is not None
+    for foe in _prey(state, quest):
+        state.entities.remove(foe.id)
+    quests.settle(state, RULES)
+    assert not _prey(state, quest)
+    assert " Look " in quests.next_step(state, quest)
 
 
 def test_variety_legacy_saves_and_greetings_for_all_kinds() -> None:
