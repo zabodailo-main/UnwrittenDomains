@@ -2410,6 +2410,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "A hood woven from enchanted fibers to filter out hallucinogenic spores.",
+      "glyph": "[",
+      "id": "relic_lv14_1_2",
+      "name": "Sieve-Woven Cowl",
+      "slot": "head",
+      "stats": {
+        "armor": 5,
+        "value": 242,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "white",
+      "desc": "A simple silver band that anchors the wearer's willpower against the dream.",
+      "glyph": "=",
+      "id": "relic_lv14_2_2",
+      "name": "Band of the Still Mind",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 3,
+        "skill_athletics_bonus": 2,
+        "value": 242,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6200,6 +6235,66 @@
         "person",
         "ranged",
         "poison"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 14,
+      "desc": "A sentient fungal stalker that pulses with rhythmic, toxic spores.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv14_1_2",
+      "name": "Velvet-Moss Strider",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 87,
+        "hp_max": 87,
+        "int": 10,
+        "level": 14,
+        "speed": 86,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "plant",
+        "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "grey",
+      "danger": 15,
+      "desc": "A desperate predator driven mad by the choking dust of the Red Mountain.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv14_2_2",
+      "name": "Ash-Choked Ravager",
+      "stats": {
+        "armor": 7,
+        "atk": 25,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 84,
+        "hp_max": 84,
+        "int": 11,
+        "level": 15,
+        "speed": 98,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "beast",
+        "pack"
       ]
     }
   ],
