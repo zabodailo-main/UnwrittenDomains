@@ -464,6 +464,29 @@ def test_lines_between_the_cells_do_not_spoil_a_sheet() -> None:
     assert slice_sheet(out.getvalue(), 4) == slice_sheet(_sheet(4), 4)
 
 
+@pytest.mark.parametrize("touching", [False, True])
+def test_names_below_the_sprites_are_cut_off(touching: bool) -> None:
+    def _with_names(names: bool) -> bytes:
+        image = Image.new("RGB", (1000, 1000))
+        draw = ImageDraw.Draw(image)
+        for i in range(100):
+            x, y = i % 10 * 100, i // 10 * 100
+            draw.rectangle((x + 15, y + 10, x + 85, y + 80), fill=(0, 2 * i, 255))
+            if names:
+                for letter in range(x + 5, x + 95, 6):
+                    draw.rectangle((letter, y + 86, letter + 3, y + 94), fill="white")
+        if names and touching:  # The tip of one sprite reaches its name.
+            draw.line((450, 480, 450, 486), fill="blue", width=2)
+        out = io.BytesIO()
+        image.save(out, "PNG")
+        return out.getvalue()
+
+    named, plain = slice_sheet(_with_names(True), 10), slice_sheet(_with_names(False), 10)
+    # A name left in a cell would make its sprite much smaller. The cut may move by a pixel.
+    for cell, clean in zip(named, plain, strict=True):
+        assert cell and clean and all(abs(cell[k] - clean[k]) <= 2 for k in ("w", "h"))
+
+
 def test_image_call_has_its_own_cancel(tmp_path: Path) -> None:
     fake = tmp_path / "agy"
     fake.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")

@@ -182,6 +182,41 @@ def _erase_grid_lines(sheet: Any, grid: int) -> None:
                 start = None
 
 
+def _erase_captions(sheet: Any, grid: int) -> None:
+    """Black out a line of text below each row of sprites.
+
+    Models sometimes write the names there although the prompt forbids it. Such a sheet has
+    tall and thin bands in turn, one pair for each row.
+    """
+    from PIL import Image
+
+    width, height = sheet.size
+    cell = height / grid
+    lit = sheet.convert("HSV").getchannel("V").point([255 if v > 48 else 0 for v in range(256)])
+    profile = lit.resize((1, height), Image.Resampling.BOX).tobytes()
+    # A few pixels of a sprite may reach down to the text, so look for clearer gaps, too.
+    for faint in (0, 4, 8):
+        bands: list[tuple[int, int]] = []
+        start = None
+        for pos, value in enumerate(profile + b"\0"):
+            if value > faint and start is None:
+                start = pos
+            elif value <= faint and start is not None:
+                if pos - start >= cell / 25:
+                    bands.append((start, pos))
+                start = None
+        sprites, texts = bands[::2], bands[1::2]
+        if (
+            len(bands) == 2 * grid
+            and all(b - a >= cell / 2 for a, b in sprites)
+            and all(b - a <= cell / 5 for a, b in texts)
+        ):
+            ends = [a for a, _ in sprites[1:]] + [height]
+            for (_, above), (top, _), below in zip(sprites, texts, ends, strict=True):
+                sheet.paste("black", (0, (above + top) // 2, width, below))
+            return
+
+
 def slice_sheet(
     image_bytes: bytes, grid: int, animations: Sequence[Sequence[int]] = ()
 ) -> list[dict[str, Any] | None]:
@@ -199,6 +234,7 @@ def slice_sheet(
     if grid == 1:
         return [compact_art(_thumbnail(_crop_to_subject(sheet)))]
     _erase_grid_lines(sheet, grid)
+    _erase_captions(sheet, grid)
     xs = _cut_lines(sheet, grid, axis=0)
     ys = _cut_lines(sheet, grid, axis=1)
     cells: list[Any] = []
