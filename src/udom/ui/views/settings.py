@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from udom.ai.agy_info import FALLBACK_MODELS, model_display_name
 from udom.ai.budget import BudgetManager
+from udom.ai.language import LANGUAGES, content_language, set_content_language
 from udom.ai.ollama_backend import (
     DEFAULT_LOCAL_HOST,
     DEFAULT_LOCAL_MODELS,
@@ -261,7 +262,7 @@ def render_settings(
         f"[a] Auto Pictures : {_on('auto_illustrate_mentions')}",
         f"[n] Narrator AI   : {_on('gm_narrator_ai')}",
         f"[+/-] Mists Limit : {float(settings.get('mists_timeout_s', 20.0)):.1f} s",
-        "",
+        f"[w] AI Writes In  : {LANGUAGES[content_language()]}",
     )
     roles = list(ROLE_DEFAULTS)
     selected = max(0, min(selected_role_idx, max(0, len(roles) - 1)))
@@ -482,6 +483,12 @@ def run_settings_view(
             )
         elif key == "n":
             settings["gm_narrator_ai"] = not bool(settings.get("gm_narrator_ai", True))
+        elif key == "w":
+            codes = list(LANGUAGES)
+            code = codes[(codes.index(content_language()) + 1) % len(codes)]
+            settings["content_language"] = code
+            set_content_language(code)
+            note = f"New AI texts come in {LANGUAGES[code]}. s keeps it for the next start."
         elif key == "l":
             lai_mut = settings.setdefault("local_ai", {})
             if isinstance(lai_mut, dict):

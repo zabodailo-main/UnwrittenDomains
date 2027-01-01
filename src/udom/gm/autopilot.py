@@ -701,12 +701,13 @@ _DONT_STOP_RE = re.compile(
 _EXPLORE_TOO_RE = re.compile(
     r"\bexplor(?:e|ing)\b|\bunexplored\b|\b(?:until|till)\b.*\bexplored\b"
 )
+_WORD_RE = re.compile(r"(?:[^\W_]|')+")
 _ANY_ITEM_WORDS = frozenset({"it", "item", "thing", "loot"})
 _WATER_WORDS = frozenset({"water", "waterskin", "skin", "flask", "sip"})
 
 
 def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9']+", text.lower().replace("_", " ")))
+    return set(_WORD_RE.findall(text.lower().replace("_", " ")))
 
 
 def _read(text: str) -> tuple[str, list[str], str]:
@@ -720,7 +721,7 @@ def _read(text: str) -> tuple[str, list[str], str]:
         return " "
 
     rest = _DIRECTION_RE.sub(_note, text.lower())
-    tokens = [t for t in re.findall(r"[a-z0-9']+", rest) if t not in _FILLER]
+    tokens = [t for t in _WORD_RE.findall(rest) if t not in _FILLER]
     return (tokens[0] if tokens else ""), tokens[1:], direction
 
 
@@ -878,7 +879,7 @@ def _has_non_direct_phrasing(text: str) -> bool:
     low = text.lower()
     if "?" in low or "do not" in low or "->" in low:
         return True
-    raw_words = set(re.findall(r"[a-z0-9']+", low))
+    raw_words = set(_WORD_RE.findall(low))
     return bool(raw_words & _NON_DIRECT_WORDS)
 
 
@@ -920,7 +921,7 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
         return _item_order(chosen) if chosen is not None else None
 
     if verb in _GO_VERBS:
-        low_tokens = re.findall(r"[a-z0-9']+", text.lower())
+        low_tokens = _WORD_RE.findall(text.lower())
         if not direction and rest == ["down"]:
             return _exit_order(state, down=True)
         if not direction and ("up" in low_tokens and not rest):

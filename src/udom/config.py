@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from udom.ai.language import DEFAULT_LANGUAGE, LANGUAGES
 from udom.ui.deco import DECO_THEMES
 from udom.ui.themes import DEFAULT_THEME, THEMES
 from udom.ui.world_theme import is_world_theme_id
@@ -198,6 +199,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "auto_illustrate_mentions": True,
         "gm_narrator_ai": True,
         "art_style": "blocks",
+        "content_language": DEFAULT_LANGUAGE,
         "share_pictures": False,
         "share_universes": True,
         "sound": dict(SOUND_DEFAULTS),
@@ -247,6 +249,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["model_preset"] = "custom"
             if raw.get("art_style") in ("blocks", "ascii"):
                 out["art_style"] = str(raw["art_style"])
+            if raw.get("content_language") in LANGUAGES:
+                out["content_language"] = str(raw["content_language"])
             out["sound"] = _clean_sound(raw.get("sound"))
             user_local = raw.get("local_ai")
             if isinstance(user_local, dict):

@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from udom.ai.language import latin
 from udom.config import data_dir
 from udom.config import universes_dir as default_universes_dir
 from udom.engine.entities import Entity
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
 
 def slugify_universe_id(name: str) -> str:
     """Convert a universe display name into a filesystem-safe identifier."""
-    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:48].strip("_")
+    slug = re.sub(r"[^a-z0-9]+", "_", latin(name)).strip("_")[:48].strip("_")
     return slug or "universe"
 
 

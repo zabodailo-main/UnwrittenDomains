@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from udom.ai.agy_info import AgyStatusCache
+from udom.ai.language import set_content_language
 from udom.config import (
     DEFAULT_FOV_RADIUS,
     OVERWORLD_CHUNK_HEIGHT,
@@ -634,6 +635,7 @@ class GameEngine:
         self.settings: dict[str, Any] = (
             settings if settings is not None else load_settings()
         )
+        set_content_language(self.settings.get("content_language"))
         self.ai_provider = ai_provider
         self.budget = budget
         self.on_ai_cancel = on_ai_cancel

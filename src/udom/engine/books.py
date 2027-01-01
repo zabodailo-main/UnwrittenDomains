@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from udom.ai.language import latin
 from udom.engine.entities import Entity
 from udom.engine.rng import Rng, derive_seed
 from udom.engine.skills import BOOK_RANK, RARE_BOOK_RANK, taught_abilities
@@ -65,7 +66,7 @@ def _book(
 
 
 def _slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+    return re.sub(r"[^a-z0-9]+", "_", latin(text)).strip("_")
 
 
 def forge_book(state: GameState, rng: Rng, rules_def: dict[str, Any]) -> Entity | None:

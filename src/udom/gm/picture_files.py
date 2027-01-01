@@ -14,6 +14,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from udom.ai.language import latin
 from udom.ui.art import art_from_file, art_id, art_to_file, dominant_colors
 
 # Numbers 0 to 9. A subject with this many pictures is not drawn again.
@@ -307,7 +308,7 @@ def _base_name(about: dict[str, Any], colors: list[str]) -> str:
         for w in dict.fromkeys(words_of(str(about.get("desc", ""))))
         if w not in taken and w not in _FILLER
     ]
-    slug = re.sub(r"[^a-z0-9]+", "_", name)[:_NAME_CHARS].strip("_") or "picture"
+    slug = re.sub(r"[^a-z0-9]+", "_", latin(name))[:_NAME_CHARS].strip("_") or "picture"
     color = [c for c in colors[:1] if c not in taken]
     return "-".join([slug, *color, *traits[:_TRAITS]])
 

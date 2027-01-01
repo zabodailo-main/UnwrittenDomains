@@ -28,6 +28,7 @@ from typing import Any
 
 from udom.ai.call_log import CallLog, make_call
 from udom.ai.cli_backend import ImageResult
+from udom.ai.language import longer_answer
 from udom.ai.provider import MODEL_OFF, AIRequest, AIResponse, run_in_daemon_thread
 from udom.ai.schemas import load_schema
 from udom.config import DEFAULT_LOCAL_MODEL, ROLE_DEFAULTS
@@ -104,6 +105,8 @@ _EFFECT_FIELDS: dict[str, tuple[str, ...]] = {
     "derive_add": ("key", "delta"),
 }
 _KIND_NUM_PREDICT: dict[str, int] = {"epilogue": 512, "luck_tricks": 1200}
+# The context window has to hold the prompt next to the longest answer.
+_PROMPT_ROOM = 4096
 
 
 def is_local_model(model_id: str | None) -> bool:
@@ -728,7 +731,9 @@ class OllamaBackend:
             )
         messages: list[dict[str, str]] = [*history, {"role": "user", "content": req.prompt}]
         fmt: dict[str, Any] | str = self._load_format_schema(req.schema_id)
-        num_predict = _KIND_NUM_PREDICT.get(req.kind) or _ROLE_NUM_PREDICT.get(req.role, 1024)
+        num_predict = longer_answer(
+            _KIND_NUM_PREDICT.get(req.kind) or _ROLE_NUM_PREDICT.get(req.role, 1024)
+        )
         timeout_s = max(
             self.timeout_s,
             float(req.max_latency_s or self.timeout_s),
@@ -746,7 +751,7 @@ class OllamaBackend:
             "options": {
                 # Orders to the GM must come out the same way each time.
                 "temperature": 0.2 if req.kind in ("gm_chat", "gm_order") else self.temperature,
-                "num_ctx": self.num_ctx,
+                "num_ctx": max(self.num_ctx, num_predict + _PROMPT_ROOM),
                 "num_predict": num_predict,
                 # Gemma may write blank lines without end instead of closing its JSON.
                 "stop": ["\n  \n  \n", "\n\n\n"],

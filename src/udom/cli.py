@@ -15,6 +15,7 @@ from udom.ai.budget import BudgetManager
 from udom.ai.cache import CachedAIProvider
 from udom.ai.call_log import CallLog
 from udom.ai.cli_backend import CliBackend, is_agy_available
+from udom.ai.language import set_content_language
 from udom.ai.ollama_backend import (
     OllamaBackend,
     RoutingAIProvider,
@@ -252,6 +253,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     sound_sync: SoundSync | None = None
     live_budget: BudgetManager | None = None
     settings = load_settings()
+    set_content_language(settings["content_language"])
     if args.ollama_host:
         settings["local_ai"]["host"] = args.ollama_host.strip().rstrip("/")
     if args.no_local_ai:
