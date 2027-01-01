@@ -477,6 +477,36 @@
     ],
     "width": 0.6
    },
+   "banner cloth flutter": {
+    "attack": 0.28,
+    "color": [
+     420.0,
+     680.0,
+     500.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.45,
+    "index": 0.6,
+    "len": 1.3,
+    "level": 0.8,
+    "loose": 0.7,
+    "noise": 0.95,
+    "pitch": [
+     150.0,
+     170.0
+    ],
+    "ratio": 1.2,
+    "repeat": 2,
+    "step": 1.0,
+    "trem": [
+     6.5,
+     0.5
+    ],
+    "width": 0.65
+   },
    "cave spider tap": {
     "color": [
      1600.0,
@@ -499,6 +529,35 @@
     "ratio": 1.4,
     "repeat": 6,
     "step": -1.0,
+    "width": 0.25
+   },
+   "cave swallow chirp": {
+    "attack": 0.2,
+    "color": [
+     2800.0,
+     3400.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.28,
+    "index": 0.4,
+    "len": 0.17,
+    "level": 0.42,
+    "loose": 0.55,
+    "noise": 0.08,
+    "pitch": [
+     1650.0,
+     2250.0,
+     1920.0
+    ],
+    "repeat": 3,
+    "step": 1.0,
+    "vib": [
+     6.0,
+     0.3
+    ],
     "width": 0.25
    },
    "crown ring settle": {
@@ -534,6 +593,92 @@
     ],
     "width": 0.15
    },
+   "deep cavern wind": {
+    "attack": 0.45,
+    "color": [
+     240.0,
+     360.0,
+     290.0,
+     220.0
+    ],
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "index": 0.5,
+    "len": 4.5,
+    "level": 0.95,
+    "loose": 0.45,
+    "noise": 0.98,
+    "pitch": [
+     110.0,
+     125.0,
+     105.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.8,
+     0.25
+    ],
+    "width": 0.45
+   },
+   "distant dragon sigh": {
+    "attack": 0.4,
+    "color": [
+     220.0,
+     340.0,
+     260.0,
+     180.0
+    ],
+    "flavors": [
+     "epic",
+     "eerie"
+    ],
+    "index": 1.4,
+    "len": 4.2,
+    "level": 0.9,
+    "loose": 0.4,
+    "noise": 0.88,
+    "pitch": [
+     82.0,
+     68.0,
+     58.0
+    ],
+    "ratio": 1.5,
+    "repeat": 1,
+    "vib": [
+     1.2,
+     0.3
+    ],
+    "width": 0.55
+   },
+   "distant horn echo": {
+    "attack": 0.32,
+    "color": [
+     600.0,
+     720.0
+    ],
+    "flavors": [
+     "heroic",
+     "epic"
+    ],
+    "index": 1.8,
+    "len": 2.4,
+    "level": 0.65,
+    "loose": 0.3,
+    "noise": 0.22,
+    "pitch": [
+     220.0,
+     294.0,
+     286.0
+    ],
+    "repeat": 1,
+    "vib": [
+     4.5,
+     0.25
+    ],
+    "width": 0.3
+   },
    "dragon scale scrape": {
     "attack": 0.2,
     "color": [
@@ -563,6 +708,88 @@
      0.3
     ],
     "width": 0.38
+   },
+   "ember bed settle": {
+    "attack": 0.12,
+    "color": [
+     950.0,
+     620.0,
+     420.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 0.8,
+    "len": 1.4,
+    "level": 0.75,
+    "loose": 0.7,
+    "noise": 0.92,
+    "pitch": [
+     180.0,
+     130.0
+    ],
+    "ratio": 1.4,
+    "repeat": 3,
+    "step": -2.0,
+    "trem": [
+     8.0,
+     0.35
+    ],
+    "width": 0.55
+   },
+   "gemstone clink": {
+    "attack": 0.01,
+    "color": [
+     4200.0,
+     3600.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.19,
+    "index": 2.0,
+    "len": 0.12,
+    "level": 0.4,
+    "loose": 0.55,
+    "noise": 0.18,
+    "pitch": [
+     1880.0,
+     1740.0
+    ],
+    "ratio": 3.1,
+    "repeat": 2,
+    "step": 2.0,
+    "width": 0.2
+   },
+   "gold coin slide": {
+    "attack": 0.05,
+    "color": [
+     3200.0,
+     2600.0,
+     2100.0
+    ],
+    "fade": 0.75,
+    "flavors": [
+     "heroic"
+    ],
+    "gap": 0.09,
+    "index": 2.2,
+    "len": 0.08,
+    "level": 0.45,
+    "loose": 0.65,
+    "noise": 0.35,
+    "pitch": [
+     2150.0,
+     1980.0,
+     1850.0
+    ],
+    "ratio": 2.76,
+    "repeat": 6,
+    "step": -1.0,
+    "width": 0.35
    },
    "hell hound panting": {
     "attack": 0.15,
@@ -654,6 +881,32 @@
     ],
     "width": 0.22
    },
+   "shield rim chime": {
+    "attack": 0.02,
+    "color": [
+     1400.0,
+     1100.0
+    ],
+    "flavors": [
+     "heroic"
+    ],
+    "index": 1.5,
+    "len": 1.6,
+    "level": 0.5,
+    "loose": 0.2,
+    "noise": 0.15,
+    "pitch": [
+     440.0,
+     434.0
+    ],
+    "ratio": 2.41,
+    "repeat": 1,
+    "trem": [
+     2.5,
+     0.2
+    ],
+    "width": 0.25
+   },
    "sleepy hound snuffle": {
     "attack": 0.25,
     "color": [
@@ -689,6 +942,29 @@
      0.4
     ],
     "width": 0.45
+   },
+   "stone slab tap": {
+    "attack": 0.01,
+    "color": [
+     1200.0,
+     750.0
+    ],
+    "fade": 0.7,
+    "flavors": [],
+    "gap": 0.24,
+    "index": 1.2,
+    "len": 0.09,
+    "level": 0.6,
+    "loose": 0.65,
+    "noise": 0.55,
+    "pitch": [
+     320.0,
+     185.0
+    ],
+    "ratio": 1.7,
+    "repeat": 3,
+    "step": -2.0,
+    "width": 0.4
    },
    "sulfur bubble pop": {
     "attack": 0.05,
