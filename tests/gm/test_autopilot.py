@@ -1389,6 +1389,36 @@ def test_killemall_slays_all_enemies_and_stops_for_nothing_else() -> None:
     assert any("The killing spree is over. Slain: " in m.text for m in state.messages)
 
 
+@pytest.mark.parametrize(
+    ("rows", "x", "ammo", "shoots"),
+    [
+        (ROOM, 9, True, True),
+        (ROOM, 9, False, False),
+        (ROOM, 8, True, False),  # It would be here before the first shot.
+        (["@~~......", ".~~......", ".~~......"], 5, True, True),
+        (["@~......", ".~......", ".~......"], 3, True, True),  # Near, but only a shot gets there.
+    ],
+)
+def test_killemall_changes_to_the_bow_for_distant_enemies(
+    rows: list[str], x: int, ammo: bool, shoots: bool
+) -> None:
+    engine = _engine(rows)
+    state, hero = engine.state, _sturdy(engine)
+    hero.inventory.clear()
+    blade, bow = _give(engine, "short_sword"), _give(engine, "short_bow")
+    if ammo:
+        _give(engine, "iron_arrow").qty = 50
+    hero.equipment = {"main_hand": blade.id}
+    _, _, y = hero.pos
+    foe = _foe(engine, x, y)
+    foe.ai = "none"
+    update_fov(state, RDEF)
+    start = hero.pos
+    assert "Slain: " in engine._run_autopilot(spree_order(), lambda _s: None)
+    assert (hero.equipment.get("ranged") == bow.id) is shoots
+    assert (hero.pos == start) is shoots
+
+
 def test_killemall_needs_no_ai_in_the_chat() -> None:
     for text in ("killemall", "/killemall", "Kill 'em all!", "kill all enemies around"):
         engine = _engine(

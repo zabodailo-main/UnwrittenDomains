@@ -26,6 +26,7 @@ from udom.engine.actions import (
     pickup,
     ranged_in_hand,
     shot_problem,
+    swap_weapon,
     terrain_map,
     throw_or_shoot,
     unequip,
@@ -53,6 +54,8 @@ from udom.engine.items import (
     item_slot,
     other_set,
     place_for,
+    total_matching_ammo,
+    weapon_to_swap_to,
 )
 from udom.engine.level import Level, handle_overworld_edge, provide_location_level
 from udom.engine.locks import LOCKED
@@ -2946,7 +2949,14 @@ class Autopilot:
                     return self._abort(state, rules, f"Cannot shoot {arm.name}. {ASK}")
                 return res.cost
 
-        route = self._route_to_prey(state, rdef, seen) or self._route_to_prey(state, rdef, fled)
+        route = self._route_to_prey(state, rdef, seen)
+        # Changing takes a turn. Whoever is two steps away would be here before the first shot.
+        if not route or min(chebyshev(here, t) for t in seen.values()) > 2:
+            cost = self._draw_launcher(state, rules, rdef, list(seen.values()))
+            if cost:
+                self._steps += 1
+                return cost
+        route = route or self._route_to_prey(state, rdef, fled)
         if route:
             return self._step_to(state, rules, route[0])
         slain = Counter(n for i, n in self._prey_names.items() if state.entities.get(i) is None)
@@ -2963,6 +2973,26 @@ class Autopilot:
             return self._abort(state, rules, f"{words}. What next?")
         self._finish_step(words)
         return 0
+
+    @staticmethod
+    def _draw_launcher(
+        state: GameState, rules: RulesInterface, rdef: dict[str, Any], prey: list[Tile]
+    ) -> int:
+        """Take up the other, loaded launcher if it can hit any of ``prey``. Return the cost."""
+        hero = state.player()
+        arm = weapon_to_swap_to(hero, state.entities, rdef, "ranged")
+        if (
+            arm is None
+            or arm.id in hero.equipment.values()
+            or not is_launcher(arm, rdef)
+            or not total_matching_ammo(hero, arm, state.entities, rdef)
+        ):
+            return 0
+        reach = int(arm.stats.get("range", 6))
+        if all(shot_problem(state, tile, reach, rdef) for tile in prey):
+            return 0
+        res = swap_weapon(state, hero.id, rdef, rules=rules, to_slot="ranged")
+        return res.cost if res.ok else 0
 
     @staticmethod
     def _route_to_prey(

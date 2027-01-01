@@ -292,7 +292,7 @@ You can play most of the game with clicks. The keys work as before.
 
 `K` sends your hero on a killing spree. Typing `killemall` or `kill all enemies` in the GM chat does the same, and neither costs an AI call.
 
-- He strikes whoever stands next to him, the weakest first, and then goes for the nearest enemy. With a loaded bow or gun in hand he shoots first, and draws his melee weapon when someone reaches him.
+- He strikes whoever stands next to him, the weakest first, and then goes for the nearest enemy. Enemies further away he shoots: he first takes up his bow or gun, if he has ammo for it, which takes a turn as with `w`. He draws his melee weapon when someone reaches him, and keeps it while an enemy is within two steps, because there is no time for a shot then.
 - New enemies join the list, and items, people and wounds don't stop him. Whoever runs away is chased to where he was last seen.
 - It ends when no enemy is left around, when you press a key, or when you are hit with a third of your life or less left. Pressing `K` again goes on.
 - Peaceful people are safe. Enemies behind lava or the like are left alone if he can't shoot them.
