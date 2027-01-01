@@ -8652,6 +8652,285 @@
     "step": -3.0,
     "width": 0.4
    }
+  },
+  "town": {
+   "broom sweeping": {
+    "attack": 0.2,
+    "color": [
+     1200.0,
+     1600.0,
+     1100.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.5,
+    "len": 0.55,
+    "level": 0.75,
+    "loose": 0.55,
+    "noise": 0.98,
+    "pitch": [
+     220.0
+    ],
+    "repeat": 4,
+    "width": 0.65
+   },
+   "cat mewing": {
+    "attack": 0.25,
+    "color": [
+     1300.0,
+     1700.0,
+     1100.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.9,
+    "index": 1.6,
+    "len": 0.58,
+    "level": 0.5,
+    "loose": 0.6,
+    "noise": 0.08,
+    "pitch": [
+     480.0,
+     760.0,
+     540.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -1.0,
+    "vib": [
+     5.5,
+     0.3
+    ],
+    "width": 0.25
+   },
+   "distant flute trill": {
+    "attack": 0.15,
+    "color": [
+     2200.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful",
+     "heroic"
+    ],
+    "gap": 0.12,
+    "index": 0.3,
+    "len": 0.32,
+    "level": 0.45,
+    "loose": 0.45,
+    "noise": 0.1,
+    "pitch": [
+     660.0,
+     740.0,
+     660.0
+    ],
+    "repeat": 4,
+    "step": 1.0,
+    "vib": [
+     6.0,
+     0.35
+    ],
+    "width": 0.2
+   },
+   "laundry flapping": {
+    "attack": 0.25,
+    "color": [
+     450.0,
+     700.0,
+     380.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.4,
+    "len": 0.65,
+    "level": 0.8,
+    "loose": 0.75,
+    "noise": 0.95,
+    "pitch": [
+     180.0
+    ],
+    "repeat": 3,
+    "trem": [
+     3.5,
+     0.4
+    ],
+    "width": 0.6
+   },
+   "lute string pluck": {
+    "attack": 0.02,
+    "color": [
+     900.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.55,
+    "index": 1.2,
+    "len": 0.48,
+    "level": 0.55,
+    "loose": 0.4,
+    "noise": 0.05,
+    "pitch": [
+     330.0,
+     326.0
+    ],
+    "ratio": 2.0,
+    "repeat": 3,
+    "step": -3.0,
+    "vib": [
+     4.0,
+     0.2
+    ],
+    "width": 0.3
+   },
+   "pebble skipping stone": {
+    "color": [
+     1800.0,
+     1100.0
+    ],
+    "fade": 0.7,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.8,
+    "len": 0.07,
+    "level": 0.4,
+    "loose": 0.8,
+    "noise": 0.65,
+    "pitch": [
+     980.0,
+     760.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": -1.5,
+    "width": 0.25
+   },
+   "pigeon cooing": {
+    "attack": 0.3,
+    "color": [
+     650.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.28,
+    "index": 0.8,
+    "len": 0.42,
+    "level": 0.6,
+    "loose": 0.5,
+    "noise": 0.12,
+    "pitch": [
+     340.0,
+     410.0,
+     360.0
+    ],
+    "repeat": 3,
+    "trem": [
+     5.0,
+     0.35
+    ],
+    "vib": [
+     4.5,
+     0.25
+    ],
+    "width": 0.25
+   },
+   "tavern mug clink": {
+    "color": [
+     3200.0,
+     2400.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.6,
+    "index": 2.2,
+    "len": 0.16,
+    "level": 0.4,
+    "loose": 0.65,
+    "noise": 0.2,
+    "pitch": [
+     1650.0,
+     1580.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": -1.0,
+    "width": 0.15
+   },
+   "weathervane squeak": {
+    "attack": 0.35,
+    "color": [
+     1500.0,
+     2100.0
+    ],
+    "fade": 0.1,
+    "flavors": [
+     "awkward",
+     "eerie"
+    ],
+    "gap": 0.8,
+    "index": 2.4,
+    "len": 0.9,
+    "level": 0.4,
+    "loose": 0.85,
+    "noise": 0.35,
+    "pitch": [
+     720.0,
+     980.0,
+     860.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": 2.0,
+    "trem": [
+     3.0,
+     0.2
+    ],
+    "vib": [
+     5.0,
+     0.4
+    ],
+    "width": 0.2
+   },
+   "wooden wind chime": {
+    "attack": 0.05,
+    "color": [
+     1400.0,
+     1200.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.35,
+    "index": 1.4,
+    "len": 0.22,
+    "level": 0.45,
+    "loose": 0.7,
+    "noise": 0.25,
+    "pitch": [
+     520.0,
+     510.0
+    ],
+    "ratio": 1.5,
+    "repeat": 4,
+    "step": 2.0,
+    "width": 0.35
+   }
   }
  }
 }
