@@ -201,6 +201,17 @@ _MOUSE_WHEEL_DOWN = getattr(
     curses, "BUTTON5_PRESSED", getattr(curses, "REPORT_MOUSE_POSITION", 0)
 )
 _MOUSE_LEFT, _MOUSE_RIGHT = curses.BUTTON1_PRESSED, curses.BUTTON3_PRESSED
+_MOUSE_LEFT_UP, _MOUSE_RIGHT_UP = curses.BUTTON1_RELEASED, curses.BUTTON3_RELEASED
+# After an event that nobody asked for, ncurses waits for the next key without a timeout, and
+# the hero would stand still in the middle of a walk. So releases and the middle button count.
+_MOUSE_BUTTONS = (
+    _MOUSE_LEFT
+    | _MOUSE_RIGHT
+    | _MOUSE_LEFT_UP
+    | _MOUSE_RIGHT_UP
+    | curses.BUTTON2_PRESSED
+    | curses.BUTTON2_RELEASED
+)
 
 
 def _held_ctrl(bstate: int) -> bool:
@@ -238,11 +249,10 @@ class CursesScreen:
             curses.set_escdelay(_ESC_DELAY_MS)
         stdscr.keypad(True)
         self._mouse_enabled = False
+        self._button_down = False
         try:
             curses.mouseinterval(0)
-            avail, _ = curses.mousemask(
-                _MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN | _MOUSE_LEFT | _MOUSE_RIGHT
-            )
+            avail, _ = curses.mousemask(_MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN | _MOUSE_BUTTONS)
             self._mouse_enabled = bool(avail)
         except curses.error:
             pass
@@ -584,9 +594,16 @@ class CursesScreen:
                     return "SCROLL_UP"
                 if _MOUSE_WHEEL_DOWN and (bstate & _MOUSE_WHEEL_DOWN):
                     return "SCROLL_DOWN"
-                if self.clicks_on and bstate & (_MOUSE_LEFT | _MOUSE_RIGHT):
-                    return self._click(x, y, right=not bstate & _MOUSE_LEFT or _held_ctrl(bstate))
-                return None
+                # Of a quick tap, ncurses only reports the release.
+                was_down, self._button_down = self._button_down, False
+                if bstate & (_MOUSE_LEFT | _MOUSE_RIGHT):
+                    self._button_down = True
+                elif was_down or not bstate & (_MOUSE_LEFT_UP | _MOUSE_RIGHT_UP):
+                    return None
+                if not self.clicks_on:
+                    return None
+                left = bstate & (_MOUSE_LEFT | _MOUSE_LEFT_UP)
+                return self._click(x, y, right=not left or _held_ctrl(bstate))
             mapped = _SPECIAL_KEYS.get(ch)
             if mapped is not None:
                 return mapped

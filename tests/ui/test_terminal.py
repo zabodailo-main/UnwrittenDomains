@@ -19,6 +19,11 @@ from pathlib import Path
 import pytest
 from tests.ui.gallery import gallery, snapshot
 
+from udom.engine.game import GameEngine, update_fov
+from udom.engine.save import load_game
+from udom.rules.client import InProcessRules
+from udom.ui.screen import BufferScreen
+
 NEW_GAME = ("--offline", "--new", "--seed", "7")
 
 
@@ -113,6 +118,9 @@ Launch = Callable[..., Terminal]
 @pytest.fixture
 def launch(tmp_path: Path) -> Iterator[Launch]:
     terminals: list[Terminal] = []
+    config = tmp_path / "config" / "udom" / "settings.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(json.dumps({"sound": {"enabled": False, "music_on": False}}))
 
     def _launch(*args: str, rows: int = 30, cols: int = 120, **env: str) -> Terminal:
         base = {k: v for k, v in os.environ.items() if k != "ESCDELAY"}
@@ -193,9 +201,10 @@ def test_damaged_save_is_explained(launch: Launch, tmp_path: Path) -> None:
 
 def test_damaged_config_falls_back_to_defaults(launch: Launch, tmp_path: Path) -> None:
     config = tmp_path / "config" / "udom"
-    config.mkdir(parents=True)
     (config / "keymap.json").write_text("{", encoding="utf-8")
-    (config / "settings.json").write_text('{"mists_timeout_s": "soon"}', encoding="utf-8")
+    silent = json.loads((config / "settings.json").read_text(encoding="utf-8"))
+    damaged = json.dumps(silent | {"mists_timeout_s": "soon"})
+    (config / "settings.json").write_text(damaged, encoding="utf-8")
     launch(*NEW_GAME).start_run()
 
 
@@ -301,3 +310,41 @@ def test_click_on_a_row_chooses_it(launch: Launch) -> None:
     y = next(y for y, row in enumerate(rows) if "b) Dwarf" in row)
     term.mouse(0, at=(rows[y].index("Dwarf") + 1, y + 1))
     term.expect("Fighter")
+
+
+@pytest.mark.parametrize("held", [0.0, 0.1])
+def test_click_on_the_floor_walks_there(launch: Launch, tmp_path: Path, held: float) -> None:
+    term = launch(*NEW_GAME)
+    term.start_run()
+    term.send("S")
+    assert term.wait() == 0
+    run = tmp_path / "data" / "udom" / "saves" / "run_7"
+    state, rules, screen = load_game(run), InProcessRules(), BufferScreen(120, 30)
+    engine = GameEngine(state, rules, screen, settings={})
+    update_fov(state, rules.define())
+    engine.render()
+    area, (_, hero_x, hero_y) = screen.clicks.map, state.player().pos
+    goal_x, goal_y = max(  # A dark tile would only lead to the nearest known one.
+        (
+            tile
+            for tile in state.current_level().visible
+            if [c.kind for c in engine._choices_at(tile)] == ["go"]
+        ),
+        key=lambda tile: (abs(tile[0] - hero_x) + abs(tile[1] - hero_y), tile),
+    )
+
+    term = launch("--offline", "--continue")
+    term.expect("FOCUS")
+    column, row = area.left + goal_x - area.cam_x, area.top + goal_y - area.cam_y
+    at = f"{chr(33 + column)}{chr(33 + row)}"
+    term.send(f"\x1b[M {at}" + f"\x1b[M#{at}" * (not held))
+    if held:  # The button goes up while the hero is on his way.
+        time.sleep(held)
+        term.send(f"\x1b[M#{at}")
+    deadline = time.monotonic() + 4  # A key during the walk would only stop it.
+    while time.monotonic() < deadline:
+        if select.select([term.fd], [], [], 0.05)[0]:
+            os.read(term.fd, 65536)
+    term.send("S")
+    assert term.wait() == 0
+    assert load_game(run).player().pos[1:] == (goal_x, goal_y)
