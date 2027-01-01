@@ -25,7 +25,7 @@ from udom.engine.universe import (
     save_universe,
     why_nothing_new,
 )
-from udom.gen.level_growth import UniverseGrowth, plan_level_growth
+from udom.gen.level_growth import UniverseGrowth, _apply_ai_theming, plan_level_growth
 from udom.rules.api import Ctx, Rng
 from udom.rules.client import InProcessRules, snapshot_entity
 from udom.rules.manifest import build_manifest, verify_manifest, write_manifest
@@ -362,3 +362,24 @@ def test_a_full_world_gets_nothing_new_until_the_player_lets_this_game_go_on(
     settings["content_generation"] = False
     _press_e()  # From off, it turns on for this game, too.
     assert why_nothing_new(state, rules, settings) == ""
+
+
+@pytest.mark.parametrize(
+    ("slot", "name", "fits"),
+    [
+        ("main_hand", "Whistling Sling", False),
+        ("main_hand", "Longbow of Ash II", False),
+        ("main_hand", "Fletcher's Dirk", True),
+        ("ranged", "Glass Saber", False),
+        ("ranged", "Basalt Hurling-Staff", True),
+        ("ranged", "Sinew Staff-Sling", True),
+        ("ring_l", "Dwemer Sling-Band", True),
+    ],
+)
+def test_an_item_keeps_its_planned_name_if_the_new_one_is_another_weapon(
+    slot: str, name: str, fits: bool
+) -> None:
+    plan = {"slot_code": "i1", "name": "Planned", "desc": "Plain.", "slot": slot, "color": "red"}
+    named = {"items": [{"slot": "i1", "name": name, "desc": "It snaps clean shots."}]}
+    (item,), _ = _apply_ai_theming([plan], [], named, {})
+    assert (item["name"] == name) is fits and (item["desc"] != "Plain.") is fits

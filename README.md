@@ -296,7 +296,7 @@ You can play most of the game with clicks. The keys work as before.
 
 `K` sends your hero on a killing spree. Typing `killemall` or `kill all enemies` in the GM chat does the same, and neither costs an AI call.
 
-- He strikes whoever stands next to him, the weakest first, and then goes for the nearest enemy. Enemies further away he shoots: he first takes up his bow or gun, if he has ammo for it, which takes a turn as with `w`. He draws his melee weapon when someone reaches him, and keeps it while an enemy is within two steps, because there is no time for a shot then.
+- He strikes whoever stands next to him, the weakest first, and then goes for the nearest enemy. Enemies further away he shoots: he first takes up his bow or gun, if he has ammo for it, which takes a turn as with `w`. Knives or darts you have readied he throws without a change, until the last one is gone; those that survive lie where they landed, and `G` collects them. He draws his melee weapon when someone reaches him, and keeps it while an enemy is within two steps, because there is no time for a shot then.
 - New enemies join the list, and items, people and wounds don't stop him. Whoever runs away is chased to where he was last seen.
 - It ends when no enemy is left around, when you press a key, or when you are hit with a third of your life or less left. Pressing `K` again goes on.
 - Peaceful people are safe. Enemies behind lava or the like are left alone if he can't shoot them.
@@ -576,7 +576,7 @@ Press `/` on an item's page to talk to the GM about it. The GM knows which item 
 
 You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Walking into an enemy with a ranged weapon in hand does the same change for you, also for one turn, and the next step strikes. Without a melee weapon in the pack, you strike with the ranged one. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
 
-`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `j`, or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `q` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
+`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `j`, or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `q` are thrown the same way, without a swap, and `w` reminds you of them if you carry no other ranged weapon. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
 
 Abilities (`z`) aim the same way: pick one, and the aim is already on the closest enemy it can reach, so `ENTER` uses it. If a weapon or ability reaches no enemy in sight, the aim doesn't open, no ammo or energy is spent, and the log says why: "Out of range: Cave Rat is 9 steps away, Arcane Bolt reaches 7." While you aim, `Tab` only visits enemies you can hit, and the cross turns red on a tile that is out of range or behind a wall.
 

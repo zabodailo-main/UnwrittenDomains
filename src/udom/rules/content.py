@@ -573,6 +573,56 @@ def _clean_extra_stats(raw: Any) -> dict[str, int | float]:
     return out
 
 
+# What a launcher of this name fires, and how far. The ammo ids exist in every world.
+_LAUNCHERS: dict[str, tuple[str, int]] = {
+    **dict.fromkeys(("sling", "slingshot", "pistol", "handgun", "blowgun"), ("light_ammo", 7)),
+    **dict.fromkeys(
+        ("bow", "longbow", "shortbow", "warbow", "revolver", "carbine", "gun"), ("arrow_ammo", 7)
+    ),
+    **dict.fromkeys(("crossbow", "arbalest", "rifle", "musket"), ("bolt_ammo", 8)),
+    **dict.fromkeys(
+        ("shotgun", "blunderbuss", "scattergun", "cannon", "culverin", "handgonne"),
+        ("scatter_ammo", 5),
+    ),
+}
+_ONE_HANDED_LAUNCHERS = frozenset({"sling", "slingshot", "pistol", "handgun", "revolver"})
+_BLADES = frozenset(
+    "sword longsword shortsword greatsword dagger dirk knife blade saber sabre rapier cutlass "
+    "scimitar machete vibroblade cleaver axe hatchet mace club cudgel hammer warhammer maul "
+    "halberd glaive".split()
+)
+
+
+def _main_word(name: str) -> str:
+    """Return the word of an item's name that says what it is: "sling" in "Sling of Ash"."""
+    words = re.findall(r"[a-z]+", re.split(r" of | the ", name.lower().strip())[0])
+    while len(words) > 1 and re.fullmatch(r"[ivx]+", words[-1]):
+        words.pop()
+    return words[-1] if words else ""
+
+
+def name_fits_slot(name: str, slot: str) -> bool:
+    """Return ``False`` for a name of another sort of weapon, such as a sling without range."""
+    word = _main_word(name)
+    return not (word in _LAUNCHERS and slot != "ranged" or word in _BLADES and slot != "main_hand")
+
+
+def _mend_launcher(item: dict[str, Any]) -> None:
+    """Let a melee weapon shoot if its name says that it is a launcher.
+
+    Worlds that grew before names were checked have some.
+    """
+    word = _main_word(item["name"])
+    if item["category"] != "weapon" or item["slot"] != "main_hand" or word not in _LAUNCHERS:
+        return
+    ammo, reach = _LAUNCHERS[word]
+    item["slot"], item["glyph"] = "ranged", "}"
+    item["tags"] = list(dict.fromkeys([*item["tags"], "ranged", f"ammo_type:{ammo}"]))
+    item["stats"] = {**item["stats"], "range": reach}
+    if word not in _ONE_HANDED_LAUNCHERS:
+        item["hands"] = 2
+
+
 def clean_extra_item(
     raw: Any,
     existing_ids: set[str],
@@ -623,6 +673,7 @@ def clean_extra_item(
     if category == "weapon":
         hands = raw.get("hands", 1)
         out["hands"] = 2 if (type(hands) is int and hands == 2) else 1
+    _mend_launcher(out)
     return out
 
 

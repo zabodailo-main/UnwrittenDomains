@@ -567,3 +567,45 @@ def test_t_throws_readied_knives_without_a_swap() -> None:
     assert engine.handle_player_key("t") == 100
     assert f"Throw {knives.name}" in scr.seen[0] and knives.qty == 5
     assert "main_hand" in _worn(state)
+    # Without another ranged weapon, a change names what is ready.
+    state.player().inventory = [
+        i for i in state.player().inventory if state.entities.require(i).template_id != "short_bow"
+    ]
+    assert not swap_weapon(state, state.player_id, rdef, rules=rules).ok
+    assert f"{knives.name} is ready" in state.messages[-1].text
+
+
+def test_an_old_melee_sling_shoots_after_loading() -> None:
+    rules = InProcessRules()
+    state = new_game(rules, seed=33, class_id="fighter")
+    hero = state.player()
+    stats = {"dmg_min": 7, "dmg_max": 12, "to_hit": 4, "value": 194}
+    state.world_concept = {
+        "extra_items": [
+            {
+                "id": "relic_lv11_2",
+                "name": "Whistling Sling",
+                "glyph": "/",
+                "color": "yellow",
+                "category": "weapon",
+                "slot": "main_hand",
+                "tags": ["weapon"],
+                "stats": stats,
+            }
+        ]
+    }
+    sling = _give(state, rules.define(), "short_sword")
+    sling.template_id, sling.name, sling.stats = "relic_lv11_2", "Whistling Sling", dict(stats)
+    sling.tags, sling.glyph = ["weapon"], "/"
+    hero.equipment["main_hand"] = sling.id
+    stones = _give(state, rules.define(), "sling_stone", 9)
+    GameEngine(state, rules, _Shots([]), settings={})
+    rdef = rules.define()
+    assert hero.equipment["ranged"] == sling.id and "main_hand" not in hero.equipment
+    assert sling.stats["range"] == 7 and sling.glyph == "}"
+    foe = _foe(state, rdef, 5)
+    update_fov(state, rdef)
+    assert throw_or_shoot(state, hero.id, sling.id, foe.pos[1:], rules).ok and stones.qty == 8
+    assert swap_weapon(state, hero.id, rdef, rules=rules).ok and "main_hand" in hero.equipment
+    assert swap_weapon(state, hero.id, rdef, rules=rules).ok
+    assert hero.equipment["ranged"] == sling.id

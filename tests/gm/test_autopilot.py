@@ -1419,6 +1419,22 @@ def test_killemall_changes_to_the_bow_for_distant_enemies(
     assert (hero.pos == start) is shoots
 
 
+@pytest.mark.parametrize("ready", [True, False])
+def test_killemall_throws_only_readied_knives(ready: bool) -> None:
+    engine = _engine(ROOM)
+    state, hero = engine.state, _sturdy(engine)
+    hero.inventory.clear()
+    blade, knives = _give(engine, "short_sword"), _give(engine, "throwing_knife")
+    knives.qty = 90
+    hero.equipment = {"main_hand": blade.id, **({"missile": knives.id} if ready else {})}
+    start = hero.pos
+    _foe(engine, start[1] + 5, start[2]).ai = "none"
+    update_fov(state, RDEF)
+    assert "Slain: " in engine._run_autopilot(spree_order(), lambda _s: None)
+    assert (hero.pos == start) is ready and (knives.qty < 90) is ready
+    assert hero.equipment["main_hand"] == blade.id
+
+
 def test_killemall_needs_no_ai_in_the_chat() -> None:
     for text in ("killemall", "/killemall", "Kill 'em all!", "kill all enemies around"):
         engine = _engine(

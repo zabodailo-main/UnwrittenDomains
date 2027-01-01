@@ -56,6 +56,7 @@ from udom.engine.items import (
     is_lockpick,
     item_ammo_type,
     item_slot,
+    mend_launchers,
     migrate_ranged_slots,
     total_matching_ammo,
     weapon_to_swap_to,
@@ -699,6 +700,13 @@ class GameEngine:
                 )
             ensure_merchants(state, level, rules.define())
             ensure_priests(state, level, rules.define())
+        add_extra = getattr(self.rules, "add_extra_templates", None)
+        wc = state.world_concept if isinstance(state.world_concept, dict) else {}
+        if callable(add_extra) and (wc.get("extra_items") or wc.get("extra_monsters")):
+            add_extra(
+                list(wc.get("extra_items") or ()),
+                list(wc.get("extra_monsters") or ()),
+            )
         if state.entities.get(state.player_id) is not None:
             stock_hunts(state, rules.define())
             self._settle_hands()
@@ -729,13 +737,6 @@ class GameEngine:
         for maker in (self.illustrator, self.sound_ai, self.trick_maker.ai):
             maker.stopped = self._why_nothing_new
         self.universe_growth = UniverseGrowth(ai_provider, budget)
-        add_extra = getattr(self.rules, "add_extra_templates", None)
-        wc = state.world_concept if isinstance(state.world_concept, dict) else {}
-        if callable(add_extra) and (wc.get("extra_items") or wc.get("extra_monsters")):
-            add_extra(
-                list(wc.get("extra_items") or ()),
-                list(wc.get("extra_monsters") or ()),
-            )
         self.autopilot = Autopilot()
         self._gm_chat_draft: list[str] = []
         self.chat_view = ChatScroll()
@@ -776,6 +777,7 @@ class GameEngine:
         state = self.state
         self.rules.assign_hands(stored_hands(state, self.rules.define()))
         self.rules.assign_tricks(all_tricks(state.world_concept))
+        mend_launchers(state.entities, self.rules.define())
         off = migrate_ranged_slots(state.player(), state.entities, self.rules.define())
         if off:
             held = held_weapon(state.player(), state.entities)

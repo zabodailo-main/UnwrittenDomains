@@ -729,7 +729,11 @@ def swap_weapon(
         if actor.id == state.player_id:
             held = held_weapon(actor, state.entities)
             kind = "melee" if "ranged" in actor.equipment else "ranged" if held else "other"
-            state.add_message(f"You have no {kind} weapon to change to.")
+            ready = state.entities.get(actor.equipment.get("missile", -1))
+            if kind != "melee" and ready is not None:
+                state.add_message(f"Your {ready.name} is ready. Press t to throw it.")
+            else:
+                state.add_message(f"You have no {kind} weapon to change to.")
         return ActionResult(False, 0, "no other weapon")
     slot = str(item_slot(weapon, rules_def))
     kept = actor.state.get("weapon_sets", {}).get(slot, {})

@@ -24,6 +24,7 @@ from udom.rules.content import (
     _name,
     _text,
     infer_tech_era,
+    name_fits_slot,
 )
 from udom.story.chronicle import append_event
 
@@ -343,7 +344,8 @@ def _apply_ai_theming(
     for raw in items:
         it = copy.deepcopy(raw)
         ov = ai_items.get(str(it.get("slot_code", "")))
-        if ov:
+        # A description would also tell of the wrong thing.
+        if ov and name_fits_slot(str(ov.get("name") or ""), it["slot"]):
             nm = _name(ov.get("name"), MAX_NAME)
             if nm and nm.lower() not in taken_item_names:
                 it["name"] = nm

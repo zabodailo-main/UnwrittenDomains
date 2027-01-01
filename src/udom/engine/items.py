@@ -445,6 +445,17 @@ def wear_kit_item(
         entity.equipment = worn
 
 
+def mend_launchers(store: EntityStore, rules_def: Mapping[str, Any] | None = None) -> None:
+    """Bring items made before their template became a launcher in line with it."""
+    for item in store.all():
+        if item.kind != "item" or "range" in item.stats or not is_launcher(item, rules_def):
+            continue
+        if (tpl := _template_for(item, rules_def)) is not None and "range" in tpl.get("stats", {}):
+            item.stats["range"] = float(tpl["stats"]["range"])
+            item.glyph = str(tpl.get("glyph") or item.glyph)
+            item.tags = list(dict.fromkeys([*item.tags, *tpl.get("tags", ())]))
+
+
 def migrate_ranged_slots(
     entity: Entity, store: EntityStore, rules_def: Mapping[str, Any] | None = None
 ) -> list[Entity]:
@@ -467,6 +478,9 @@ def migrate_ranged_slots(
                 sets = entity.state.setdefault("weapon_sets", {})
                 sets.setdefault("ranged", {"ranged": other.id})
                 break
+    held = store.get(worn.get("main_hand", -1))
+    if held is not None and item_slot(held, rules_def) == "ranged":
+        worn.setdefault("ranged", worn.pop("main_hand"))
     if "main_hand" in worn and "ranged" in worn:
         bow = store.get(worn.pop("ranged"))
         if bow is not None:

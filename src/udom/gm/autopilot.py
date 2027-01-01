@@ -2938,7 +2938,7 @@ class Autopilot:
                 return self._abort(state, rules, f"Cannot attack {self._prey_names[foe]}. {ASK}")
             return res.cost
         arm = ranged_in_hand(state, rdef)
-        if arm is not None and is_launcher(arm, rdef):
+        if arm is not None:
             reach = int(arm.stats.get("range", 6))
             aims = [t for t in seen.values() if not shot_problem(state, t, reach, rdef)]
             if aims:
@@ -2946,7 +2946,7 @@ class Autopilot:
                 aim = min(aims, key=lambda t: (chebyshev(here, t), t))
                 res = throw_or_shoot(state, hero.id, arm.id, aim, rules)
                 if not res.ok:
-                    return self._abort(state, rules, f"Cannot shoot {arm.name}. {ASK}")
+                    return self._abort(state, rules, f"Cannot attack with {arm.name}. {ASK}")
                 return res.cost
 
         route = self._route_to_prey(state, rdef, seen)
