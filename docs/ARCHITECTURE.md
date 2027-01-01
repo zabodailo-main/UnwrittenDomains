@@ -182,5 +182,5 @@ Overworld
 - Pictures of all runs stay in `gallery/` in the data folder, also after death (D-34).
 - `gallery/library/<folder>/<name>-<color>-<traits>_<n>.webp` holds one picture per file, with its description in the EXIF data. `run_<seed>.json` only lists which pictures a run uses, by an ID made from the pixels, so files can be renamed (D-43).
 - `gm/picture_sync.py` merges that folder with the `pictures` branch in a background thread. It only adds files, and uploads only if `share_pictures` is on (D-44).
-- `sounds/packs/<run_id>.json` holds the sounds the AI made in one game. `sound/sync.py` merges the folder with the `sounds` branch the way universes are shared, and joins two packs of the same game. It uploads if `share_universes` is on (D-195).
+- `sounds/packs/<run_id>.json` holds the sounds the AI made in one game. `sound/sync.py` merges the folder with the `sounds` branch the way universes are shared, and joins two packs of the same game. It uploads if `share_universes` is on (D-195). `gone` in a pack marks deleted music, and `sounds/deleted_tunes.json` counts deletions on this machine only (D-215).
 - XDG paths: `$XDG_DATA_HOME` (default `~/.local/share/udom`) and `$XDG_CONFIG_HOME` (default `~/.config/udom/settings.json`).

@@ -95,6 +95,7 @@ class Tune:
     seed: int
     voice: float = 1.0  # How loud the melody is.
     charge: bool = False  # Rhythm leads, and only long calls are left of the melody.
+    piece: Mapping[str, Any] | None = None  # Where it comes from, if it was written.
 
     @property
     def part_s(self) -> float:
@@ -299,6 +300,7 @@ def new_tune(
         seed,
         how.get("voice", 1.0),
         bool(how.get("charge")),
+        piece,
     )
 
 

@@ -31,5 +31,5 @@ Create a **Keyboard & Mouse** layout for your non-Steam shortcut:
 ## Tips for Small Screens
 - Set terminal font size so the window reports at least **80 columns × 25 rows** (Konsole ~12–13 pt on the Deck's 1280×800 display fits comfortably).
 - Open Settings (`=`) to toggle **high-contrast** or **monochrome** themes and **ASCII / Unicode** terrain glyphs.
-- Sound: `v`, or **Sound On/Off** under *System* in the quick menu; only the music: `V`, or **Music On/Off**. Volume: `=`, then `f`. It plays through PipeWire (`pw-play`), which SteamOS has.
+- Sound: `v`, or **Sound On/Off** under *System* in the quick menu; only the music: `V`, or **Music On/Off**; delete the current tune: `N`, or **Delete This Tune**. Volume: `=`, then `f`. It plays through PipeWire (`pw-play`), which SteamOS has.
 - Press `STEAM + X` whenever entering free-text GM actions, dialogue, or prayers.

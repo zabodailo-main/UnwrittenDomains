@@ -50,6 +50,8 @@ class Band:
         self._changed = threading.Event()
         self._closed = False
         self._skip = False
+        self._dropped: Tune | None = None  # The last tune that the player deleted.
+        self._banned: set[str] = set()  # Marks of the pieces deleted since the start.
         self._parts: OrderedDict[tuple[int, str, str, int], Stereo] = OrderedDict()
         self._heard: dict[tuple[str, str], list[Any]] = {}  # What was played, the latest last.
         self._queued: list[dict[str, Any]] = []
@@ -97,6 +99,21 @@ class Band:
         self._skip = True
         self._changed.set()
 
+    def drop(self) -> Tune | None:
+        """Take the tune that is heard out of the playlist, and go on with another one.
+
+        Returns the tune, or ``None`` if none is playing. It stays away until the game is started
+        again. A tune of the game's own is made anew each time, so it never comes back anyway.
+        """
+        tune = self.playing
+        if tune is None or tune is self._dropped:
+            return None
+        if tune.piece is not None:
+            self._banned.add(shelf.mark_of(tune.piece))
+        self._dropped = tune
+        self._changed.set()
+        return tune
+
     def close(self) -> None:
         """End the thread that runs ``play``."""
         self._closed = True
@@ -107,6 +124,7 @@ class Band:
         tunes: dict[str, tuple[Tune, int]] = {}  # Where each mood goes on after a break.
         now_playing, chosen = "", self._style()
         seam = end = loud = 0.0  # When to go on, and when the part that is heard ends.
+        dropped: Tune | None = None
         while not self._closed:
             self._changed.clear()
             scene, mood, wanted = self._scene, self._mood, self._stage.loudness("music")
@@ -120,6 +138,9 @@ class Band:
             if self._skip or before != chosen:  # The player asked for it, so it counts at once.
                 self._skip, seam, now_playing = False, 0.0, ""
                 tunes.pop(mood, None)
+            if self._dropped is not dropped:
+                dropped, seam, now_playing = self._dropped, 0.0, ""
+                tunes = {m: entry for m, entry in tunes.items() if entry[0] is not dropped}
             tune, part = tunes.get(mood, (None, 0))
             if tune is None or tune.style != style:
                 tune, part = self._choose(scene, mood, style), 0
@@ -154,13 +175,18 @@ class Band:
         chosen = self._style()
         return chosen if chosen in styles() else scene.style
 
-    @staticmethod
-    def _pieces(scene: Scene, mood: str, style: str) -> list[dict[str, Any]]:
-        """Return everything written for a mood: for this world and for others of the style."""
+    def _allowed(self, piece: Mapping[str, Any]) -> bool:
+        return shelf.mark_of(piece) not in self._banned and not shelf.is_gone(piece)
+
+    def _pieces(self, scene: Scene, mood: str, style: str) -> list[dict[str, Any]]:
+        """Return everything written for a mood: for this world and for others of the style.
+
+        What the player has deleted is left out.
+        """
         own = [clean_piece(p) for p in scene.pieces if p.get("mood") == mood]
         out: list[dict[str, Any]] = []
         for piece in (*own, *shelf.pieces(style, mood)):
-            if piece is not None and piece not in out:
+            if piece is not None and piece not in out and self._allowed(piece):
                 out.append(piece)
         return out
 

@@ -33,7 +33,7 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
     ("music_on", "Music", "Also switched by V in the game."),
-    ("music", "Music volume", "ENTER plays another tune."),
+    ("music", "Music volume", "ENTER plays another tune, N deletes this one."),
     ("music_style", "Music style", "AUTO lets the world decide."),
     ("pieces", "Written music", "ENTER asks the AI for seven more pieces, in the chosen style."),
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
@@ -56,6 +56,7 @@ class SoundMenu:
     usage: Callable[[], str] = lambda: "no AI"  # Counts the calls and tokens of the sounds.
     music: Callable[[], str] = lambda: "built in"  # Says how much music the AI wrote.
     compose: Callable[[], str] = lambda: "Only in a running game."  # Asks the AI for more.
+    delete: Callable[[], str] = lambda: "Only in a running game."  # Deletes the tune.
 
 
 def _style_label(config: Mapping[str, Any], menu: SoundMenu | None) -> str:
@@ -179,6 +180,8 @@ def run_sound_view(
             config["enabled"] = not config["enabled"]
             _changed()
             _try("events")
+        elif key == "N":
+            note = menu.delete() if menu is not None else "Only in a running game."
         elif key == "V" or (row == "music_on" and key in ("LEFT", "RIGHT", "ENTER", " ")):
             config["music_on"] = not config.get("music_on", True)
             _changed()

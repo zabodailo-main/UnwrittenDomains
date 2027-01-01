@@ -140,6 +140,19 @@ class Composer:
         return len(fresh)
 
 
+def delete_piece(state: GameState, piece: Mapping[str, Any]) -> int:
+    """Count that the player has deleted a piece. The third time, the world loses it too.
+
+    Returns how often it was deleted.
+    """
+    times = shelf.strike(state.run_id, piece)
+    if times >= shelf.MOST_STRIKES and isinstance(state.world_concept, dict):
+        kept = [p for p in pieces_of(state) if clean_piece(p) != piece]
+        if len(kept) < len(pieces_of(state)):
+            state.world_concept[SCORE_KEY] = {**state.world_concept[SCORE_KEY], "pieces": kept}
+    return times
+
+
 def _outlines(state: GameState, style: str, mood: str) -> list[str]:
     """Return what the model must not write again."""
     pieces = [p for p in pieces_of(state) if p.get("mood") == mood]

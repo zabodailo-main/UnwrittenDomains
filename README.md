@@ -85,6 +85,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `v` / `V` | [Sound](#sound) on / off / only the [music](#music) on / off |
+| `N` | Delete the [tune](#music) that is playing, and go on with another one |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving (asks first, only `y` quits) |
 
 Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors, animated border, rulers and status bar animation. The start screens use the chosen theme too.
@@ -152,6 +153,8 @@ The game picks the style from the name, premise and era of the world, or the AI 
 **Announced in the log:** when the AI has made something new, one line tells what it is and the names it is stored under, for example `Composed 3 new music themes for the mood deep, stored as: ...`. New sounds of places and voices of creatures get such a line too. The GM doesn't take these lines for events, and they don't stop automatic walking.
 
 **Nothing is lost:** every piece is saved with the universe and in the shared library, so other worlds of the same style play it from the first minute, and it is uploaded like the other sounds. Pieces you haven't heard in this session come first, then those you haven't heard for longest. The game's own melodies, around a motif that belongs to the world, take their turn among them. Without AI you hear those and everything saved.
+
+**Tunes you don't like:** `N` deletes the tune that is playing and starts another one. It stays away until you start the game again. The third time it is deleted for good: it leaves the world and the shared library, and is never played again in any game, also not from old saves, universes or other machines. The log tells which tune it was and how often you have deleted it. The counts are in `sounds/deleted_tunes.json` and stay on this machine; the mark of a piece that is gone is shared with the library. The game's own melodies are made anew each time, so they are only skipped.
 
 ### Difficulty
 

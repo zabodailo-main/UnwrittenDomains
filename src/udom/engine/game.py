@@ -127,9 +127,10 @@ from udom.rules.content import stat_name
 from udom.rules.gifts import gift, sync_gifts
 from udom.sound.ai import SoundAI
 from udom.sound.board import SoundBoard
-from udom.sound.composer import Composer
+from udom.sound.composer import Composer, delete_piece
 from udom.sound.music import styles
 from udom.sound.scenery import Scenery
+from udom.sound.shelf import MOST_STRIKES
 from udom.sound.voices import CreatureVoices
 from udom.story.chronicle import append_event
 from udom.story.epilogue import Epilogue
@@ -779,6 +780,21 @@ class GameEngine:
         self.state.add_message(
             f"Music {'on' if config['music_on'] else 'off'}."
             + (" It starts once the sound is on (v) and not at level 0." if muted else "")
+        )
+
+    def _delete_tune(self) -> str:
+        """Take the current tune out of the playlist and say what became of it."""
+        tune = self.sound.band.drop() if self.sound is not None else None
+        if tune is None:
+            return "No tune is playing that could be deleted."
+        if tune.piece is None:
+            return "Deleted a tune that the game made up just now. It won't come back."
+        times, name = delete_piece(self.state, tune.piece), tune.piece["name"]
+        if times >= MOST_STRIKES:
+            return f'Deleted the tune "{name}" for good. It will never be played again.'
+        return (
+            f'Deleted the tune "{name}" until the next start of the game '
+            f"({times} of {MOST_STRIKES} times, then for good)."
         )
 
     def _follow_sound(self) -> None:
@@ -1509,6 +1525,7 @@ class GameEngine:
                 self.sound_ai.usage,
                 self._music_label,
                 self._ask_for_music,
+                self._delete_tune,
             ),
         )
         if self.sound is not None:
@@ -2373,6 +2390,9 @@ class GameEngine:
             return 0
         if action == "music":
             self._switch_music()
+            return 0
+        if action == "delete_tune":
+            self.state.add_message(self._delete_tune(), "content")
             return 0
         if action == "toggle_gm_chat":
             self._switch_chat()

@@ -168,7 +168,10 @@ def test_a_world_gets_its_music_once_and_shares_it() -> None:
 
 
 def _numbered(count: int, mood: str = "travel") -> list[dict[str, Any]]:
-    made = (clean_piece({**PIECE, "mood": mood, "name": f"No {i}"}) for i in range(count))
+    made = (
+        clean_piece({**PIECE, "mood": mood, "name": f"No {i}", "bpm": 60 + i})
+        for i in range(count)
+    )
     return [p for p in made if p is not None]
 
 
@@ -255,6 +258,59 @@ def test_the_ai_composes_ahead_for_the_mood_that_runs_out() -> None:
     assert _turn(PAUSE_TURNS, "travel") == 3
     composer.collect(state)
     assert _turn(PAUSE_TURNS, "travel") == 3  # Longer after every failure.
+
+
+def test_a_deleted_tune_makes_room_at_once(
+    stage: tuple[_Stage, Band, dict[str, str]],
+) -> None:
+    _, band, _ = stage
+    pieces = _numbered(2)
+    assert band.drop() is None
+    band.follow(Scene("field", {}, world="World", style="folk", pieces=tuple(pieces)), 1)
+    deleted = set()
+    for _ in range(3):
+        assert _soon(lambda: band.playing is not None and band.playing is not band._dropped)
+        tune = band.drop()
+        assert tune is not None
+        assert band.drop() is None, "pressing twice doesn't hit the same tune twice"
+        deleted.add(tune.name)
+    assert deleted == {"No 0", "No 1", ""}
+    assert _soon(lambda: band.playing is not None and band.playing is not band._dropped)
+    assert band.playing is not None and band.playing.piece is None
+    assert band.lacking() == "travel"
+
+
+def test_the_third_deletion_is_for_good() -> None:
+    from udom.sound.board import SoundBoard
+
+    bad, good = _numbered(2)
+    pack = {"music": {"a": bad, "b": good}}
+    shelf.add("other-run", pack)
+    state = new_game(RULES)
+    state.world_concept = {"music": {"style": "folk", "pieces": [bad, good]}}
+    for times in (1, 2, 3):
+        board = SoundBoard({}, lambda _path: None)  # As after a new start.
+        engine = GameEngine(state, RULES, BufferScreen(100, 30), sound=board)
+        scene = scene_of(state, RULES.define())
+        assert bad in board.band._pieces(scene, "travel", "folk")
+        board.band.playing = new_tune("World", "travel", "folk", piece=bad)
+        engine.handle_player_key("N")
+        assert board.band._pieces(scene, "travel", "folk") == [good]
+        note = state.messages[-1]
+        assert '"No 0"' in note.text and not note.is_story
+        assert ("for good. It will never" in note.text) == (times == 3)
+    assert pieces_of(state) == [good]
+    assert shelf.pieces("folk", "travel") == [good]
+    # Neither another machine, another pack, nor an old universe brings it back.
+    path = shelf.folder() / shelf.PACKS / "other-run.json"
+    assert shelf.joined(shelf.clean_pack(pack), shelf.read_pack(path))["music"] == {
+        "travel: No 1": good
+    }
+    shelf.add("third-run", {"music": {"x": {**bad, "name": "Renamed"}}})
+    assert shelf.pieces("folk", "travel") == [good]
+    old = Scene("field", {}, world="World", style="folk", pieces=(bad, good))
+    fresh = Band(_Stage(), lambda: "auto")
+    assert {fresh._choose(old, "travel", "folk").name for _ in range(9)} == {"", "No 1"}
 
 
 def test_the_key_switches_only_the_music(tmp_path: Path) -> None:
