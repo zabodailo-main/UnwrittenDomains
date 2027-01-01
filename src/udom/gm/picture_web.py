@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import shlex
 import shutil
 import subprocess
@@ -59,6 +60,19 @@ def new_downloads(since: float) -> list[Path]:
             if changed >= since:
                 found.append((changed, path))
     return [path for _, path in sorted(found, reverse=True)[:_MAX_CANDIDATES]]
+
+
+def remove_download(path: Path, digest: str) -> bool:
+    """Delete an image that was added, if it is in the downloads and still the same file."""
+    try:
+        if path.parent.resolve() != downloads_dir().resolve():
+            return False
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            return False
+        path.unlink()
+    except OSError:
+        return False
+    return True
 
 
 def typed_path(text: str) -> Path:

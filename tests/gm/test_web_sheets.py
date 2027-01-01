@@ -114,6 +114,8 @@ def test_a_web_sheet_is_found_and_added_under_the_planned_names(
 
     text = _import(fresh, state)
     assert "photo.png is not a clean" in text
+    assert sorted(p.name for p in downloads.iterdir()) == ["old.png", "photo.png"]
+    _save(downloads / "sheet.png", _sheet())
     assert "already added" in _import(fresh, state, str(downloads / "sheet.png"))
     assert fresh._load_gallery(state) == before
 
@@ -129,6 +131,20 @@ def test_more_sheets_from_one_prompt_respect_the_limit_per_name(
         assert "Added" in _import(art, state, str(path).replace(" ", "\\ "))
     counts = {p.name: art._library.count(p.name) for p in art._library.pictures()}
     assert counts["Moon Drake"] > 4 and max(counts.values()) <= MAX_PER_NAME
+
+
+def test_a_sheet_stays_if_it_is_elsewhere_or_its_pictures_were_not_saved(
+    tmp_path: Path, state: GameState, downloads: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    art = Illustrator(gallery_dir=tmp_path / "gallery")
+    art.make_web_prompt(state, RDEF, "Moon Drake")
+    elsewhere = _save(tmp_path / "mine.png", _sheet())
+    assert "Added" in _import(art, state, str(elsewhere))
+    assert elsewhere.exists()
+    monkeypatch.setattr(art, "_save_gallery", lambda *_: False)
+    unsaved = _save(downloads / "sheet.png", _sheet(30))
+    assert "deleted" not in _import(art, state)
+    assert unsaved.exists()
 
 
 class _Refusing:

@@ -194,17 +194,18 @@ class HeroPictures:
     def __bool__(self) -> bool:
         return bool(self._stances)
 
-    def _save(self) -> None:
+    def _save(self) -> bool:
         data = {"seed": self._seed, "announced": self.announced, "stances": self._stances}
-        write_json(self._path, data)
+        return write_json(self._path, data)
 
     def mark_announced(self) -> None:
         self.announced = True
         self._save()
 
-    def replace(self, stances: dict[str, Any]) -> None:
+    def replace(self, stances: dict[str, Any]) -> bool:
+        """Take new pictures. Returns whether they could be saved."""
         self._stances = stances
-        self._save()
+        return self._save()
 
     def show(self, state: GameState, rules_def: dict[str, Any]) -> dict[str, Any] | None:
         """Return the picture of the hero as they are armed and dressed now."""

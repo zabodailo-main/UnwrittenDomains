@@ -191,6 +191,7 @@ def test_the_gm_offers_a_web_prompt_once_while_drawing_is_paused(
     _finish(art, state)
     assert "ready" in _said(state)[-1]
     assert art.hero_picture(state, RDEF)[0] is not None
+    assert not (downloads / "hero.png").exists()
 
 
 def test_a_refused_drawing_pauses_and_offers_the_web(tmp_path: Path, state: GameState) -> None:

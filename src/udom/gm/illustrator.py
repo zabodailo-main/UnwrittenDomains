@@ -51,7 +51,14 @@ from udom.gm.picture_library import (
 )
 from udom.gm.picture_settings import setting_of_world, text_of
 from udom.gm.picture_sync import PictureSync
-from udom.gm.picture_web import WebSheets, copy_text, downloads_dir, new_downloads, typed_path
+from udom.gm.picture_web import (
+    WebSheets,
+    copy_text,
+    downloads_dir,
+    new_downloads,
+    remove_download,
+    typed_path,
+)
 from udom.rules.content import stat_name
 from udom.ui.art import pillow_available, slice_sheet
 from udom.ui.art_bend import bend_art
@@ -1400,7 +1407,7 @@ class Illustrator:
                 error = error or f"{path.name} is not a clean {size} sheet, so nothing was added."
                 continue
             thumbs, looks = _main_and_looks(cells, pictures)
-            self._result.update(thumbs=thumbs, looks=looks, file=path.name, digest=digest)
+            self._result.update(thumbs=thumbs, looks=looks, file=path, digest=digest)
             return
         self._result["error"] = error
 
@@ -1415,7 +1422,8 @@ class Illustrator:
             return False
         if plan.get("subject") == HERO_SHEET:
             self._mark_imported(state, plan, result)
-            self._keep_hero(state, result["thumbs"])
+            if self._keep_hero(state, result["thumbs"]):
+                remove_download(result["file"], result["digest"])
             return False
         room: dict[str, int] = {}
 
@@ -1427,14 +1435,16 @@ class Illustrator:
         looks = [(k, t) for k, t in result["looks"] if _fits(k)]
         gallery = self._load_gallery(state)
         self._add_pictures(state, gallery, thumbs, looks)
-        self._save_gallery(state, gallery)
+        saved = self._save_gallery(state, gallery)
         self._mark_imported(state, plan, result)
         self._told_missing.clear()
         if self.sync is not None and self.sync.share:
             self.sync.start()
         added = [*thumbs.values(), *(t for _, t in looks)]
         moving = sum(int(t.get("steps") or 1) > 1 for t in added)
-        text = f"Added {len(added)} pictures from {result['file']}, {moving} of them moving."
+        text = f"Added {len(added)} pictures from {result['file'].name}, {moving} of them moving."
+        if added and saved and remove_download(result["file"], result["digest"]):
+            text += " The file was deleted from your downloads."
         _append_chat(state, "gm", text, kind="system")
         subject = str(plan.get("subject", ""))
         thumb = thumbs.get(subject_key(subject))
@@ -1525,11 +1535,13 @@ class Illustrator:
         _append_chat(state, "gm", f"{text} {self._hero_offer()}", kind="system")
         self._heroes(state).mark_announced()
 
-    def _keep_hero(self, state: GameState, thumbs: dict[str, Any]) -> None:
-        self._heroes(state).replace(thumbs)
+    def _keep_hero(self, state: GameState, thumbs: dict[str, Any]) -> bool:
+        """Take the turning pictures of the hero. Returns whether they could be saved."""
+        saved = self._heroes(state).replace(thumbs)
         text = "Your turning picture is ready. Press @ to see it."
         _append_chat(state, "gm", text, kind="system")
         state.add_message(text)
+        return saved
 
     @staticmethod
     def _hero_offer() -> str:
@@ -2137,7 +2149,7 @@ class Illustrator:
                     }
             return self._gallery
 
-    def _save_gallery(self, state: GameState, gallery: dict[str, Any]) -> None:
+    def _save_gallery(self, state: GameState, gallery: dict[str, Any]) -> bool:
         path = self._gallery_path(state)
         if self._file_in_use:
             # Another world's pictures, or a file we could not read. Never overwrite those.
@@ -2145,9 +2157,9 @@ class Illustrator:
             try:
                 path.rename(path.with_stem(f"{path.stem}_{n}"))
             except OSError:
-                return
+                return False
             self._file_in_use = False
-        write_json(
+        return write_json(
             path,
             {
                 "seed": state.seed,
