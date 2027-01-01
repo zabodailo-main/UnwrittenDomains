@@ -1353,6 +1353,42 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Quilted chitin armor sewn with magnifying monocles and lucky kwama-shell buttons.",
+      "glyph": "[",
+      "id": "relic_lv13_1_1",
+      "name": "Silt-Reader's Brigandine",
+      "slot": "body",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 3,
+        "skill_perception_bonus": 5,
+        "skill_reading_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Spongy leather boots that turn heavy stomps into barely audible squeaks.",
+      "glyph": "[",
+      "id": "relic_lv13_2_1",
+      "name": "Soft-Step Netch Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 5,
+        "skill_stealth_bonus": 3,
+        "value": 226
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3422,6 +3458,66 @@
       },
       "tags": [
         "person",
+        "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 13,
+      "desc": "A brass teapot on gears, whistling furiously as it charges to boil intruders.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv13_1_1",
+      "name": "Dwemer Kettle-Golem",
+      "stats": {
+        "armor": 6,
+        "atk": 22,
+        "cha": 4,
+        "con": 18,
+        "danger": 13,
+        "dex": 16,
+        "hp": 85,
+        "hp_max": 85,
+        "int": 10,
+        "level": 13,
+        "speed": 116,
+        "str": 18,
+        "wil": 10,
+        "xp_value": 295
+      },
+      "tags": [
+        "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 14,
+      "desc": "A polite alchemist lobbing steeped blight-leaf flasks while hopping backward.",
+      "faction": "hostile",
+      "glyph": "a",
+      "id": "foe_lv13_2_1",
+      "name": "Ash-Tea Apothecary",
+      "stats": {
+        "armor": 6,
+        "atk": 23,
+        "cha": 4,
+        "con": 19,
+        "danger": 14,
+        "dex": 17,
+        "hp": 84,
+        "hp_max": 84,
+        "int": 10,
+        "level": 14,
+        "speed": 118,
+        "str": 19,
+        "wil": 10,
+        "xp_value": 326
+      },
+      "tags": [
+        "person",
+        "ranged",
         "poison"
       ]
     }
