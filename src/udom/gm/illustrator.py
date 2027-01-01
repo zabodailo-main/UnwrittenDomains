@@ -754,7 +754,7 @@ class Illustrator:
 
     @property
     def watching(self) -> bool:
-        """``True`` while a web prompt waits for its picture to be downloaded."""
+        """``True`` while downloads are added for the latest web prompt, the first or more."""
         plan = self._waiting
         return plan is not None and 0 <= time.time() - float(plan["created"]) < _WATCH_S
 
@@ -1222,8 +1222,11 @@ class Illustrator:
         if not self._waiting_read:
             self._waiting_read = True
             plan = self._web_sheets(state).plan(state.seed)
-            self._waiting = plan if plan is not None and not plan["imported"] else None
-        return self._waiting if self.watching else None
+            # A second sheet of the hero would replace the first one unasked.
+            done = plan is not None and plan["imported"] and plan.get("subject") == HERO_SHEET
+            self._waiting = None if done else plan
+        plan = self._waiting
+        return plan if self.watching and plan is not None and not plan["imported"] else None
 
     def _offer_web_prompt(self, state: GameState, subject: str, *, asked: bool) -> None:
         """After a failed drawing, make a prompt for drawing the same thing on the web.
@@ -1313,8 +1316,9 @@ class Illustrator:
         if now < self._next_scan:
             return
         self._next_scan = now + 1.0
-        plan = self._waiting_plan(state)
-        if plan is None or not pillow_available():
+        self._waiting_plan(state)
+        plan = self._waiting
+        if plan is None or not self.watching or not pillow_available():
             return
         try:
             found = {p: p.stat() for p in new_downloads(float(plan["created"]))}
@@ -1328,8 +1332,9 @@ class Illustrator:
         ]
         self._sizes = sizes
         if done:
-            self._tried |= {(p, sizes[p]) for p in done}
-            self._start_import(plan, done, auto=True)
+            # One at a time, as an import adds only one sheet. The others follow after it.
+            self._tried.add((done[0], sizes[done[0]]))
+            self._start_import(plan, done[:1], auto=True)
 
     def import_web_sheet(self, state: GameState, rules_def: dict[str, Any], file: str) -> None:
         """Start adding a picture made from the last web prompt. Without ``file``, find it."""
@@ -1390,7 +1395,9 @@ class Illustrator:
                 data = path.read_bytes()
                 digest = hashlib.sha256(data).hexdigest()
                 if digest in imported:
-                    error = error or f"{path.name} was already added."
+                    if not error:
+                        error = f"{path.name} was already added."
+                        self._result.update(copy=path, copy_digest=digest)
                     continue
                 if not _is_square(data):
                     pictures = []
@@ -1423,14 +1430,20 @@ class Illustrator:
     ) -> bool:
         if "digest" not in result:
             text = str(result.get("error") or "The picture could not be added.")
-            if self._web_auto:
+            if "copy" in result:
+                known = result["copy_digest"] in plan.get("removed", ())
+                if known and remove_download(result["copy"], result["copy_digest"]):
+                    text += " This copy was deleted from your downloads."
+                elif self._web_auto:
+                    return False
+            elif self._web_auto and not plan["imported"]:
                 text += " Still waiting for the picture of your prompt."
             _append_chat(state, "gm", text, kind="system")
             return False
         if plan.get("subject") == HERO_SHEET:
-            self._mark_imported(state, plan, result)
-            if self._keep_hero(state, result["thumbs"]):
-                remove_download(result["file"], result["digest"])
+            kept = self._keep_hero(state, result["thumbs"])
+            removed = kept and remove_download(result["file"], result["digest"])
+            self._mark_imported(state, plan, result, removed=removed)
             return False
         room: dict[str, int] = {}
 
@@ -1443,14 +1456,15 @@ class Illustrator:
         gallery = self._load_gallery(state)
         self._add_pictures(state, gallery, thumbs, looks)
         saved = self._save_gallery(state, gallery)
-        self._mark_imported(state, plan, result)
+        added = [*thumbs.values(), *(t for _, t in looks)]
+        removed = bool(added and saved) and remove_download(result["file"], result["digest"])
+        self._mark_imported(state, plan, result, removed=removed)
         self._told_missing.clear()
         if self.sync is not None and self.sync.share:
             self.sync.start()
-        added = [*thumbs.values(), *(t for _, t in looks)]
         moving = sum(int(t.get("steps") or 1) > 1 for t in added)
         text = f"Added {len(added)} pictures from {result['file'].name}, {moving} of them moving."
-        if added and saved and remove_download(result["file"], result["digest"]):
+        if removed:
             text += " The file was deleted from your downloads."
         _append_chat(state, "gm", text, kind="system")
         subject = str(plan.get("subject", ""))
@@ -1464,9 +1478,9 @@ class Illustrator:
         return True
 
     def _mark_imported(
-        self, state: GameState, plan: dict[str, Any], result: dict[str, Any]
+        self, state: GameState, plan: dict[str, Any], result: dict[str, Any], *, removed: bool
     ) -> None:
-        self._web_sheets(state).mark_imported(plan, result["digest"])
+        self._web_sheets(state).mark_imported(plan, result["digest"], removed=removed)
         self._waiting_read = False
         self._waiting_plan(state)
 

@@ -193,10 +193,42 @@ def test_a_failed_drawing_copies_a_prompt_and_adds_the_download(
     assert _watch(art, state)
     assert any("Illustration: Moon Drake" in m["text"] for m in state.gm_chat_history)
 
-    count = len(state.gm_chat_history)
-    _save(downloads / "another.png", _sheet(30), age=-60)
-    assert not _watch(art, state) and not art.watching
-    assert len(state.gm_chat_history) == count
+
+def test_every_download_from_one_prompt_is_added_and_copies_are_deleted(
+    tmp_path: Path, downloads: Path
+) -> None:
+    def _count(art: Illustrator) -> int:
+        return art._library.count("moon drake")
+
+    state = new_game(RULES, seed=3, offline_mode=False)
+    art = Illustrator(_Refusing(), gallery_dir=tmp_path / "gallery")
+    art.make_web_prompt(state, RDEF, "Moon Drake")
+    _save(downloads / "one.png", _sheet())
+    _save(downloads / "two.png", _sheet(30))  # Both are there before the first look.
+    _watch(art, state, 8)
+    texts = [m["text"] for m in state.gm_chat_history]
+    assert sum(t.startswith("Added") for t in texts) == 2 and not list(downloads.iterdir())
+    assert art.watching and art._waiting_plan(state) is None  # A new /web makes a new prompt.
+    two = _count(art)
+
+    art = Illustrator(_Refusing(), gallery_dir=tmp_path / "gallery")
+    _save(downloads / "one (1).png", _sheet())
+    _save(downloads / "three.png", _sheet(60))
+    _watch(art, state, 8)
+    assert _count(art) > two and not list(downloads.iterdir())
+    assert any("This copy was deleted" in m["text"] for m in state.gm_chat_history)
+
+
+def test_a_second_sheet_of_the_hero_is_not_added_unasked(
+    tmp_path: Path, downloads: Path
+) -> None:
+    state = new_game(RULES, seed=3, offline_mode=False)
+    art = Illustrator(_Refusing(), gallery_dir=tmp_path / "gallery")
+    art.make_web_prompt(state, RDEF, "hero")
+    plan = art._waiting_plan(state)
+    assert plan is not None and art.watching
+    art._mark_imported(state, plan, {"digest": "0"}, removed=True)
+    assert not art.watching
 
 
 def test_only_the_player_can_replace_a_prompt_that_waits_for_its_picture(

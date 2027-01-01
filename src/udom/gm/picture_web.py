@@ -41,10 +41,14 @@ class WebSheets:
         plan = read_json(self._plan_path)
         return plan if plan.get("cells") and plan.get("seed") == seed else None
 
-    def mark_imported(self, plan: dict[str, Any], digest: str) -> None:
+    def mark_imported(self, plan: dict[str, Any], digest: str, *, removed: bool) -> None:
+        """Note an added sheet. ``removed`` means that its file is gone, so copies may go too."""
         # A newer prompt may have been made meanwhile.
         if read_json(self._plan_path).get("created") == plan["created"]:
-            write_json(self._plan_path, {**plan, "imported": [*plan["imported"], digest]})
+            plan = {**plan, "imported": [*plan["imported"], digest]}
+            if removed:
+                plan["removed"] = [*plan.get("removed", ()), digest]
+            write_json(self._plan_path, plan)
 
 
 def downloads_dir() -> Path:
