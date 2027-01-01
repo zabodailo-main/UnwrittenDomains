@@ -1,13 +1,16 @@
 """Play tracks from YouTube that follow the game: an album for the places, others for fights.
 
 There are three decks. Two take turns with the tunes of places, so that one is still heard while
-the next one loads. The third one always holds a track for the next fight, because loading takes
-several seconds and a fight begins at once.
+the next one loads. The third one keeps one track for all fights, because loading takes several
+seconds and a fight begins at once. It waits between the fights and goes on where it was.
+
+No track is ever cut: each one fades in while the one before fades out.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import random
 import threading
 import time
@@ -22,9 +25,12 @@ from udom.sound.deck import Deck, Streamer, Track, clean_track
 
 MOST_WISHES = 10
 _FIGHT_FROM_S = 60.0  # These tracks take about a minute to get going.
-_FIGHT_HEARD_S = 45.0  # After so much of it, the next fight gets another track.
+_FADE_S = 4.0
+_FIGHT_FADE_S = 2.0  # A fight is heard sooner.
+_LEAD_S = 15.0  # The next tune loads so long before the end of this one.
 _STAY_S = 1.5  # Who only passes through a place doesn't change the tune.
 _TICK_S = 2.0
+_FADE_TICK_S = 0.05
 _FAILURES = 3  # After so many in a row, it isn't the fault of the tracks.
 _RETRY_S = (20.0, 600.0)
 
@@ -79,6 +85,9 @@ class Tape:
         self._heard: list[str] = []  # The ids of what was chosen, the latest last.
         self._banned: set[str] = set()  # Deleted since the start.
         self._decks: tuple[Deck, Deck, Deck] | None = None
+        self._levels: dict[Deck, float] = {}  # How far each deck is faded in, from 0 to 1.
+        self._stepped = 0.0
+        self._worn = False  # Whether the track for fights has to give way to another.
         self._failures = 0
         self._load_at = 0.0
         self._notes: list[str] = []
@@ -207,10 +216,9 @@ class Tape:
         if self._skip:
             self._skip = False
             if self.playing is not None and self.playing == drums.track:
-                drums.stop()
-            else:
+                self._worn = True
+            elif front.track == main:  # Otherwise, another tune is on its way already.
                 self._over(main)
-                front.stop()
         for deck in (front, back):
             if deck.track is not None and deck.state in ("ended", "failed"):
                 track, failed = deck.track, deck.state == "failed"
@@ -219,6 +227,9 @@ class Tape:
                     self._failed(now)
                 if track == self._main():
                     self._over(track)
+        if front.state == "ready" and front.track == main and front.left < _LEAD_S:
+            if self._by_itself() or len(self._wishes) > 1:
+                self._over(main)
         main = self._main()
         if main is None:  # That was the last wish, and the game has no tracks of its own.
             self._silence()
@@ -228,33 +239,50 @@ class Tape:
                 due = max(self._load_at, 0.0 if self._wishes else self._arrived + _STAY_S)
                 if front.track is None:
                     due = self._load_at
-                if now >= due:
+                if now >= due and not self._levels.get(back):  # It may still fade out.
                     back.load(main, self._spots.get(main.video, 0.0))
             elif back.state == "ready":
-                if front.track is not None:
+                if front.track in self._tunes.values():
                     self._spots[front.track.video] = front.position
-                front.stop()
                 front, back = back, front
                 self._decks = front, back, drums
         if self._by_itself():
             self._prepare(drums, fight, now, front.state == "ready")
-        loud = drums if fight and drums.state == "ready" else front
-        for deck in self._decks:
-            if deck is not loud:
-                deck.pause()
+        loud = drums if fight and drums.state == "ready" and not self._worn else front
         self.playing = None
         if loud.state == "ready":
-            loud.play(volume_of(loudness))
             self.playing, self._failures, self._told = loud.track, 0, False
-        return _TICK_S
+        fading = self._mix(loud, loudness, now, _FIGHT_FADE_S if loud is drums else _FADE_S)
+        return _FADE_TICK_S if fading else _TICK_S
+
+    def _mix(self, loud: Deck, loudness: float, now: float, seconds: float) -> bool:
+        """Bring ``loud`` up and the others down a little. Returns whether more is to come."""
+        # A look after a long wait must not skip the fade.
+        part = min(now - self._stepped, 2 * _FADE_TICK_S) / seconds
+        self._stepped = now
+        fading = False
+        for deck in self._decks or ():
+            before = self._levels.get(deck, 0.0) if deck.state == "ready" else 0.0
+            goal = 1.0 if deck is loud and deck.state == "ready" else 0.0
+            level = min(goal, before + part) if goal else max(goal, before - part)
+            self._levels[deck] = level
+            fading |= level != goal
+            if level or goal:
+                # Along a sine, both together stay equally loud.
+                deck.play(volume_of(loudness * math.sin(level * math.pi / 2)))
+            else:
+                deck.pause()
+        return fading
 
     def _prepare(self, drums: Deck, fight: bool, now: float, calm: bool) -> None:
         """Keep a track ready for the next fight."""
         if drums.state == "failed":
             self._failed(now)
-        worn = not fight and drums.position >= _FIGHT_FROM_S + _FIGHT_HEARD_S
-        if drums.state in ("ended", "failed") or (worn and drums.track is not None):
+        if drums.state == "ready" and drums.left < _FADE_S:
+            self._worn = True
+        if drums.state in ("ended", "failed") or (self._worn and not self._levels.get(drums)):
             drums.stop()
+            self._worn = False
         # The tune of the place comes first, so that there is music soon.
         if drums.track is None and now >= self._load_at and (fight or calm):
             if (track := self._choose("fights")) is not None:
@@ -262,6 +290,7 @@ class Tape:
 
     def _silence(self) -> None:
         self.playing = None
+        self._levels.clear()
         for deck in self._decks or ():
             deck.pause()
 

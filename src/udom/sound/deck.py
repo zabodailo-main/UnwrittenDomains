@@ -8,6 +8,7 @@ that the user has started are never touched.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -65,6 +66,8 @@ class Deck(Protocol):
     def state(self) -> State: ...
     @property
     def position(self) -> float: ...
+    @property
+    def left(self) -> float: ...
     def load(self, track: Track, start: float = 0.0) -> None: ...
     def play(self, volume: float) -> None: ...
     def pause(self) -> None: ...
@@ -154,6 +157,7 @@ class MpvDeck:
         self._from = 0.0  # The position when it was last started or paused.
         self._since: float | None = None  # When it was started, if it runs.
         self._volume = -1.0
+        self._length = math.inf
 
     @property
     def state(self) -> State:
@@ -169,11 +173,17 @@ class MpvDeck:
         since = self._since
         return self._from + (time.monotonic() - since if since is not None else 0.0)
 
+    @property
+    def left(self) -> float:
+        """The seconds until the end of the track, endless while nobody knows."""
+        return self._length - self.position
+
     def load(self, track: Track, start: float = 0.0) -> None:
         """Get a track ready to play from a position. What was played before ends."""
         with self._lock:
             self.track, self._state, self._entry = track, "loading", None
             self._from, self._since, self._loading_since = start, None, time.monotonic()
+            self._length = math.inf
             self._load += 1
             if not self._open():
                 self._state = "failed"
@@ -251,6 +261,7 @@ class MpvDeck:
         threading.Thread(
             target=self._listen, args=(ours, self._process), name="udom-deck", daemon=True
         ).start()
+        self._send("observe_property", 1, "duration")
         return True
 
     def _send(self, *command: Any, number: int = 0) -> None:
@@ -291,7 +302,10 @@ class MpvDeck:
         """Follow what mpv tells. Returns whether the state has changed."""
         with self._lock:
             before, event = self._state, news.get("event")
-            if event is None and news.get("request_id") == self._load:
+            if event == "property-change" and news.get("name") == "duration":
+                length = news.get("data")
+                self._length = float(length) if isinstance(length, (int, float)) else math.inf
+            elif event is None and news.get("request_id") == self._load:
                 data = news.get("data")
                 self._entry = data.get("playlist_entry_id") if isinstance(data, dict) else None
                 if news.get("error") != "success":

@@ -131,7 +131,7 @@ Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or
 
 ### Music
 
-By default you hear the *Richard D. James Album* by Aphex Twin, streamed from YouTube. Each place gets a random track of it, which goes on where it was when you come back. Fights cut in at once with a random classic jungle or techno track, from Goldie and Dead Dred to Jeff Mills and Underground Resistance; afterwards the tune of the place goes on. The AI composes nothing then, so this costs no tokens.
+By default you hear the *Richard D. James Album* by Aphex Twin, streamed from YouTube. Each place gets a random track of it, which goes on where it was when you come back. Fights have a random classic jungle or techno track, from Goldie and Dead Dred to Jeff Mills and Underground Resistance. It starts at once, waits between the fights and goes on where it was in the next one; another one comes when it is over or when you press `N` in a fight. Tracks are always crossfaded, never cut, so after `N` you hear the old tune until the new one has loaded. The AI composes nothing then, so this costs no tokens.
 
 This needs the programs `mpv` and `yt-dlp` (`brew install mpv yt-dlp`, or the packages of your Linux). A new tune takes about 8 seconds to load; the next fight track waits loaded. Without these programs or without network there is no music, and the log says so once. The game runs its own hidden mpv, which ends with the game; other players on your computer stay as they are. Nothing is stored.
 

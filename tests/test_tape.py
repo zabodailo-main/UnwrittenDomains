@@ -27,12 +27,16 @@ class _Deck:
         self.track: Track | None = None
         self.state: State = "empty"
         self.position = 0.0
+        self.left = 300.0
         self.running = False
+        self.volume = 0.0
 
     def load(self, track: Track, start: float = 0.0) -> None:
-        self.track, self.state, self.position, self.running = track, "loading", start, False
+        assert not self.running, "a track that is heard is never cut"
+        self.track, self.state, self.position, self.left = track, "loading", start, 300.0
 
-    def play(self, _volume: float) -> None:
+    def play(self, volume: float) -> None:
+        self.volume = volume
         self.running = self.state == "ready"
 
     def pause(self) -> None:
@@ -65,13 +69,24 @@ class _Room:
     def run(self, seconds: float = 5.0, *, loaded: State | None = "ready") -> Track | None:
         for _ in range(3):
             self.now += seconds
-            self.tape.step(self.now)
+            self.fade()
             for deck in self.decks:
                 if loaded and deck.state == "loading":
                     deck.state = loaded
-        self.tape.step(self.now)
+        self.fade()
         assert sum(d.running for d in self.decks) <= 1, "never two tracks at once"
         return next((d.track for d in self.decks if d.running), None)
+
+    def fade(self) -> list[list[float]]:
+        """Step until nothing changes, and return how loud each deck was all the way."""
+        heard = []
+        for _ in range(500):
+            wait = self.tape.step(self.now)
+            heard.append([d.volume if d.running else 0.0 for d in self.decks])
+            if wait is None or wait > 1:
+                return heard
+            self.now += wait
+        raise AssertionError("the fade never ends")
 
     def deck(self) -> _Deck:
         return next(d for d in self.decks if d.running)
@@ -108,18 +123,58 @@ def test_a_fight_has_its_track_ready_and_then_the_place_goes_on() -> None:
     cave = room.run()
     room.tape.follow("cave", 2, "fight")
     room.tape.step(room.now)
-    drums = room.deck()
-    assert drums.track in playlists()["fights"]
+    drums = room.decks[2]
+    assert drums.running and drums.track in playlists()["fights"], "it begins at once"
+    room.fade()
     room.tape.follow("cave", 4)
     room.tape.step(room.now)
     assert drums.running, "the enemy may only be around the corner"
     first = drums.track
     room.tape.follow("cave", 9)
     assert room.run() == cave
-    assert drums.track == first, "a short fight doesn't use up its track"
     drums.position = 200.0
+    room.tape.follow("town", 20)
     room.run()
-    assert drums.track != first
+    room.tape.follow("town", 21, "fight")
+    assert room.run() == first and drums.position == 200.0, "it goes on where it was"
+    room.tape.next_tune()
+    assert room.run() not in (first, None) and drums.running
+    drums.left = 3.0
+    second = drums.track
+    assert room.run() != second and drums.running
+
+
+def test_tracks_are_mixed_and_never_cut() -> None:
+    room = _Room()
+    room.tape.follow("cave", 1)
+    cave = room.run()
+    full = room.deck().volume
+
+    def _mixed() -> None:
+        heard = room.fade()
+        assert sum(sum(v > 0 for v in now) == 2 for now in heard) > 20
+        for before, after in zip(heard, heard[1:], strict=False):
+            # mpv's volume is cubic.
+            steps = [abs(a**3 - b**3) / full**3 for a, b in zip(before, after, strict=True)]
+            assert max(steps) < 0.1
+        assert sorted(heard[-1]) == [0, 0, full]
+
+    room.tape.follow("cave", 2, "fight")
+    _mixed()
+    room.tape.follow("cave", 20)
+    _mixed()
+    for change in (lambda: room.tape.follow("town", 21), room.tape.next_tune,
+                   lambda: setattr(room.deck(), "left", 14.0)):
+        old = room.deck().track
+        change()
+        room.now += 5
+        room.tape.step(room.now)
+        assert room.deck().track == old, "it is heard until the next one is there"
+        next(d for d in room.decks if d.state == "loading").state = "ready"
+        _mixed()
+        assert room.deck().track != old
+    room.tape.follow("cave", 30)
+    assert room.run() == cave
 
 
 def test_a_wish_outlasts_places_and_fights() -> None:
@@ -263,3 +318,13 @@ def test_news_of_an_earlier_track_is_not_taken_for_the_current_one() -> None:
     assert deck.state == "ready"
     deck._hear({"event": "end-file", "reason": "eof", "playlist_entry_id": 2})
     assert deck.state == "ended"
+
+
+def test_a_deck_knows_when_its_track_ends() -> None:
+    deck = MpvDeck("/nowhere/mpv", "/nowhere/yt-dlp", lambda: None)
+    assert deck.left == float("inf")
+    deck._from = 100.0
+    deck._hear({"event": "property-change", "id": 1, "name": "duration", "data": 130.5})
+    assert deck.left == 30.5
+    deck._hear({"event": "property-change", "id": 1, "name": "duration"})
+    assert deck.left == float("inf")
