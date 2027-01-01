@@ -1269,6 +1269,40 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A tiny silver locket that hums a brisk jig, keeping your feet light and nimble.",
+      "glyph": "\"",
+      "id": "relic_lv28_1",
+      "name": "Cricket-Song Locket",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 1,
+        "value": 466
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "grey",
+      "desc": "A hefty iron ring stamped with a smiling turret that shrugs off blows and curses.",
+      "glyph": "=",
+      "id": "relic_lv28_2",
+      "name": "Steadwick Mason's Band",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 7,
+        "con_bonus": 3,
+        "skill_lore_bonus": 1,
+        "value": 466
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3184,6 +3218,67 @@
       "tags": [
         "undead",
         "fire"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A plump beetle that flutters backward while loosing buzzing acorn-tipped darts.",
+      "faction": "hostile",
+      "glyph": "b",
+      "id": "foe_lv28_1",
+      "name": "Bumble-Bow Beetle",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 119,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A chattering brass hound that yaps in packs and patches dents with spare springs.",
+      "faction": "hostile",
+      "glyph": "h",
+      "id": "foe_lv28_2",
+      "name": "Tin-Spring Packhound",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 116,
+        "hp_max": 116,
+        "int": 12,
+        "level": 20,
+        "speed": 112,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "pack",
+        "regen"
       ]
     }
   ],
