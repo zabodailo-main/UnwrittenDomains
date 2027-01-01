@@ -573,6 +573,57 @@
    ],
    "style": "castle"
   },
+  "fight: Gargoyle Spoon Duel": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 140.0,
+   "chords": [
+    1,
+    4,
+    5,
+    1
+   ],
+   "drums": {
+    "high": "x.x.x.",
+    "low": "x..x..",
+    "mid": "..x..x"
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    -1
+   ],
+   "melody": [
+    "3:0.5 5:0.5 8:1 7:1",
+    "6:1 4:0.5 5:0.5 4:1",
+    "5:1 3:0.5 2:0.5 1:1",
+    "1:2 r:1"
+   ],
+   "meter": 3,
+   "mode": "dorian",
+   "mood": "fight",
+   "name": "Gargoyle Spoon Duel",
+   "other_chords": [
+    6,
+    7,
+    4,
+    5
+   ],
+   "other_melody": [
+    "6:1.5 8:0.5 6:1",
+    "7:1.5 5:0.5 4:1",
+    "4:1 6:1 4:1",
+    "5:2 r:1"
+   ],
+   "style": "castle"
+  },
   "fight: Gremlin Kettle Brawl": {
    "band": {
     "bass": "low_strings",
@@ -781,6 +832,112 @@
    ],
    "style": "castle"
   },
+  "fight: Necromancer's Pie Heist": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "horn"
+   },
+   "bpm": 128.0,
+   "chords": [
+    1,
+    6,
+    2,
+    5
+   ],
+   "drums": {
+    "high": "xxxxxxxx",
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    -1,
+    1,
+    2,
+    0,
+    -1,
+    2,
+    1
+   ],
+   "melody": [
+    "5:1 4:0.5 3:0.5 2:1 1:1",
+    "6:1.5 5:0.5 3:1 r:1",
+    "4:0.5 3:0.5 2:1 1:1 2:1",
+    "5:2 3:1 r:1"
+   ],
+   "meter": 4,
+   "mode": "hijaz",
+   "mood": "fight",
+   "name": "Necromancer's Pie Heist",
+   "other_chords": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "other_melody": [
+    "4:1 6:1 5:1 4:1",
+    "3:1.5 2:0.5 3:1 5:1",
+    "2:1 4:0.5 3:0.5 2:1 r:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  },
+  "fight: Pudding Gate Ambush": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "horn"
+   },
+   "bpm": 144.0,
+   "chords": [
+    1,
+    6,
+    7,
+    1
+   ],
+   "drums": {
+    "high": "x.xxx.xx",
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    2,
+    3,
+    2
+   ],
+   "melody": [
+    "1:1 3:0.5 2:0.5 1:1 5:1",
+    "6:1.5 5:0.5 3:1 r:1",
+    "7:0.5 6:0.5 5:1 4:1 2:1",
+    "1:2.5 r:1.5"
+   ],
+   "meter": 4,
+   "mode": "harmonic",
+   "mood": "fight",
+   "name": "Pudding Gate Ambush",
+   "other_chords": [
+    4,
+    1,
+    5,
+    1
+   ],
+   "other_melody": [
+    "4:1.5 6:0.5 5:1 4:1",
+    "3:1 1:1 5:1 r:1",
+    "5:1 7:1 2:1 5:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  },
   "fight: Skirmish at Dawn": {
    "band": {
     "bass": "low_strings",
@@ -935,6 +1092,163 @@
     "7:1 5:1 2:1",
     "1:1 3:0.5 5:0.5 8:1",
     "5:2 7:1"
+   ],
+   "style": "castle"
+  },
+  "fight: Teapot Cavalry Clash": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "brass"
+   },
+   "bpm": 158.0,
+   "chords": [
+    1,
+    3,
+    7,
+    1
+   ],
+   "drums": {
+    "high": "x.x.x.xx",
+    "low": "x.x..x..",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    3,
+    2,
+    0,
+    2,
+    1,
+    2
+   ],
+   "melody": [
+    "5:0.5 5:0.5 3:1 4:1 5:1",
+    "3:1 1:0.5 2:0.5 3:1 r:1",
+    "7:1 6:1 5:1 4:1",
+    "1:2 5:1 r:1"
+   ],
+   "meter": 4,
+   "mode": "dorian",
+   "mood": "fight",
+   "name": "Teapot Cavalry Clash",
+   "other_chords": [
+    5,
+    4,
+    7,
+    1
+   ],
+   "other_melody": [
+    "5:1.5 3:0.5 5:1 2:1",
+    "4:1 6:1 4:1 r:1",
+    "7:1 5:1 3:1 2:1",
+    "1:2.5 r:1.5"
+   ],
+   "style": "castle"
+  },
+  "fight: Tin Knight Skirmish": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "fiddle"
+   },
+   "bpm": 152.0,
+   "chords": [
+    1,
+    7,
+    2,
+    1
+   ],
+   "drums": {
+    "high": "x.x.x.x.",
+    "low": "x..xx...",
+    "mid": "..x...xx"
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    -1,
+    0,
+    2,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:0.5 5:0.5 4:0.5 3:0.5 2:1 1:1",
+    "7:1 5:0.5 6:0.5 7:1 r:1",
+    "2:1 4:0.5 3:0.5 2:1 5:1",
+    "1:2.5 r:1.5"
+   ],
+   "meter": 4,
+   "mode": "locrian",
+   "mood": "fight",
+   "name": "Tin Knight Skirmish",
+   "other_chords": [
+    3,
+    2,
+    7,
+    1
+   ],
+   "other_melody": [
+    "3:1 5:1 3:1 2:1",
+    "2:1.5 4:0.5 3:1 2:1",
+    "7:1 5:1 4:1 r:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  },
+  "fight: Toadstool Pike Charge": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "short_strings",
+    "pad": "choir",
+    "tune": "reed"
+   },
+   "bpm": 164.0,
+   "chords": [
+    1,
+    7,
+    2,
+    1
+   ],
+   "drums": {
+    "high": "xxxxxx",
+    "low": "x..x..",
+    "mid": "..x.x."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2
+   ],
+   "melody": [
+    "5:1 4:0.5 2:0.5 1:1",
+    "7:1.5 5:0.5 7:1",
+    "2:0.5 3:0.5 4:1 2:1",
+    "1:2 r:1"
+   ],
+   "meter": 3,
+   "mode": "phrygian",
+   "mood": "fight",
+   "name": "Toadstool Pike Charge",
+   "other_chords": [
+    6,
+    2,
+    7,
+    1
+   ],
+   "other_melody": [
+    "6:1 4:1 6:1",
+    "2:1.5 4:0.5 2:1",
+    "7:1 5:0.5 4:0.5 2:1",
+    "1:2 r:1"
    ],
    "style": "castle"
   },
@@ -4933,6 +5247,65 @@
    }
   },
   "shore": {
+   "barnacle pop": {
+    "color": [
+     1600.0,
+     2400.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 1.4,
+    "len": 0.06,
+    "level": 0.4,
+    "loose": 0.85,
+    "noise": 0.55,
+    "pitch": [
+     620.0,
+     410.0
+    ],
+    "ratio": 1.4,
+    "repeat": 5,
+    "step": 3.0,
+    "width": 0.35
+   },
+   "cave echo hoot": {
+    "attack": 0.35,
+    "color": [
+     600.0,
+     500.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "eerie",
+     "peaceful"
+    ],
+    "gap": 0.8,
+    "index": 0.2,
+    "len": 0.85,
+    "level": 0.55,
+    "loose": 0.45,
+    "noise": 0.06,
+    "pitch": [
+     380.0,
+     410.0,
+     330.0
+    ],
+    "repeat": 2,
+    "step": -2.0,
+    "trem": [
+     3.0,
+     0.15
+    ],
+    "vib": [
+     4.5,
+     0.35
+    ],
+    "width": 0.15
+   },
    "cliff drip": {
     "color": [
      1800.0
@@ -4955,6 +5328,30 @@
     "ratio": 1.4,
     "repeat": 2,
     "step": -2.0,
+    "width": 0.2
+   },
+   "coin pouch jingle": {
+    "color": [
+     3200.0,
+     4800.0
+    ],
+    "fade": 0.55,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.11,
+    "index": 2.2,
+    "len": 0.09,
+    "level": 0.42,
+    "loose": 0.65,
+    "noise": 0.35,
+    "pitch": [
+     2600.0,
+     2450.0
+    ],
+    "ratio": 2.76,
+    "repeat": 4,
+    "step": 2.0,
     "width": 0.2
    },
    "crab scuttle": {
@@ -5068,6 +5465,62 @@
     ],
     "width": 0.25
    },
+   "kelp slap": {
+    "attack": 0.05,
+    "color": [
+     320.0,
+     180.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward"
+    ],
+    "index": 0.8,
+    "len": 0.22,
+    "level": 0.7,
+    "loose": 0.4,
+    "noise": 0.85,
+    "pitch": [
+     110.0,
+     75.0
+    ],
+    "ratio": 1.2,
+    "repeat": 1,
+    "width": 0.5
+   },
+   "merchant chuckle": {
+    "attack": 0.2,
+    "color": [
+     1100.0,
+     800.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.16,
+    "index": 1.9,
+    "len": 0.18,
+    "level": 0.55,
+    "loose": 0.5,
+    "noise": 0.18,
+    "pitch": [
+     270.0,
+     310.0,
+     240.0
+    ],
+    "repeat": 4,
+    "step": -1.5,
+    "trem": [
+     5.0,
+     0.2
+    ],
+    "vib": [
+     4.0,
+     0.3
+    ],
+    "width": 0.35
+   },
    "mountain gust": {
     "attack": 0.5,
     "color": [
@@ -5094,6 +5547,60 @@
      0.25
     ],
     "width": 0.5
+   },
+   "oyster clack": {
+    "color": [
+     1200.0,
+     700.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.22,
+    "index": 1.6,
+    "len": 0.07,
+    "level": 0.5,
+    "loose": 0.7,
+    "noise": 0.6,
+    "pitch": [
+     540.0,
+     380.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.28
+   },
+   "parchment flutter": {
+    "attack": 0.15,
+    "color": [
+     1900.0,
+     2800.0,
+     2100.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.18,
+    "index": 0.4,
+    "len": 0.32,
+    "level": 0.6,
+    "loose": 0.65,
+    "noise": 0.92,
+    "pitch": [
+     800.0,
+     950.0
+    ],
+    "ratio": 1.3,
+    "repeat": 2,
+    "trem": [
+     7.0,
+     0.3
+    ],
+    "width": 0.55
    },
    "pebble clatter": {
     "color": [
@@ -5171,6 +5678,39 @@
     ],
     "width": 0.15
    },
+   "seal bark": {
+    "attack": 0.18,
+    "color": [
+     700.0,
+     420.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.42,
+    "index": 2.4,
+    "len": 0.28,
+    "level": 0.65,
+    "loose": 0.55,
+    "noise": 0.16,
+    "pitch": [
+     260.0,
+     340.0,
+     190.0
+    ],
+    "repeat": 3,
+    "step": -1.0,
+    "trem": [
+     4.0,
+     0.25
+    ],
+    "vib": [
+     6.0,
+     0.4
+    ],
+    "width": 0.35
+   },
    "shell knock": {
     "color": [
      1200.0
@@ -5193,6 +5733,68 @@
     "repeat": 2,
     "step": -2.0,
     "width": 0.25
+   },
+   "tunnel draught": {
+    "attack": 0.45,
+    "color": [
+     240.0,
+     420.0,
+     310.0
+    ],
+    "fade": 0.1,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "len": 4.2,
+    "level": 0.9,
+    "loose": 0.5,
+    "noise": 0.98,
+    "pitch": [
+     180.0,
+     220.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.4,
+     0.3
+    ],
+    "width": 0.22
+   },
+   "wooden crate creak": {
+    "attack": 0.25,
+    "color": [
+     900.0,
+     1300.0,
+     750.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.25,
+    "index": 2.8,
+    "len": 0.55,
+    "level": 0.55,
+    "loose": 0.6,
+    "noise": 0.42,
+    "pitch": [
+     145.0,
+     190.0,
+     135.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": 1.0,
+    "trem": [
+     6.0,
+     0.35
+    ],
+    "vib": [
+     5.0,
+     0.6
+    ],
+    "width": 0.3
    }
   }
  }
