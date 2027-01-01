@@ -1723,6 +1723,44 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "cyan",
+      "desc": "A gleaming volcanic blade that hums cheerfully when you flatter foes.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv23_1_1",
+      "name": "Cinder-Wink Glass Saber",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 1,
+        "dmg_max": 22,
+        "dmg_min": 13,
+        "to_hit": 5,
+        "value": 386
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "Fungal-plated mail humming with stray Tribunal blessings and warm lint.",
+      "glyph": "[",
+      "id": "relic_lv23_2_1",
+      "name": "Spore-Weave Archon Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 9,
+        "con_bonus": 3,
+        "skill_lore_bonus": 3,
+        "value": 386
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4389,6 +4427,65 @@
       "tags": [
         "spirit",
         "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 20,
+      "desc": "A jumpy pyromancer whose robes smoke whenever he forgets a fire ward.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv23_1_1",
+      "name": "Singe-Bearded Telvanni",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 123,
+        "hp_max": 123,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A colossal oaf who blunders into mushroom spires and apologizes to both.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv23_2_1",
+      "name": "Tower-Stubbing Ogrim",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 116,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant"
       ]
     }
   ],
