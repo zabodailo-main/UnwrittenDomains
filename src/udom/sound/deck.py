@@ -33,6 +33,7 @@ _BIN_DIRS = (
 _LOAD_S = 45.0  # A track that takes longer to load counts as failed.
 _SEARCH_S = 30.0
 _MOST_MIX_S = 15 * 60  # Longer finds are whole albums or shows, not tracks.
+_FEW = 3  # With fewer tracks than this, the longer finds are taken too.
 _TITLE = 80
 
 
@@ -102,7 +103,7 @@ def system_streamer() -> Streamer | None:
 def search(ytdlp: str, words: str, most: int) -> list[Track]:
     """Find up to ``most`` tracks. Raises ``OSError`` if the search itself doesn't work."""
     query = " ".join(words.split())
-    # For a mix, more are asked for, since the long ones are left out.
+    # For a mix, more are asked for, since most long ones are left out.
     count = 1 if most <= 1 else most * 2
     try:
         done = subprocess.run(
@@ -124,16 +125,23 @@ def search(ytdlp: str, words: str, most: int) -> list[Track]:
 
 
 def read_finds(text: str, most: int) -> list[Track]:
-    """Return the tracks in the answer of yt-dlp."""
+    """Return the tracks in the answer of yt-dlp.
+
+    For some styles, such as ambient, there are only mixes of an hour or more.
+    """
     out: list[Track] = []
+    long: list[Track] = []
     for line in text.splitlines():
         video, _, rest = line.partition("\t")
         length, _, title = rest.partition("\t")
         track = clean_track(video, title)
-        long = most > 1 and (not re.match(r"\d", length) or float(length) > _MOST_MIX_S)
-        if track is not None and not long and track not in out:
+        if track is None or track in out or track in long:
+            continue
+        if most <= 1:
             out.append(track)
-    return out[:most]
+        elif re.match(r"\d", length):  # Live shows have no length.
+            (long if float(length) > _MOST_MIX_S else out).append(track)
+    return (out if len(out) >= _FEW else out + long)[:most]
 
 
 class MpvDeck:

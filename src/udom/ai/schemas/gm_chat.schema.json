@@ -138,7 +138,7 @@
     "music": {
       "type": "object",
       "properties": {
-        "do": {"type": "string", "enum": ["play", "mix", "next", "default", "on", "off"]},
+        "do": {"type": "string", "enum": ["play", "mix", "peace", "battle", "next", "default", "on", "off"]},
         "query": {"type": "string", "maxLength": 100}
       },
       "required": ["do"],

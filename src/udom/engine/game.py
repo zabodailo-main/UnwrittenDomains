@@ -198,7 +198,7 @@ from udom.ui.views.quest_log import render_quest_log
 from udom.ui.views.quit import ask_to_leave, confirm_quit
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
-from udom.ui.views.sound import SoundMenu, run_sound_view
+from udom.ui.views.sound import SoundMenu, choice_note, run_sound_view
 from udom.ui.views.status import (
     format_hint_bar,
 )
@@ -841,6 +841,15 @@ class GameEngine:
         return f"Music {'on' if on else 'off'}." + (
             " It starts once the sound is on (v) and not at level 0." if muted else ""
         )
+
+    def _choose_music(self, when: str, words: str) -> str:
+        """Remember what to play in ``"peace"`` or in ``"battle"`` and say so."""
+        assert self.sound is not None
+        config = self.settings.setdefault("sound", dict(SOUND_DEFAULTS))
+        config[f"music_{when}"] = words
+        save_sound(self.settings)
+        self.sound.settle()
+        return choice_note(config, self.sound, when, words)
 
     def _delete_tune(self) -> str:
         """Take the current tune out of the playlist and say what became of it."""
@@ -2136,7 +2145,7 @@ class GameEngine:
             view=self.chat_view,
             page=page,
             music=(
-                MusicDesk(self.sound, self._set_music)
+                MusicDesk(self.sound, self._set_music, self._choose_music)
                 if self.sound is not None and self.sound.available
                 else None
             ),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -90,6 +91,12 @@ class _Room:
 
     def deck(self) -> _Deck:
         return next(d for d in self.decks if d.running)
+
+
+def _desk(board: SoundBoard, asked: list[Any]) -> MusicDesk:
+    return MusicDesk(
+        board, lambda on: asked.append(on) or "", lambda *order: asked.append(order) or ""
+    )
 
 
 def _wish(room: _Room, most: int = 1) -> None:
@@ -264,7 +271,7 @@ def test_the_ai_composes_only_for_generated_music() -> None:
 def test_useless_orders_do_nothing(raw: Any) -> None:
     board = SoundBoard({"sound": dict(SOUND_DEFAULTS)}, lambda _path: None)
     asked: list[bool] = []
-    assert "/music" in MusicDesk(board, lambda on: asked.append(on) or "").obey(raw)
+    assert "/music" in _desk(board, asked).obey(raw)
     assert not asked and not board.tape.wishing
 
 
@@ -277,7 +284,7 @@ def test_orders_of_the_player_and_the_gm_reach_the_music() -> None:
 
     board = SoundBoard({"sound": dict(SOUND_DEFAULTS)}, lambda _path: None,
                        streamer=Streamer(lambda _wake: _Deck(), _search))
-    desk = MusicDesk(board, lambda on: f"switched {on}")
+    desk = MusicDesk(board, lambda on: f"switched {on}", lambda when, words: f"{when}: {words}")
     for order in (lambda: desk.command(" play  Boards of\x1b Canada "),
                   lambda: desk.obey({"do": "mix", "query": "jungle 1994"})):
         board.tape._notes.clear()
@@ -290,6 +297,97 @@ def test_orders_of_the_player_and_the_gm_reach_the_music() -> None:
     desk.command("default")
     assert not board.tape.wishing
     assert desk.command("stop") == "switched False"
+    assert desk.command("battle doom\tmetal") == "battle: doom metal"
+    assert desk.obey({"do": "peace"}) == desk.command("peace default") == "peace: "
+
+
+class _ChoiceRoom(_Room):
+    """A room whose player has set words, with a YouTube that answers when ``found`` is called."""
+
+    def __init__(self, **words: str) -> None:
+        super().__init__()
+        self.words = words
+        self.videos: dict[str, list[Track]] = {}
+        self.searched: list[str] = []
+        self.gate = threading.Event()
+        self.tape = Tape(self, lambda: self.album, Streamer(self._deck, self._search),
+                         words=lambda kind: self.words.get(kind, ""))
+
+    def _search(self, words: str, _most: int) -> list[Track]:
+        self.searched.append(words)
+        self.gate.wait(5)
+        if words not in self.videos:
+            raise OSError
+        return self.videos[words]
+
+    def found(self) -> None:
+        before = len(self.tape._finds)
+        self.gate.set()
+        end = time.monotonic() + 5
+        while len(self.tape._finds) == before and time.monotonic() < end:
+            time.sleep(0.01)
+        self.gate.clear()
+
+
+CALM = [Track(f"calm{i:07}", f"Calm {i}") for i in range(3)]
+METAL = [Track(f"metal{i:06}", f"Metal {i}") for i in range(3)]
+
+
+def test_own_words_for_peace_and_battle_replace_the_usual_tracks() -> None:
+    room = _ChoiceRoom(places="calm")
+    room.videos = {"calm": CALM, "metal": METAL}
+    room.tape.follow("cave", 1)
+    assert room.run() is None, "it doesn't start with other music"
+    room.found()
+    calm = room.run()
+    assert calm in CALM and room.decks[2].track in playlists()["fights"]
+    room.words["fights"] = "metal"
+    assert room.run() == calm
+    room.found()
+    room.run()
+    assert room.decks[2].track in METAL
+    room.tape.follow("cave", 2, "fight")
+    assert room.run() in METAL
+    room.words = {}
+    assert room.run() is not None
+    assert room.run() in playlists()["fights"]
+    room.tape.follow("cave", 20)
+    assert room.run() in playlists()["places"]
+    assert room.searched == ["calm", "metal"] and not room.tape.news()
+
+
+def test_a_tune_goes_on_while_new_words_are_searched() -> None:
+    room = _ChoiceRoom()
+    room.videos = {"calm": CALM}
+    room.tape.follow("cave", 1)
+    usual = room.run()
+    room.words["places"] = "calm"
+    assert room.run() == usual
+    room.tape.follow("town", 2)
+    assert room.run() in playlists()["places"], "a new place has music too"
+    room.found()
+    assert room.run() in CALM
+
+
+@pytest.mark.parametrize("videos", [{}, {"calm": []}])
+def test_without_finds_the_usual_music_is_played_and_it_says_so_once(
+    videos: dict[str, list[Track]],
+) -> None:
+    room = _ChoiceRoom(places="calm")
+    room.videos = videos
+    room.tape.follow("cave", 1)
+    room.run()
+    room.found()
+    usual = room.run()
+    assert usual in playlists()["places"]
+    (note,) = room.tape.news()
+    assert '"calm"' in note and "usual" in note
+    room.run(150)
+    assert len(room.searched) == (1 if videos else 2), "only a search that failed is repeated"
+    if not videos:
+        room.videos = {"calm": CALM}
+        room.found()
+        assert room.run() in CALM and not room.tape.news()
 
 
 def test_finds_are_checked() -> None:
@@ -300,7 +398,10 @@ def test_finds_are_checked() -> None:
         "ccccccccccc\tNA\tLive now\n"
         "broken line\n"
     )
-    assert read_finds(text, 5) == [Track("abcdefghijk", "Good [31mone")]
+    good, album = Track("abcdefghijk", "Good [31mone"), Track("bbbbbbbbbbb", "Whole album")
+    assert read_finds(text, 5) == [good, album], "long ones are better than hardly any"
+    more = "".join(f"{c * 11}\t200\tShort\n" for c in "de")
+    assert album not in read_finds(text + more, 5) and len(read_finds(text + more, 5)) == 3
     assert read_finds("bbbbbbbbbbb\t7200\tWhole album\n", 1)[0].name == "Whole album"
 
 

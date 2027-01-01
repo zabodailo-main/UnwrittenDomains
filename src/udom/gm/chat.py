@@ -133,7 +133,9 @@ MUSIC_INSTRUCTION: str = (
     "You control the music of the game. Only when the player asks for it, set `music`: "
     '`{"do": "play", "query": "<artist and title>"}` for one track, "mix" with a `query` for '
     'several tracks by an artist or in a style, "next" to skip, "default" to let the game choose '
-    'again, "off" or "on". The query is a search on YouTube, so name real artists and titles. '
+    'again, "off" or "on". "peace" or "battle" with a `query` sets what is always heard outside '
+    'of fights or in them, and without a `query` the usual music comes back there. '
+    'The query is a search on YouTube, so name real artists and titles. '
     "Any real music is fine, whatever the world is like. This needs no `autopilot`. "
 )
 PICTURE_STATUS_INSTRUCTION: str = (
@@ -831,7 +833,7 @@ def handle_chat_command(
             "  /web [subj] copies a prompt to draw on the web | /import [file] adds the picture\n"
             "  /web hero does the same for your turning picture on the character screen (@)\n"
             "  /context | /model [aspect] [id|local|agy|roles] | /think | /lore | /god\n"
-            "  /music [play <words> | mix <words> | next | default | on | off]\n"
+            "  /music [play | mix | peace | battle <words>] [next | default | on | off]\n"
             "  /quests [drop N] | /difficulty [level]\n"
             "  Keys: \\ (fold), Tab/ESC (map), Up/Dn (hist), Ctrl+W/U/K/A/E, PgUp/PgDn\n"
             '  Autopilot: /autopilot for full list (zero-LLM & AI); '

@@ -162,7 +162,7 @@ class SoundBoard:
         self._dir: Path | None = None
         self._threads: list[threading.Thread] = []
         self.band = Band(self, lambda: str(self._config.get("music_style", "")))
-        self.tape = Tape(self, self._has_album, streamer, self.band.settle)
+        self.tape = Tape(self, self._has_album, streamer, self.band.settle, self._words)
 
     @property
     def place(self) -> str:
@@ -186,6 +186,18 @@ class SoundBoard:
 
     def _has_album(self) -> bool:
         return self._config.get("music_source") == ALBUM
+
+    def _words(self, kind: str) -> str:
+        return str(self._config.get("music_battle" if kind == "fights" else "music_peace") or "")
+
+    @property
+    def choices(self) -> str:
+        """Say which music the player has set for peace and battle, if any."""
+        return " ".join(
+            f'{label} music: "{words}".'
+            for label, kind in (("Peace", "places"), ("Battle", "fights"))
+            if (words := self._words(kind))
+        )
 
     @property
     def streams(self) -> bool:

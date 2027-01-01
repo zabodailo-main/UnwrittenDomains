@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from udom.config import clean_words
 from udom.sound.tape import MOST_WISHES
 
 if TYPE_CHECKING:
@@ -12,10 +13,10 @@ if TYPE_CHECKING:
 
 USAGE = (
     "Music: /music play <words> plays the best find on YouTube, /music mix <words> plays up to "
-    f"{MOST_WISHES} of them. /music next | default | on | off. Without anything, it tells what "
-    "is playing."
+    f"{MOST_WISHES} of them. /music peace <words> and /music battle <words> set what is always "
+    "heard outside of fights and in them; without words, it is the usual music again. "
+    "/music next | default | on | off. Without anything, it tells what is playing."
 )
-_MOST_WORDS = 100
 _SAME = {
     "default": ("album", "back", "reset", "usual"),
     "next": ("skip", "n"),
@@ -25,16 +26,27 @@ _SAME = {
 
 
 class MusicDesk:
-    """Carries out the few orders there are. ``switch`` turns the music on or off and says so."""
+    """Carries out the few orders there are.
 
-    def __init__(self, board: SoundBoard, switch: Callable[[bool], str]) -> None:
+    ``switch`` turns the music on or off and says so. ``choose`` remembers the words for
+    ``"peace"`` or ``"battle"`` and says so.
+    """
+
+    def __init__(
+        self,
+        board: SoundBoard,
+        switch: Callable[[bool], str],
+        choose: Callable[[str, str], str],
+    ) -> None:
         self._board = board
         self._switch = switch
+        self._choose = choose
 
     def now(self) -> str:
-        """Say what is playing."""
+        """Say what is playing, and what the player has set."""
         name = self._board.tune_name()
-        return f"Now playing: {name}." if name else "No music is playing."
+        playing = f"Now playing: {name}." if name else "No music is playing."
+        return f"{playing} {self._board.choices}".strip()
 
     def command(self, text: str) -> str:
         """Carry out what was typed after ``/music``."""
@@ -48,11 +60,12 @@ class MusicDesk:
         order = raw if isinstance(raw, Mapping) else {}
         what = str(order.get("do", ""))
         what = next((name for name, same in _SAME.items() if what in same), what)
-        words = "".join(c if c.isprintable() else " " for c in str(order.get("query") or ""))
-        words = " ".join(words.split())[:_MOST_WORDS].strip()
+        words = clean_words(order.get("query"))
         board = self._board
         if what in ("on", "off"):
             return self._switch(what == "on")
+        if what in ("peace", "battle"):
+            return self._choose(what, "" if words.lower() in ("default", "usual") else words)
         if what in ("play", "mix"):
             if not words:
                 return USAGE

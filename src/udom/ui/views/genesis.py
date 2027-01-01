@@ -1599,13 +1599,14 @@ def prompt_line(
     limit: int = 80,
     allowed: Callable[[str], bool] = str.isprintable,
     on_escape: Callable[[], None] | None = None,
+    text: str = "",
     tick: int = 0,
 ) -> str:
-    """Ask for a line of text. ``hint`` stands below the line.
+    """Ask for a line of text, which starts as ``text``. ``hint`` stands below the line.
 
-    ESC returns an empty one, or calls ``on_escape`` and goes on.
+    ESC returns ``text``, or calls ``on_escape`` and goes on.
     """
-    buf = ""
+    buf = text
     while True:
         def _draw(t: int, _buf: str = buf) -> None:
             box = render_fairy_frame(
@@ -1619,7 +1620,8 @@ def prompt_line(
             )
             box = box.centered(max(len(prompt), len(_buf) + 3, 60), 5 if hint else 3)
             screen.put(box.left, box.top, prompt[: box.width], "white")
-            screen.put(box.left, box.top + 2, f"> {_buf}_"[: box.width], "cyan", bold=True)
+            end = f"{_buf}_"[-(box.width - 2) :]  # Of a long line, what is being typed.
+            screen.put(box.left, box.top + 2, f"> {end}", "cyan", bold=True)
             if hint:
                 screen.put(box.left, box.top + 4, hint[: box.width], "grey")
             screen.refresh()
@@ -1631,7 +1633,7 @@ def prompt_line(
             buf = buf[:-1]
         elif key == "ESC":
             if on_escape is None:
-                return ""
+                return text
             on_escape()
         elif key in ("SCROLL_UP", "SCROLL_DOWN"):
             continue

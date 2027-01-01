@@ -149,6 +149,8 @@ def universes_dir() -> Path:
 
 ALBUM, MIDI = "album", "midi"  # Where the music comes from: YouTube, or the synthesizer.
 
+MOST_WORDS = 100  # In a search for music.
+
 # Levels go from 0 to 10. "places" is what is heard around the hero.
 SOUND_DEFAULTS: dict[str, Any] = {
     "enabled": True,
@@ -159,9 +161,17 @@ SOUND_DEFAULTS: dict[str, Any] = {
     "music_on": True,
     "music": 5,
     "music_source": ALBUM,
+    "music_peace": "",  # What to search on YouTube. Without words, the usual tracks are played.
+    "music_battle": "",
     "music_style": "auto",  # Or one of the styles in sound/music.json, for every world.
     "new_sounds": True,  # The AI may write music and add sounds of places while playing.
 }
+
+
+def clean_words(raw: Any) -> str:
+    """Return words for a search for music, as one short line."""
+    text = "".join(c if c.isprintable() else " " for c in str(raw or ""))
+    return " ".join(text.split())[:MOST_WORDS].strip()
 
 
 def _clean_sound(raw: Any) -> dict[str, Any]:
@@ -175,6 +185,8 @@ def _clean_sound(raw: Any) -> dict[str, Any]:
                 out[key] = value if isinstance(value, str) else usual
                 if key == "music_source" and value not in (ALBUM, MIDI):
                     out[key] = usual
+                elif key in ("music_peace", "music_battle"):
+                    out[key] = clean_words(out[key])
             elif isinstance(value, (int, float)) and not isinstance(value, bool):
                 out[key] = int(max(0, min(10, value)))
     return out

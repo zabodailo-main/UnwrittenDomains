@@ -249,8 +249,11 @@ def test_a_wild_voice_is_tamed() -> None:
 
 def test_settings_survive_old_and_broken_files() -> None:
     assert load_settings()["sound"] == SOUND_DEFAULTS
-    save_settings({"sound": {"enabled": False, "volume": 99, "events": "x", "places": True}})
-    assert load_settings()["sound"] == {**SOUND_DEFAULTS, "enabled": False, "volume": 10}
+    save_settings({"sound": {"enabled": False, "volume": 99, "events": "x", "places": True,
+                             "music_peace": " dark\n ambient ", "music_battle": 7}})
+    assert load_settings()["sound"] == {
+        **SOUND_DEFAULTS, "enabled": False, "volume": 10, "music_peace": "dark ambient"
+    }
 
 
 def test_v_opens_the_sound_screen_and_v_there_saves_only_the_switch(make_board: Make) -> None:
@@ -284,6 +287,23 @@ def test_sound_screen_changes_levels_and_asks_for_voices(make_board: Make) -> No
     assert load_settings()["sound"]["new_sounds"] is False
     assert asked == ["ask"]
     assert _soon(lambda: len(player.peaks) == 1)
+
+
+def test_sound_screen_sets_the_music_for_battle(make_board: Make) -> None:
+    board, _, settings = make_board()
+    screen = BufferScreen(80, 25)
+    row = ["DOWN"] * 4
+
+    def _type(*keys: str) -> str:
+        screen.push_keys(*row, "ENTER", *keys, "ESC")
+        run_sound_view(screen, settings, SoundMenu(board, str, str), start="music")
+        assert settings["sound"]["music_peace"] == ""
+        return str(load_settings()["sound"]["music_battle"])
+
+    assert _type(*"doom", "ENTER") == "doom"
+    assert _type(*" metal", "ENTER") == "doom metal"
+    assert _type("x", "BACKSPACE", "BACKSPACE", "ESC") == "doom metal"
+    assert _type(*["BACKSPACE"] * 10, "ENTER") == ""
 
 
 class _Provider:

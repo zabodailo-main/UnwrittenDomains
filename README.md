@@ -129,7 +129,7 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 
 All AI calls for sound belong to the task *Sounds* in the Settings, with its own model, its own limit of 60 calls per run and its own token count. The Sound screen shows what they have used so far.
 
-Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures`, `places` and `music` from 0 to 10, `music_on`, `music_source` (`album` or `midi`), `music_style` and `new_sounds`.
+Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures`, `places` and `music` from 0 to 10, `music_on`, `music_source` (`album` or `midi`), `music_peace` and `music_battle` (words to search, or empty), `music_style` and `new_sounds`.
 
 ### Music
 
@@ -138,6 +138,8 @@ By default you hear the *Richard D. James Album* by Aphex Twin, streamed from Yo
 This needs the programs `mpv` and `yt-dlp` (`brew install mpv yt-dlp`, or the packages of your Linux). A new tune takes about 8 seconds to load; the next fight track waits loaded. Without these programs or without network there is no music, and the log says so once. The game runs its own hidden mpv, which ends with the game; other players on your computer stay as they are. Nothing is stored.
 
 **Ask the GM for other music:** "play Windowlicker" or "put on some Boards of Canada" in the chat plays it, through fights too, and then the album goes on. Without AI, the commands do the same: `/music play <words>` plays the best find, `/music mix <words>` up to ten, then `/music next`, `default` (back to the album), `on` and `off`. `/music` alone tells what is playing.
+
+**Set your own music for peace and battle:** on the Sound screen (`v`), press `ENTER` on *Peace music* or *Battle music* and type what you would search on YouTube, such as `dark ambient` or `doom metal`. The game searches once per start and shuffles up to 20 finds. Those over 15 minutes are left out, unless there is hardly anything else, as with `dark ambient`. An empty line brings the usual music back, and so it is played when nothing is found. `/music peace <words>` and `/music battle <words>` do the same in the chat, and you can ask the GM: "always play metal when I fight".
 
 **Generated MIDI** is the other *Music source* on the Sound screen (`v`). The rest of this chapter is about it, except for `N`, which deletes tracks of both kinds.
 

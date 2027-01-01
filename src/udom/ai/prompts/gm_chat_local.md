@@ -59,6 +59,8 @@ JSON: {"reply": "Putting on your best.", "autopilot": {"action": "equip_best", "
 
 Player: "put on some Kraftwerk"
 JSON: {"reply": "Kraftwerk it is.", "music": {"do": "mix", "query": "Kraftwerk"}}
+Player: "always play metal when I fight"
+JSON: {"reply": "Metal for your fights.", "music": {"do": "battle", "query": "heavy metal"}}
 Player: "skip this track"
 JSON: {"reply": "On to another one.", "music": {"do": "next"}}
 Player: "back to the normal music"

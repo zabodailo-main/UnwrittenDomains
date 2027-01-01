@@ -4,6 +4,9 @@ There are three decks. Two take turns with the tunes of places, so that one is s
 the next one loads. The third one keeps one track for all fights, because loading takes several
 seconds and a fight begins at once. It waits between the fights and goes on where it was.
 
+The player can set words for the places and for the fights. Then the finds of a search on YouTube
+take the place of the usual tracks.
+
 No track is ever cut: each one fades in while the one before fades out.
 """
 
@@ -15,6 +18,7 @@ import random
 import threading
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Protocol
@@ -25,6 +29,9 @@ from udom.sound.deck import Deck, Streamer, Track, clean_track
 
 MOST_WISHES = 10
 _FIGHT_FROM_S = 60.0  # These tracks take about a minute to get going.
+_FOUND_FIGHT_FROM_S = 30.0  # Finds can be any music, and shorter.
+_MOST_FINDS = 20
+_SEARCH_AGAIN_S = 300.0
 _FADE_S = 4.0
 _FIGHT_FADE_S = 2.0  # A fight is heard sooner.
 _LEAD_S = 15.0  # The next tune loads so long before the end of this one.
@@ -56,6 +63,17 @@ def volume_of(loudness: float) -> float:
     return 100 * min(1.0, max(0.0, loudness) * MUSIC_GAIN) ** (1 / 3)
 
 
+@dataclass(slots=True)
+class _Choice:
+    """What the player wants to hear in places or in fights, and what was found for it."""
+
+    words: str = ""
+    pool: tuple[Track, ...] = ()
+    searching: bool = False
+    again_at: float = math.inf
+    told: bool = False  # Whether the player knows that the search failed.
+
+
 class Tape:
     """Decides which track is heard."""
 
@@ -65,11 +83,16 @@ class Tape:
         by_itself: Callable[[], bool],
         streamer: Streamer | None,
         on_wish: Callable[[], None] = lambda: None,
+        words: Callable[[str], str] = lambda _kind: "",
     ) -> None:
         self._stage = stage
         self._by_itself = by_itself  # Whether places and fights have tracks, or only wishes.
         self._streamer = streamer
         self._on_wish = on_wish  # Called when wishes begin or end.
+        self._words = words  # What to search for the "places" and "fights", or nothing.
+        self._choices = {"places": _Choice(), "fights": _Choice()}
+        # Kind, words and tracks of finished searches. ``None`` if the search didn't work.
+        self._finds: list[tuple[str, str, list[Track] | None]] = []
         self._wake = threading.Event()
         self._lock = threading.Lock()
         self._closed = False
@@ -200,6 +223,8 @@ class Tape:
     def step(self, now: float) -> float | None:
         """Do what is due, and return the seconds until the next look, or ``None`` for no end."""
         loudness = self._stage.loudness("stream")
+        if loudness > 0 and self._place and self._by_itself():
+            self._follow_words(now)
         main = self._main() if loudness > 0 and self._place else None
         if main is None:
             self._skip = False
@@ -286,7 +311,66 @@ class Tape:
         # The tune of the place comes first, so that there is music soon.
         if drums.track is None and now >= self._load_at and (fight or calm):
             if (track := self._choose("fights")) is not None:
-                drums.load(track, _FIGHT_FROM_S)
+                found = track in self._choices["fights"].pool
+                drums.load(track, _FOUND_FIGHT_FROM_S if found else _FIGHT_FROM_S)
+
+    def _follow_words(self, now: float) -> None:
+        """Search for what the player wants to hear, and take what was found."""
+        while self._finds:
+            kind, words, tracks = self._finds.pop(0)
+            choice = self._choices[kind]
+            if words != choice.words:
+                continue  # The player has changed the words since.
+            choice.searching = False
+            if tracks:
+                self._use(kind, tuple(tracks))
+                continue
+            self._use(kind, ())
+            if tracks is None:
+                choice.again_at = now + _SEARCH_AGAIN_S
+            if not choice.told:
+                choice.told = True
+                why = f'Found no music for "{words}".'
+                if tracks is None:
+                    why = f'The search for "{words}" doesn\'t work right now.'
+                self._notes.append(f"{why} The usual music is played instead.")
+        for kind, choice in self._choices.items():
+            words = self._words(kind)
+            if words != choice.words:
+                self._choices[kind] = choice = _Choice(words, choice.pool)
+                if not words:
+                    self._use(kind, ())
+                    continue
+            elif now < choice.again_at:
+                continue
+            choice.again_at = math.inf
+            self._search_for(kind, choice)
+
+    def _search_for(self, kind: str, choice: _Choice) -> None:
+        streamer, words = self._streamer, choice.words
+        if streamer is None:
+            return
+        choice.searching = True
+
+        def _find() -> None:
+            try:
+                tracks = streamer.search(words, _MOST_FINDS)
+            except OSError:
+                tracks = None
+            self._finds.append((kind, words, tracks))
+            self._wake.set()
+
+        threading.Thread(target=_find, name="udom-search", daemon=True).start()
+
+    def _use(self, kind: str, pool: tuple[Track, ...]) -> None:
+        """Draw from these tracks from now on, or from the usual ones if there are none."""
+        choice = self._choices[kind]
+        if kind == "places" and (self._tunes and pool != choice.pool):
+            self._tunes = {}
+            self._arrived = 0.0
+        elif kind == "fights" and pool != choice.pool:
+            self._worn = True
+        choice.pool = pool
 
     def _silence(self) -> None:
         self.playing = None
@@ -320,12 +404,18 @@ class Tape:
 
     def _choose(self, kind: str) -> Track | None:
         """Draw a track that wasn't drawn for long. Deleted ones are left out."""
-        pool = [
-            t
-            for t in playlists()[kind]
-            if t.video not in self._banned and not shelf.is_gone(t.piece)
-        ]
-        if not pool:
+        choice = self._choices[kind]
+        if choice.searching and (kind == "fights" or self.playing is None):
+            return None  # A few seconds of silence are better than a start with other music.
+        for tracks in (choice.pool, playlists()[kind]):
+            pool = [
+                t
+                for t in tracks
+                if t.video not in self._banned and not shelf.is_gone(t.piece)
+            ]
+            if pool:
+                break
+        else:
             return None
         pool.sort(key=lambda t: self._heard.index(t.video) if t.video in self._heard else -1)
         fresh = [t for t in pool if t.video not in self._heard]

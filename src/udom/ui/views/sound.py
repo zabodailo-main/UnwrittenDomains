@@ -8,11 +8,12 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from udom.config import ALBUM, MIDI, SOUND_DEFAULTS, save_sound
+from udom.config import ALBUM, MIDI, MOST_WORDS, SOUND_DEFAULTS, clean_words, save_sound
 from udom.sound.music import AUTO, styles
 from udom.ui.keymap import menu_key
 from udom.ui.mouse import click_row
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.genesis import prompt_line
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -36,6 +37,8 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("music_on", "Music", "V switches it here. In the game, V opens this screen."),
     ("music", "Music volume", "ENTER plays another tune, N deletes this one."),
     ("music_source", "Music source", ""),
+    ("music_peace", "Peace music", "ENTER sets what to search on YouTube. Empty: the usual."),
+    ("music_battle", "Battle music", "ENTER sets what to search on YouTube. Empty: the usual."),
     ("music_style", "Music style", "For Generated MIDI. AUTO lets the world decide."),
     ("pieces", "Written music", "ENTER asks the AI for seven more pieces, in the chosen style."),
     ("voices", "Creature voices", "ENTER asks the AI once for voices that suit this world."),
@@ -43,10 +46,14 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
 )
 _SOURCES = {
     ALBUM: (
-        "APHEX TWIN ALBUM",
-        "Richard D. James Album from YouTube, jungle and techno in fights. No AI.",
+        "YOUTUBE",
+        "An Aphex Twin album, jungle in fights, or what you set below. No AI.",
     ),
     MIDI: ("GENERATED MIDI", "The game plays it, and the AI composes more."),
+}
+_USUAL = {
+    "music_peace": "usual (Aphex Twin)",
+    "music_battle": "usual (jungle and techno)",
 }
 _SAMPLES = (
     *("critical", "door", "spell", "coins", "yawn"),
@@ -74,6 +81,19 @@ def _style_label(config: Mapping[str, Any], menu: SoundMenu | None) -> str:
         return style.upper()
     scene = menu.board.scene if menu is not None and menu.board is not None else None
     return f"AUTO ({scene.style})" if scene is not None else "AUTO"
+
+
+def choice_note(
+    config: Mapping[str, Any], board: SoundBoard | None, when: str, words: str
+) -> str:
+    """Say what comes of new words for the music in ``"peace"`` or in ``"battle"``."""
+    label = when.title()
+    done = f'{label} music: "{words}".' if words else f"{label} music: the usual."
+    if config.get("music_source", ALBUM) != ALBUM:
+        return f"{done} It needs YouTube as the music source (V)."
+    if board is not None and not board.tape.available:
+        return f"{done} It needs the programs mpv and yt-dlp."
+    return f"{done} It changes in a few seconds." if board is not None else done
 
 
 def sound_label(settings: dict[str, Any]) -> str:
@@ -108,6 +128,8 @@ def render_sound(
             value = "ON" if config.get("music_on", True) else "OFF"
         elif key == "music_source":
             value = _SOURCES[str(config.get(key, ALBUM))][0]
+        elif key in _USUAL:
+            value = str(config.get(key) or _USUAL[key])
         elif key == "music_style":
             value = _style_label(config, menu)
         elif key == "pieces":
@@ -217,6 +239,24 @@ def run_sound_view(
                 _changed()
                 if config[row] == ALBUM and board is not None and not board.tape.available:
                     note = "This needs the programs mpv and yt-dlp, which were not found here."
+        elif row in _USUAL:
+            if key in ("ENTER", " "):
+                before = str(config.get(row) or "")
+                words = clean_words(
+                    prompt_line(
+                        screen,
+                        _ROWS[selected][1],
+                        "An artist, a style or a mood, as you would search on YouTube:",
+                        hint="Empty: the usual music.",
+                        limit=MOST_WORDS,
+                        text=before,
+                        tick=tick,
+                    )
+                )
+                if words != before:
+                    config[row] = words
+                    _changed()
+                    note = choice_note(config, board, row.removeprefix("music_"), words)
         elif row == "music_style":
             if key in ("LEFT", "RIGHT", "ENTER", " "):
                 names = [AUTO, *styles()]
