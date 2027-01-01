@@ -1407,6 +1407,34 @@
    }
   },
   "shrine": {
+   "altar gecko chirp": {
+    "attack": 0.15,
+    "color": [
+     2800.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.18,
+    "index": 0.4,
+    "len": 0.09,
+    "level": 0.42,
+    "loose": 0.65,
+    "noise": 0.1,
+    "pitch": [
+     1850.0,
+     2450.0,
+     1950.0
+    ],
+    "repeat": 2,
+    "step": 2.0,
+    "vib": [
+     8.0,
+     0.5
+    ],
+    "width": 0.2
+   },
    "archway draft sigh": {
     "attack": 0.48,
     "color": [
@@ -1495,6 +1523,38 @@
      1.2
     ],
     "width": 0.25
+   },
+   "bronze gong whisper": {
+    "attack": 0.02,
+    "color": [
+     1800.0,
+     1200.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful",
+     "epic"
+    ],
+    "index": 2.4,
+    "len": 2.4,
+    "level": 0.5,
+    "loose": 0.3,
+    "noise": 0.25,
+    "pitch": [
+     420.0,
+     412.0
+    ],
+    "ratio": 2.76,
+    "repeat": 1,
+    "trem": [
+     1.8,
+     0.35
+    ],
+    "vib": [
+     1.2,
+     0.15
+    ],
+    "width": 0.35
    },
    "ceiling water drip": {
     "color": [
@@ -1662,6 +1722,40 @@
     ],
     "width": 0.3
    },
+   "distant silt strider": {
+    "attack": 0.32,
+    "color": [
+     650.0,
+     420.0
+    ],
+    "fade": 0.1,
+    "flavors": [
+     "epic",
+     "eerie"
+    ],
+    "index": 1.5,
+    "len": 2.8,
+    "level": 0.7,
+    "loose": 0.4,
+    "noise": 0.18,
+    "pitch": [
+     260.0,
+     340.0,
+     290.0,
+     210.0
+    ],
+    "ratio": 1.5,
+    "repeat": 1,
+    "trem": [
+     2.2,
+     0.25
+    ],
+    "vib": [
+     3.5,
+     0.6
+    ],
+    "width": 0.3
+   },
    "dream ash drift": {
     "attack": 0.45,
     "color": [
@@ -1766,6 +1860,30 @@
     "repeat": 1,
     "width": 0.35
    },
+   "kwama shell tap": {
+    "color": [
+     1100.0,
+     850.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 1.8,
+    "len": 0.07,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.55,
+    "pitch": [
+     360.0,
+     240.0
+    ],
+    "ratio": 1.4,
+    "repeat": 3,
+    "step": -1.5,
+    "width": 0.25
+   },
    "moth wing rustle": {
     "attack": 0.25,
     "color": [
@@ -1822,6 +1940,36 @@
     "step": 3.0,
     "width": 0.22
    },
+   "offering bowl scrape": {
+    "attack": 0.12,
+    "color": [
+     750.0,
+     1150.0,
+     900.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "index": 1.6,
+    "len": 0.55,
+    "level": 0.55,
+    "loose": 0.5,
+    "noise": 0.78,
+    "pitch": [
+     310.0,
+     365.0,
+     330.0
+    ],
+    "ratio": 1.4,
+    "repeat": 1,
+    "trem": [
+     5.0,
+     0.2
+    ],
+    "width": 0.35
+   },
    "offering plate set": {
     "color": [
      1400.0,
@@ -1843,6 +1991,28 @@
     "ratio": 2.1,
     "repeat": 1,
     "width": 0.26
+   },
+   "page turn rustle": {
+    "attack": 0.25,
+    "color": [
+     1400.0,
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.15,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.4,
+    "len": 0.42,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.95,
+    "pitch": [
+     400.0
+    ],
+    "repeat": 2,
+    "width": 0.6
    },
    "parchment fan flutter": {
     "attack": 0.25,
@@ -2006,6 +2176,29 @@
     "repeat": 1,
     "width": 0.6
    },
+   "sandal strap slap": {
+    "color": [
+     900.0,
+     520.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.48,
+    "index": 1.1,
+    "len": 0.06,
+    "level": 0.5,
+    "loose": 0.5,
+    "noise": 0.75,
+    "pitch": [
+     210.0,
+     140.0
+    ],
+    "ratio": 1.2,
+    "repeat": 2,
+    "width": 0.45
+   },
    "scrib leg skitter": {
     "color": [
      2200.0,
@@ -2104,6 +2297,66 @@
     "repeat": 2,
     "step": -1.0,
     "width": 0.3
+   },
+   "teacup spoon stir": {
+    "color": [
+     3200.0,
+     2600.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.38,
+    "index": 2.1,
+    "len": 0.06,
+    "level": 0.4,
+    "loose": 0.6,
+    "noise": 0.35,
+    "pitch": [
+     1650.0,
+     1520.0
+    ],
+    "ratio": 2.76,
+    "repeat": 4,
+    "step": 0.5,
+    "width": 0.18
+   },
+   "throat clear cough": {
+    "attack": 0.15,
+    "color": [
+     800.0,
+     1200.0,
+     700.0
+    ],
+    "fade": 0.45,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.22,
+    "index": 2.2,
+    "len": 0.16,
+    "level": 0.5,
+    "loose": 0.6,
+    "noise": 0.65,
+    "pitch": [
+     220.0,
+     280.0,
+     190.0
+    ],
+    "ratio": 1.1,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     6.0,
+     0.35
+    ],
+    "vib": [
+     4.0,
+     0.4
+    ],
+    "width": 0.4
    },
    "vial cork pop": {
     "color": [
