@@ -2159,6 +2159,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A bouncy mushroom-cap cuirass humming with misplaced tower wisdom.",
+      "glyph": "[",
+      "id": "relic_lv35_1",
+      "name": "Telvanni Mycelium Cuirass",
+      "slot": "body",
+      "stats": {
+        "armor": 13,
+        "int_bonus": 2,
+        "skill_perception_bonus": 1,
+        "value": 578
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "A padded chitin helm stuffed with soothing salves and spare bandages.",
+      "glyph": "[",
+      "id": "relic_lv35_2",
+      "name": "Netch-Hide Healer Helm",
+      "slot": "head",
+      "stats": {
+        "armor": 12,
+        "skill_first_aid_bonus": 2,
+        "value": 578
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5536,6 +5571,66 @@
       },
       "tags": [
         "insect"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A towering hermit who lobs warm volcanic rocks like overly eager snowballs.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv35_1",
+      "name": "Ash-Boulder Lobber",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 120,
+        "hp_max": 120,
+        "int": 12,
+        "level": 20,
+        "speed": 111,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 20,
+      "desc": "Noisy giants who travel in herds and argue loudly over whose turn it is to stomp.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv35_2",
+      "name": "Bickering Hill-Giant",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 85,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "pack"
       ]
     }
   ],
