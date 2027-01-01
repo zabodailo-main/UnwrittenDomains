@@ -199,6 +199,8 @@ _EXPLORE_MS = 120
 _EXPLORE_FAST_MS = 60
 _EXPLORE_SLOW_STEPS = 30
 
+MAX_LOG = 500  # Messages that a game keeps.
+
 
 @dataclass
 class GameMessage:
@@ -307,8 +309,8 @@ class GameState:
         self.messages.append(message)
         if message.is_story:
             self.unread_messages.append(cleaned)
-        if len(self.messages) > 500:
-            self.messages = self.messages[-500:]
+        if len(self.messages) > MAX_LOG:
+            self.messages = self.messages[-MAX_LOG:]
 
     def next_seq(self) -> int:
         """Return the place of the next message or chat entry among all of them."""

@@ -10,6 +10,7 @@ from tests.gm.test_quests import _in_town, _stand_at
 from tests.gods.test_prayer_and_laws import _sample_pantheon
 
 from udom.ai.provider import AIRequest, AIResponse
+from udom.engine.game import new_game
 from udom.gm import handbook, quests
 from udom.gm.chat import UI_CONTROLS_SUMMARY, _offline_reply, send_chat_message
 from udom.gods.pantheon import convert_altar, desecrate_altar, gods_to_choose
@@ -132,6 +133,11 @@ def test_the_real_question_about_the_chat_opens_its_page() -> None:
     page = handbook.look_up(state, RULES, asked)[0]
     assert page.startswith("The screen and the GM chat\n") and "The key \\ switches" in page
     assert _offline_reply(state, asked, RULES)["reply"] == page
+
+
+def test_the_gm_knows_how_much_the_chat_keeps() -> None:
+    page = handbook.look_up(new_game(RULES), RULES, "how long is the gm chat?")[0]
+    assert "last 60 entries" in page and "500 messages" in page and "85% of that" in page
 
 
 def test_the_texts_name_the_keys_that_work() -> None:

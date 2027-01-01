@@ -48,6 +48,10 @@ def pages() -> tuple[Page, ...]:
 
 
 def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
+    from udom.ai.agy_info import model_context_window
+    from udom.engine.game import MAX_LOG
+    from udom.gm import chat
+
     rdef = rules.define()
     hero = state.player()
     ranks = skills.skill_ranks(hero.state, equipment=hero.equipment, store=state.entities)
@@ -115,6 +119,12 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "stat_points": skills.STAT_POINTS_PER_LEVEL,
         "skill_points": skills.SKILL_POINTS_PER_LEVEL,
         "max_rank": skills.MAX_SKILL_RANK,
+        "chat_max": chat.MAX_CHAT_HISTORY,
+        "chat_chars": f"{chat.MAX_CHAT_CHARS:,}",
+        "log_max": MAX_LOG,
+        "talk_gemini": f"{model_context_window('gemini'):,}",
+        "talk_claude": f"{model_context_window('claude'):,}",
+        "talk_full": f"{chat.AUTO_COMPACT_THRESHOLD:.0%}",
     }
 
 
