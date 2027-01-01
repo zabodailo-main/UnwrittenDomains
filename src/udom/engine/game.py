@@ -159,6 +159,7 @@ from udom.ui.keymap import MOVE_DELTAS, ROW_LETTERS, Keymap, letter_row, menu_ke
 from udom.ui.mouse import CHAT_CLICK, HOVER, clicked_tile, hovered_tile
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
+from udom.ui.tint import apply_tint
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
 from udom.ui.views.chronicle import render_chronicle
 from udom.ui.views.codex import render_codex
@@ -992,6 +993,7 @@ class GameEngine:
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
+        apply_tint(self.screen, self.settings)
         self._render_chat()
 
     def _render_chat(self, **cursor: Any) -> None:

@@ -103,6 +103,8 @@ The moving glyphs of the border show your health in every theme: red when nearly
 
 In Settings, `v` picks another border (`pipboy`, `mojave`, `vault`, `ashland`, `castle`, ...). Visual themes preserve world colors on the map so terrain and actors stay true to the world, while hits that land in the red HP zone (`<= 30%`) trigger a brief one-frame red-screen flash.
 
+**Background.** The terminal gets a very dark tint that fits the color theme: moss, lagoon, midnight, plum, wine, ember, umber or slate. `B` in Settings tries them one after another; the last choice is the terminal's own background, which also comes back when you quit. *High Contrast* and *Monochrome* have no tint unless you choose one. If your terminal window is transparent, it stays so: only the terminal's own settings can change that.
+
 ### Sound
 
 The game makes all its sounds itself, from short recipes. There are no sound files to download. The [music](#music) comes from YouTube, or from the same synthesizer.

@@ -48,6 +48,7 @@ from udom.ui.keymap import menu_key
 from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, all_themes, theme_label
+from udom.ui.tint import AUTO, TINT_CHOICES, apply_tint, tint_label
 from udom.ui.views.ai_log import run_ai_log
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.gm_chat import run_model_picker
@@ -72,6 +73,7 @@ _HINTS = (
     "[o] AI models",
     "[t] theme",
     "[v] deco",
+    "[B] background",
     "[g] glyphs",
     "[l] local",
     "[f] sound",
@@ -249,6 +251,7 @@ def render_settings(
     set_theme = getattr(screen, "set_theme", None)
     if callable(set_theme):
         set_theme(theme)
+    apply_tint(screen, settings)
     frame = render_fairy_frame(
         screen,
         "Settings",
@@ -272,6 +275,7 @@ def render_settings(
 
     left = (
         f"[t] Color Theme   : {theme_label(theme)}",
+        f"[B] Background    : {tint_label(settings)}",
         f"[v] Deco Theme    : {deco_label(str(settings.get('deco_theme', 'auto')))}",
         f"[g] Glyph Mode    : {settings.get('glyph_mode', 'ascii')}",
         f"[r] Pixel Art     : {'ON' if settings.get('art_style', 'blocks') == 'blocks' else 'OFF'}",
@@ -487,6 +491,11 @@ def run_settings_view(
             idx = (themes.index(cur) + 1) % len(themes) if cur in themes else 0
             settings["theme"] = themes[idx]
             _redecorate()
+        elif key == "B":
+            cur = str(settings.get("background", AUTO))
+            at = TINT_CHOICES.index(cur) if cur in TINT_CHOICES else 0
+            settings["background"] = TINT_CHOICES[(at + 1) % len(TINT_CHOICES)]
+            note = "s keeps the background for the next start."
         elif key == "v":
             cur = str(settings.get("deco_theme", "auto"))
             borders = all_deco_themes()

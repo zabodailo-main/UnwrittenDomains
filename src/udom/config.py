@@ -218,6 +218,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "mists_timeout_s": DEFAULT_MISTS_TIMEOUT_S,
         "theme": DEFAULT_THEME,
         "deco_theme": "auto",
+        "background": "auto",
         "glyph_mode": "ascii",
         "show_reasoning": False,
         "gm_chat_pinned": True,
@@ -257,6 +258,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 raw_deco = "glitter"
             if raw_deco in DECO_THEMES or is_world_theme_id(raw_deco):
                 out["deco_theme"] = raw_deco
+            if isinstance(raw.get("background"), str):
+                out["background"] = raw["background"]
             if raw.get("glyph_mode") in ("ascii", "unicode"):
                 out["glyph_mode"] = str(raw["glyph_mode"])
             if "show_reasoning" in raw:

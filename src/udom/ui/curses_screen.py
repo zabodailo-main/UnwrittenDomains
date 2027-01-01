@@ -222,6 +222,7 @@ _MOUSE_MOVED = curses.REPORT_MOUSE_POSITION if hasattr(curses, "BUTTON5_PRESSED"
 _MOUSE_REPORTS_ON = "\x1b[?1003h\x1b[?1006h"
 _MOUSE_REPORTS_OFF = "\x1b[?1003l\x1b[?1006l"
 _POINTER_THIN, _POINTER_USUAL = "\x1b]22;crosshair\x1b\\", "\x1b]22;\x1b\\"
+_BACKGROUND_SET, _BACKGROUND_USUAL = "\x1b]11;{}\x1b\\", "\x1b]111\x1b\\"
 _MOUSE_WAIT_MS = 50  # For the rest of a report that came in two parts.
 _NOTHING = "NOTHING"  # Mouse news that is no key. Waiting for one goes on.
 
@@ -254,6 +255,7 @@ class CursesScreen:
         self._timeout_ms = -1
         self.theme = theme
         self._bypass_visual_theme = False
+        self._tint = ""
         self._theme_pinned: frozenset[str] = frozenset(theme_pinned_256(theme))
         try:
             curses.curs_set(0)
@@ -307,6 +309,14 @@ class CursesScreen:
         if self._mouse_enabled:
             self._tell_terminal(_MOUSE_REPORTS_OFF)
         self._shape_pointer(over_map=False)
+        self.set_background("")
+
+    def set_background(self, color: str) -> None:
+        """Color what is behind all text, as ``#rrggbb``. Empty: as the player had it."""
+        if color == self._tint or os.environ.get("TERM") in ("linux", "dumb"):
+            return
+        self._tint = color
+        self._tell_terminal(_BACKGROUND_SET.format(color) if color else _BACKGROUND_USUAL)
 
     def _add_pair(self, name: str, fg: int) -> bool:
         # color_pair() can only encode 256 pairs in a character attribute.

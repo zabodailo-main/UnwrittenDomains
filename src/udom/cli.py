@@ -72,6 +72,7 @@ from udom.ui.deco import resolve_world_deco, set_active_deco
 from udom.ui.keymap import DECK_KEYMAP, Keymap
 from udom.ui.terminal_check import check_terminal_size, format_terminal_too_small_error
 from udom.ui.themes import DEFAULT_THEME
+from udom.ui.tint import apply_tint
 from udom.ui.views.genesis import pick_tone, pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
@@ -281,6 +282,7 @@ def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
     set_theme = getattr(screen, "set_theme", None)
     if callable(set_theme):
         set_theme(str(settings.get("theme", DEFAULT_THEME)))
+    apply_tint(screen, settings)
 
     def _match_world(world: Any, world_seed: int = 0) -> None:
         """Give the screens before the first turn the decoration of the world."""
