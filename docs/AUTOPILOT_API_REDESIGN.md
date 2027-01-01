@@ -93,7 +93,7 @@ Replace the 27 overlapping flat verbs (while keeping backward-compatible aliases
 
 ### 3.3 Compact Typed Observation Block
 
-Improve the structured snapshot sent to the GM in `src/udom/gm/chat.py` (including `_compact_context_for_local()`):
+Improve the structured snapshot sent to the GM in `src/udom/gm/chat.py` (now shortened by `gm/compact.py`):
 
 - `floor_items`: `[{id, name, pos, dist, dir, visible, reachable, container?}]`
   - Include floor items on **remembered** tiles of the current level (`visible: false`), not just strict FOV.

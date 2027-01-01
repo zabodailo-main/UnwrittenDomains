@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from udom.engine import books, difficulty, luck, needs, recognition, skills, trade
-from udom.gm import quests
+from udom.gm import compact, quests
 from udom.gods import pantheon, piety, religion
 from udom.rules.content import stat_name
 
@@ -48,7 +48,6 @@ def pages() -> tuple[Page, ...]:
 
 
 def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
-    from udom.ai.agy_info import model_context_window
     from udom.engine.game import MAX_LOG
     from udom.gm import chat
 
@@ -141,9 +140,8 @@ def _values(state: GameState, rules: RulesInterface) -> dict[str, Any]:
         "chat_max": chat.MAX_CHAT_HISTORY,
         "chat_chars": f"{chat.MAX_CHAT_CHARS:,}",
         "log_max": MAX_LOG,
-        "talk_gemini": f"{model_context_window('gemini'):,}",
-        "talk_claude": f"{model_context_window('claude'):,}",
-        "talk_full": f"{chat.AUTO_COMPACT_THRESHOLD:.0%}",
+        "talk_lines": chat.TALK_LINES,
+        "talk_window": f"{compact.WINDOW_TOKENS:,}",
     }
 
 

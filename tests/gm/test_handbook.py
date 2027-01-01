@@ -9,7 +9,6 @@ import pytest
 from tests.gm.test_quests import _in_town, _stand_at
 from tests.gods.test_prayer_and_laws import _sample_pantheon
 
-from udom.ai.cli_backend import MAX_PROMPT_BYTES
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import new_game
 from udom.gm import handbook, quests
@@ -138,7 +137,7 @@ def test_the_real_question_about_the_chat_opens_its_page() -> None:
 
 def test_the_gm_knows_how_much_the_chat_keeps() -> None:
     page = handbook.look_up(new_game(RULES), RULES, "how long is the gm chat?")[0]
-    assert "last 60 entries" in page and "500 messages" in page and "85% of that" in page
+    assert "last 60 entries" in page and "500 messages" in page and "the last 10 of them" in page
 
 
 def test_the_texts_name_the_keys_that_work() -> None:
@@ -181,17 +180,6 @@ def test_what_a_world_stores_for_itself_stays_out_of_the_prompt() -> None:
     send_chat_message(state, "where am I?", RULES, provider=scribe)
     assert "The king is slain." in scribe.prompts[0]
     assert "xxxx" not in scribe.prompts[0] and "Hidden Horror" not in scribe.prompts[0]
-
-
-def test_a_prompt_too_long_for_agy_loses_facts_but_not_the_question() -> None:
-    state = new_game(RULES, seed=3, offline_mode=False)
-    state.world_concept["epic"] = "\u0436" * 60_000
-    scribe = _Scribe()
-    send_chat_message(state, "what do I carry?", RULES, provider=scribe)
-    prompt = scribe.prompts[0]
-    assert len(prompt.encode()) <= MAX_PROMPT_BYTES
-    assert '"left_out_for_space": ["world_concept"]' in prompt and '"inventory"' in prompt
-    assert prompt.rstrip().endswith("what do I carry?\n\nReturn JSON matching `gm_chat`.")
 
 
 def test_a_luck_trick_called_by_name_is_explained() -> None:

@@ -629,6 +629,7 @@ _SLEEP_VERBS = frozenset({"sleep", "nap", "rest"})
 _WAIT_VERBS = frozenset({"wait"})
 _DESCEND_VERBS = frozenset({"descend", "enter", "dive", "delve"})
 _ASCEND_VERBS = frozenset({"ascend", "leave"})
+_CLIMB_OUT_VERBS = _GO_VERBS | _ASCEND_VERBS | {"climb", "return"}
 _DESCEND_WORDS = frozenset(
     {
         "stairs",
@@ -903,6 +904,14 @@ def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order
     verb, rest, direction = _read(text)
     if not direction and _means_loot_and_explore(text):
         return Order("loot", "looting and exploring", whole_floor=True, explore=True)
+    if (
+        state.current_level().kind == "dungeon"
+        and not direction
+        and (verb == "surface" or (verb in _CLIMB_OUT_VERBS and "surface" in rest))
+        and set(rest) <= _ASCEND_WORDS | {"back", "dungeon"}
+        and not _has_non_direct_phrasing(text)
+    ):
+        return Order("climb", "climbing to the surface", surface=True)
     if verb in _EXPLORE_VERBS and set(rest) <= _EXPLORE_WORDS:
         return Order("explore", "exploring", direction=direction)
     if verb in _PICKUP_VERBS and not direction and set(rest) <= _SWEEP_WORDS:

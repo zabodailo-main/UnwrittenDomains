@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -15,6 +14,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
 from udom.engine.ops import VALID_OPS, OpApplyResult, apply_ops
 from udom.engine.skills import collect_available_skills
+from udom.gm.compact import fit, slim
 from udom.gm.context import pack_gm_context
 from udom.rules.api import Ctx
 from udom.rules.api import Rng as ApiRng
@@ -379,10 +379,10 @@ def adjudicate_action(
     )
     if can_call_ai and provider is not None:
         ctx = pack_gm_context(state, rules, story=story)
-        prompt = render_prompt(
-            "gm_outcome",
-            action=cleaned,
-            context=json.dumps(ctx, sort_keys=True),
+        prompt = fit(
+            slim(state, ctx),
+            cleaned,
+            lambda facts, _talk: render_prompt("gm_outcome", action=cleaned, context=facts),
         )
         req = AIRequest(
             role="gm",
@@ -407,7 +407,9 @@ def adjudicate_action(
     if limiter is not None:
         limiter.record(state.turn)
 
-    narration = str(payload.get("narration") or "You act.").strip()[:240]
+    from udom.gm.narrator import clip_prose  # It imports this module.
+
+    narration = clip_prose(str(payload.get("narration") or "You act."), 240)
     state.add_message(narration)
     res = GMAdjudicationResult(narration=narration, used_ai=used_ai)
     apply_gm_ops(state, list(payload.get("ops", ())), rules, story=story, result=res)

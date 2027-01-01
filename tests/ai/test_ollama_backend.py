@@ -415,7 +415,7 @@ def test_ollama_env_enables_linux_igpu_with_override(monkeypatch) -> None:
 
 def test_local_compact_context_and_timeout_and_stale_budget_header() -> None:
     from udom.gm.chat import (
-        _compact_context_for_local,
+        _compact_context,
         estimate_context_tokens,
         pack_chat_context,
         send_chat_message,
@@ -426,20 +426,14 @@ def test_local_compact_context_and_timeout_and_stale_budget_header() -> None:
     ctx = pack_chat_context(state, rules, god_mode=False)
     ctx["in_sight"] = [{"id": 9, "kind": "stairs", "pos": [5, 5]}]
     ctx["nearby_merchants"] = [{"id": 12, "name": "Harlan", "stock": []}]
-    compact = _compact_context_for_local(state, rules, ctx)
+    compact = _compact_context(state, ctx)
 
     assert "visible_tiles" not in compact
     assert "pantheon" not in compact
     assert "in_sight" in compact and "nearby_merchants" in compact
     assert "ability_defs" in compact and "pantheon_status" in compact
     if compact.get("inventory"):
-        assert set(compact["inventory"][0].keys()) == {
-            "id",
-            "name",
-            "slot",
-            "equipped",
-            "stats_text",
-        }
+        assert compact["inventory"][0].startswith(f"{ctx['inventory'][0]['id']}: ")
     full_est = estimate_context_tokens(ctx)
     compact_est = estimate_context_tokens(compact)
     assert compact_est < full_est

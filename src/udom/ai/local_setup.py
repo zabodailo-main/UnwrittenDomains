@@ -1432,7 +1432,7 @@ def build_fallback_troubleshoot(
                     "the compacted context or history sent to the local model is still too large."
                 ),
                 proposed_diff_notes=(
-                    "Trim additional verbose fields in _compact_context_for_local() and "
+                    "Trim additional verbose fields in gm/compact.py and "
                     "verify estimated tokens stay comfortably below num_ctx (8192)."
                 ),
             )

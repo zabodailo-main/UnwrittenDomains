@@ -239,7 +239,7 @@ def test_model_can_start_a_walk_only_to_what_the_hero_sees(walks: bool) -> None:
 
     words = _say(engine, "I would love to own that chopping tool")
     assert len(provider.requests) == (1 if walks else 2)  # a refused order is asked again once
-    assert f'"id": {axe.id}' in provider.requests[0].prompt
+    assert f'"id":{axe.id}' in provider.requests[0].prompt
     assert str(unseen.id) not in provider.requests[0].prompt.split("in_sight")[1][:300]
     assert (axe.id in engine.state.player().inventory) is walks
     assert ("picked up" in words) is walks
@@ -821,6 +821,15 @@ def test_climbing_to_the_surface_passes_every_floor(bold: bool) -> None:
     assert state.current_level().kind != "dungeon"
 
 
+def test_surface_as_plain_words_climbs_out_of_a_dungeon() -> None:
+    state = _tower(3).state
+    for text in ("go to surface", "surface", "climb to the surface", "go back to the surface"):
+        order = parse_order(state, RDEF, text)
+        assert order is not None and order.kind == "climb" and order.surface, text
+    for text in ("surface?", "where is the surface", "go to surface and sell all"):
+        assert parse_order(state, RDEF, text) is None
+
+
 def test_parse_order_handles_new_direct_commands_and_skips_questions() -> None:
     engine = _engine(ROOM)
     _give(engine, "travel_boots")
@@ -1165,7 +1174,7 @@ def test_the_report_tells_what_a_run_did() -> None:
 
     _answer(engine, {"action": "wait", "steps": 1})
     prompt = engine.ai_provider.requests[0].prompt  # type: ignore[union-attr]
-    assert '"last_autopilot_run"' in prompt and '"gained_items": ["Hand Axe"]' in prompt
+    assert '"last_autopilot_run"' in prompt and '"gained_items":["Hand Axe"]' in prompt
 
     engine = _engine(["@.........."])
     state, spend_turn = engine.state, engine._spend_turn

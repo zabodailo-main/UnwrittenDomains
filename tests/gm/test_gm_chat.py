@@ -511,7 +511,7 @@ def test_gm_session_compacts_on_border_commands_and_threshold() -> None:
     back_lore = [e["topic"] for e in select_lore_for_context(state)]
     assert "Sun-Clapper" in back_lore and "Cellar Key" in back_lore
 
-    # Auto-compact safety net triggers at >= 85% before the live AI call.
+    # Each message starts a new `agy` conversation, so no earlier prompt is sent again.
     state.gm_conversation_id = "conv-full-999"
     state.gm_last_usage = {"input_tokens": 900_000}
     provider = _FakeGMProvider(
@@ -531,6 +531,8 @@ def test_gm_session_compacts_on_border_commands_and_threshold() -> None:
     )
     assert res_auto["used_ai"] is True
     assert provider.seen_requests[0].conversation_id is None
+    assert provider.seen_requests[0].keep_session is False
+    assert "Remember this" not in provider.seen_requests[0].prompt  # Said before `/compact`.
     assert state.gm_conversation_id == "conv-fresh-001"
     assert state.gm_last_usage["input_tokens"] == 12_000
 

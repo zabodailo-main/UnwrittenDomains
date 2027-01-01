@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -16,6 +15,7 @@ from udom.engine.priests import is_priest
 from udom.engine.trade import is_merchant
 from udom.gm import directions, requests, rumors
 from udom.gm.adjudicator import _call_provider, apply_gm_ops
+from udom.gm.compact import fit, slim
 from udom.gm.context import pack_gm_context
 from udom.gm.quests import (
     announce_new,
@@ -302,8 +302,10 @@ def run_dialogue_turn(
             prompt = render_prompt("dialogue_local", world=state.world_name, place=place, **parts)
         else:
             ctx = pack_gm_context(state, rules, radius=3, story=story, chronicle_limit=5)
-            prompt = render_prompt(
-                "dialogue_turn", context=json.dumps(ctx, sort_keys=True), **parts
+            prompt = fit(
+                slim(state, ctx),
+                cleaned,
+                lambda facts, _talk: render_prompt("dialogue_turn", context=facts, **parts),
             )
         req = AIRequest(
             role="gm",

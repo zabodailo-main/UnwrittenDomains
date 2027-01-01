@@ -414,6 +414,15 @@ _FENCE_RE = re.compile(r"^```[a-zA-Z0-9_-]*\s*(.*?)\s*```$", re.DOTALL)
 _TEXT_KEYS = ("commentary", "gm_commentary", "reply", "text", "narration", "message")
 
 
+def clip_prose(text: str, limit: int) -> str:
+    """Shorten ``text`` to ``limit`` characters at the end of a sentence, or else of a word."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", text[: limit + 1])]
+    return text[: ends[-1]] if ends else text[: limit - 3].rsplit(" ", 1)[0] + "..."
+
+
 def sanitize_ai_prose(raw: str, *, collapse_whitespace: bool = True) -> str:
     """Strip stray markdown code fences and unwrap accidentally nested JSON prose."""
     text = str(raw).strip()
@@ -764,7 +773,7 @@ class GMNarrator:
                     if line:
                         line = annotate_item_mentions(line, state, rules_def)
                     if line:
-                        trimmed = f"{line[:260]} {ending}".strip()
+                        trimmed = f"{clip_prose(line, 400)} {ending}".strip()
                         # The entry keeps its place in the chat, so it may be replaced late.
                         if chat_entry is not None:
                             chat_entry["text"] = trimmed
