@@ -157,7 +157,8 @@ FEATS: dict[str, Boon] = {
     "between_lines": _boon("Between the Lines", 5, 10,
                            "{}% of what you read gives +1 to an attribute for good", "reading"),
     "read_aloud": _boon("Reading Aloud", 40, 60,
-                        "{}% of what you read costs all enemies in sight 3 turns", "reading"),
+                        "{}% of the scrolls and books you read make all enemies in sight "
+                        "stand still for 3 turns", "reading"),
     "free_magic": _boon("It Was Nothing", 30, 50, "{}% of your abilities cost nothing", "lore"),
     "echo": _boon("Echo", 20, 35, "{}% of your abilities hit twice", "lore"),
     "chain": _boon("Chain Reaction", 30, 50, "{}% of your abilities leap to one more enemy",
