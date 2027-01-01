@@ -2120,6 +2120,89 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "green",
+      "desc": "A curved bow carved from singing willow wood.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv10_1_3",
+      "name": "Whistling Longbow",
+      "slot": "ranged",
+      "stats": {
+        "cha_bonus": 5,
+        "dmg_max": 10,
+        "dmg_min": 6,
+        "range": 6,
+        "skill_first_aid_bonus": 4,
+        "skill_stealth_bonus": 2,
+        "str_bonus": 5,
+        "to_hit": 3,
+        "value": 178
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:arrow_ammo"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A gleaming blade that hums with a warm, golden light.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv10_2_3",
+      "name": "Sun-Forged Gladius",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 12,
+        "dmg_min": 7,
+        "luck_bonus": 5,
+        "skill_perception_bonus": 4,
+        "to_hit": 4,
+        "value": 178,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "An amber locket containing a fragment of a forgotten scroll.",
+      "glyph": "\"",
+      "id": "relic_lv11_1_3",
+      "name": "Scholars Pendant",
+      "slot": "neck",
+      "stats": {
+        "con_bonus": 1,
+        "int_bonus": 4,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "blue",
+      "desc": "A silver band that reinforces the wearer's inner resolve.",
+      "glyph": "=",
+      "id": "relic_lv11_2_3",
+      "name": "Will of the Steadwick",
+      "slot": "ring_r",
+      "stats": {
+        "con_bonus": 2,
+        "skill_endurance_bonus": 1,
+        "value": 194,
+        "wil_bonus": 5
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5409,6 +5492,124 @@
         "mutant",
         "pack",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 10,
+      "desc": "A twitchy rabbit with oversized ears that hum a haunting melody.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv10_1_3",
+      "name": "Whistle-Back Hare",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 59,
+        "hp_max": 59,
+        "int": 9,
+        "level": 10,
+        "speed": 104,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "grey",
+      "danger": 11,
+      "desc": "A clanking brass automaton that fires scalding pressurized bolts.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv10_2_3",
+      "name": "Steam-Bolt Sentry",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 69,
+        "hp_max": 69,
+        "int": 9,
+        "level": 11,
+        "speed": 99,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "machine",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 11,
+      "desc": "A thorny bramble that launches stinging seeds from a distance.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv11_1_3",
+      "name": "Snap-Vine Spitter",
+      "stats": {
+        "armor": 6,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 63,
+        "hp_max": 63,
+        "int": 9,
+        "level": 11,
+        "speed": 109,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "plant",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "brown",
+      "danger": 12,
+      "desc": "A brass-plated automaton designed to guard the royal granaries.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv11_2_3",
+      "name": "Clockwork Sentry",
+      "stats": {
+        "armor": 6,
+        "atk": 20,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 76,
+        "hp_max": 76,
+        "int": 10,
+        "level": 12,
+        "speed": 92,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
