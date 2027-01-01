@@ -1761,6 +1761,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "magenta",
+      "desc": "Hums gentle footnotes and flatters your cheekbones while you read.",
+      "glyph": "\"",
+      "id": "relic_lv24_1_1",
+      "name": "Telvanni Reading Locket",
+      "slot": "neck",
+      "stats": {
+        "cha_bonus": 2,
+        "skill_reading_bonus": 1,
+        "value": 402,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Squeaky boots stuffed with tiny picks for stubborn Dunmer doors.",
+      "glyph": "[",
+      "id": "relic_lv24_2_1",
+      "name": "Netch-Hide Nibblers",
+      "slot": "feet",
+      "stats": {
+        "armor": 9,
+        "skill_lockpicking_bonus": 5,
+        "value": 402
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4486,6 +4521,65 @@
       },
       "tags": [
         "giant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "Chitinous locusts that rally in chirping swarms whenever ash falls.",
+      "faction": "hostile",
+      "glyph": "h",
+      "id": "foe_lv24_1_1",
+      "name": "Dream-Ash Hopper",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A nervous ancestor spirit that bolts the moment you frown at it.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv24_2_1",
+      "name": "Shy Wraith-Scroll",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 96,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit"
       ]
     }
   ],
