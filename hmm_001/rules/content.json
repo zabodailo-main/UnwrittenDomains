@@ -1303,6 +1303,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "Sturdy steel links draped in stubborn resolve and far too many secret pockets.",
+      "glyph": "[",
+      "id": "relic_lv29_1",
+      "name": "Errant's Patchwork Mail",
+      "slot": "body",
+      "stats": {
+        "armor": 11,
+        "skill_scavenging_bonus": 3,
+        "value": 482,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A tarnished brass charm that hums near dry firewood and forgotten coin purses.",
+      "glyph": "\"",
+      "id": "relic_lv29_2",
+      "name": "Grail-Seeker's Locket",
+      "slot": "neck",
+      "stats": {
+        "skill_scavenging_bonus": 1,
+        "skill_survival_bonus": 2,
+        "value": 482
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3279,6 +3314,66 @@
         "machine",
         "pack",
         "regen"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "A cheerful Erathian giant who packs snacks, swings big, and regrows lost toes.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv29_1",
+      "name": "Clover-Club Giant",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 115,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "pack",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "A ticking brass sentinel built to guard Steadwick and clank after trespassers.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv29_2",
+      "name": "Clockwork Halberdier",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 128,
+        "hp_max": 128,
+        "int": 12,
+        "level": 20,
+        "speed": 103,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
