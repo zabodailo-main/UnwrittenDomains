@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import textwrap
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -32,7 +33,7 @@ from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import art_wait, current_frame, render_art
 from udom.ui.cursor_glitter import glitter_frame_index
 from udom.ui.keymap import menu_key
-from udom.ui.mouse import click_row
+from udom.ui.mouse import click_row, hovered_row
 from udom.ui.screen import Screen
 from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -61,6 +62,24 @@ class ItemPane:
     rules: RulesInterface
     picture_for: PictureSource | None = None
     art_style: str = "blocks"
+
+
+PANE_DELAY_S = 0.5  # How long the cursor rests on an item before the pane shows it.
+
+
+@dataclass
+class ListView:
+    """What an open list remembers besides its cursor."""
+
+    shown: int  # The row that the pane shows.
+    due: float | None = None  # When the pane turns to the row with the cursor.
+    first: int = 0  # The first line on screen.
+    held: bool = False  # After the mouse was used, the list only scrolls if it has to.
+
+    def pane_row(self, cursor: int) -> int:
+        if self.due is None or time.monotonic() >= self.due:
+            self.shown, self.due = cursor, None
+        return self.shown
 
 
 _SHIMMER = ("magenta", "yellow", "cyan", "white")
@@ -219,6 +238,14 @@ def first_line(lines: list[tuple[str, str] | int], at: int, height: int) -> int:
     return max(0, min(row - height // 2, len(lines) - height))
 
 
+def _held_line(lines: list[tuple[str, str] | int], at: int, height: int, first: int) -> int:
+    """Return the first row to show, as near to ``first`` as item ``at`` allows."""
+    row = lines.index(at) if at in lines else 0
+    top = row - 1 if row and isinstance(lines[row - 1], tuple) and height > 1 else row
+    first = max(row - height + 1, min(first, top))
+    return max(0, min(first, len(lines) - height))
+
+
 def draw_scrollbar(screen: Screen, x: int, top: int, height: int, first: int, total: int) -> None:
     """Draw which part of ``total`` rows is on screen. Draws nothing if all of them are."""
     if height < 2 or total <= height:
@@ -259,6 +286,7 @@ def render_inventory(
     empty_text: str = "(Your pack is empty.)",
     note: Callable[[Entity], str] | None = None,
     pane: ItemPane | None = None,
+    view: ListView | None = None,
 ) -> list[int]:
     """Render what is worn, then the pack by section, with identical items on one row.
 
@@ -267,6 +295,7 @@ def render_inventory(
     ``water`` adds a first row for drinking. The cursor is on it at -1.
     ``note`` returns a text to show before an item's stats.
     ``pane`` shows the item under the cursor beside the list if the screen is wide enough.
+    With ``view``, it waits until the cursor rests, and the cursor follows the mouse.
     """
     player = state.entities.require(state.player_id)
     box = render_fairy_frame(
@@ -329,14 +358,15 @@ def render_inventory(
         for y in range(top, top + height):
             screen.put(bar_x, y, "│", "grey", dim=True)
         x, bottom = bar_x + 2, top + height
-        if cursor == WATER_ROW:
+        shown = view.pane_row(cursor or 0) if view is not None else cursor or 0
+        if shown == WATER_ROW:
             screen.put(x, top, "Water", "cyan", bold=True)
             draw_art_block(
                 screen, None, _ICONS["drink"], "cyan", x, top + 1, pane_w, min(18, height - 1),
                 art_style=pane.art_style, note="", tick=tick, pane_bottom=bottom,
             )
         else:
-            item = piles[max(0, cursor or 0)][0]
+            item = piles[max(0, shown)][0]
             picture, about = pane.picture_for(item) if pane.picture_for else (None, "")
             draw_item_pane(
                 screen, state, item, pane.rules, x, top, pane_w, bottom,
@@ -346,6 +376,8 @@ def render_inventory(
         here = cursor == WATER_ROW
         if cursor is not None:
             click_row(screen, box.left, top, list_w, WATER_ROW - cursor)
+        if view is not None:
+            screen.clicks.rows.append((box.left, top, list_w, WATER_ROW))
         screen.put(left, top, drink[:room], "cyan", bold=here)
         if here:
             screen.put(left - 1, top, ">*"[tick % 2], "yellow", bold=True)
@@ -354,7 +386,12 @@ def render_inventory(
         screen.put(box.left, top, empty_text[: box.width], "grey")
 
     lines = section_lines(sections, height)
-    first = first_line(lines, max(0, cursor or 0), height)
+    at = max(0, cursor or 0)
+    first = first_line(lines, at, height)
+    if view is not None:
+        if view.held:
+            first = _held_line(lines, at, height, view.first)
+        view.first = first
     draw_scrollbar(screen, bar_x, top, height, first, len(lines))
     for y, entry in enumerate(lines[first : first + height], top):
         if isinstance(entry, tuple):
@@ -363,6 +400,8 @@ def render_inventory(
         here = entry == cursor
         if cursor is not None:
             click_row(screen, box.left, y, list_w, entry - cursor)
+        if view is not None:
+            screen.clicks.rows.append((box.left, y, list_w, entry))
         color = item_color(piles[entry][0], rdef, tick)
         screen.put(left, y, rows[entry], color, bold=here)
         if here:
@@ -398,8 +437,10 @@ def pick_item(
     first = WATER_ROW if water else 0
     if water and not ids:
         cursor = WATER_ROW
+    cursor = max(first, min(cursor, len(ids) - 1))
+    view = ListView(shown=cursor)
+    live = bool(getattr(screen, "supports_animation", False))
     while True:
-        cursor = max(first, min(cursor, len(ids) - 1))
         key, tick = wait_animated_key(
             screen,
             lambda t, at=cursor: render_inventory(
@@ -415,20 +456,30 @@ def pick_item(
                 empty_text=empty_text,
                 note=note,
                 pane=pane,
+                view=view,
             ),
             start_tick=tick,
+            due=view.due,
         )
-        key = menu_key(key)
+        key, was = menu_key(key), cursor
         if water and (key == "D" or (key == "ENTER" and cursor == WATER_ROW)):
             return WATER_ROW, tick
         if not ids or key in ("ESC", " "):
             return None, tick
-        if key in ("DOWN", "SCROLL_DOWN"):
+        row = hovered_row(key)
+        if row is not None:
+            cursor, view.held = row, True
+        elif key in ("DOWN", "SCROLL_DOWN"):
             cursor += 1
         elif key in ("UP", "SCROLL_UP"):
             cursor -= 1
         elif key == "ENTER":
             return ids[cursor], tick
+        cursor = max(first, min(cursor, len(ids) - 1))
+        if key.startswith("SCROLL_"):
+            view.first += cursor - was  # After the mouse was used, its row stays under it.
+        if cursor != was:
+            view.due = time.monotonic() + PANE_DELAY_S if live else None
 
 
 def _comparison(state: GameState, item: Entity, slot: str, rules: RulesInterface) -> str:

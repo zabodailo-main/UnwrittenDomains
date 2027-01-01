@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
 from udom.ui.health_glow import FAINT, GLOW, HEALTH, basic_color
-from udom.ui.mouse import HOVER, Clicks, keys_for_click
+from udom.ui.mouse import HOVER, HOVER_ROW, Clicks, keys_for_click
 from udom.ui.themes import (
     is_visual_theme,
     map_color_for_theme,
@@ -685,6 +685,11 @@ class CursesScreen:
         if key is not None:
             self._queued_keys.appendleft(key)
         self._pointer_news = False
+        # A click that came along counts its steps from where the cursor still is.
+        if key is None and self._pointer is not None and self.clicks_on:
+            row = self.clicks.row_at(*self._pointer)
+            if row is not None:
+                return f"{HOVER_ROW}:{row}"
         tile = self.hovered()
         if self.clicks.aiming and self.clicks_on:
             return f"{HOVER}:{tile[0]}:{tile[1]}" if tile is not None else None

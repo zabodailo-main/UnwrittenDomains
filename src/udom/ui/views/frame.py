@@ -6,6 +6,8 @@ fixed-width cells without hyphen-ligature or East-Asian-ambiguous width drift.
 
 from __future__ import annotations
 
+import math
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -1184,8 +1186,11 @@ def wait_animated_key(
     *,
     tick_ms: int | None = None,
     start_tick: int = 0,
+    due: float | None = None,
 ) -> tuple[str, int]:
     """Render ``render_fn(tick)``, animating gently while waiting on live terminals.
+
+    ``due`` is a ``time.monotonic()`` at which it renders once more in between.
 
     On non-animated test screens (``supports_animation = False``), renders once and
     blocks immediately on ``screen.get_key()`` for deterministic headless tests.
@@ -1196,9 +1201,13 @@ def wait_animated_key(
     if getattr(screen, "supports_animation", False) and callable(poll_fn):
         while True:
             wait_ms = tick_ms if tick_ms is not None else deco_tick_ms()
-            key, art_ready = poll_key_or_art(poll_fn, wait_ms)
+            left_ms = wait_ms if due is None else math.ceil((due - time.monotonic()) * 1000)
+            early = left_ms < wait_ms
+            key, art_ready = poll_key_or_art(poll_fn, max(0, min(wait_ms, left_ms)))
             if key is not None:
                 return key, tick
-            tick += not art_ready
+            if due is not None and time.monotonic() >= due:
+                due = None
+            tick += not (art_ready or early)
             render_fn(tick)
     return screen.get_key(), tick

@@ -12,6 +12,7 @@ from udom.config import load_settings
 from udom.engine.game import GameEngine, update_fov
 from udom.ui.mouse import CHAT_CLICK, CLICK, MapArea, click_row, keys_for_click
 from udom.ui.screen import BufferScreen
+from udom.ui.views.inventory import pack_ids, pick_item
 from udom.ui.views.settings import run_settings_view
 
 HALL = [
@@ -285,3 +286,70 @@ def test_clicks_can_be_turned_off_in_the_settings(tmp_path: Path) -> None:
     screen.push_keys("b", "ESC")
     run_settings_view(screen, settings, budget=sample_world()[2])
     assert screen.clicks_on is settings["mouse_clicks"] is False
+
+
+class _LiveList(BufferScreen):
+    """Plays keys at given times on a clock of its own and keeps what each frame showed."""
+
+    supports_animation = True
+    now = 0.0
+
+    def play(self, *keys: tuple[float, str]) -> None:
+        self.script = list(keys)
+        self.frames: list[tuple[float, str]] = []
+        self.rows: list[tuple[float, dict[int, int]]] = []
+
+    def refresh(self) -> None:
+        self.frames.append((self.now, self.render_text()))
+        self.rows.append((self.now, {item: y for _, y, _, item in self.clicks.rows}))
+
+    def poll_key(self, timeout_ms: int = 0) -> str | None:
+        at, key = self.script[0]
+        if at > self.now + timeout_ms / 1000:
+            self.now += timeout_ms / 1000
+            return None
+        self.now = max(self.now, at)
+        self.script.pop(0)
+        return key
+
+
+def _open_pack(
+    monkeypatch: pytest.MonkeyPatch, count: int, *keys: tuple[float, str]
+) -> tuple[_LiveList, int | None, list[int]]:
+    engine = _engine(HALL)
+    hero = engine.state.player()
+    hero.inventory.clear()
+    hero.equipment.clear()
+    for n in range(count):
+        item = engine.state.entities.create("item", f"Relic {n:02}", "*", "grey")
+        item.state["desc"] = f"Told of in tale {n:02}."
+        hero.inventory.append(item.id)
+    screen = _LiveList(149, 39)
+    screen.play(*keys)
+    monkeypatch.setattr("time.monotonic", lambda: screen.now)
+    chosen, _ = pick_item(screen, engine.state, RDEF, pane=engine._item_pane())
+    return screen, chosen, pack_ids(engine.state, RDEF)
+
+
+@pytest.mark.parametrize("move", ["DOWN", "SCROLL_DOWN", "HOVER_ROW:2"])
+def test_pane_waits_for_the_cursor_to_rest(move: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    keys = [(1.0, move), (1.4, move), (3.0, "ENTER")]
+    screen, chosen, ids = _open_pack(monkeypatch, 5, *keys)
+    due = 1.9 if move != "HOVER_ROW:2" else 1.5  # The mouse moved on within the same row.
+    assert chosen == ids[2]
+    for at, text in screen.frames:
+        assert ("tale 00" in text) == (at < due - 0.01), at
+        assert ("tale 02" in text) == (at >= due - 0.01), at
+        assert "tale 01" not in text
+    assert any(abs(at - due) < 0.01 for at, _ in screen.frames)
+
+
+def test_list_stays_under_the_mouse(monkeypatch: pytest.MonkeyPatch) -> None:
+    keys = [(1.0, "HOVER_ROW:25"), (2.0, "SCROLL_DOWN"), (3.0, "UP"), (4.0, "ESC")]
+    screen, _, _ = _open_pack(monkeypatch, 90, *keys)
+    opened, hovered, wheeled, by_key = (
+        [rows for at, rows in screen.rows if at < end][-1] for end in (1, 2, 3, 4)
+    )
+    assert hovered == opened  # Centering would have moved the row away.
+    assert wheeled[26] == hovered[25]
+    assert by_key == wheeled

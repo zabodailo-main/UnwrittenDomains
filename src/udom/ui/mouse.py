@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 CLICK = "CLICK"  # A click on nothing. Screens that wait for any key take it.
 CHAT_CLICK = "CLICK_CHAT"
 HOVER = "HOVER"
+HOVER_ROW = "HOVER_ROW"
 
 # Chat texts can quote keys, so beside the map only the last row and these hints count.
 _MAP_HINTS = frozenset({"[x] look", "[J] all", "[b] pack"})
@@ -64,6 +65,15 @@ class Clicks:
     chat: tuple[int, int, int, int] | None = None  # Left, top, width, height.
     typing: bool = False  # Letters go into the text of the chat.
     spots: list[tuple[int, int, int, tuple[str, ...]]] = field(default_factory=list)
+    # Left, row, width and item of each row whose cursor follows the mouse with ``HOVER_ROW:item``.
+    rows: list[tuple[int, int, int, int]] = field(default_factory=list)
+
+    def row_at(self, x: int, y: int) -> int | None:
+        """Return the item of the row under the mouse, if the cursor follows the mouse there."""
+        for left, top, width, item in self.rows:
+            if y == top and left <= x < left + width:
+                return item
+        return None
 
 
 def click_row(
@@ -116,6 +126,12 @@ def clicked_tile(key: str) -> tuple[int, int] | None:
 def hovered_tile(key: str) -> tuple[int, int] | None:
     """Return the tile that the mouse moved to while the map has a cursor."""
     return _tile_of(key, HOVER)
+
+
+def hovered_row(key: str) -> int | None:
+    """Return the item of a list that the mouse moved to."""
+    kind, _, item = key.partition(":")
+    return int(item) if kind == HOVER_ROW else None
 
 
 def _tile_of(key: str, *kinds: str) -> tuple[int, int] | None:
