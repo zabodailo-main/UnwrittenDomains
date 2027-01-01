@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import textwrap
 import threading
 import time
@@ -580,6 +581,8 @@ def _message_style(msg: dict[str, Any]) -> tuple[str, str, bool]:
         "narrator": ("GM: ", "yellow", False),
         "system": ("[Sys] ", "yellow", False),
         "art": ("", "green", False),
+        "look": ("", "yellow", True),
+        "about": ("", "white", False),
     }.get(str(msg.get("kind", "chat")), ("GM: ", "white", False))
 
 
@@ -1322,8 +1325,11 @@ def render_gm_chat(
     map_header: str | None = None,
     map_footer: str | None = None,
     page: ChatPage | None = None,
+    card: Sequence[dict[str, Any]] = (),
 ) -> int:
     """Draw the map and the GM chat in one frame: beside the map, or below it if ``folded``.
+
+    The entries of a ``card`` lie over the top of the chat for now, without being a part of it.
 
     With a ``page``, draw that with its own chat instead. Returns how far the chat can be scrolled.
     """
@@ -1611,6 +1617,21 @@ def render_gm_chat(
     start = max(0, end - body_h)
     for i, line in enumerate(lines[start:end]):
         _put_chat_line(screen, state, cx, body_top + i, line, cw, deco, hud_tick)
+    if card and body_h > 3:
+        shown = copy.copy(state)
+        shown.gm_chat_history = list(card)
+        over = _wrap_history(
+            shown,
+            cw,
+            art_rows=min(body_h - 2, max(_MIN_INLINE_ART_ROWS, body_h // 2)),
+            art_style=art_style,
+            frame=current_frame(screen),
+            wait=art_wait(screen),
+        )[: body_h - 1]
+        for i, line in enumerate(over):
+            screen.put(cx, body_top + i, " " * cw)
+            _put_chat_line(screen, state, cx, body_top + i, line, cw, deco, hud_tick)
+        screen.put(cx, body_top + len(over), "─" * cw, "yellow")
 
     input_y = cy + ch - 2
     if thinking:

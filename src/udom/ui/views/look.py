@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.actions import look_at, terrain_map
 from udom.engine.entities import Entity
 from udom.engine.fov import has_line_of_sight
-from udom.gm.illustrator import _template_subject
+from udom.engine.recognition import is_unknown
+from udom.gm.illustrator import Illustrator, _template_subject, subject_key
 from udom.gods.pantheon import altar_god_for_pos, is_altar_shattered
 from udom.rules.api import chebyshev
 
@@ -107,6 +108,40 @@ def look_subject(
         tname = str(tdef.get("name") or tid.replace("_", " ").title())
         return tname, f"{tname}: {tid.replace('_', ' ')}", None
     return None
+
+
+def look_card(
+    state: GameState, x: int, y: int, rules_def: dict[str, Any], illustrator: Illustrator
+) -> list[dict[str, Any]]:
+    """Return chat entries with the picture and the details of what is at ``(x, y)``.
+
+    There are none for the hero and for bare ground.
+    """
+    hero = state.player()
+    summary = str(look_at(state, x, y, rules_def)["summary"])
+    subject = look_subject(state, x, y, rules_def)
+    if hero.pos is None or (x, y) == hero.pos[1:] or (subject is None and " | " not in summary):
+        return []
+    entries: list[dict[str, Any]] = [{"role": "gm", "kind": "look", "text": summary}]
+    if subject is None:
+        return entries
+    name, words, item = subject
+    about: Any = None
+    level = state.current_level()
+    thing = item or (
+        state.entities.actor_at(level.id, x, y) if (x, y) in level.visible else None
+    )
+    if thing is not None and not (item is not None and is_unknown(item)):
+        kind = "item_templates" if item is not None else "monster_templates"
+        templates = rules_def.get(kind, ())
+        tpl = next((t for t in templates if t["id"] == thing.template_id), {})
+        about = thing.state.get("desc") or tpl.get("desc")
+    if about:
+        entries.append({"role": "gm", "kind": "about", "text": str(about)})
+    for entry in entries:
+        entry["item"] = subject_key(name)  # So that they stand beside the picture.
+    picture = illustrator.glance(state, rules_def, words, item)
+    return [*entries, picture] if picture is not None else entries
 
 
 def format_look_header(

@@ -181,6 +181,78 @@ def test_look_line_tells_what_is_there_and_what_a_click_does() -> None:
     assert look((15, 4), 200).endswith(" | Click: One step there")
 
 
+def _with_pictures(engine: GameEngine, monkeypatch: pytest.MonkeyPatch) -> None:
+    art = {"w": 2, "h": 2, "px": "0000", "rgb": ""}
+    monkeypatch.setattr(
+        engine.illustrator,
+        "glance",
+        lambda *_args: {"role": "gm", "kind": "art", "text": "Illustration: Sly one", "art": art},
+    )
+
+
+@pytest.mark.parametrize("size", [(80, 25), (106, 30), (149, 39)])
+def test_resting_mouse_shows_a_card_over_the_chat(
+    size: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("udom.engine.game.CARD_DELAY_S", 0.0)
+    engine = _engine(HALL)
+    engine.screen = screen = BufferScreen(*size)
+    engine.settings["gm_chat_pinned"] = True
+    _add(engine, "actor", "cave_rat", 12, 2)
+    update_fov(engine.state, RDEF)
+    _with_pictures(engine, monkeypatch)
+    engine.render()
+    chat = list(engine.state.gm_chat_history)
+    screen.pointer_tile = (12, 2)
+    with pytest.raises(EOFError):
+        engine._wait_for_key()
+    shown = screen.render_text()
+    assert "Cave Rat (7/7 HP)" in shown and "Sly one" in shown
+    assert engine.state.gm_chat_history == chat
+    screen.pointer_tile = (15, 2)  # Bare ground.
+    with pytest.raises(EOFError):
+        engine._wait_for_key()
+    assert "Sly one" not in screen.render_text()
+
+
+def test_card_waits_for_the_mouse_to_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("udom.engine.game.CARD_DELAY_S", 60.0)
+    engine = _engine(HALL)
+    _add(engine, "actor", "cave_rat", 12, 2)
+    update_fov(engine.state, RDEF)
+    engine.render()
+    screen = engine.screen
+    assert isinstance(screen, BufferScreen)
+    frames = screen.refresh_count
+    screen.pointer_tile = (12, 2)
+    screen.push_keys("HOVER", "HOVER", "j")
+    assert engine._wait_for_key() == "j"
+    assert screen.refresh_count == frames and screen.hover_from is None
+
+
+def test_card_in_look_mode_is_no_chat_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("udom.engine.game.CARD_DELAY_S", 0.0)
+    engine = _engine(HALL)
+    _add(engine, "actor", "cave_rat", 12, 2)
+    update_fov(engine.state, RDEF)
+    _with_pictures(engine, monkeypatch)
+    engine.render()
+    cards = []
+    draw = engine._render_chat
+
+    def _draw(**cursor: object) -> None:
+        draw(**cursor)
+        cards.append(engine._card_tile)
+
+    monkeypatch.setattr(engine, "_render_chat", _draw)
+    screen = engine.screen
+    assert isinstance(screen, BufferScreen)
+    screen.push_keys("HOVER:15:2", "HOVER:12:2")
+    with pytest.raises(EOFError):
+        engine._run_look()
+    assert cards[-1] == (12, 2)
+
+
 def test_aim_follows_the_mouse() -> None:
     engine = _engine(HALL)
     _add(engine, "actor", "cave_rat", 9, 2)

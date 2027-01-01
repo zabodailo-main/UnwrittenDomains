@@ -324,6 +324,21 @@ def _procedural_grave_thumb(
     }
 
 
+def _caption(name: str, source: str, stats: str = "") -> str:
+    caption = f"Illustration: {name} ({stats})" if stats else f"Illustration: {name}"
+    if source:
+        same = subject_key(source) == subject_key(name)
+        caption += " (library)" if same else f" (library: {source})"
+    return caption
+
+
+def _note_source(note: str) -> str:
+    """Return the library page that a note of ``picture_for`` names."""
+    if note.startswith("Picture: ") and note.endswith(" (library)"):
+        return note.removeprefix("Picture: ").removesuffix(" (library)").strip()
+    return ""
+
+
 def _template_subject(template: dict[str, Any]) -> str:
     if template.get("desc"):
         return f"{template['name']}: {template['desc']}"
@@ -1749,12 +1764,8 @@ class Illustrator:
         npc: int | None = None,
     ) -> None:
         name = subject.split(":", 1)[0].strip()
-        stats_map = item_stats_by_name(state, self._rules_def)
-        item_stats = stats_map.get(name.lower())
-        caption = f"Illustration: {name} ({item_stats})" if item_stats else f"Illustration: {name}"
-        if source:
-            same = subject_key(source) == subject_key(name)
-            caption += " (library)" if same else f" (library: {source})"
+        stats = item_stats_by_name(state, self._rules_def).get(name.lower(), "")
+        caption = _caption(name, source, stats)
         asked = mark_unseen
         history = state.gm_chat_history
         if asked and history and is_picture(history[-1]) and not history[-1].get("full"):
@@ -1791,10 +1802,7 @@ class Illustrator:
             thumb, note = self.picture_for(state, rules_def, item, draw=allow_draw)
             if thumb is None:
                 return False
-            source = ""
-            if note.startswith("Picture: ") and note.endswith(" (library)"):
-                source = note.removeprefix("Picture: ").removesuffix(" (library)").strip()
-            self._show(state, item.name, thumb, mark_unseen=False, source=source)
+            self._show(state, item.name, thumb, mark_unseen=False, source=_note_source(note))
             return True
         self._rules_def = rules_def
         gallery = self._load_gallery(state)
@@ -1813,6 +1821,33 @@ class Illustrator:
             self._show(state, clean, loose[0], mark_unseen=False, source=loose[1])
             return True
         return False
+
+    def glance(
+        self, state: GameState, rules_def: dict[str, Any], subject: str, item: Entity | None
+    ) -> dict[str, Any] | None:
+        """Return the picture entry of ``subject`` without adding it to the chat or drawing."""
+        source = ""
+        if item is not None:
+            thumb, note = self.picture_for(state, rules_def, item, draw=False)
+            name, source = item.name, _note_source(note)
+        else:
+            self._rules_def = rules_def
+            clean = " ".join(subject.split())[:MAX_SUBJECT_CHARS]
+            name = clean.split(":", 1)[0].strip()
+            thumb = self._load_gallery(state).get(subject_key(clean))
+            if thumb is None:
+                found = self._find_borrowed(state, clean, loose=False)
+                found = found or self._find_borrowed(state, clean, loose=True)
+                if found is not None:
+                    thumb, source = found
+        if thumb is None:
+            return None
+        return {
+            "role": "gm",
+            "kind": "art",
+            "text": _caption(name, source),
+            "art": thumb,
+        }
 
     def peek_picture(
         self,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -143,7 +144,7 @@ from udom.sound.shelf import MOST_STRIKES
 from udom.sound.voices import CreatureVoices
 from udom.story.chronicle import append_event
 from udom.story.epilogue import Epilogue
-from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, poll_key_or_art
+from udom.ui.art import ART_FRAME_MS, art_pending, art_wait, is_moving, poll_key_or_art
 from udom.ui.cursor_glitter import CursorGlitterGenerator, fallback_cursor_glitter
 from udom.ui.deco import (
     deco_tick_ms,
@@ -154,7 +155,7 @@ from udom.ui.deco import (
 )
 from udom.ui.health_glow import GLOW
 from udom.ui.keymap import MOVE_DELTAS, ROW_LETTERS, Keymap, letter_row, menu_key, row_letter
-from udom.ui.mouse import CHAT_CLICK, clicked_tile, hovered_tile
+from udom.ui.mouse import CHAT_CLICK, HOVER, clicked_tile, hovered_tile
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
@@ -188,7 +189,7 @@ from udom.ui.views.inventory import (
 from udom.ui.views.legends import render_legends
 from udom.ui.views.levelup import run_character_sheet, run_levelup_picker
 from udom.ui.views.log import render_message_history
-from udom.ui.views.look import format_look_header, look_subject, look_targets
+from udom.ui.views.look import format_look_header, look_card, look_subject, look_targets
 from udom.ui.views.menu import pick_option
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
@@ -208,6 +209,7 @@ _WALK_TOTAL_MS = 3000
 _WALK_MIN_MS = 100
 _WALK_MAX_MS = 400
 _EXPLORE_MS = 120
+CARD_DELAY_S = 0.5  # How long the mouse rests on something before the chat shows it.
 _EXPLORE_FAST_MS = 60
 _EXPLORE_SLOW_STEPS = 30
 
@@ -704,6 +706,8 @@ class GameEngine:
         self.chat_view = ChatScroll()
         self._gm_chat_input_history: list[str] = []
         self._hud_tick = 0
+        self._card_tile: tuple[int, int] | None = None  # Its card lies over the chat.
+        self._card_moves = False
         self._last_gm_level_id: str = state.current_level_id
         self._last_seen_hp: float = self._player_hp()[0]
         GLOW.follow(self.state)
@@ -951,6 +955,13 @@ class GameEngine:
         usage_buckets, catalog = self.agy_status.snapshot()
         in_tok = int((self.state.gm_last_usage or {}).get("input_tokens", 0) or 0)
         self.chat_view.follow(self.state)
+        card: list[dict[str, Any]] = []
+        if self._card_tile is not None and self._chat_shows_pictures():
+            if self._card_tile == (cursor.get("map_cursor") or self.screen.hovered()):
+                card = self._card(self._card_tile)
+        if not card:
+            self._card_tile = None
+        self._card_moves = any(is_moving(entry.get("art")) for entry in card)
         self.chat_view.limit = render_gm_chat(
             self.screen,
             self.state,
@@ -970,6 +981,7 @@ class GameEngine:
             folded=self._chat_folded,
             hud_tick=self._hud_tick,
             art_style=self._art_style(),
+            card=card,
             **cursor,
         )
 
@@ -1309,6 +1321,7 @@ class GameEngine:
         level = self.state.current_level()
         last_pic_pos: tuple[int, int] | None = None
         note = ""
+        due: float | None = None  # When what the mouse rests on gets its card.
         ab_map = {a["id"]: a for a in rdef.get("abilities", ())}
         while True:
             self._collect_pictures()
@@ -1335,12 +1348,23 @@ class GameEngine:
             header = format_look_header(self.state, cx, cy, rdef, note=note)
             self._render_cursor((cx, cy), header, hint_items)
 
-            key = self.screen.get_key()
+            poll = getattr(self.screen, "poll_key", None)
+            if due is not None and callable(poll):
+                key = poll(max(0, round((due - time.monotonic()) * 1000)))
+                if key is None:
+                    self._card_tile, due = (cx, cy), None
+                    continue
+                if hovered_tile(key) is None:
+                    due = None
+            else:
+                key = self.screen.get_key()
             if self.chat_view.wheel(key):
                 continue
             over = hovered_tile(key)
             if over is not None:
-                # No pictures on the way, or every thing it passes would land in the chat.
+                # Not as chat entries, or every thing it passes would land there.
+                if over != (cx, cy):
+                    due = time.monotonic() + CARD_DELAY_S
                 (cx, cy), last_pic_pos, note = over, over, ""
                 continue
             tile = clicked_tile(key)
@@ -2625,20 +2649,42 @@ class GameEngine:
             GLOW.follow(None)
 
     def _wait_for_key(self) -> str:
-        """Wait for a key that is meant for the map. The mouse wheel scrolls the chat."""
-        while True:
-            key = self._next_key()
-            if not self.chat_view.wheel(key):
-                return key
-            self.render()
+        """Wait for a key that is meant for the map. The mouse wheel scrolls the chat.
 
-    def _next_key(self) -> str:
-        """Wait for a key. Pictures in the chat keep moving, and damage pulses."""
+        What the mouse rests on for a while gets its card in the chat.
+        """
+        at, due = self._card_tile, None
+        try:
+            while True:
+                tile = self.screen.hovered()
+                if tile != at:
+                    at, due = tile, time.monotonic() + CARD_DELAY_S
+                    if tile is None or not self._chat_shows_pictures() or not self._card(tile):
+                        due = None
+                    if self._card_tile is not None:
+                        self.render()  # Without the card.
+                self.screen.hover_from = (at,)
+                key = self._next_key(due)
+                if key is None:
+                    self._card_tile, due = at, None
+                elif key == HOVER:
+                    continue
+                elif not self.chat_view.wheel(key):
+                    return key
+                self.render()
+        finally:
+            self.screen.hover_from = None
+
+    def _card(self, tile: tuple[int, int]) -> list[dict[str, Any]]:
+        return look_card(self.state, *tile, self.rules.define(), self.illustrator)
+
+    def _next_key(self, until: float | None = None) -> str | None:
+        """Wait for a key, or ``until`` then. Chat pictures keep moving, and damage pulses."""
         poll = getattr(self.screen, "poll_key", None)
         live = callable(poll) and getattr(self.screen, "supports_animation", False)
         while callable(poll):
             pictures = self._chat_shows_pictures()
-            moving = pictures and has_moving_art(self.screen, self.state)
+            moving = pictures and (self._card_moves or has_moving_art(self.screen, self.state))
             damage_pulse = live and has_active_damage_alert(self.state)
             active_deco = get_active_deco()
             deco_anim = (
@@ -2652,7 +2698,12 @@ class GameEngine:
             if not (
                 moving or damage_pulse or deco_anim or painting or marker or (live and waiting)
             ):
-                break
+                if until is None:
+                    break
+                key = poll(max(0, round((until - time.monotonic()) * 1000)))
+                if key is not None or time.monotonic() >= until:
+                    return key
+                continue
             timeout_ms = (
                 ART_FRAME_MS
                 if moving
@@ -2670,6 +2721,11 @@ class GameEngine:
                     )
                 )
             )
+            if until is not None:
+                left = round((until - time.monotonic()) * 1000)
+                if left <= 0:
+                    return None
+                timeout_ms = min(timeout_ms, left)
             key, art_ready = poll_key_or_art(poll, timeout_ms)
             if key is not None:
                 return str(key)

@@ -237,6 +237,7 @@ class CursesScreen:
     background_art: bool = True
     clicks_on: bool = True
     look_at: Callable[[tuple[int, int], int], str] | None = None
+    hover_from: tuple[tuple[int, int] | None] | None = None
 
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
@@ -565,12 +566,18 @@ class CursesScreen:
             except curses.error:
                 pass
 
+    def hovered(self) -> tuple[int, int] | None:
+        """Return the tile under the mouse, or ``None`` after a key and away from the map."""
+        area = self.clicks.map
+        if self._pointer is None or area is None or not self.clicks_on:
+            return None
+        return area.tile_at(*self._pointer)
+
     def _draw_pointer(self) -> None:
         """Draw an X on the tile that a click would hit, and tell what is there."""
-        area = self.clicks.map
         if self._pointer is None or not self.clicks_on:
             return
-        tile = area.tile_at(*self._pointer) if area is not None else None
+        tile = self.hovered()
         self._shape_pointer(over_map=tile is not None)
         if tile is None or self.clicks.typing or self.clicks.aiming:
             return
@@ -678,12 +685,11 @@ class CursesScreen:
         if key is not None:
             self._queued_keys.appendleft(key)
         self._pointer_news = False
-        area = self.clicks.map
-        if self.clicks.aiming and area is not None and self.clicks_on and self._pointer:
-            tile = area.tile_at(*self._pointer)
+        tile = self.hovered()
+        if self.clicks.aiming and self.clicks_on:
             return f"{HOVER}:{tile[0]}:{tile[1]}" if tile is not None else None
         self.refresh()
-        return None
+        return HOVER if self.hover_from is not None and (tile,) != self.hover_from else None
 
     def _click(self, x: int, y: int, *, right: bool) -> str | None:
         """Return the first key that a click stands for, and keep the others for later."""

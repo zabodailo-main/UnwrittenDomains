@@ -278,6 +278,7 @@ You can play most of the game with clicks. The keys work as before.
 | The GM chat / the map while you type | Start typing / go back to the map and keep the draft |
 
 - A yellow `X` shows the tile under the mouse, which is where a click goes. The last row below the map tells what is there and what a click would do. Both leave when you press a key and come back when the mouse moves.
+- Rest the mouse on a creature, an item or a feature for half a second, and a card with its picture and details lies over the top of the GM chat until you move on. It isn't kept in the chat and never starts a drawing. With the chat folded away there may be no room for it.
 - Over the map, the mouse pointer becomes a thin cross if the terminal can do that (iTerm2, kitty, Ghostty and others). iTerm2 has no way to hide it.
 - In look mode and when aiming, the cursor itself follows the mouse, the header tells what is there, and a click acts at once. The map doesn't move under the mouse. Pictures are shown only for what you choose with the keys.
 - A click that misses a thing by one column still counts.

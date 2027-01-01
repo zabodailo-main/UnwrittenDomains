@@ -29,6 +29,8 @@ class Screen(Protocol):
     clicks: Clicks  # What can be clicked in this frame.
     clicks_on: bool
     look_at: Callable[[tuple[int, int], int], str] | None  # Tells of a tile, within a width.
+    # With the tile under the mouse in it, the key ``HOVER`` comes when the mouse leaves that.
+    hover_from: tuple[tuple[int, int] | None] | None
 
     @property
     def width(self) -> int: ...
@@ -46,6 +48,7 @@ class Screen(Protocol):
         dim: bool = False,
     ) -> None: ...
     def refresh(self) -> None: ...
+    def hovered(self) -> tuple[int, int] | None: ...
     def get_key(self) -> str: ...
 
 
@@ -56,6 +59,8 @@ class BufferScreen:
     quest_marker: QuestMarker | None = None
     clicks_on: bool = True
     look_at: Callable[[tuple[int, int], int], str] | None = None
+    hover_from: tuple[tuple[int, int] | None] | None = None
+    pointer_tile: tuple[int, int] | None = None
 
     def __init__(self, width: int = 80, height: int = 25, keys: list[str] | None = None) -> None:
         self._width = width
@@ -112,6 +117,9 @@ class BufferScreen:
 
     def refresh(self) -> None:
         self.refresh_count += 1
+
+    def hovered(self) -> tuple[int, int] | None:
+        return self.pointer_tile
 
     def close(self) -> None:
         pass
