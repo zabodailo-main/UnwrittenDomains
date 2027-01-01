@@ -2232,6 +2232,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "A heavy cloak woven from volcanic fibers and marsh reeds.",
+      "glyph": "[",
+      "id": "relic_lv9_1_2",
+      "name": "Silt-Stitched Tunic",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "cha_bonus": 3,
+        "value": 162
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "A shimmering amulet that hums with the resonance of the Sixth House.",
+      "glyph": "\"",
+      "id": "relic_lv9_2_2",
+      "name": "Dream-Glass Pendant",
+      "slot": "neck",
+      "stats": {
+        "armor": 2,
+        "skill_athletics_bonus": 1,
+        "skill_lore_bonus": 4,
+        "value": 162
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5727,6 +5762,64 @@
       },
       "tags": [
         "plant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 9,
+      "desc": "A flickering spirit of ash and memory haunting the volcanic vents.",
+      "faction": "hostile",
+      "glyph": "E",
+      "id": "foe_lv9_1_2",
+      "name": "Echo of the Red Mountain",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 61,
+        "hp_max": 61,
+        "int": 9,
+        "level": 9,
+        "speed": 113,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "grey",
+      "danger": 10,
+      "desc": "A massive, soot-stained beast prowling the jagged cliffs.",
+      "faction": "hostile",
+      "glyph": "R",
+      "id": "foe_lv9_2_2",
+      "name": "Ash-Scarred Ravager",
+      "stats": {
+        "armor": 4,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 64,
+        "hp_max": 64,
+        "int": 9,
+        "level": 10,
+        "speed": 92,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
       ]
     }
   ],
