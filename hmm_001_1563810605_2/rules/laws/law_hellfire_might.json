@@ -1,0 +1,43 @@
+{
+  "gifts": {
+    "hp_max": 6,
+    "spell_power": 2
+  },
+  "god": "kreegan_hive_of_eofol",
+  "great": false,
+  "id": "hellfire_might",
+  "mechanics": "Damaging melee hits have a 25% chance to deal +3 fire damage and a 20% chance to burn foes for 2 damage over 3 turns. The hero also gains +6 max HP and +2 spell power.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 3,
+        "kind": "fire",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 55,
+      "when": {
+        "chance_pct": 25,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "status_dmg": 2,
+        "status_id": "burning",
+        "turns": 3,
+        "type": "add_status",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 60,
+      "when": {
+        "chance_pct": 20,
+        "result_has_op": "damage"
+      }
+    }
+  ],
+  "text": "Furious strikes blaze with Eofol's hellfire, searing foes and hardening the victor.",
+  "title": "Hellfire Might"
+}
