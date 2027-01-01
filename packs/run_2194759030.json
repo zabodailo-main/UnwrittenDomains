@@ -8915,6 +8915,28 @@
    }
   },
   "town": {
+   "baker's oven puff": {
+    "attack": 0.45,
+    "color": [
+     420.0,
+     760.0,
+     520.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 0.9,
+    "level": 0.85,
+    "loose": 0.5,
+    "noise": 0.97,
+    "pitch": [
+     220.0,
+     260.0
+    ],
+    "repeat": 1,
+    "width": 0.5
+   },
    "broom sweeping": {
     "attack": 0.2,
     "color": [
@@ -8969,6 +8991,40 @@
     ],
     "width": 0.25
    },
+   "crow cawing": {
+    "attack": 0.12,
+    "color": [
+     1800.0,
+     1200.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "eerie"
+    ],
+    "gap": 0.42,
+    "index": 2.6,
+    "len": 0.32,
+    "level": 0.55,
+    "loose": 0.55,
+    "noise": 0.2,
+    "pitch": [
+     680.0,
+     520.0,
+     440.0
+    ],
+    "ratio": 1.7,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     14.0,
+     0.45
+    ],
+    "vib": [
+     6.0,
+     0.5
+    ],
+    "width": 0.32
+   },
    "distant flute trill": {
     "attack": 0.15,
     "color": [
@@ -8998,6 +9054,100 @@
     ],
     "width": 0.2
    },
+   "donkey bray": {
+    "attack": 0.2,
+    "color": [
+     1100.0,
+     1600.0,
+     900.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.22,
+    "index": 2.8,
+    "len": 0.48,
+    "level": 0.7,
+    "loose": 0.45,
+    "noise": 0.15,
+    "pitch": [
+     520.0,
+     780.0,
+     310.0,
+     640.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -3.0,
+    "trem": [
+     6.0,
+     0.35
+    ],
+    "vib": [
+     5.0,
+     0.6
+    ],
+    "width": 0.3
+   },
+   "goose honk": {
+    "attack": 0.15,
+    "color": [
+     1400.0,
+     1150.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 2.4,
+    "len": 0.24,
+    "level": 0.6,
+    "loose": 0.45,
+    "noise": 0.18,
+    "pitch": [
+     610.0,
+     540.0,
+     460.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     8.0,
+     0.25
+    ],
+    "vib": [
+     4.0,
+     0.4
+    ],
+    "width": 0.28
+   },
+   "hearth crackle": {
+    "color": [
+     2200.0,
+     1400.0
+    ],
+    "fade": 0.7,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.22,
+    "index": 1.2,
+    "len": 0.05,
+    "level": 0.45,
+    "loose": 0.85,
+    "noise": 0.78,
+    "pitch": [
+     950.0,
+     620.0
+    ],
+    "ratio": 2.3,
+    "repeat": 4,
+    "step": 3.0,
+    "width": 0.45
+   },
    "laundry flapping": {
     "attack": 0.25,
     "color": [
@@ -9023,6 +9173,30 @@
      0.4
     ],
     "width": 0.6
+   },
+   "loose cobble wobble": {
+    "color": [
+     650.0,
+     480.0
+    ],
+    "fade": 0.55,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.8,
+    "len": 0.09,
+    "level": 0.65,
+    "loose": 0.5,
+    "noise": 0.55,
+    "pitch": [
+     260.0,
+     210.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -2.0,
+    "width": 0.35
    },
    "lute string pluck": {
     "attack": 0.02,
@@ -9108,6 +9282,60 @@
     ],
     "width": 0.25
    },
+   "rain barrel drip": {
+    "color": [
+     950.0,
+     1400.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.65,
+    "index": 0.4,
+    "len": 0.08,
+    "level": 0.55,
+    "loose": 0.6,
+    "noise": 0.25,
+    "pitch": [
+     420.0,
+     980.0
+    ],
+    "repeat": 3,
+    "step": 1.0,
+    "width": 0.25
+   },
+   "swinging tavern sign": {
+    "attack": 0.35,
+    "color": [
+     720.0,
+     980.0,
+     680.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.9,
+    "index": 2.1,
+    "len": 0.42,
+    "level": 0.6,
+    "loose": 0.65,
+    "noise": 0.42,
+    "pitch": [
+     330.0,
+     410.0,
+     360.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": 2.0,
+    "vib": [
+     3.0,
+     0.3
+    ],
+    "width": 0.22
+   },
    "tavern mug clink": {
     "color": [
      3200.0,
@@ -9131,6 +9359,30 @@
     "repeat": 2,
     "step": -1.0,
     "width": 0.15
+   },
+   "tin cup rolling": {
+    "color": [
+     1600.0,
+     2400.0
+    ],
+    "fade": 0.75,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.14,
+    "index": 2.9,
+    "len": 0.11,
+    "level": 0.42,
+    "loose": 0.6,
+    "noise": 0.38,
+    "pitch": [
+     1180.0,
+     1040.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": 1.0,
+    "width": 0.18
    },
    "weathervane squeak": {
     "attack": 0.35,
@@ -9166,6 +9418,28 @@
      0.4
     ],
     "width": 0.2
+   },
+   "window box breeze": {
+    "attack": 0.5,
+    "color": [
+     680.0,
+     1250.0,
+     820.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 1.8,
+    "level": 0.9,
+    "loose": 0.55,
+    "noise": 0.98,
+    "pitch": [
+     300.0,
+     340.0
+    ],
+    "repeat": 1,
+    "width": 0.6
    },
    "wooden wind chime": {
     "attack": 0.05,
