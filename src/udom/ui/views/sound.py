@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from udom.config import ALBUM, MIDI, SOUND_DEFAULTS, save_sound
 from udom.sound.music import AUTO, styles
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
 
@@ -124,6 +125,7 @@ def render_sound(
     box = frame.centered(max(map(len, [*rows, spent])), len(rows) + 4)
     for idx, row in enumerate(rows):
         chosen = idx == selected
+        click_row(screen, box.left, box.top + idx, box.width, idx - selected)
         screen.put(
             box.left,
             box.top + idx,

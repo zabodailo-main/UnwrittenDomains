@@ -27,6 +27,7 @@ from udom.gods.religion import (
 )
 from udom.ui.art import art_wait, render_art
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import ItemPane, pack_ids, pick_item
@@ -536,6 +537,7 @@ def render_altar_menu(
             wanted = consecrate is not None and consecrate["god_id"] == ogid
             line = line[: box.width - 2 - len(_QUEST_MARK)] + _QUEST_MARK * wanted
             here = first + idx == cursor
+            click_row(screen, box.left, cur_y + idx, box.width, first + idx - cursor)
             color = "yellow" if wanted else "white"
             screen.put(box.left + 1, cur_y + idx, line, color, bold=here)
             if here:
@@ -612,6 +614,7 @@ def render_altar_menu(
             if cur_y >= max_y:
                 break
             screen.put(box.left + 1, cur_y, text[: box.width - 2], col, bold=idx == cursor)
+            click_row(screen, box.left, cur_y, box.width, idx - cursor)
             if idx == cursor:
                 screen.put(box.left + 1, cur_y, ">*"[tick % 2], "yellow", bold=True)
             cur_y += 1

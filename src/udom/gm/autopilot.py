@@ -822,6 +822,15 @@ def walk_order(state: GameState, rules_def: dict[str, Any], tile: Tile) -> Order
     return Order("go", "walking there", pos=tile, direct=True)
 
 
+def first_step(state: GameState, rules_def: dict[str, Any], tile: Tile) -> Tile | None:
+    """Return the tile next to the hero on the way to ``tile``, or ``None`` without a way."""
+    for blocked in (_actor_tiles(state), []):
+        cost, prev = _paths(state, terrain_map(rules_def), blocked)
+        if tile in cost:
+            return next(iter(_route(prev, tile)), None)
+    return None
+
+
 def visit_order(person: Entity) -> Order:
     """Return the order to walk up to ``person``."""
     return Order("go", f"walking to {person.name}", entity_id=person.id, direct=True)

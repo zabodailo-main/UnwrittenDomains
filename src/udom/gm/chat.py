@@ -158,7 +158,8 @@ UI_CONTROLS_SUMMARY: str = (
     "Help: '?'. "
     "Save and quit: 'S'. Quit without saving: 'Q', then 'y'. Save the world as a universe: 'U'. "
     "GM chat: '/' to type, Tab or ESC back to the map, '\\' beside or below the map, "
-    "PgUp/PgDn or wheel to scroll, Up/Down for earlier messages, Ctrl+W deletes a word."
+    "PgUp/PgDn or wheel to scroll, Up/Down for earlier messages, Ctrl+W deletes a word. "
+    "Mouse: click a tile to walk or act, right-click for all actions."
 )
 
 

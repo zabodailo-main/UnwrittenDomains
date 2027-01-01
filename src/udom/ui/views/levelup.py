@@ -25,6 +25,7 @@ from udom.rules.client import RulesInterface, snapshot_entity
 from udom.rules.gifts import gift
 from udom.ui.art import THUMB_WIDTH, art_size
 from udom.ui.keymap import ROW_LETTERS, letter_row, menu_key, row_letter
+from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import draw_art_block
@@ -116,6 +117,8 @@ def render_levelup_stat_step(
         name = str(sd.get("name", sid))
         abbr = str(sd.get("abbr", sid.upper()))
         marker = ">" if idx == sel else " "
+        # Two clicks, as a spent point is gone.
+        click_row(screen, 2, 3 + idx, list_w, idx - sel)
         line = f"{marker} {ch}) {abbr:<4} {name:<14} {val:>2} -> {val + 1}"
         screen.put(
             2,
@@ -198,6 +201,8 @@ def render_levelup_skill_step(
         done = int(sk.get("base_rank", rank)) >= PINNACLE_RANK
         gain = f"{cur_b:+d}" if done else f"{cur_b:+d}->{cur_b + 1:+d}"
         marker = ">" if idx == sel else " "
+        # Two clicks, as a spent point is gone.
+        click_row(screen, 2, 3 + idx, list_w, idx - sel)
         line = (
             f"{marker} {ch}) {sk['name']:<17} {rank_tag(sk)} "
             f"[{sk['tag']}] ({gov.upper()} {gain})"

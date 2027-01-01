@@ -13,6 +13,7 @@ from udom.config import load_settings, save_settings
 from udom.engine.game import GameEngine, new_game
 from udom.rules.client import InProcessRules
 from udom.ui.keymap import DECK_KEYMAP, DEFAULT_KEYMAP, Keymap
+from udom.ui.mouse import Clicks
 from udom.ui.themes import map_color_for_theme, resolve_terrain_glyph
 from udom.ui.views.log import render_message_history
 from udom.ui.views.map import render_map
@@ -26,6 +27,7 @@ class _FakeScreen:
         self.height = 25
         self._keys = list(keys or ())
         self.cells: list[str] = []
+        self.clicks = Clicks()
 
     def clear(self) -> None:
         self.cells.clear()

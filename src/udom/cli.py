@@ -263,6 +263,7 @@ def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
         settings["local_ai"]["enabled"] = True
         settings["local_ai"]["model"] = args.local_gm
     refresh_world_themes()
+    screen.clicks_on = settings["mouse_clicks"]
     set_theme = getattr(screen, "set_theme", None)
     if callable(set_theme):
         set_theme(str(settings.get("theme", DEFAULT_THEME)))

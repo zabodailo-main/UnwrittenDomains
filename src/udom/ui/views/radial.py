@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 
@@ -90,6 +91,7 @@ def render_radial_menu(
     x = box.left
     for idx, (cname, _) in enumerate(RADIAL_CATEGORIES):
         label = f"[{cname}]" if idx == cat_i else f" {cname} "
+        click_row(screen, x, box.top, len(label), idx - cat_i, across=True)
         screen.put(x, box.top, label, "cyan" if idx == cat_i else "grey", bold=(idx == cat_i))
         x += len(label) + 2
 

@@ -110,7 +110,7 @@ def render_codex(
     tick: int = 0,
 ) -> None:
     """Render one tab of the Codex inside an animated fairy frame."""
-    footer = format_hint_bar(("[1-4] tab", "[UP/DN] scroll", "[ESC/q/K] close"), screen.width)
+    footer = format_hint_bar(("[1-4] tab", "[UP/DN] scroll", "[ESC/q/c] close"), screen.width)
     box = render_fairy_frame(
         screen,
         "Codex",

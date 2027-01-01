@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from tests.ui.gallery import gallery, snapshot
 
 NEW_GAME = ("--offline", "--new", "--seed", "7")
 
@@ -78,17 +79,19 @@ class Terminal:
     def send(self, keys: str) -> None:
         os.write(self.fd, keys.encode())
 
-    def mouse(self, *buttons: int) -> None:
+    def mouse(self, *buttons: int, at: tuple[int, int] = (10, 10)) -> None:
         """Press buttons (64/65 are the wheel) using the encoding the game asked for."""
+        x, y = at
         for button in buttons:
             if self.sgr_mouse:
-                self.send(f"\x1b[<{button};10;10M")
+                self.send(f"\x1b[<{button};{x};{y}M")
                 if button < 64:
-                    self.send(f"\x1b[<{button};10;10m")
+                    self.send(f"\x1b[<{button};{x};{y}m")
             else:
-                self.send(f"\x1b[M{chr(32 + button)}**")
+                spot = chr(32 + x) + chr(32 + y)
+                self.send(f"\x1b[M{chr(32 + button)}{spot}")
                 if button < 64:
-                    self.send("\x1b[M#**")
+                    self.send(f"\x1b[M#{spot}")
 
     def start_run(self) -> None:
         self.expect("Choose your Race")
@@ -225,8 +228,8 @@ def test_mouse_scroll_never_moves_player_and_scrolls_chat(
 ) -> None:
     term = launch(*NEW_GAME)
     term.start_run()
-    # Wheel up/down and clicks on the map must never move the player or consume a turn.
-    term.mouse(64, 64, 65, 65, 0, 2)
+    # The wheel on the map must never move the player or consume a turn.
+    term.mouse(64, 64, 65, 65)
     term.send("/")
     term.expect("> _")
     term.send("/help\r")
@@ -289,3 +292,12 @@ def test_small_terminal_rejected_before_launch_with_helpful_error(launch: Launch
     assert "Control+Command+F" in mac_msg
     assert "Command+-" in mac_msg
     assert "Terminal.app" in mac_msg
+
+
+def test_click_on_a_row_chooses_it(launch: Launch) -> None:
+    term = launch(*NEW_GAME)
+    term.expect("Choose your Race")
+    rows = snapshot(gallery()["race choice"], 120, 30)
+    y = next(y for y, row in enumerate(rows) if "b) Dwarf" in row)
+    term.mouse(0, at=(rows[y].index("Dwarf") + 1, y + 1))
+    term.expect("Fighter")

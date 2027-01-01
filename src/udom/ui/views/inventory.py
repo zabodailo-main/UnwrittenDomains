@@ -32,6 +32,7 @@ from udom.rules.client import RulesInterface, snapshot_entity
 from udom.ui.art import art_wait, current_frame, render_art
 from udom.ui.cursor_glitter import glitter_frame_index
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
@@ -343,6 +344,8 @@ def render_inventory(
             )
     if water:
         here = cursor == WATER_ROW
+        if cursor is not None:
+            click_row(screen, box.left, top, list_w, WATER_ROW - cursor)
         screen.put(left, top, drink[:room], "cyan", bold=here)
         if here:
             screen.put(left - 1, top, ">*"[tick % 2], "yellow", bold=True)
@@ -358,6 +361,8 @@ def render_inventory(
             screen.put(box.left, y, entry[0][:list_w], entry[1], bold=True)
             continue
         here = entry == cursor
+        if cursor is not None:
+            click_row(screen, box.left, y, list_w, entry - cursor)
         color = item_color(piles[entry][0], rdef, tick)
         screen.put(left, y, rows[entry], color, bold=here)
         if here:

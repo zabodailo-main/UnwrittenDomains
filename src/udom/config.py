@@ -203,6 +203,7 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
         "gm_chat_pinned": True,
         "auto_illustrate_mentions": True,
         "gm_narrator_ai": True,
+        "mouse_clicks": True,
         "art_style": "blocks",
         "content_language": DEFAULT_LANGUAGE,
         "share_pictures": False,
@@ -244,6 +245,8 @@ def load_settings(path: Path | None = None) -> dict[str, Any]:
                 out["auto_illustrate_mentions"] = bool(raw["auto_illustrate_mentions"])
             if "gm_narrator_ai" in raw:
                 out["gm_narrator_ai"] = bool(raw["gm_narrator_ai"])
+            if "mouse_clicks" in raw:
+                out["mouse_clicks"] = bool(raw["mouse_clicks"])
             if "share_pictures" in raw:
                 out["share_pictures"] = bool(raw["share_pictures"])
             if "share_universes" in raw:

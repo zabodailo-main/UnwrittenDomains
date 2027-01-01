@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.level import Level
 from udom.gm.quests import pointer
 from udom.ui.deco import get_active_deco
+from udom.ui.mouse import MapArea
 from udom.ui.quest_marker import QuestMarker, marker_tile
 from udom.ui.screen import Cell, Screen
 from udom.ui.themes import (
@@ -68,11 +69,13 @@ def render_map(
     cam_x = max(0, min(max(0, level.width - width), focus[0] - width // 2))
     cam_y = max(0, min(max(0, level.height - height), focus[1] - height // 2))
 
+    shown_w, shown_h = min(width, level.width), min(height, level.height)
+    screen.clicks.map = MapArea(left, top, shown_w, shown_h, cam_x, cam_y)
     screen.quest_marker = None
     marker: QuestMarker | None = None
     lead = pointer(state)
     if lead is not None and player is not None and player.pos is not None:
-        shown = (cam_x, cam_y, min(width, level.width), min(height, level.height))
+        shown = (cam_x, cam_y, shown_w, shown_h)
         mx, my = marker_tile((player.pos[1], player.pos[2]), *lead, shown)
         marker = QuestMarker(
             left + mx - cam_x,

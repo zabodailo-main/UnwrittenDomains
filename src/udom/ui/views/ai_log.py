@@ -13,6 +13,7 @@ from udom.ai.agy_info import model_display_name
 from udom.ai.ollama_backend import is_local_model, strip_local_prefix
 from udom.config import ROLE_DEFAULTS, role_label
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.status import format_hint_bar
 
@@ -129,6 +130,7 @@ def _render_list(
     start = max(0, min(selected - shown // 2, len(calls) - shown))
     for y, idx in enumerate(range(start, min(len(calls), start + shown)), box.top + 2):
         call, chosen = calls[idx], idx == selected
+        click_row(screen, box.left, y, box.width, idx - selected)
         color = "yellow" if chosen else "red" if call.error and not _stopped(call) else "white"
         text = f"{'>' if chosen else ' '} {_row(call, catalog, box.width - 2)}"
         screen.put(box.left, y, text[: box.width], color, bold=chosen)

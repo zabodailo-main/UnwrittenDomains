@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from udom.ui.health_glow import GLOW, HEALTH
+from udom.ui.mouse import Clicks
 
 if TYPE_CHECKING:
     from udom.ui.quest_marker import QuestMarker
@@ -24,6 +25,8 @@ class Screen(Protocol):
     """Minimal terminal abstraction implemented by ``CursesScreen`` and ``BufferScreen``."""
 
     quest_marker: QuestMarker | None  # Set by the map, for its animation.
+    clicks: Clicks  # What can be clicked in this frame.
+    clicks_on: bool
 
     @property
     def width(self) -> int: ...
@@ -49,6 +52,7 @@ class BufferScreen:
 
     supports_animation: bool = False
     quest_marker: QuestMarker | None = None
+    clicks_on: bool = True
 
     def __init__(self, width: int = 80, height: int = 25, keys: list[str] | None = None) -> None:
         self._width = width
@@ -56,6 +60,7 @@ class BufferScreen:
         self._cells: list[list[Cell]] = [[Cell() for _ in range(width)] for _ in range(height)]
         self._keys: deque[str] = deque(keys or ())
         self.refresh_count = 0
+        self.clicks = Clicks()
         self.flashes: list[tuple[str, str]] = []
 
     @property
@@ -70,6 +75,7 @@ class BufferScreen:
         self._keys.extend(keys)
 
     def clear(self) -> None:
+        self.clicks = Clicks()
         for row in self._cells:
             for cell in row:
                 cell.ch = " "

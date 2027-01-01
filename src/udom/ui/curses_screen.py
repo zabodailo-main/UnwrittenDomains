@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
 from udom.ui.health_glow import FAINT, GLOW, HEALTH, basic_color
+from udom.ui.mouse import Clicks, keys_for_click
 from udom.ui.themes import (
     is_visual_theme,
     map_color_for_theme,
@@ -199,6 +200,11 @@ _MOUSE_WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
 _MOUSE_WHEEL_DOWN = getattr(
     curses, "BUTTON5_PRESSED", getattr(curses, "REPORT_MOUSE_POSITION", 0)
 )
+_MOUSE_LEFT, _MOUSE_RIGHT = curses.BUTTON1_PRESSED, curses.BUTTON3_PRESSED
+
+
+def _held_ctrl(bstate: int) -> bool:
+    return bool(bstate & curses.BUTTON_CTRL)
 
 
 class CursesScreen:
@@ -207,6 +213,7 @@ class CursesScreen:
     supports_animation: bool = True
     quest_marker: QuestMarker | None = None
     background_art: bool = True
+    clicks_on: bool = True
 
     def __init__(self, stdscr: Any, *, theme: str = "default") -> None:
         self._stdscr = stdscr
@@ -216,6 +223,7 @@ class CursesScreen:
         self._prev_frame_pairs: set[int] = set()
         self._frame_fallback: dict[tuple[int, int], int] = {}
         self._queued_keys: deque[str] = deque()
+        self.clicks = Clicks()
         self._next_pair = 1
         self._background = curses.COLOR_BLACK
         self._timeout_ms = -1
@@ -230,14 +238,14 @@ class CursesScreen:
             curses.set_escdelay(_ESC_DELAY_MS)
         stdscr.keypad(True)
         self._mouse_enabled = False
-        wheel_mask = _MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN
-        if wheel_mask:
-            try:
-                curses.mouseinterval(0)
-                avail, _ = curses.mousemask(wheel_mask)
-                self._mouse_enabled = bool(avail)
-            except curses.error:
-                pass
+        try:
+            curses.mouseinterval(0)
+            avail, _ = curses.mousemask(
+                _MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN | _MOUSE_LEFT | _MOUSE_RIGHT
+            )
+            self._mouse_enabled = bool(avail)
+        except curses.error:
+            pass
         if not self._mouse_enabled and sys.stdout.isatty():
             try:
                 sys.stdout.write("\x1b[?1007l")
@@ -393,6 +401,7 @@ class CursesScreen:
 
     def clear(self) -> None:
         self._stdscr.erase()
+        self.clicks = Clicks()
         self._prev_frame_pairs = self._frame_pairs
         self._frame_pairs = set()
         self._frame_fallback = {}
@@ -546,6 +555,16 @@ class CursesScreen:
         finally:
             self._stdscr.timeout(self._timeout_ms)
 
+    def _click(self, x: int, y: int, *, right: bool) -> str | None:
+        """Return the first key that a click stands for, and keep the others for later."""
+        try:
+            row = self._stdscr.instr(y, 0).decode("utf-8", "replace")
+        except curses.error:
+            return None
+        first, *more = keys_for_click(self, row, x, y, right=right)
+        self._queued_keys.extend(more)
+        return first
+
     def _read_key(self) -> str | None:
         """Read one key, returning ``None`` on timeout, resize, or an unmapped function key."""
         try:
@@ -558,13 +577,15 @@ class CursesScreen:
                 return None
             if ch == curses.KEY_MOUSE:
                 try:
-                    _, _, _, _, bstate = curses.getmouse()
+                    _, x, y, _, bstate = curses.getmouse()
                 except curses.error:
                     return None
                 if _MOUSE_WHEEL_UP and (bstate & _MOUSE_WHEEL_UP):
                     return "SCROLL_UP"
                 if _MOUSE_WHEEL_DOWN and (bstate & _MOUSE_WHEEL_DOWN):
                     return "SCROLL_DOWN"
+                if self.clicks_on and bstate & (_MOUSE_LEFT | _MOUSE_RIGHT):
+                    return self._click(x, y, right=not bstate & _MOUSE_LEFT or _held_ctrl(bstate))
                 return None
             mapped = _SPECIAL_KEYS.get(ch)
             if mapped is not None:

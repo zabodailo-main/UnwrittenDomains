@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from udom.ai.agy_info import AgyStatusCache
@@ -93,6 +93,7 @@ from udom.gm.autopilot import (
     Autopilot,
     Order,
     approach_order,
+    first_step,
     log_words,
     loot_order,
     order_for_item,
@@ -153,6 +154,7 @@ from udom.ui.deco import (
 )
 from udom.ui.health_glow import GLOW
 from udom.ui.keymap import MOVE_DELTAS, ROW_LETTERS, Keymap, letter_row, menu_key, row_letter
+from udom.ui.mouse import CHAT_CLICK, clicked_tile
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
@@ -542,6 +544,8 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "Tab / ESC              : return from GM chat to map (Tab keeps draft)",
         "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn history)",
         "&                      : free-text GM action",
+        "Click                  : walk, take, open, talk, attack; yourself is j;",
+        "                         right or Ctrl+click asks what to do",
         "J                      : open quests, and which one glitters on the map",
         "g / G                  : walk to the quest goal / ignoring enemies",
         "C                      : view Chronicle",
@@ -932,6 +936,7 @@ class GameEngine:
                 color_theme=str(self.settings.get("theme", DEFAULT_THEME)),
             )
         )
+        self.screen.clicks_on = bool(self.settings.get("mouse_clicks", True))
         set_theme = getattr(self.screen, "set_theme", None)
         if callable(set_theme):
             set_theme(theme)
@@ -1236,6 +1241,13 @@ class GameEngine:
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
                 continue
+            tile = clicked_tile(key)
+            if tile is not None and key.startswith("R"):
+                return None
+            if tile is not None and tile != cursor:
+                cursor = tile
+                continue
+            key = "ENTER" if tile is not None else key
             if key == "ESC":
                 return None
             if menu_key(key) == "ENTER" or key in (" ", "z" if verb == "use" else "t"):
@@ -1319,6 +1331,11 @@ class GameEngine:
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
                 continue
+            tile = clicked_tile(key)
+            if tile is not None and tile != (cx, cy):
+                (cx, cy), note = tile, ""
+                continue
+            key = "ENTER" if tile is not None else key
             if menu_key(key) == "ENTER" and choices:
                 chosen = self._choose_interaction(choices)
                 if chosen is None:
@@ -1453,7 +1470,7 @@ class GameEngine:
                 start_tick=tick,
             )
             key = menu_key(key, digits=False)
-            if key in ("ESC", "ENTER", "q", "K"):
+            if key in ("ESC", "ENTER", "q", "c"):
                 return
             if key in ("1", "2", "3", "4"):
                 tab = int(key) - 1
@@ -1606,6 +1623,58 @@ class GameEngine:
             return wait(self.state, self.state.player_id, self.rules).cost
         chosen = self._choose_interaction(choices)
         return self._interact(chosen) if chosen is not None else 0
+
+    def _run_click(self, tile: tuple[int, int], *, ask: bool) -> int:
+        """Do the first thing there is to do with a clicked tile, or ``ask`` what to do."""
+        state, rdef, hero = self.state, self.rules.define(), self.state.player()
+        if hero.pos is None:
+            return 0
+        home, level = (hero.pos[1], hero.pos[2]), state.current_level()
+        if tile == home:
+            # Nothing else can be clicked beyond the border of the map.
+            way = [
+                -1 if at == 0 else int(at == size - 1)
+                for at, size in zip(home, (level.width, level.height), strict=True)
+            ]
+            if any(way) and not interactions(state, rdef):
+                res = move_or_bump(
+                    state, hero.id, *way, self.rules, edge_transition=handle_overworld_edge
+                )
+                if res.ok:
+                    return res.cost
+            return self._run_interact()
+        tile, choices = self._clicked_choices(home, tile)
+        if not choices:
+            return 0
+        if ask:
+            chosen = self._choose_interaction(choices)
+            return self._interact(chosen) if chosen is not None else 0
+        first = choices[0]
+        if first.kind == "go" and (chebyshev(home, tile) == 1 or enemies_to_shoot(state, 0, rdef)):
+            # With an enemy in sight, every step is a decision.
+            step = first_step(state, rdef, tile)
+            return self._interact(replace(first, kind="step", tile=step)) if step else 0
+        arm = self._ranged_in_hand()
+        if first.kind == "shoot" and arm is not None and is_launcher(arm, rdef):
+            return self._shoot(arm, tile)
+        return self._interact(first)
+
+    def _clicked_choices(
+        self, home: tuple[int, int], tile: tuple[int, int]
+    ) -> tuple[tuple[int, int], list[Interaction]]:
+        """Return what there is to do with a tile, or with something right beside it.
+
+        Tiles are narrow, and a finger misses by one. Next to the hero every tile counts.
+        """
+        choices = self._choices_at(tile)
+        if chebyshev(home, tile) > 1 and (not choices or choices[0].kind == "go"):
+            for x in (tile[0] - 1, tile[0] + 1):
+                if (x, tile[1]) == home:
+                    continue
+                found = self._choices_at((x, tile[1]))
+                if found and found[0].kind != "go":
+                    return (x, tile[1]), found
+        return tile, choices
 
     def _choose_interaction(self, choices: list[Interaction]) -> Interaction | None:
         if len(choices) == 1:
@@ -2345,7 +2414,10 @@ class GameEngine:
 
     def handle_player_key(self, key: str) -> int:
         """Process one keystroke from the player. Returns energy cost (0 = free action)."""
-        action = self.keymap.resolve(key)
+        tile = clicked_tile(key)
+        if tile is not None:
+            return self._run_click(tile, ask=key.startswith("R"))
+        action = "gm_chat" if key == CHAT_CLICK else self.keymap.resolve(key)
         if action is None:
             return 0
         player = self.state.player()

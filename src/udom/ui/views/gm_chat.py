@@ -1221,6 +1221,7 @@ def _render_folded(
     top = int(header is not None)
     if box_h:
         chat_top = height - hud - box_h
+        screen.clicks.chat = (0, chat_top, width, box_h)
         render_map_and_status(
             screen,
             state,
@@ -1324,6 +1325,7 @@ def render_gm_chat(
     With a ``page``, draw that with its own chat instead. Returns how far the chat can be scrolled.
     """
     if page is not None:
+        screen.clicks.typing = focused
         limit = render_page_chat(
             screen,
             state,
@@ -1342,6 +1344,7 @@ def render_gm_chat(
         return limit
     rdef = rules.define()
     screen.clear()
+    screen.clicks.typing = focused
     if folded and (not focused or folded_layout(screen, state, rdef)[0]):
         return _render_folded(
             screen,
@@ -1370,6 +1373,7 @@ def render_gm_chat(
         )
     mode, (mx, my, mw, mh), (cx, cy, cw, ch) = compute_chat_layout(screen.width, screen.height)
 
+    screen.clicks.chat = (cx, cy, cw, ch)
     # Left/Top pane: live game map (+ what is around in side mode; the log is in the chat).
     deco = get_active_deco()
     is_tech_deco = deco is not None and deco.theme == "tech"

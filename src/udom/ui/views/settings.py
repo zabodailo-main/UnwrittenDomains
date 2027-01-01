@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Sequence
 from functools import partial
+from itertools import zip_longest
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -43,6 +44,7 @@ from udom.config import (
 from udom.engine.universe import refresh_world_themes
 from udom.ui.deco import all_deco_themes, deco_label, resolve_world_deco, set_active_deco
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME, GLYPH_MODES, all_themes, theme_label
 from udom.ui.views.ai_log import run_ai_log
@@ -256,6 +258,7 @@ def render_settings(
         f"[g] Glyph Mode    : {settings.get('glyph_mode', 'ascii')}",
         f"[r] Pixel Art     : {'ON' if settings.get('art_style', 'blocks') == 'blocks' else 'OFF'}",
         f"[f] Sound         : {sound_label(settings)}",
+        f"[b] Mouse Clicks  : {_on('mouse_clicks')}",
     )
     right = (
         f"[p] GM Chat       : {'sided' if settings.get('gm_chat_pinned', True) else 'folded'}",
@@ -295,7 +298,7 @@ def render_settings(
     _heading("Look and play")
     y += 1
     half = box.width // 2
-    for first, second in zip(left, right, strict=True):
+    for first, second in zip_longest(left, right, fillvalue=""):
         _put(first[: half - 1])
         _put(second, x=half)
         y += 1
@@ -322,6 +325,7 @@ def render_settings(
         model = str(cfg.get("model") or (ROLE_DEFAULTS.get(role) or {}).get("model", ""))
         tag = _short_model_tag(model, models_catalog) + "*" * (model == defaults.get(role))
         chosen = idx == selected
+        click_row(screen, box.left, y, box.width, idx - selected)
         _put(
             _task_line(role, tag, budget, selected=chosen, width=box.width),
             "yellow" if chosen else "white",
@@ -477,6 +481,9 @@ def run_settings_view(
             settings["auto_illustrate_mentions"] = not bool(
                 settings.get("auto_illustrate_mentions", True)
             )
+        elif key == "b":
+            settings["mouse_clicks"] = not bool(settings.get("mouse_clicks", True))
+            screen.clicks_on = settings["mouse_clicks"]
         elif key == "r":
             settings["art_style"] = (
                 "ascii" if settings.get("art_style", "blocks") == "blocks" else "blocks"

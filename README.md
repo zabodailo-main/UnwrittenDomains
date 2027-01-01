@@ -262,6 +262,26 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - Type `/autopilot` (or `/help autopilot`) in GM chat to see the list of zero-LLM commands and multiword examples.
 - When a walk breaks off, because of an enemy, a wound, a find or a key, the keys go to the map at once, so you can act right away. The chat stays open only after an order that was completed or couldn't start.
 
+#### Mouse and touchpad
+
+You can play most of the game with clicks. The keys work as before.
+
+| Click on | What happens |
+|---|---|
+| Floor | Walk there. With an enemy in sight, one step in that direction |
+| Item, chest, person, door | Go there and take, open or talk |
+| Enemy | Strike it, shoot it with the launcher in hand, or go to it. For throwing, the aim opens first |
+| Yourself | The same as `j`: pick up, stairs, altar. At the border of the world map or a town, go across |
+| Anything, with the right button or `Ctrl` | A list of all you can do with it, abilities too. In menus it is `ESC` |
+| A hint such as `[b] bag` | Press that key |
+| A row of a list | Select it; the second click confirms. A row with its own letter or number, such as `a) Human`, is chosen at once |
+| The GM chat / the map while you type | Start typing / go back to the map and keep the draft |
+
+- A click that misses a thing by one column still counts.
+- Any click stops a walk. In look mode and when aiming, the first click moves the cursor and the second acts.
+- On a touchpad, a tap is a click if *Tap to click* is on in the system settings, and a tap with two fingers is the right button. Some terminals keep the right button for their own menu; `Ctrl` with a click may work there.
+- `b` in the Settings (`=`) turns clicks off, and `s` keeps the choice. The wheel goes on scrolling. To select text, hold `Option` (iTerm2), `Fn` (Terminal) or `Shift` (most others).
+
 #### Killemall
 
 `K` sends your hero on a killing spree. Typing `killemall` or `kill all enemies` in the GM chat does the same, and neither costs an AI call.

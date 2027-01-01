@@ -20,6 +20,7 @@ from udom.engine.trade import (
 from udom.rules.client import RulesInterface
 from udom.rules.content import stat_name
 from udom.ui.keymap import menu_key
+from udom.ui.mouse import click_row
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.inventory import (
@@ -173,6 +174,7 @@ def render_trade(
         room = price_end - box.left - ITEM_INDENT - len(cost) - 1 - len(tail)
         name = f"{item.glyph} {item.name}"[:room] + tail
         here = idx == cursor
+        click_row(screen, box.left, y, price_end - box.left, idx - cursor)
         dear = bool(worn) if selling else price > purse
         left = box.left + ITEM_INDENT
         screen.put(left, y, name, "grey" if dear else item_color(item, rdef, tick), bold=here)
