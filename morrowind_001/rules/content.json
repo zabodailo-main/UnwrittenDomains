@@ -1866,6 +1866,41 @@
       "tags": [
         "shield"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "Warms the collar, bolsters bravado, and makes small talk strangely heroic.",
+      "glyph": "\"",
+      "id": "relic_lv27_1_1",
+      "name": "Ash-Sneeze Medallion",
+      "slot": "neck",
+      "stats": {
+        "armor": 6,
+        "cha_bonus": 2,
+        "str_bonus": 3,
+        "value": 450
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Padded iron boots stuffed with healing moss and stubborn pilgrim optimism.",
+      "glyph": "[",
+      "id": "relic_lv27_2_1",
+      "name": "Silt-Strider Sabatons",
+      "slot": "feet",
+      "stats": {
+        "armor": 10,
+        "skill_first_aid_bonus": 4,
+        "value": 450
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4769,6 +4804,67 @@
       "tags": [
         "mutant",
         "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 20,
+      "desc": "Sixth House firebrands who hurl volcanic ash and synchronized insults.",
+      "faction": "hostile",
+      "glyph": "c",
+      "id": "foe_lv27_1_1",
+      "name": "Cinder-Sneeze Cultist",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 125,
+        "hp_max": 125,
+        "int": 12,
+        "level": 20,
+        "speed": 93,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "pack",
+        "fire"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A mischievous miracle-spark that zaps outlanders and giggles backward.",
+      "faction": "hostile",
+      "glyph": "w",
+      "id": "foe_lv27_2_1",
+      "name": "Snickering Tribunal Wisp",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 125,
+        "hp_max": 125,
+        "int": 12,
+        "level": 20,
+        "speed": 114,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit",
+        "ranged"
       ]
     }
   ],
