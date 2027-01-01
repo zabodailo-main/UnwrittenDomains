@@ -144,9 +144,9 @@ def test_the_texts_name_the_keys_that_work() -> None:
     named = set(re.findall(r"'(\S)'", UI_CONTROLS_SUMMARY))
     known = {k for keys in DEFAULT_KEYMAP.values() for k in keys}
     assert named <= known
-    # Tab opens the menu and is spelled out.
+    # Tab opens the menu and ESC stops the voice. Both are spelled out.
     lacking = {a for a, keys in DEFAULT_KEYMAP.items() if keys and not named & set(keys)}
-    assert lacking <= {"menu"}
+    assert lacking <= {"menu", "hush"}
     for page in handbook.pages():
         for key in re.findall(r"\(([^\w\s]|[A-Za-z])\)", page.text):
             assert key == "&" or not str(Keymap().resolve(key) or "move").startswith("move"), key

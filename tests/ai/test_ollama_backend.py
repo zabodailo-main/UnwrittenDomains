@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -324,6 +325,44 @@ def test_local_llm_errors_surface_and_offline_ui_regex_fixed(monkeypatch) -> Non
     assert "Local LLM (ollama:qwen3.5:4b) failed:" in res["reply"]
     assert "Move: arrows" not in res["reply"]
     assert "local-ai --model qwen3.5:4b" in res["reply"]
+
+
+def test_models_without_work_are_unloaded(monkeypatch) -> None:
+    sent: list[dict[str, Any]] = []
+    down = False
+
+    def _urlopen(req, timeout=1.0):
+        if req.full_url.endswith("/api/generate"):
+            sent.append(json.loads(req.data))
+            if down:
+                raise urllib.error.URLError("down")
+        return _FakeHTTPResponse({"message": {"content": '{"reply": "x"}'}})
+
+    def _unused() -> list[str]:
+        sent.clear()
+        router.unload_unused()
+        for thread in threading.enumerate():
+            if thread.name == "udom-unload":
+                thread.join(5)
+        assert all(order["keep_alive"] == 0 and "prompt" not in order for order in sent)
+        return [order["model"] for order in sent]
+
+    monkeypatch.setattr(urllib.request, "urlopen", _urlopen)
+    roles = {"gm": {"model": "ollama:gemma4:12b"}, "flavor": {"model": "ollama:qwen3.5:4b"}}
+    backend = OllamaBackend(default_model="gemma4:12b", role_config=roles)
+    router = RoutingAIProvider(
+        agy_backend=_StubAgyBackend(), ollama_backend=backend, role_config=roles
+    )
+    for role in roles:
+        asyncio.run(router.generate(AIRequest(role=role, kind="gm_chat", schema_id="", prompt="?")))
+    assert _unused() == []
+    roles["gm"]["model"] = "gemini-4-neon-medium"
+    assert _unused() == ["gemma4:12b"]
+    assert _unused() == [], "once is enough"
+    sent.clear()
+    down = True
+    router.close()
+    assert [order["model"] for order in sent] == ["qwen3.5:4b"]
 
 
 def test_routing_lazy_attaches_ollama_and_parses_autopilot_sequence(monkeypatch) -> None:

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from udom.ai.budget import BudgetManager
 from udom.ai.prompts import render_prompt
 from udom.ai.provider import AIProvider, AIRequest
+from udom.engine.cues import gm_says
 from udom.engine.items import annotate_item_mentions, format_item_stats
 from udom.gm.adjudicator import _call_provider
 from udom.gm.need_remarks import need_remark
@@ -637,6 +638,7 @@ class GMNarrator:
             return None
         self.last_comment_turn = state.turn
         state.gm_commentary = late[1]
+        gm_says(state, late[1])
         if stream_to_chat:
             self._push_chat_commentary(state, late[1])
         return late[1]
@@ -703,10 +705,15 @@ class GMNarrator:
         chat_entry: dict[str, Any] | None = None,
         rules_def: dict[str, Any] | None = None,
         ending: str = "",
+        aloud: str = "",
     ) -> None:
-        """Let the AI write a better line. ``ending`` is advice that must stay as it is."""
+        """Let the AI write a better line. ``ending`` is advice that must stay as it is.
+
+        The better line is read instead of ``aloud``. Without ``aloud``, neither is read.
+        """
         with self._lock:
             if self._ai_busy:
+                gm_says(state, aloud)
                 return
             self._ai_busy = True
         self.last_ai_turn = state.turn
@@ -763,6 +770,7 @@ class GMNarrator:
         )
 
         def _worker() -> None:
+            heard = aloud
             try:
                 resp = _call_provider(provider, req)
                 if budget is not None:
@@ -774,6 +782,7 @@ class GMNarrator:
                         line = annotate_item_mentions(line, state, rules_def)
                     if line:
                         trimmed = f"{clip_prose(line, 400)} {ending}".strip()
+                        heard = trimmed if aloud else ""
                         # The entry keeps its place in the chat, so it may be replaced late.
                         if chat_entry is not None:
                             chat_entry["text"] = trimmed
@@ -787,6 +796,8 @@ class GMNarrator:
             finally:
                 with self._lock:
                     self._ai_busy = False
+                if seq == self._seq:  # Otherwise, something else has happened since.
+                    gm_says(state, heard)
 
         threading.Thread(target=_worker, name="udom-narrator", daemon=True).start()
 
@@ -902,6 +913,9 @@ class GMNarrator:
         self.subject_ids = [a.id for a in actors]
         state.gm_commentary = text
         about = actors[0].id if actors else slain_id
+        # Hints about loot and ways are for the eyes.
+        tip = build_tactical_advice(situation) if remark is None else ""
+        aloud = text.removesuffix(tip).strip() if tip else text
         chat_entry = (
             self._push_chat_commentary(state, text, about, alarm=trigger_kind == "alarm")
             if text and stream_to_chat
@@ -928,5 +942,8 @@ class GMNarrator:
                 chat_entry=chat_entry,
                 rules_def=rdef,
                 ending=remark.advice if remark is not None else "",
+                aloud=aloud,
             )
+        else:
+            gm_says(state, aloud)
         return text or None

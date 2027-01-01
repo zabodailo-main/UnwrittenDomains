@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from udom.config import ALBUM
-from udom.engine.cues import listen
+from udom.engine.cues import listen, listen_to_gm
 from udom.engine.needs import levels
 from udom.rules.api import chebyshev
 from udom.sound.band import Band
@@ -38,6 +38,7 @@ from udom.sound.body import (
 )
 from udom.sound.deck import Streamer
 from udom.sound.folk import render_folk
+from udom.sound.kokoro import Kokoro
 from udom.sound.library import (
     Scene,
     builtin_voice,
@@ -52,6 +53,7 @@ from udom.sound.library import (
 )
 from udom.sound.materials import material_of, material_recipe
 from udom.sound.pages import SHEETS, TURNS, render_reading
+from udom.sound.speech import Speech, SystemVoice
 from udom.sound.steps import PLANKS, STEPS, WALKS, render_walk
 from udom.sound.struck import close_echo, render_struck
 from udom.sound.synth import NO_ECHO, Echo, random_lowpass, render_sound, render_voice, write_wav
@@ -138,6 +140,8 @@ class SoundBoard:
         *,
         pause: tuple[float, float] = PAUSE_S,
         streamer: Streamer | None = None,
+        kokoro: Kokoro | None = None,
+        voice: SystemVoice | None = None,
     ) -> None:
         self._settings = settings
         self._start = start
@@ -163,6 +167,7 @@ class SoundBoard:
         self._threads: list[threading.Thread] = []
         self.band = Band(self, lambda: str(self._config.get("music_style", "")))
         self.tape = Tape(self, self._has_album, streamer, self.band.settle, self._words)
+        self.speech = Speech(self, lambda: self._config, kokoro, voice)
 
     @property
     def place(self) -> str:
@@ -233,7 +238,10 @@ class SoundBoard:
         Of the ``music``, either the ``midi`` or the ``stream`` is heard.
         """
         if group in ("midi", "stream"):
-            return self.loudness("music") if self.streams == (group == "stream") else 0.0
+            if self.streams != (group == "stream"):
+                return 0.0
+            # A piece of the synthesizer would have to start again to get quieter.
+            return self.loudness("music") * (self.speech.duck if group == "stream" else 1.0)
         if not self.on or (group == "music" and not self._config.get("music_on", True)):
             return 0.0
         return self._gain(group)
@@ -248,11 +256,18 @@ class SoundBoard:
             self._start = None
             return
         atexit.register(self.close)
-        for work in (self._play_jobs, self._play_place, self._play_music, self._play_tape):
+        for work in (
+            self._play_jobs,
+            self._play_place,
+            self._play_music,
+            self._play_tape,
+            self.speech.play,
+        ):
             thread = threading.Thread(target=work, name="udom-sound", daemon=True)
             self._threads.append(thread)
             thread.start()
         listen(self.hear)
+        listen_to_gm(self.narrate)
 
     def close(self) -> None:
         """Stop everything and remove the files."""
@@ -260,9 +275,11 @@ class SoundBoard:
             return
         self._closed.set()
         listen(None)
+        listen_to_gm(None)
         self._changed.set()
         self.band.close()
         self.tape.close()
+        self.speech.close()
         self._jobs.put(None)
         self.hush()
         for thread in self._threads:
@@ -290,6 +307,20 @@ class SoundBoard:
             self.hush()
         self._changed.set()
         self.band.settle()
+        self.tape.settle()
+        self.speech.settle()
+
+    def narrate(self, state: GameState, text: str) -> None:
+        """Read words of the GM aloud, if they belong to the hero's own game."""
+        if state is self._state:
+            self.speech.say(text)
+
+    def sounds(self, group: str) -> bool:
+        """Whether something of this group can be heard."""
+        return self._heard(group) > 0
+
+    def follow_duck(self) -> None:
+        """Let the music follow the voice of the GM."""
         self.tape.settle()
 
     def look(self, state: GameState, rules_def: Mapping[str, Any]) -> None:

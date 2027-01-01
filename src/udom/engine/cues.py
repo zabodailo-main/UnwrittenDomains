@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 Listener = Callable[["GameState", str, "Entity | None"], None]
 
 _listener: Listener | None = None
+_reader: Callable[[GameState, str], None] | None = None
 
 
 def listen(listener: Listener | None) -> None:
@@ -28,3 +29,15 @@ def cue(state: GameState, name: str, who: Entity | None = None) -> None:
     """Report that ``name`` has happened, to or because of ``who``."""
     if _listener is not None:
         _listener(state, name, who)
+
+
+def listen_to_gm(reader: Callable[[GameState, str], None] | None) -> None:
+    """Give ``reader`` what the GM says aloud from now on, or nobody."""
+    global _reader
+    _reader = reader
+
+
+def gm_says(state: GameState, text: str) -> None:
+    """Report words of the GM that are worth hearing. May come from any thread."""
+    if _reader is not None and text:
+        _reader(state, text)

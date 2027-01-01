@@ -552,7 +552,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "@                      : character & skills sheet (spend level-up pts)",
         "/                      : Game Master AI chat & God Mode",
         "\\                      : GM chat beside the map, or folded below it",
-        "Tab / ESC              : return from GM chat to map (Tab keeps draft)",
+        "Tab / ESC              : leave GM chat (Tab keeps draft); ESC: hush GM",
         "PgUp/PgDn / Wheel      : scroll GM chat (Up/Dn history)",
         "&                      : free-text GM action",
         "Click                  : walk, take, open, talk, attack; yourself is j;",
@@ -567,7 +567,7 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "M                      : view Message Log history",
         "Tab                    : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
-        "v / V                  : sound and music: on / off, levels, source",
+        "v / V                  : sound, music, narrator: on / off, levels",
         "S                      : save and quit",
         "U                      : save this world as a reusable universe",
         "Q                      : quit without saving (asks first)",
@@ -1665,6 +1665,7 @@ class GameEngine:
                 self.settings.get("local_ai"), dict
             ):
                 self.ai_provider.local_settings = self.settings["local_ai"]
+        self._unload_unused_models()
         new_gm = str(((self.settings.get("roles") or {}).get("gm") or {}).get("model", ""))
         if (
             new_gm
@@ -1680,6 +1681,11 @@ class GameEngine:
                 color_theme=str(self.settings.get("theme", DEFAULT_THEME)),
             )
         )
+
+    def _unload_unused_models(self) -> None:
+        unload = getattr(self.ai_provider, "unload_unused", None)
+        if callable(unload):
+            unload()
 
     def _run_radial_menu(self) -> int:
         chosen = run_radial_menu(self.screen)
@@ -2155,6 +2161,7 @@ class GameEngine:
                 else None
             ),
         )
+        self._unload_unused_models()  # "/model" may have chosen another one.
         if handoff is not None:
             return self.handle_player_key(handoff)
         return 0
@@ -2599,6 +2606,10 @@ class GameEngine:
             return 0
         if action == "delete_tune":
             self.state.add_message(self._delete_tune(), "content")
+            return 0
+        if action == "hush":
+            if self.sound is not None:
+                self.sound.speech.stop()
             return 0
         if action == "toggle_gm_chat":
             self._switch_chat()

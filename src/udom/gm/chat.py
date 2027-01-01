@@ -19,6 +19,7 @@ from udom.ai.prompts import render_prompt
 from udom.ai.provider import MODEL_OFF, AIProvider, AIRequest
 from udom.config import DEFAULT_LOCAL_MODEL
 from udom.engine import difficulty
+from udom.engine.cues import gm_says
 from udom.engine.interact import interactions
 from udom.engine.items import annotate_item_mentions, format_item_label
 from udom.engine.ops import apply_ops
@@ -156,7 +157,7 @@ UI_CONTROLS_SUMMARY: str = (
     "Character sheet, level-up points: '@'. Codex (laws, gods, races, classes): 'c'. "
     "Message log: 'M'. Chronicle: 'C'. Hall of Legends: 'H'. "
     "Action menu: Tab. Settings and AI models: '='. Sound and music settings: 'v' or 'V'. "
-    "Delete the tune that is playing: 'N'. "
+    "Delete the tune that is playing: 'N'. Stop the voice that reads the GM: ESC. "
     "Help: '?'. "
     "Save and quit: 'S'. Quit without saving: 'Q', then 'y'. Save the world as a universe: 'U'. "
     "GM chat: '/' to type, Tab or ESC back to the map, '\\' beside or below the map, "
@@ -641,8 +642,12 @@ def _append_chat(
     thinking_tokens: int = 0,
     art: dict[str, Any] | None = None,
     npc: int | None = None,
+    aloud: bool = True,
 ) -> None:
-    """Add a chat entry. ``npc`` is the creature it is about, by default the one it names."""
+    """Add a chat entry. ``npc`` is the creature it is about, by default the one it names.
+
+    Answers of the GM are also read aloud, unless ``aloud`` is false.
+    """
     cleaned = text.strip()
     if not cleaned:
         return
@@ -674,6 +679,8 @@ def _append_chat(
             if subject_of(old) == subject:
                 old.pop("art", None)  # Its messages need one place to go.
     state.gm_chat_history.append(entry)
+    if aloud and role == "gm" and kind == "chat":
+        gm_says(state, cleaned)
     if art is not None:
         # Pixel data is saved with the run, so keep only the newest pictures.
         with_art = [m for m in state.gm_chat_history if "art" in m]

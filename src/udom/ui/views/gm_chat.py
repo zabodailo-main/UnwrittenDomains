@@ -2250,7 +2250,7 @@ def run_gm_chat(
                 over = game.call_failed(decision.error)
                 continue
             if decision.thought:
-                _append_chat(state, "gm", decision.thought, kind="chat")
+                _append_chat(state, "gm", decision.thought, kind="chat", aloud=False)
             if decision.goal_reached and game.goal.kind == "free":
                 over = f"Goal reached: {game.goal.text}."
                 break

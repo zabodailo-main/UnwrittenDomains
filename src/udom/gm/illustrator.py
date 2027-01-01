@@ -1619,7 +1619,7 @@ class Illustrator:
             f"and I can't draw now: {why}. Let's make them on the web. Type /web, paste the "
             "prompt into gemini.google.com and download the picture. I'll add it by myself."
         )
-        _append_chat(state, "gm", text)
+        _append_chat(state, "gm", text, aloud=False)
         state.add_message(f"The GM needs pictures of {things}. Type /web in the GM chat.")
 
     def _start(

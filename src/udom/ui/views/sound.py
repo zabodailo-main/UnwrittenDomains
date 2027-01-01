@@ -8,8 +8,17 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from udom.config import ALBUM, MIDI, MOST_WORDS, SOUND_DEFAULTS, clean_words, save_sound
+from udom.config import (
+    ALBUM,
+    GM_VOICES,
+    MIDI,
+    MOST_WORDS,
+    SOUND_DEFAULTS,
+    clean_words,
+    save_sound,
+)
 from udom.sound.music import AUTO, styles
+from udom.sound.speech import SAMPLE
 from udom.ui.keymap import menu_key
 from udom.ui.mouse import click_row
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
@@ -18,6 +27,7 @@ from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
     from udom.sound.board import SoundBoard
+    from udom.sound.speech import Speech
     from udom.ui.screen import Screen
 
 _BAR = 10
@@ -34,6 +44,13 @@ _ROWS: tuple[tuple[str, str, str], ...] = (
     ("events", "Events", "Blows, shots, spells, doors, coins, quests, meals, yawns."),
     ("creatures", "Creatures", "Their voices when they appear, get hurt and die."),
     ("places", "Places", "Quiet sounds of the land, towns and dungeons around you."),
+    (
+        "narrator",
+        "Voice narrator",
+        "Reads the GM's answers and stories aloud. ESC on the map stops it.",
+    ),
+    ("gm_voice", "Narrator's voice", "Left and right choose who speaks. ENTER plays a sample."),
+    ("speech", "Narrator volume", "How loud it speaks. Music from YouTube gets quieter."),
     ("music_on", "Music", "V switches it here. In the game, V opens this screen."),
     ("music", "Music volume", "ENTER plays another tune, N deletes this one."),
     ("music_source", "Music source", ""),
@@ -51,6 +68,7 @@ _SOURCES = {
     ),
     MIDI: ("GENERATED MIDI", "The game plays it, and the AI composes more."),
 }
+_VOICE_ROWS = ("narrator", "gm_voice")
 _USUAL = {
     "music_peace": "usual (Aphex Twin)",
     "music_battle": "usual (jungle and techno)",
@@ -126,6 +144,12 @@ def render_sound(
             value = "ON" if config["enabled"] else "OFF"
         elif key == "music_on":
             value = "ON" if config.get("music_on", True) else "OFF"
+        elif key == "narrator":
+            value = "ON" if config.get(key) else "OFF"
+        elif key == "gm_voice":
+            chosen = str(config.get(key, SOUND_DEFAULTS[key]))
+            board = menu.board if menu is not None else None
+            value = board.speech.label() if board is not None else GM_VOICES[chosen]
         elif key == "music_source":
             value = _SOURCES[str(config.get(key, ALBUM))][0]
         elif key in _USUAL:
@@ -163,6 +187,8 @@ def render_sound(
         hint = _first_words(styles()[style]["like"]) if style in styles() else hint
     if not silent and _ROWS[selected][0] == "music_source":
         hint = _SOURCES[str(config.get("music_source", ALBUM))][1]
+    if not silent and _ROWS[selected][0] in _VOICE_ROWS and menu and menu.board:
+        hint = _voice_hint(menu.board.speech, bool(config.get("narrator"))) or hint
     if not silent and _ROWS[selected][0] == "music" and menu and menu.board:
         name = menu.board.tune_name()
         hint += f" Now: {name}" if name else ""
@@ -170,6 +196,17 @@ def render_sound(
     line = frame.centered(len(text), 1)
     screen.put(line.left, box.top + len(rows) + 2, text, "green" if note else "grey")
     screen.refresh()
+
+
+def _voice_hint(speech: Speech, is_on: bool) -> str:
+    """Say what the voice of the GM still lacks, if anything."""
+    if speech.kokoro is None or speech.kokoro.installing:
+        return ""
+    if speech.lacks_ai:
+        now = "The system voice speaks for now." if speech.available else "No voice yet."
+        now = now if is_on else "Not installed yet."
+        return speech.kokoro.news or f"{now} i installs the AI voices (290 MB)."
+    return "" if speech.available else "No voice was found here. The AI voices speak everywhere."
 
 
 def _first_words(text: str) -> str:
@@ -207,6 +244,8 @@ def run_sound_view(
         tried += 1
         if key == "music":
             board.next_tune()
+        elif key in (*_VOICE_ROWS, "speech"):
+            board.speech.say(SAMPLE)
         elif key == "places":
             board.sound_of_place(board.place or "forest")
         elif key == "creatures":
@@ -238,6 +277,24 @@ def run_sound_view(
         elif key == "V" or (row == "music_on" and key in ("LEFT", "RIGHT", "ENTER", " ")):
             config["music_on"] = not config.get("music_on", True)
             _changed()
+        elif key == "i" and row in _VOICE_ROWS:
+            if board is not None and board.speech.kokoro is not None:
+                done = board.speech.kokoro.installed
+                board.speech.kokoro.start_install()
+                note = "The AI voices are here already." if done else ""
+        elif row == "narrator":
+            if key in ("LEFT", "RIGHT", "ENTER", " "):
+                config[row] = not config.get(row)
+                _changed()
+                _try(row)
+        elif row in ("gm_voice", "speech") and key in ("ENTER", " ") and not config.get("narrator"):
+            note = "The voice narrator is off."
+        elif row == "gm_voice" and key in ("LEFT", "RIGHT"):
+            voices = list(GM_VOICES)
+            at = voices.index(str(config.get(row, SOUND_DEFAULTS[row])))
+            config[row] = voices[(at + (-1 if key == "LEFT" else 1)) % len(voices)]
+            _changed()
+            _try(row)
         elif row == "music_source":
             if key in ("LEFT", "RIGHT", "ENTER", " "):
                 config[row] = MIDI if config.get(row, ALBUM) == ALBUM else ALBUM

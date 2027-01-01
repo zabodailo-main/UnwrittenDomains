@@ -151,6 +151,18 @@ ALBUM, MIDI = "album", "midi"  # Where the music comes from: YouTube, or the syn
 
 MOST_WORDS = 100  # In a search for music.
 
+SYSTEM_VOICE = "system"
+# Who reads the GM's words aloud. All but the first and the last are voices of Kokoro.
+GM_VOICES: dict[str, str] = {
+    "bm_george": "George, British man",
+    "bm_fable": "Fable, British man",
+    "bm_lewis": "Lewis, British man",
+    "bf_emma": "Emma, British woman",
+    "am_michael": "Michael, American man",
+    "af_heart": "Heart, American woman",
+    SYSTEM_VOICE: "System voice",
+}
+
 # Levels go from 0 to 10. "places" is what is heard around the hero.
 SOUND_DEFAULTS: dict[str, Any] = {
     "enabled": True,
@@ -158,6 +170,9 @@ SOUND_DEFAULTS: dict[str, Any] = {
     "events": 7,
     "creatures": 7,
     "places": 7,
+    "narrator": False,  # Whether a voice reads the words of the GM aloud.
+    "gm_voice": "bm_george",
+    "speech": 7,
     "music_on": True,
     "music": 5,
     "music_source": ALBUM,
@@ -184,6 +199,8 @@ def _clean_sound(raw: Any) -> dict[str, Any]:
             elif isinstance(usual, str):
                 out[key] = value if isinstance(value, str) else usual
                 if key == "music_source" and value not in (ALBUM, MIDI):
+                    out[key] = usual
+                elif key == "gm_voice" and value not in GM_VOICES:
                     out[key] = usual
                 elif key in ("music_peace", "music_battle"):
                     out[key] = clean_words(out[key])

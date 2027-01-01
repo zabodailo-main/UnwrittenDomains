@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -577,6 +577,7 @@ class OllamaBackend:
         self.temperature = float(temperature)
         self.keep_alive = keep_alive
         self._sessions: dict[str, list[dict[str, str]]] = {}
+        self._loaded: set[str] = set()  # The models that this game has asked for an answer.
         self._lock = threading.Lock()
         self._cancel_event = threading.Event()
         self._active_resp: Any = None
@@ -606,6 +607,24 @@ class OllamaBackend:
                 resp.close()
             except OSError:
                 pass
+
+    def unload(self, keep: Collection[str] = (), timeout_s: float = 2.0) -> None:
+        """Let Ollama free the memory of the models this game has used, except for ``keep``."""
+        with self._lock:
+            tags = self._loaded.difference(keep)
+            self._loaded -= tags
+        for tag in sorted(tags):
+            request = urllib.request.Request(
+                f"{self.host}/api/generate",
+                data=json.dumps({"model": tag, "keep_alive": 0}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=timeout_s) as resp:
+                    resp.read()
+            except (http.client.HTTPException, OSError, ValueError):
+                pass  # It unloads after ``keep_alive`` anyway.
 
     def reset_cancel(self) -> None:
         """Clear the cancel flag before starting a new request."""
@@ -758,6 +777,8 @@ class OllamaBackend:
             },
         }
 
+        with self._lock:
+            self._loaded.add(tag)
         try:
             try:
                 res = self._post_chat(payload, timeout_s)
@@ -933,6 +954,25 @@ class RoutingAIProvider:
         if fb and not is_local_model(fb):
             return fb
         return ""
+
+    def unload_unused(self) -> None:
+        """Free the memory of local models that no task uses any more, without waiting."""
+        backend = self.ollama_backend
+        if backend is None:
+            return
+        models = [str((cfg or {}).get("model") or "") for cfg in self.role_config.values()]
+        keep = {strip_local_prefix(m) for m in models if is_local_model(m)}
+        if self.agy_backend is None and any(m != MODEL_OFF for m in models):
+            keep.add(backend.default_model)  # It stands in for the models of agy.
+        threading.Thread(
+            target=backend.unload, args=(keep, 30.0), name="udom-unload", daemon=True
+        ).start()
+
+    def close(self) -> None:
+        """Cancel what is running and free the memory of the local models."""
+        self.cancel()
+        if self.ollama_backend is not None:
+            self.ollama_backend.unload()
 
     def handover_model(self, role: str) -> str:
         """Return the ``agy`` model that takes over what the local one can't do, or ``""``."""

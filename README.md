@@ -27,7 +27,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 `qwen3.5:4b` (default) and the smaller `phi4-mini` run at Q4 quantization via Ollama (`~/.local/bin/ollama` on Linux/SteamOS — no `sudo` needed, safe on read-only rootfs):
 
 - **Disk:** ~2.5 GB (`phi4-mini`) to ~4 GB (`qwen3.5:4b`); keep ~5 GB free for downloads/updates.
-- **RAM / VRAM:** ~2.5–4 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5.5 GB total while loaded; unloads automatically after 5 min idle).
+- **RAM / VRAM:** ~2.5–4 GB weights + ~1–1.5 GB KV cache at `num_ctx=8192` (~3.5–5.5 GB total while loaded; unloads automatically after 5 min idle, when no task in the Settings uses the model any more, and when you leave the game; the Ollama server itself keeps running and needs about 20 MB).
 - **Stronger choice:** `gemma4:12b` follows orders a little better and invents less, but answers take about twice as long. It is also the only local model that builds worlds and answers prayers in *Local only*. It needs a 7.7 GB download and about 12 GB of memory while loaded, so use it on machines with 18 GB or more. Install it with `python3 tools/dev.py local-ai --model gemma4:12b`, then pick it in Settings with `L`.
 - **In-game runtime setup:** on startup (when not `--offline` and local AI is enabled), `udom` checks Ollama, the configured model, and Linux/SteamOS Vulkan iGPU offload (`OLLAMA_IGPU_ENABLE=1`), consults `agy` (with a built-in fallback) to document exact steps and disk/RAM/CPU impact, shows a single in-place progress bar during install/pull, runs a live inference smoke test, and on any failure consults `agy` to diagnose, offer safe whitelisted fixes, and save Markdown code change proposals under `~/.local/share/udom/proposals/` if a code flaw is found.
 - **AI model presets:** in Settings (`=`), `o` or the left and right arrows pick which models do the AI's work, and `d` returns to the default. `s` saves the choice.
@@ -88,6 +88,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `v` / `V` | Open the [Sound](#sound) screen, with the cursor on the sound / on the [music](#music) |
+| `ESC` | Stop the [voice of the GM](#the-voice-of-the-gm) |
 | `N` | Delete the [tune](#music) that is playing, and go on with another one |
 | `?` / `S` / `Q` | Help / Save & Quit / Quit without saving (asks first, only `y` quits). `Q` also quits while you create a world or hero; where you type text, use `ESC` |
 
@@ -132,6 +133,17 @@ The game makes all its sounds itself, from short recipes. There are no sound fil
 All AI calls for sound belong to the task *Sounds* in the Settings, with its own model, its own limit of 60 calls per run and its own token count. The Sound screen shows what they have used so far.
 
 Sound needs one of the programs `afplay` (part of macOS), `pw-play`, `paplay` or `aplay` (most Linux systems have one). Without them, and over SSH, the game is silent. The levels are under `sound` in `settings.json`: `enabled`, and `volume`, `events`, `creatures`, `places` and `music` from 0 to 10, `music_on`, `music_source` (`album` or `midi`), `music_peace` and `music_battle` (words to search, or empty), `music_style` and `new_sounds`.
+
+### The voice of the GM
+
+With the voice narrator on, the Game Master reads his answers in the chat and his story lines aloud. It is off until you switch *Voice narrator* on, on the Sound screen (`v`). Hints about loot, lists of values, figures in brackets, messages of the game and the thoughts of the autopilot stay silent. When the AI improves a story line, you hear the better one. A new text replaces the old one, and `ESC` on the map stops it. While he speaks, music from YouTube gets quieter; generated MIDI stays as it is.
+
+There, *Narrator's voice* chooses who speaks, and *Narrator volume* how loud:
+
+- **AI voices:** six English voices of [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a small speech model that runs on your computer, without an account or tokens. Press `i` on one of the first two rows to install it: about 290 MB in `~/.local/share/udom/kokoro/`. It needs a Python from 3.10 to 3.14, which may be another one than the game uses. It starts with the first words the narrator reads and takes about 1 GB of memory. It ends when you switch the narrator off, choose the system voice, or leave the game, and after three quiet minutes. To remove it, delete that folder.
+- **System voice:** `say` on macOS, `espeak-ng` or `espeak` on Linux. It also steps in while Kokoro isn't installed or fails, and for Russian texts, which Kokoro can't read.
+
+Without either of them the GM is silent. In `settings.json` these are `narrator` (on or off), `gm_voice` and `speech` (0 to 10) under `sound`.
 
 ### Music
 

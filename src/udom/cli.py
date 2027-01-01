@@ -66,6 +66,8 @@ from udom.legacy.legends import load_legends
 from udom.rules.client import load_rules
 from udom.sound.board import SoundBoard, system_player
 from udom.sound.deck import system_streamer
+from udom.sound.kokoro import Kokoro
+from udom.sound.speech import system_voice
 from udom.sound.sync import SoundSync
 from udom.ui.curses_screen import CursesScreen
 from udom.ui.deco import resolve_world_deco, set_active_deco
@@ -737,7 +739,13 @@ def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
             on_death=_on_death,
             illustrator=illustrator,
             universe_sync=universe_sync,
-            sound=SoundBoard(settings, system_player(), streamer=system_streamer()),
+            sound=SoundBoard(
+                settings,
+                system_player(),
+                streamer=system_streamer(),
+                kokoro=Kokoro(),
+                voice=system_voice(),
+            ),
         )
         if sync is not None:
             engine.illustrator.sync = sync
@@ -755,7 +763,7 @@ def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
         if illustrator is not None:
             illustrator.cancel()
         if live_backend is not None:
-            live_backend.cancel()
+            live_backend.close()
             if sessions is not None:
                 try:
                     sessions.close([saved_gm_session(run_id)])
