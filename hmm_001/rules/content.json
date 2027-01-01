@@ -2691,6 +2691,42 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "grey",
+      "desc": "Древний амулет дарует стойкость и ускоряет исцеление ран.",
+      "glyph": "\"",
+      "id": "relic_lv25_1_1",
+      "name": "Амулет Спящего Грифона",
+      "slot": "neck",
+      "stats": {
+        "con_bonus": 2,
+        "skill_endurance_bonus": 1,
+        "skill_first_aid_bonus": 2,
+        "value": 418
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Тонкое золотое кольцо, усиливающее магическое восприятие.",
+      "glyph": "=",
+      "id": "relic_lv25_2_1",
+      "name": "Кольцо Свитка Судьбы",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 6,
+        "cha_bonus": 2,
+        "skill_reading_bonus": 4,
+        "value": 418
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6874,6 +6910,66 @@
       },
       "tags": [
         "beast"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 20,
+      "desc": "Механический страж с паровыми соплами, изрыгающими яростный огонь.",
+      "faction": "hostile",
+      "glyph": "F",
+      "id": "foe_lv25_1_1",
+      "name": "Огненный Искроход",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 86,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "ranged",
+        "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "Крупный жук с прозрачными крыльями, издающий пугающий свист.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv25_2_1",
+      "name": "Шептучая Скрипка",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 112,
+        "hp_max": 112,
+        "int": 12,
+        "level": 20,
+        "speed": 97,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect"
       ]
     }
   ],
