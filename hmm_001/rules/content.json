@@ -2047,6 +2047,79 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "blue",
+      "desc": "A heavy shield embossed with the crest of the fallen King.",
+      "glyph": ")",
+      "id": "relic_lv8_1_3",
+      "name": "Bulwark of the Brave",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 3,
+        "skill_persuasion_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Leather boots reinforced with enchanted sinew for rapid pursuit.",
+      "glyph": "[",
+      "id": "relic_lv8_2_3",
+      "name": "Hunter Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "skill_small_guns_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Reinforced leather boots designed for rapid travel through thickets.",
+      "glyph": "[",
+      "id": "relic_lv9_1_3",
+      "name": "Boots of the Swift Scout",
+      "slot": "feet",
+      "stats": {
+        "armor": 4,
+        "cha_bonus": 3,
+        "skill_reading_bonus": 4,
+        "value": 162
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "blue",
+      "desc": "A heavy blade with a jagged edge that hums with unstable magic.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv9_2_3",
+      "name": "Shatter-Glass Greatsword",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 11,
+        "dmg_min": 6,
+        "skill_scavenging_bonus": 2,
+        "to_hit": 4,
+        "value": 162
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5215,6 +5288,126 @@
       },
       "tags": [
         "undead",
+        "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 8,
+      "desc": "A lumbering beast covered in forest flora that shakes off irritation.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv8_1_3",
+      "name": "Mossy Grumble-Bear",
+      "stats": {
+        "armor": 4,
+        "atk": 15,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 51,
+        "hp_max": 51,
+        "int": 8,
+        "level": 8,
+        "speed": 91,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 9,
+      "desc": "A frantic scout from the fractured realms hunting for lost souls.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv8_2_3",
+      "name": "Void-Touched Harrier",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 9,
+        "level": 9,
+        "speed": 92,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "other"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 9,
+      "desc": "A mountain cat with fur singed by the fires of Eofol.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv9_1_3",
+      "name": "Cinder-Paw Cougar",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 61,
+        "hp_max": 61,
+        "int": 9,
+        "level": 9,
+        "speed": 88,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "beast",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 10,
+      "desc": "A mutated crustacean that thrives in boiling volcanic vents.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv9_2_3",
+      "name": "Magma-Shell Skitterer",
+      "stats": {
+        "armor": 5,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 68,
+        "hp_max": 68,
+        "int": 9,
+        "level": 10,
+        "speed": 111,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "mutant",
+        "pack",
         "fire"
       ]
     }
