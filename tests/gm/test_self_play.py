@@ -317,7 +317,11 @@ def test_plain_words_lead_to_a_town() -> None:
         assert order is not None and (order.kind, order.names) == ("travel", (name,)), text
     for text in ("should i go to town?", "go to town and sell all", "go to nowhereville"):
         assert parse_order(state, RDEF, text) is None, text
-    for raw in ({"action": "go", "target": name}, {"action": "travel", "target": "town"}):
+    for raw in (
+        {"action": "go", "target": name},
+        {"action": "travel", "name": name},
+        {"action": "travel", "target": "town"},
+    ):
         order, problem = parse_order_from_ai(state, RDEF, raw)
         assert problem is None and order is not None and order.kind == "travel"
     _run(engine, {"action": "travel", "target": "town", "ignore_enemies": True})

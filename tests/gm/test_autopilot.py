@@ -12,7 +12,7 @@ from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.entities import Entity
 from udom.engine.game import GameEngine, new_game, update_fov
-from udom.engine.items import is_ammo_item
+from udom.engine.items import is_ammo_item, other_set
 from udom.engine.loot import drop_gold
 from udom.gen.fallback._common import spawn_entity_from_template
 from udom.gm.autopilot import (
@@ -565,6 +565,26 @@ def test_gm_can_sell_in_bulk() -> None:
     assert goods(**{"except": ["food", "potions"]}) == gear
     assert goods(only=["axes"]) == {axe.id, spare.id}
     assert goods(only=["iron helm"]) == {relic.id}
+    # Naming worn things or the other weapon set as exceptions changes nothing.
+    bow, ring = _give(engine, "short_bow"), _give(engine, "hand_axe")
+    ring.name, ring.template_id, ring.tags = "Plain Band", "", set()
+    ring.state["slot"] = "ring"
+    player.state["weapon_sets"] = {"ranged": {"ranged": bow.id}}
+    assert other_set(player) == [bow.id]
+    worn.name = "Trusty Cleaver"
+    assert goods(only=["weapon", "armor"], **{"except": ["Trusty Cleaver", bow.name]}) == gear
+    assert goods(only=["apparel"]) == {boots.id, ring.id}
+    assert goods(only=["jewelry"]) == {ring.id}
+    boots.template_id = "gone"  # Without a known slot, the tags decide.
+    assert goods(only=["apparel"]) == {boots.id, ring.id}
+    for names, code, told in (
+        (["Trusty Cleaver"], "in_use", "Trusty Cleaver"),
+        (["weapon", "moon"], "unknown_goods", "Not in your pack: moon."),
+    ):
+        problem = parse_order_from_ai(state, RDEF, {"action": "sell_all", "only": names})[1]
+        assert problem is not None and problem.code == code and told in problem.reason
+    for extra in (bow, ring):
+        player.inventory.remove(extra.id)
     # Nothing is sold when it isn't clear what to keep.
     assert goods(**{"except": ["moon"]}) is None
     assert goods(only=["equipped"]) is None

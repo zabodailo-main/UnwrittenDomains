@@ -23,7 +23,7 @@ Actions and their fields:
 - `drink`: from the waterskin, or from water beside him. `refill`: walk to the nearest water seen, drink and fill the skin
 - `sleep`. `wait`: rest for `steps` turns
 - `talk`: walk to a person (`target`) and talk. `about` is `work`, `rumors` or `greeting`
-- `buy`: one `item` that is for sale. `sell_all`: `only` lists kinds or names, `except` lists what to keep
+- `buy`: one `item` that is for sale. `sell_all`: walk to the merchant in sight and sell many things. `only` lists kinds (weapon, armor, shield, jewelry, apparel for all worn things, ammo, food, drink, potion, book) or names, `except` lists what to keep. Worn things, the other weapon set and unique things are kept anyway, so don't list them
 - `train_stat`: raise a `stat`. `train_skill`: train a `skill`. One point each
 - On an altar: `sacrifice` an `item`, `swear_patron`, `desecrate_altar`, `convert_altar` to `god_id`
 `ignore_enemies` true makes a walk go on past enemies and wounds. Use it only to flee or when they are weak.

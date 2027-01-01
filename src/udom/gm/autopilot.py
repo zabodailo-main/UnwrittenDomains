@@ -143,11 +143,12 @@ AUTOPILOT_INSTRUCTION = (
     "`go_to_exit` walks to the way up; `ascend` also climbs it, one floor; "
     "`climb_to_surface` climbs every floor until out of the dungeon; "
     "`travel` walks to a town or dungeon of `known_places` and enters it, from anywhere and across "
-    "maps (`target`: its exact name; never `go` with a direction for that), or outdoors to the "
+    "maps (`name`: its exact name; never `go` with a direction for that), or outdoors to the "
     "next map (`direction` n, e, s or w); "
     "`sell_all` walks to the merchant and sells many items not equipped. Always name them: "
-    "`only`: [\"everything\"], or `only`/`except` with kinds (weapon, armor, shield, ammo, food, "
-    "drink, potion) or item names; "
+    "`only`: [\"everything\"], or `only`/`except` with kinds (weapon, armor, shield, jewelry, "
+    "apparel (all worn things), ammo, food, drink, potion) or item names. Worn things, the other "
+    "weapon set and unique items stay anyway unless named in `only`, so don't list them; "
     "`loot` walks to many floor items, gold and containers, opens these and takes what is inside: "
     "`scope` is `visible` (default), `floor` (all seen on this floor) or `explore` (also search "
     "the unexplored rest of the floor, for 'don't stop' or 'until all is explored'), "
@@ -181,6 +182,12 @@ SELL_KINDS: dict[str, frozenset[str]] = {
     "drink": frozenset({"drink"}),
     "potion": frozenset({"healing", "mana", "buff", "cure", "potion"}),
     "book": frozenset({"book"}),
+}
+
+#: More kinds of goods, by the start of the slots where they are worn. Rings often have no tag.
+_APPAREL: dict[str, tuple[str, ...]] = {
+    "jewelry": ("ring", "neck"),
+    "apparel": ("ring", "neck", "head", "body", "feet", "off_hand"),
 }
 
 #: The kinds of things the GM model may name in the ``filter`` of ``loot``.
@@ -544,7 +551,9 @@ def order_context(state: GameState, rules: RulesInterface) -> str:
     names = [str(e["name"]) for e in seen]
 
     def _kind(item: Entity) -> str:
-        return next((k for k, tags in LOOT_KINDS.items() if tags & seen_as(item)[1]), "")
+        kind = next((k for k, tags in LOOT_KINDS.items() if tags & seen_as(item)[1]), "")
+        worn_on = str(item_slot(item, rdef))
+        return kind or ("jewelry" if worn_on.startswith(_APPAREL["jewelry"]) else "")
 
     def _line(title: str, parts: Iterable[str]) -> list[str]:
         text = "; ".join(p for p in parts if p)
@@ -1356,7 +1365,7 @@ def _plain_steps(raw: Any) -> list[Any]:
         return _plain_steps(steps) if isinstance(steps, list) else []
     if action == "move":
         raw["action"] = "go"
-    elif action == "travel" and "op" not in raw and (raw.get("target") or raw.get("direction")):
+    elif action == "travel" and "op" not in raw and set(raw) & {"target", "name", "direction"}:
         pass  # A walk to a place, not the compact command for stairs.
     elif isinstance(action, str) and action in _OPS:
         ops = _OPS[action]
@@ -1565,7 +1574,7 @@ def _validate_step(
                 "missing_goods", "The order doesn't say what to sell.", "Name the kinds or items."
             )
         sim.will_move = True
-        return _sell_all_order(state, raw)
+        return _sell_all_order(state, rules_def, raw)
 
     if action == "go_to_exit" and raw.get("target"):
         # Meant for a merchant or an item, not for the way out.
@@ -1654,7 +1663,9 @@ def _validate_step(
             sim.will_move = True
             place = _terrain_name(level.tile_at(*pos), terrain_map(rules_def))
             return Order("go", f"walking to the {place.lower()}", pos=pos, bold=bold)
-        if pos is None and isinstance(name, str) and quests.place_entrance(state, name):
+        if pos is None and isinstance(name, str) and (
+            name.lower() == "town" or quests.place_entrance(state, name)
+        ):
             return _travel_order(state, {"target": name}, sim, "", bold=bold)
         steps = raw.get("steps")
         if direction:
@@ -1902,22 +1913,31 @@ def _validate_step(
     return OrderError("unknown_action", f"I don't know the action '{action[:30]}'.")
 
 
-def _goods_meant(pack: list[Entity], names: Any) -> list[tuple[Entity, bool]] | None:
+def _goods_meant(
+    pack: list[Entity], names: Any, rules_def: dict[str, Any]
+) -> tuple[list[tuple[Entity, bool]], list[str]]:
     """Return the items meant by kinds and names, each with whether it was named.
 
-    ``None`` means that something is unknown, so that nothing is sold by mistake.
+    The second list holds what is unknown, so that nothing is sold by mistake.
     """
     if not isinstance(names, list):
-        return None
+        return [], [str(names)]
     found: list[tuple[Entity, bool]] = []
+    unknown: list[str] = []
     for name in names:
         text = str(name).lower().strip()
+        kind = text if text in _APPAREL or text in SELL_KINDS else text.removesuffix("s")
         if text in ("unequipped", "everything", "all"):
-            found += [(e, False) for e in pack]
-            continue
-        tags = SELL_KINDS.get(text) or SELL_KINDS.get(text.removesuffix("s"))
-        if tags is not None:
-            hits = [(e, False) for e in pack if tags & seen_as(e)[1]]
+            hits = [(e, False) for e in pack]
+        elif kind in _APPAREL or kind in SELL_KINDS:
+            worn_kinds = ("armor", "shield") if kind == "apparel" else (kind,)
+            tags = frozenset[str]().union(*(SELL_KINDS.get(k, ()) for k in worn_kinds))
+            slots = _APPAREL.get(kind, ())
+            hits = [
+                (e, False)
+                for e in pack
+                if tags & seen_as(e)[1] or str(item_slot(e, rules_def)).startswith(tuple(slots))
+            ]
         else:
             words = {w.removesuffix("s") for w in _words(text)}
             hits = [
@@ -1926,31 +1946,34 @@ def _goods_meant(pack: list[Entity], names: Any) -> list[tuple[Entity, bool]] | 
                 if words and words <= {w.removesuffix("s") for w in _words(e.name)}
             ]
             if not hits:
-                return None
+                unknown.append(str(name))
         found += hits
-    return found
+    return found, unknown
 
 
-def _sell_all_order(state: GameState, raw: dict[str, Any]) -> Order | OrderError:
+def _sell_all_order(
+    state: GameState, rules_def: dict[str, Any], raw: dict[str, Any]
+) -> Order | OrderError:
     player = state.player()
-    worn = {*player.equipment.values(), *other_set(player)}
-    pack = [
-        item
-        for iid in player.inventory
-        if iid not in worn and (item := state.entities.get(iid)) is not None
-    ]
-    wanted = _goods_meant(pack, raw["only"]) if raw.get("only") else [(e, False) for e in pack]
+    in_use = {*player.equipment.values(), *other_set(player)}
+    pack = [e for iid in player.inventory if (e := state.entities.get(iid)) is not None]
+    wanted, unknown = _goods_meant(pack, raw.get("only") or ["everything"], rules_def)
     # Worn items are never sold, so a model that lists them as exceptions means nothing more.
     spare = raw.get("except") or []
     if isinstance(spare, list):
         spare = [n for n in spare if not str(n).lower().startswith("equipped")]
-    spared = _goods_meant(pack, spare)
-    if wanted is None or spared is None:
-        unclear = raw.get("only") if wanted is None else spare
-        named = ", ".join(map(str, unclear)) if isinstance(unclear, list) else str(unclear)
+    spared, unknown_too = _goods_meant(pack, spare, rules_def)
+    if unknown or unknown_too:
+        named = ", ".join([*unknown, *unknown_too])
         return OrderError(
-            "unknown_goods", f"Not all of this is in your pack: {named[:80]}.", "Nothing was sold."
+            "unknown_goods", f"Not in your pack: {named[:80]}.", "Nothing was sold."
         )
+    if wanted and all(e.id in in_use for e, _ in wanted):
+        named = ", ".join(dict.fromkeys(e.name for e, _ in wanted))
+        return OrderError(
+            "in_use", f"Worn or in the other weapon set: {named[:80]}.", "Take it off to sell it."
+        )
+    wanted = [(e, by_name) for e, by_name in wanted if e.id not in in_use]
     keep = {e.id for e, _ in spared}
     named = {e.id for e, by_name in wanted if by_name}
     goods = {e.id: e for e, _ in wanted if e.id not in keep}
