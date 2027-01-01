@@ -1626,6 +1626,40 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "green",
+      "desc": "Счастливый талисман, с которым даже стрела кригана пролетает мимо.",
+      "glyph": "\"",
+      "id": "relic_lv37_1",
+      "name": "Клевер Стедвика",
+      "slot": "neck",
+      "stats": {
+        "luck_bonus": 1,
+        "value": 610
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "shield",
+      "color": "brown",
+      "desc": "Тяжёлый щит с упором под арбалет и полочкой для ядра катапульты.",
+      "glyph": ")",
+      "id": "relic_lv37_2",
+      "name": "Щит-Лафет Эратии",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 14,
+        "skill_big_guns_bonus": 2,
+        "skill_small_guns_bonus": 5,
+        "value": 610
+      },
+      "tags": [
+        "shield"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4141,6 +4175,65 @@
       "tags": [
         "mutant",
         "pack"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "Пернатый пёс с повадками лорда; гонится за всем, что пахнет сыром.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv37_1",
+      "name": "Грифопёс-Загонщик",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 118,
+        "hp_max": 118,
+        "int": 12,
+        "level": 20,
+        "speed": 87,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "beast"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "red",
+      "danger": 20,
+      "desc": "Ожившая подушка для булавок, чьи ржавые иглы колют больнее алебарды.",
+      "faction": "hostile",
+      "glyph": "P",
+      "id": "foe_lv37_2",
+      "name": "Беглый Игольник",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 86,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other",
+        "bleed"
       ]
     }
   ],
