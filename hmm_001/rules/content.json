@@ -2937,6 +2937,40 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "cyan",
+      "desc": "Серебряный кулон эрафийских егерей, оттачивающий реакцию в бою.",
+      "glyph": "\"",
+      "id": "relic_lv32_1_1",
+      "name": "Оберег ловкого следопыта",
+      "slot": "neck",
+      "stats": {
+        "dex_bonus": 3,
+        "value": 530
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Парадный доспех, дарующий стойкость и вес в королевских советах.",
+      "glyph": "[",
+      "id": "relic_lv32_2_1",
+      "name": "Латы паладина Стедвика",
+      "slot": "body",
+      "stats": {
+        "armor": 12,
+        "skill_athletics_bonus": 2,
+        "skill_persuasion_bonus": 1,
+        "value": 530
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7538,6 +7572,65 @@
       },
       "tags": [
         "plant",
+        "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "green",
+      "danger": 20,
+      "desc": "Древний энт, охраняющий рощи Эрафии, но отступающий перед сталью.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv32_1_1",
+      "name": "Корневой часовой",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 121,
+        "hp_max": 121,
+        "int": 12,
+        "level": 20,
+        "speed": 90,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 20,
+      "desc": "Раскаленный механизм осадной кузни, отводящий пар при повреждениях.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv32_2_1",
+      "name": "Горновой голем",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 114,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
         "fire"
       ]
     }
