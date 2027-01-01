@@ -2498,6 +2498,46 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "blue",
+      "desc": "Амулет с гербом павшего короля, дарующий волю к победе.",
+      "glyph": "\"",
+      "id": "relic_lv20_1_1",
+      "name": "Оберег Грейсхорта",
+      "slot": "neck",
+      "stats": {
+        "armor": 5,
+        "value": 338,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "white",
+      "desc": "Мощный лук из эльфийской стали, способный пробивать сталь.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv20_2_1",
+      "name": "Лук Искателя Грааля",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 18,
+        "dmg_min": 11,
+        "range": 6,
+        "skill_scavenging_bonus": 2,
+        "to_hit": 5,
+        "value": 338
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:bolt_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6383,6 +6423,66 @@
         "undead",
         "ranged",
         "fire"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "blue",
+      "danger": 20,
+      "desc": "Огромный исполин, чья кожа искрится от магического разряда.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv20_1_1",
+      "name": "Громовержца Крии",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 91,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 20,
+      "desc": "Ткач из глубин Дейи, стреляющий шипами из липкой смолы.",
+      "faction": "hostile",
+      "glyph": "d",
+      "id": "foe_lv20_2_1",
+      "name": "Ядовитый Сплет",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 118,
+        "hp_max": 118,
+        "int": 12,
+        "level": 20,
+        "speed": 115,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "ranged",
+        "poison"
       ]
     }
   ],
