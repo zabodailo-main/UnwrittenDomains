@@ -454,6 +454,43 @@ def test_a_townsperson_never_borrows_a_picture_of_a_town(
     assert "paused until tomorrow" in note and "/web Caleb the Town Warden" in note
 
 
+def test_a_shared_word_does_not_make_another_sort_of_thing_fit(tmp_path: Path) -> None:
+    def _add(name: str, group: str, kind: str, desc: str = "") -> None:
+        about = {"name": name, "key": name.lower(), "group": group, "type": kind, "desc": desc}
+        art._library.add(_unique(name, "grey"), about)
+
+    def _shown(subject: str) -> str | None:
+        found = art._find_borrowed(state, subject, loose=True)
+        return found[1] if found is not None else None
+
+    art, state = Illustrator(None, gallery_dir=tmp_path), _state(offline=True)
+    names = {"water": "Sweet Spring", "town_gate": "Strider Gate"}
+    terrain = [{**t, "name": names.get(t["id"], t.get("name"))} for t in RDEF["terrain"]]
+    art._rules_def = {**RDEF, "terrain": terrain}
+    _add("Erathian Spring Water", "item", "drink", "A tin canteen filled with water")
+    _add("Strider Signet", "item", "ring", "a silver ring")
+    _add("Sixth House Dreamer", "creature", "person", "A zealot with an iron club")
+    _add("Giant Rat Sling", "item", "weapon", "a leather sling")
+    assert _shown("Sweet Spring: water") is None
+    assert _shown("Strider Gate: town gate") is None
+    assert _shown("Mehra the House Councilor") == "Sixth House Dreamer"  # The only person.
+
+    _add("Mountain Lake", "other", "place", "a calm lake")
+    _add("Old Town", "other", "place", "a walled town")
+    _add("Human", "other", "person", "a traveler")
+    assert _shown("Sweet Spring: water") == "Mountain Lake"
+    assert _shown("Strider Gate: town gate") == "Old Town"
+    assert _shown("Mehra the House Councilor") == "Human"
+
+    rat = next(t for t in RDEF["monster_templates"] if "beast" in t.get("tags", ()))
+    lucky = spawn_entity_from_template(
+        state.entities, "actor", rat, state.current_level_id, 1, 1
+    )
+    lucky.name = "Lucky Giant Rat"
+    _add("Mud Ox", "creature", "beast")
+    assert _shown("Lucky Giant Rat") == "Mud Ox"
+
+
 def test_a_borrowed_picture_is_checked_once_and_replaced_if_it_does_not_fit(
     tmp_path: Path,
 ) -> None:

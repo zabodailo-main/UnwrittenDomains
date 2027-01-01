@@ -106,7 +106,8 @@ def look_subject(
                 return name, f"{name}: carved stone altar with candles", None
         tdef = next((t for t in rules_def.get("terrain", ()) if t["id"] == tid), {})
         tname = str(tdef.get("name") or tid.replace("_", " ").title())
-        return tname, f"{tname}: {tid.replace('_', ' ')}", None
+        shown = "open water in a landscape, no bottle" if tid == "water" else tid.replace("_", " ")
+        return tname, f"{tname}: {shown}", None
     return None
 
 

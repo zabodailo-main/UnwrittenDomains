@@ -66,6 +66,7 @@ _CREATURE_TYPES = (
 _ARMOR_TYPES = {"head": "headgear", "feet": "footwear"}
 _EXACT, _NAME, _FOLDER, _TYPE, _SORT, _COLOR, _WORD, _TAG = 1000, 40, 30, 20, 15, 10, 5, 1
 BOOK_LOOK = "worn old book"
+_PEACEFUL = 15  # For townspeople: monsters are only the last choice.
 _SETTING = 12  # Below the sort: a bow never beats a sword just because its world fits.
 
 
@@ -121,6 +122,11 @@ def describe_world(
         _add(god.get("name"), "god", god.get("domain"))
     for person in (*rules_def.get("races", ()), *rules_def.get("classes", ())):
         _add(person.get("name"), "person", person.get("desc"))
+    for tile in rules_def.get("terrain", ()):
+        desc = str(tile["id"]).replace("_", " ")
+        name = str(tile.get("name") or desc.title())
+        about = {"name": name, "group": "place", "type": "place", "tags": [], "color": ""}
+        out.setdefault(subject_key(name), {**about, "desc": desc})
     for sight in rules_def.get("places", {}).get("sights") or ():
         name, _, desc = str(sight).partition(":")
         _add(name.strip(), "place", desc.strip())
@@ -365,7 +371,7 @@ class PictureLibrary:
         key, want = subject_key(subject), want or _plain(subject)
         if pic is None or self.verdict(picture_id, key) is False or not self._suits(pic):
             return False
-        return self._score(pic, key, "", want, False) > 0
+        return self._score(pic, key, folder_for({**want, "key": key}), want, False) > 0
 
     def alike(self, picture_id: str, want: dict[str, Any] | None) -> bool:
         """Return whether a picture shows the same sort of thing, as far as names tell."""
@@ -390,7 +396,12 @@ class PictureLibrary:
             return 0  # Nothing else comes close to a book.
         # "Caleb the Town Warden" is no town. Files added by hand have only their folder.
         person = pic.type == "person" or (not pic.type and sort_of(pic.folder) == "figure")
-        if want["group"] == "person" and not person:
+        if want["group"] == "person":
+            if not person:
+                return 0
+            # A House Councilor has nothing in common with a Sixth House Dreamer.
+            named = {w for w in named if sort_of(folder_of_word(w)) in ("figure", "")}
+        if want["group"] == "place" and not _same_place(pic, folder, named):
             return 0
         if not loose:
             if solid:
@@ -404,6 +415,7 @@ class PictureLibrary:
             + _TYPE * same_type
             + _SORT * (sort_of(pic.folder) == sort_of(folder) != "")
             + _COLOR * same_color
+            + _PEACEFUL * (want["group"] == "person" and pic.group != "creature")
             + _WORD * len(hits)
             + _NAME * (0 if solid else len(named))
             + _TAG * len(pic.tags & set(want.get("tags", ())))
@@ -538,6 +550,20 @@ def _with_settings(files: dict[str, Any]) -> dict[str, Any]:
         }
         for name, entry in files.items()
     }
+
+
+def _same_place(pic: Picture, folder: str, named: set[str]) -> bool:
+    """Return whether ``pic`` can stand for a map tile whose pictures belong in ``folder``.
+
+    No picture is better than a bottle of spring water for a spring.
+    """
+    if pic.folder == folder != "places":
+        return True
+    if pic.group in ("creature", "item") or pic.type == "person":
+        return False
+    return bool(named) and "places" in (pic.folder, folder) and (
+        sort_of(pic.folder) in ("place", "")
+    )
 
 
 def _alike(pic: Picture, want: dict[str, Any]) -> bool:

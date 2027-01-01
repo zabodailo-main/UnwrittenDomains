@@ -132,6 +132,7 @@ _PLACES = {
     "shops": "shop market booth stall apothecary",
     "temples": "temple shrine altar chapel",
     "ruins": "ruin",
+    "waters": "water spring fountain river lake pond waterfall",
     "vehicles": "gondola rickshaw barge skiff ship boat cart wagon carriage balloon",
 }
 _PEOPLE = {

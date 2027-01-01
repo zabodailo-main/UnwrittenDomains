@@ -651,6 +651,13 @@ def _bent(
     return bend_art(thumb, key, str(want.get("color") or "") if solid else "")
 
 
+def _creature_kind(state: GameState, rules_def: dict[str, Any], key: str) -> str:
+    """Return the key of the kind that a creature with its own name, like "lucky alit", is."""
+    ids = {e.template_id for e in state.entities.all() if subject_key(e.name) == key}
+    templates = rules_def.get("monster_templates", ())
+    return next((subject_key(str(t["name"])) for t in templates if t["id"] in ids), "")
+
+
 def _is_person(state: GameState, key: str) -> bool:
     """Return whether ``key`` names somebody like "caleb the town warden"."""
     if key == subject_key(hero_subject(state)):
@@ -1959,7 +1966,8 @@ class Illustrator:
         gallery = self._load_gallery(state)
         known = self._borrowed.get(key)
         # A poor match is looked up again, because the library may have a better one by now.
-        want = self._describe(state).get(key)
+        about = self._describe(state)
+        want = about.get(key) or about.get(_creature_kind(state, self._rules_def or {}, key))
         if want is None and _is_person(state, key):
             want = describe_person(subject)
         if known is not None and known[2] and not loose:
