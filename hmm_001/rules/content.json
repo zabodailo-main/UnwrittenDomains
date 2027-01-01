@@ -2800,6 +2800,40 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "yellow",
+      "desc": "An amber lens that reveals hidden runes and arcane secrets.",
+      "glyph": "\"",
+      "id": "relic_lv28_1_1",
+      "name": "Scholars Sight",
+      "slot": "neck",
+      "stats": {
+        "int_bonus": 5,
+        "value": 466
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "grey",
+      "desc": "A heavy band of iron to fortify your resolve against the dark.",
+      "glyph": "=",
+      "id": "relic_lv28_2_1",
+      "name": "Tempered Seal",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 7,
+        "skill_first_aid_bonus": 4,
+        "value": 466,
+        "wil_bonus": 4
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7161,6 +7195,67 @@
       },
       "tags": [
         "insect"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 20,
+      "desc": "A buzzing insect that sprays caustic silk to slow your escape.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv28_1_1",
+      "name": "Whirring Silk-Stinger",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 119,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 20,
+      "desc": "Rusty mechanical hounds that repair each other as they hunt.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv28_2_1",
+      "name": "Clockwork Scrap-Hound",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 116,
+        "hp_max": 116,
+        "int": 12,
+        "level": 20,
+        "speed": 112,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine",
+        "pack",
+        "regen"
       ]
     }
   ],
