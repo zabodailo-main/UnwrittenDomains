@@ -110,6 +110,9 @@ class BufferScreen:
     def refresh(self) -> None:
         self.refresh_count += 1
 
+    def close(self) -> None:
+        pass
+
     def flash_screen(self, color: str = "red", *, duration_ms: int = 140) -> None:
         """Record a snapshot flash without sleeping in headless tests."""
         _ = duration_ms

@@ -277,10 +277,12 @@ You can play most of the game with clicks. The keys work as before.
 | A row of a list | Select it; the second click confirms. A row with its own letter or number, such as `a) Human`, is chosen at once |
 | The GM chat / the map while you type | Start typing / go back to the map and keep the draft |
 
+- A yellow `X` shows the tile under the mouse, which is where a click goes. It leaves when you press a key and comes back when the mouse moves.
+- In look mode and when aiming, the cursor itself follows the mouse, the header tells what is there, and a click acts at once. The map doesn't move under the mouse. Pictures are shown only for what you choose with the keys.
 - A click that misses a thing by one column still counts.
-- Any click stops a walk. In look mode and when aiming, the first click moves the cursor and the second acts.
+- Any click stops a walk, but moving the mouse doesn't.
 - On a touchpad, a tap is a click if *Tap to click* is on in the system settings, and a tap with two fingers is the right button. Some terminals keep the right button for their own menu; `Ctrl` with a click may work there.
-- `b` in the Settings (`=`) turns clicks off, and `s` keeps the choice. The wheel goes on scrolling. To select text, hold `Option` (iTerm2), `Fn` (Terminal) or `Shift` (most others).
+- `b` in the Settings (`=`) turns clicks and the `X` off, and `s` keeps the choice. The wheel goes on scrolling. To select text, hold `Option` (iTerm2), `Fn` (Terminal) or `Shift` (most others).
 
 #### Killemall
 

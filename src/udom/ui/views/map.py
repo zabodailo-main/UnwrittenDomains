@@ -54,8 +54,12 @@ def render_map(
     glyph_mode: str = "ascii",
     theme: str = "default",
     reveal_all: bool = False,
+    keep_view: tuple[int, int] | None = None,
 ) -> tuple[int, int]:
-    """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``."""
+    """Render the active level centered on the player. Returns camera ``(cam_x, cam_y)``.
+
+    With a ``cursor``, the camera stays at ``keep_view`` as long as the cursor is in view there.
+    """
     below = 1 + hud_rows(screen.height)
     height = view_height if view_height is not None else max(1, screen.height - below)
     width = view_width if view_width is not None else screen.width
@@ -69,8 +73,15 @@ def render_map(
     cam_x = max(0, min(max(0, level.width - width), focus[0] - width // 2))
     cam_y = max(0, min(max(0, level.height - height), focus[1] - height // 2))
 
+    if cursor is not None and keep_view is not None:
+        kept_x = max(0, min(max(0, level.width - width), keep_view[0]))
+        kept_y = max(0, min(max(0, level.height - height), keep_view[1]))
+        if 0 <= cursor[0] - kept_x < width and 0 <= cursor[1] - kept_y < height:
+            cam_x, cam_y = kept_x, kept_y
+
     shown_w, shown_h = min(width, level.width), min(height, level.height)
     screen.clicks.map = MapArea(left, top, shown_w, shown_h, cam_x, cam_y)
+    screen.clicks.aiming = cursor is not None
     screen.quest_marker = None
     marker: QuestMarker | None = None
     lead = pointer(state)

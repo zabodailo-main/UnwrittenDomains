@@ -312,8 +312,10 @@ def test_click_on_a_row_chooses_it(launch: Launch) -> None:
     term.expect("Fighter")
 
 
-@pytest.mark.parametrize("held", [0.0, 0.1])
-def test_click_on_the_floor_walks_there(launch: Launch, tmp_path: Path, held: float) -> None:
+@pytest.mark.parametrize(("held", "sgr"), [(0.0, False), (0.1, False), (0.1, True)])
+def test_click_on_the_floor_walks_there(
+    launch: Launch, tmp_path: Path, held: float, sgr: bool
+) -> None:
     term = launch(*NEW_GAME)
     term.start_run()
     term.send("S")
@@ -337,10 +339,14 @@ def test_click_on_the_floor_walks_there(launch: Launch, tmp_path: Path, held: fl
     term.expect("FOCUS")
     column, row = area.left + goal_x - area.cam_x, area.top + goal_y - area.cam_y
     at = f"{chr(33 + column)}{chr(33 + row)}"
-    term.send(f"\x1b[M {at}" + f"\x1b[M#{at}" * (not held))
+    down, up = f"\x1b[M {at}", f"\x1b[M#{at}"
+    if sgr:
+        down, up = (f"\x1b[<0;{column + 1};{row + 1}{end}" for end in "Mm")
+        up += "\x1b[<35;9;9M\x1b[<35;12;9M"  # Moving on doesn't stop him.
+    term.send(down + up * (not held))
     if held:  # The button goes up while the hero is on his way.
         time.sleep(held)
-        term.send(f"\x1b[M#{at}")
+        term.send(up)
     deadline = time.monotonic() + 4  # A key during the walk would only stop it.
     while time.monotonic() < deadline:
         if select.select([term.fd], [], [], 0.05)[0]:
@@ -348,3 +354,27 @@ def test_click_on_the_floor_walks_there(launch: Launch, tmp_path: Path, held: fl
     term.send("S")
     assert term.wait() == 0
     assert load_game(run).player().pos[1:] == (goal_x, goal_y)
+
+
+def test_x_follows_the_mouse_over_the_map(launch: Launch) -> None:
+    term = launch(*NEW_GAME)
+    term.start_run()
+    term.expect("FOCUS")
+
+    def drawn(keys: str, seconds: float = 0.5) -> bytes:
+        term.send(keys)
+        seen, end = b"", time.monotonic() + seconds
+        while time.monotonic() < end:
+            if select.select([term.fd], [], [], 0.05)[0]:
+                seen += os.read(term.fd, 65536)
+        return seen
+
+    drawn("")
+    fast = "".join(f"\x1b[<35;{x};6M" for x in range(5, 21))
+    assert b"X" in drawn(fast)
+    assert b"X" not in drawn("")  # It stays. Painting it again and again would flicker.
+    drawn("\x1b[<35;110;6M")  # Over the chat.
+    assert b"X" not in drawn("")
+    assert b"X" in drawn("\x1b[<35;12;7M")
+    term.send("S")
+    assert term.wait() == 0

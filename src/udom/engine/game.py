@@ -154,7 +154,7 @@ from udom.ui.deco import (
 )
 from udom.ui.health_glow import GLOW
 from udom.ui.keymap import MOVE_DELTAS, ROW_LETTERS, Keymap, letter_row, menu_key, row_letter
-from udom.ui.mouse import CHAT_CLICK, clicked_tile
+from udom.ui.mouse import CHAT_CLICK, clicked_tile, hovered_tile
 from udom.ui.screen import Screen
 from udom.ui.themes import DEFAULT_THEME
 from udom.ui.views.altar import run_altar_menu, run_altar_prompt, run_altar_wait
@@ -1241,6 +1241,10 @@ class GameEngine:
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
                 continue
+            over = hovered_tile(key)
+            if over is not None:
+                cursor = over
+                continue
             tile = clicked_tile(key)
             if tile is not None and key.startswith("R"):
                 return None
@@ -1274,13 +1278,15 @@ class GameEngine:
         hint_items: Sequence[str],
         color: str = "yellow",
     ) -> None:
-        """Draw the map with a cursor. The chat stays where it is."""
+        """Draw the map with a cursor. The chat stays where it is, and so does the map."""
         width = self.screen.width
+        area = self.screen.clicks.map
         if not self._chat_folded:
             _, (_, _, width, _), _ = compute_chat_layout(width, self.screen.height)
         self._render_chat(
             map_cursor=cursor,
             map_cursor_color=color,
+            map_keep_view=(area.cam_x, area.cam_y) if area is not None else None,
             map_header=header,
             map_footer=format_hint_bar(hint_items, width),
         )
@@ -1330,6 +1336,11 @@ class GameEngine:
 
             key = self.screen.get_key()
             if self.chat_view.wheel(key):
+                continue
+            over = hovered_tile(key)
+            if over is not None:
+                # No pictures on the way, or every thing it passes would land in the chat.
+                (cx, cy), last_pic_pos, note = over, over, ""
                 continue
             tile = clicked_tile(key)
             if tile is not None and tile != (cx, cy):

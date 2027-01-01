@@ -143,6 +143,37 @@ def test_second_click_on_the_looked_at_tile_acts() -> None:
     assert _tile(engine) == (9, 2)
 
 
+def test_look_cursor_follows_the_mouse_and_the_map_stays_under_it() -> None:
+    wide = ["#" * 79, *("#" + "." * 77 + "#" for _ in range(3)), "#" * 79]
+    engine = _engine(wide, BufferScreen(120, 30))
+    hero = engine.state.player()
+    hero.pos = (hero.pos[0], 40, 2)  # type: ignore[index]
+    update_fov(engine.state, RDEF)
+    engine.render()
+    screen = engine.screen
+    assert isinstance(screen, BufferScreen)
+    area = screen.clicks.map
+    assert area is not None and area.cam_x > 0 and not screen.clicks.aiming
+    screen.push_keys("HOVER:44:3", "ESC")
+    engine.handle_player_key("x")
+    after = screen.clicks.map
+    assert after is not None and after.cam_x == area.cam_x and screen.clicks.aiming
+    assert screen.row_text(after.top + 3 - after.cam_y)[after.left + 44 - after.cam_x] == "X"
+    screen.push_keys("HOVER:44:3", "CLICK:44:3", "ESC")
+    engine.handle_player_key("x")
+    assert _tile(engine) == (44, 3)
+
+
+def test_aim_follows_the_mouse() -> None:
+    engine = _engine(HALL)
+    _add(engine, "actor", "cave_rat", 9, 2)
+    update_fov(engine.state, RDEF)
+    screen = engine.screen
+    assert isinstance(screen, BufferScreen)
+    screen.push_keys("HOVER:12:3", "CLICK:12:3")
+    assert engine._pick_target("Throw", "stone", verb="throw", reach=12) == (12, 3)
+
+
 def test_click_on_yourself_at_the_border_leaves_the_map(monkeypatch: pytest.MonkeyPatch) -> None:
     engine = _engine(HALL)
     level, left = engine.state.current_level(), []

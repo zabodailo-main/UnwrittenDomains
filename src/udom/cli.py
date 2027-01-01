@@ -239,6 +239,13 @@ def _prepare_live_backend(
 
 def _curses_main(stdscr: curses.window, args: argparse.Namespace) -> int:
     screen = CursesScreen(stdscr)
+    try:
+        return _play(screen, args)
+    finally:
+        screen.close()
+
+
+def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
     too_small_fn = getattr(screen, "is_too_small", None)
     if callable(too_small_fn) and too_small_fn():
         raise SystemExit(format_terminal_too_small_error(screen.width, screen.height))

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 CLICK = "CLICK"  # A click on nothing. Screens that wait for any key take it.
 CHAT_CLICK = "CLICK_CHAT"
+HOVER = "HOVER"
 
 # Chat texts can quote keys, so beside the map only the last row and these hints count.
 _MAP_HINTS = frozenset({"[x] look", "[J] all", "[b] pack"})
@@ -58,6 +59,7 @@ class Clicks:
     """What can be clicked in the current frame."""
 
     map: MapArea | None = None
+    aiming: bool = False  # The map has a cursor, which follows the mouse with ``HOVER:x:y``.
     chat: tuple[int, int, int, int] | None = None  # Left, top, width, height.
     typing: bool = False  # Letters go into the text of the chat.
     spots: list[tuple[int, int, int, tuple[str, ...]]] = field(default_factory=list)
@@ -107,8 +109,17 @@ def keys_for_click(screen: Screen, row: str, x: int, y: int, *, right: bool) -> 
 
 def clicked_tile(key: str) -> tuple[int, int] | None:
     """Return the tile of a click on the map, or ``None`` for any other key."""
+    return _tile_of(key, CLICK, f"R{CLICK}")
+
+
+def hovered_tile(key: str) -> tuple[int, int] | None:
+    """Return the tile that the mouse moved to while the map has a cursor."""
+    return _tile_of(key, HOVER)
+
+
+def _tile_of(key: str, *kinds: str) -> tuple[int, int] | None:
     parts = key.split(":")
-    if len(parts) == 3 and parts[0] in (CLICK, f"R{CLICK}"):
+    if len(parts) == 3 and parts[0] in kinds:
         return int(parts[1]), int(parts[2])
     return None
 

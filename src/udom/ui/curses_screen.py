@@ -5,13 +5,14 @@ from __future__ import annotations
 import curses
 import os
 import sys
+import time
 from collections import OrderedDict, deque
 from typing import TYPE_CHECKING, Any
 
 from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
 from udom.ui.health_glow import FAINT, GLOW, HEALTH, basic_color
-from udom.ui.mouse import Clicks, keys_for_click
+from udom.ui.mouse import HOVER, Clicks, keys_for_click
 from udom.ui.themes import (
     is_visual_theme,
     map_color_for_theme,
@@ -212,6 +213,14 @@ _MOUSE_BUTTONS = (
     | curses.BUTTON2_PRESSED
     | curses.BUTTON2_RELEASED
 )
+# Where ncurses knows button 5, this is really the mouse moving.
+_MOUSE_MOVED = curses.REPORT_MOUSE_POSITION if hasattr(curses, "BUTTON5_PRESSED") else 0
+# Report every movement, as "ESC [ < button ; x ; y M". That tells moving from the wheel, and
+# ncurses, which can't on macOS, leaves these to ``_decode_escape``.
+_MOUSE_REPORTS_ON = "\x1b[?1003h\x1b[?1006h"
+_MOUSE_REPORTS_OFF = "\x1b[?1003l\x1b[?1006l"
+_MOUSE_WAIT_MS = 50  # For the rest of a report that came in two parts.
+_NOTHING = "NOTHING"  # Mouse news that is no key. Waiting for one goes on.
 
 
 def _held_ctrl(bstate: int) -> bool:
@@ -250,18 +259,18 @@ class CursesScreen:
         stdscr.keypad(True)
         self._mouse_enabled = False
         self._button_down = False
+        self._pointer: tuple[int, int] | None = None  # The mouse, until a key is pressed.
+        self._pointer_news = False
+        self._covered: tuple[int, int, int, Any] | None = None  # The X, and what is under it.
         try:
             curses.mouseinterval(0)
-            avail, _ = curses.mousemask(_MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN | _MOUSE_BUTTONS)
+            avail, _ = curses.mousemask(
+                _MOUSE_WHEEL_UP | _MOUSE_WHEEL_DOWN | _MOUSE_BUTTONS | _MOUSE_MOVED
+            )
             self._mouse_enabled = bool(avail)
         except curses.error:
             pass
-        if not self._mouse_enabled and sys.stdout.isatty():
-            try:
-                sys.stdout.write("\x1b[?1007l")
-                sys.stdout.flush()
-            except OSError:
-                pass
+        self._tell_terminal(_MOUSE_REPORTS_ON if self._mouse_enabled else "\x1b[?1007l")
         if curses.has_colors():
             curses.start_color()
             try:
@@ -278,6 +287,19 @@ class CursesScreen:
                 for spec in dict.fromkeys((*_PINNED_UI_256, *theme_pinned_256(theme))):
                     if not self._add_pair(spec, int(spec[1:])):
                         break
+
+    def _tell_terminal(self, codes: str) -> None:
+        if sys.stdout.isatty():
+            try:
+                sys.stdout.write(codes)
+                sys.stdout.flush()
+            except OSError:
+                pass
+
+    def close(self) -> None:
+        """Stop the mouse reports, which ncurses didn't start, or the shell would get them."""
+        if self._mouse_enabled:
+            self._tell_terminal(_MOUSE_REPORTS_OFF)
 
     def _add_pair(self, name: str, fg: int) -> bool:
         # color_pair() can only encode 256 pairs in a character attribute.
@@ -411,6 +433,7 @@ class CursesScreen:
 
     def clear(self) -> None:
         self._stdscr.erase()
+        self._covered = None
         self.clicks = Clicks()
         self._prev_frame_pairs = self._frame_pairs
         self._frame_pairs = set()
@@ -518,7 +541,41 @@ class CursesScreen:
             )
             for row, txt in enumerate(lines):
                 self.put(0, row, txt, "yellow" if row == 0 else "cyan", bold=(row == 0))
+            self._stdscr.refresh()
+            return
+        self._lift_pointer()
+        self._draw_pointer()
         self._stdscr.refresh()
+
+    def _lift_pointer(self) -> None:
+        """Put back what the X covers, unless something was drawn there since.
+
+        That waits for the next frame, as ``get_wch`` repaints a changed window by itself.
+        """
+        if self._covered is None:
+            return
+        (x, y, drawn, under), self._covered = self._covered, None
+        try:
+            if self._stdscr.inch(y, x) == drawn:
+                under.overwrite(self._stdscr)
+        except curses.error:
+            pass
+
+    def _draw_pointer(self) -> None:
+        """Draw an X on the tile that a click would hit."""
+        area = self.clicks.map
+        if self._pointer is None or area is None or not self.clicks_on:
+            return
+        if self.clicks.typing or self.clicks.aiming or area.tile_at(*self._pointer) is None:
+            return
+        x, y = self._pointer
+        try:
+            under = curses.newwin(1, 1, y, x)
+            self._stdscr.overwrite(under)
+            self.put(x, y, "X", "yellow", bold=True)
+            self._covered = x, y, self._stdscr.inch(y, x), under
+        except curses.error:
+            pass
 
     def _decode_escape(self) -> str | None:
         """Peek non-blocking bytes after ESC to decode Alt and CSI/SS3 key chords."""
@@ -546,7 +603,7 @@ class CursesScreen:
                 return "ALT_BACKSPACE"
             if nxt in ("[", "O"):
                 seq = nxt
-                for _ in range(6):
+                for _ in range(20):
                     try:
                         c = self._stdscr.get_wch()
                     except curses.error:
@@ -554,8 +611,12 @@ class CursesScreen:
                     if not isinstance(c, str):
                         break
                     seq += c
+                    if seq == "[<":
+                        self._stdscr.timeout(_MOUSE_WAIT_MS)
                     if "@" <= c <= "~":
                         break
+                if seq.startswith("[<"):
+                    return self._mouse_report(seq)
                 return _CSI_SS3_MAP.get(seq)
             try:
                 curses.unget_wch(nxt)
@@ -564,6 +625,48 @@ class CursesScreen:
             return "ESC"
         finally:
             self._stdscr.timeout(self._timeout_ms)
+
+    def _mouse_report(self, seq: str) -> str | None:
+        """Return the key for a report like ``[<0;12;5M``. Releases end with a small m."""
+        try:
+            button, x, y = (int(part) for part in seq[2:-1].split(";"))
+        except ValueError:
+            return _NOTHING
+        if button & 64:
+            return {0: "SCROLL_UP", 1: "SCROLL_DOWN"}.get(button & 3, _NOTHING)
+        self._move_pointer(x - 1, y - 1)
+        which = button & 3
+        if button & 32 or seq[-1] != "M" or which not in (0, 2) or not self.clicks_on:
+            return _NOTHING
+        self._pointer_news = False
+        return self._click(x - 1, y - 1, right=which == 2 or bool(button & 16))
+
+    def _move_pointer(self, x: int, y: int) -> None:
+        if self._pointer != (x, y):
+            self._pointer, self._pointer_news = (x, y), True
+
+    def _follow_pointer(self) -> str | None:
+        """Show where the mouse is now, or return the key that moves the cursor of the map there."""
+        if not self._pointer_news:
+            return None
+        # A fast mouse sends more than can be drawn, so only its last place counts.
+        wait, self._timeout_ms = self._timeout_ms, 0
+        self._stdscr.timeout(0)
+        try:
+            while (key := self._read_key()) == _NOTHING:
+                pass
+        finally:
+            self._timeout_ms = wait
+            self._stdscr.timeout(wait)
+        if key is not None:
+            self._queued_keys.appendleft(key)
+        self._pointer_news = False
+        area = self.clicks.map
+        if self.clicks.aiming and area is not None and self.clicks_on and self._pointer:
+            tile = area.tile_at(*self._pointer)
+            return f"{HOVER}:{tile[0]}:{tile[1]}" if tile is not None else None
+        self.refresh()
+        return None
 
     def _click(self, x: int, y: int, *, right: bool) -> str | None:
         """Return the first key that a click stands for, and keep the others for later."""
@@ -576,11 +679,16 @@ class CursesScreen:
         return first
 
     def _read_key(self) -> str | None:
-        """Read one key, returning ``None`` on timeout, resize, or an unmapped function key."""
+        """Read one key, returning ``None`` on timeout, resize, or an unmapped function key.
+
+        ``_NOTHING`` stands for news of the mouse that is no key.
+        """
         try:
             ch = self._stdscr.get_wch()
         except curses.error:
             return None
+        if ch not in ("\x1b", curses.KEY_MOUSE, curses.KEY_RESIZE):
+            self._pointer = None
         if isinstance(ch, int):
             if ch == curses.KEY_RESIZE:
                 self.refresh()
@@ -594,14 +702,15 @@ class CursesScreen:
                     return "SCROLL_UP"
                 if _MOUSE_WHEEL_DOWN and (bstate & _MOUSE_WHEEL_DOWN):
                     return "SCROLL_DOWN"
+                self._move_pointer(x, y)
                 # Of a quick tap, ncurses only reports the release.
                 was_down, self._button_down = self._button_down, False
                 if bstate & (_MOUSE_LEFT | _MOUSE_RIGHT):
                     self._button_down = True
                 elif was_down or not bstate & (_MOUSE_LEFT_UP | _MOUSE_RIGHT_UP):
-                    return None
+                    return _NOTHING
                 if not self.clicks_on:
-                    return None
+                    return _NOTHING
                 left = bstate & (_MOUSE_LEFT | _MOUSE_LEFT_UP)
                 return self._click(x, y, right=not left or _held_ctrl(bstate))
             mapped = _SPECIAL_KEYS.get(ch)
@@ -651,18 +760,29 @@ class CursesScreen:
                 pass
 
     def get_key(self) -> str:
-        if self._queued_keys:
-            return self._queued_keys.popleft()
         while True:
+            if self._queued_keys:
+                return self._queued_keys.popleft()
             decoded = self._read_key()
+            if decoded == _NOTHING:
+                decoded = self._follow_pointer()
             if decoded is not None:
                 return decoded
 
     def _poll_raw_key(self, timeout_ms: int = 0) -> str | None:
         self._timeout_ms = max(0, int(timeout_ms))
         self._stdscr.timeout(self._timeout_ms)
+        end = time.monotonic() + self._timeout_ms / 1000
         try:
-            return self._read_key()
+            while (key := self._read_key()) == _NOTHING:
+                key = self._follow_pointer()
+                if key is not None:
+                    return key
+                if self._queued_keys:
+                    return self._queued_keys.popleft()
+                self._timeout_ms = max(0, round((end - time.monotonic()) * 1000))
+                self._stdscr.timeout(self._timeout_ms)
+            return key
         finally:
             self._timeout_ms = -1
             self._stdscr.timeout(-1)
