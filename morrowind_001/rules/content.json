@@ -2445,6 +2445,46 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "blue",
+      "desc": "A heavy brass helm etched with Tribunal geometry.",
+      "glyph": "[",
+      "id": "relic_lv15_1_2",
+      "name": "Miter of the Ash-Seer",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "luck_bonus": 1,
+        "skill_perception_bonus": 2,
+        "str_bonus": 2,
+        "value": 258
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "blue",
+      "desc": "A massive blade forged from a fallen meteorite.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv15_2_2",
+      "name": "Void-Edge Greatsword",
+      "slot": "main_hand",
+      "stats": {
+        "dmg_max": 16,
+        "dmg_min": 9,
+        "luck_bonus": 5,
+        "skill_endurance_bonus": 1,
+        "to_hit": 5,
+        "value": 258
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6295,6 +6335,67 @@
       "tags": [
         "beast",
         "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "magenta",
+      "danger": 15,
+      "desc": "A pulsating thicket of thorns dripping with corrosive sap.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv15_1_2",
+      "name": "Sanguine Spore-Vine",
+      "stats": {
+        "armor": 7,
+        "atk": 24,
+        "cha": 4,
+        "con": 20,
+        "danger": 15,
+        "dex": 18,
+        "hp": 99,
+        "hp_max": 99,
+        "int": 11,
+        "level": 15,
+        "speed": 120,
+        "str": 20,
+        "wil": 11,
+        "xp_value": 357
+      },
+      "tags": [
+        "plant",
+        "bleed"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "grey",
+      "danger": 16,
+      "desc": "A malfunctioning steam-venting automaton that fires searing shards.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv15_2_2",
+      "name": "Brass Siphon Bolt",
+      "stats": {
+        "armor": 7,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 90,
+        "hp_max": 90,
+        "int": 11,
+        "level": 16,
+        "speed": 90,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "machine",
+        "ranged",
+        "regen"
       ]
     }
   ],
