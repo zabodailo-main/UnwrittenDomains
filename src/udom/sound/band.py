@@ -10,9 +10,9 @@ import random
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from udom.sound import shelf
 from udom.sound.library import Scene
@@ -24,7 +24,8 @@ FIGHTS = ("fight", "boss")
 MUSIC_GAIN = 0.25  # The music stays behind what happens in the game.
 _CALM_TURNS = 3  # A fight counts as over when no enemy was in sight for so long.
 _KEPT = 12  # Parts, of about a megabyte each.
-_OWN = 0.3  # So often the game plays a tune of its own although the AI wrote some.
+ENOUGH = 20  # Written pieces of one style and mood. More would only cost tokens.
+_AHEAD = 1  # New ones are wanted when no more than this many are still unheard.
 _BREATH_S = 0.004  # Between two notes that are made, so that the game stays quick.
 
 
@@ -50,6 +51,8 @@ class Band:
         self._closed = False
         self._skip = False
         self._parts: OrderedDict[tuple[int, str, str, int], Stereo] = OrderedDict()
+        self._heard: dict[tuple[str, str], list[Any]] = {}  # What was played, the latest last.
+        self._queued: list[dict[str, Any]] = []
         self.playing: Tune | None = None
 
     def follow(self, scene: Scene, turn: int, fight: str = "") -> None:
@@ -64,6 +67,21 @@ class Band:
         if mood != self._mood or changed:
             self._mood = mood
             self._changed.set()
+
+    def queue(self, pieces: Iterable[dict[str, Any]]) -> None:
+        """Play new ``pieces`` as soon as the current tune is over and their mood is due."""
+        self._queued += pieces
+
+    def lacking(self) -> str:
+        """Return the mood of this moment if it will soon run out of pieces that are new."""
+        scene, mood = self._scene, self._mood
+        if scene is None or not mood:
+            return ""
+        style = self._style_for(scene)
+        pieces = self._pieces(scene, mood, style)
+        heard = self._heard.get((style, mood), [])
+        unheard = sum(p not in heard for p in pieces)
+        return mood if len(pieces) < ENOUGH and unheard <= _AHEAD else ""
 
     def rest(self) -> None:
         """Fall silent until the next ``follow``."""
@@ -98,7 +116,7 @@ class Band:
                 self._changed.wait()
                 continue
             before, chosen = chosen, self._style()
-            style = chosen if chosen in styles() else scene.style
+            style = self._style_for(scene)
             if self._skip or before != chosen:  # The player asked for it, so it counts at once.
                 self._skip, seam, now_playing = False, 0.0, ""
                 tunes.pop(mood, None)
@@ -132,14 +150,40 @@ class Band:
                 del tunes[mood]
                 seam += random.uniform(*manner(style, mood)["rest"])
 
+    def _style_for(self, scene: Scene) -> str:
+        chosen = self._style()
+        return chosen if chosen in styles() else scene.style
+
     @staticmethod
-    def _choose(scene: Scene, mood: str, style: str) -> Tune:
-        """Start a tune: mostly one the AI wrote, for this world or for others of its style."""
-        cleaned = [clean_piece(p) for p in scene.pieces if p.get("mood") == mood]
-        pieces = [p for p in cleaned if p is not None] or shelf.pieces(style, mood)
-        piece = random.choice(pieces) if pieces and random.random() >= _OWN else None
-        seed = random.randrange(1 << 30)
-        return new_tune(scene.world, mood, style, scene.tone, seed, piece)
+    def _pieces(scene: Scene, mood: str, style: str) -> list[dict[str, Any]]:
+        """Return everything written for a mood: for this world and for others of the style."""
+        own = [clean_piece(p) for p in scene.pieces if p.get("mood") == mood]
+        out: list[dict[str, Any]] = []
+        for piece in (*own, *shelf.pieces(style, mood)):
+            if piece is not None and piece not in out:
+                out.append(piece)
+        return out
+
+    def _choose(self, scene: Scene, mood: str, style: str) -> Tune:
+        """Start a tune: a queued piece, else one not heard yet, else one not heard for long.
+
+        A tune of the game's own, with the motif of the world, takes its turn like a piece.
+        """
+        heard = self._heard.setdefault((style, mood), [])
+        piece: Mapping[str, Any] | None
+        queued = [p for p in self._queued if p["mood"] == mood and p["style"] == style]
+        if queued:
+            piece = queued[0]
+            self._queued.remove(queued[0])
+        else:
+            pool = [*self._pieces(scene, mood, style), None]
+            fresh = [p for p in pool if p not in heard]
+            waiting = sorted((p for p in pool if p in heard), key=heard.index)
+            piece = random.choice(fresh or waiting[: (len(waiting) + 1) // 2])
+        if piece in heard:
+            heard.remove(piece)
+        heard.append(piece)
+        return new_tune(scene.world, mood, style, scene.tone, random.randrange(1 << 30), piece)
 
     def _part(self, tune: Tune, part: int) -> Stereo:
         key = tune.seed, tune.style, tune.mood, part

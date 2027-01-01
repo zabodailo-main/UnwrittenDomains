@@ -660,6 +660,8 @@ class GameEngine:
         self.creature_voices = CreatureVoices(self.sound_ai)
         self.scenery = Scenery(self.sound_ai)
         self.composer = Composer(self.sound_ai)
+        if sound is not None:
+            self.composer.on_new = sound.band.queue
         self.universe_growth = UniverseGrowth(ai_provider, budget)
         add_extra = getattr(self.rules, "add_extra_templates", None)
         wc = state.world_concept if isinstance(state.world_concept, dict) else {}
@@ -782,7 +784,9 @@ class GameEngine:
         if self.sound.on:
             self.creature_voices.ensure_started(self.state, self.rules)
             if self.sound.scene is not None and self._wants_new_music():
-                self.composer.ensure_started(self.state, self.sound.scene)
+                self.composer.ensure_started(
+                    self.state, self.sound.scene, self._music_style(), self._lacking_music
+                )
             if self.sound.scene is not None and self._wants_new_sounds():
                 self.scenery.ensure_started(self.state, self.sound.scene)
 
@@ -796,10 +800,19 @@ class GameEngine:
         return heard and bool(config.get("new_sounds", True))
 
     def _ask_for_music(self) -> str:
-        config = self.settings.get("sound") or SOUND_DEFAULTS
-        style = str(config.get("music_style"))
         scene = self.sound.scene if self.sound is not None else None
-        return self.composer.request(self.state, scene, style if style in styles() else "")
+        return self.composer.request(self.state, scene, self._music_style())
+
+    def _music_style(self) -> str:
+        """Return the style that the player has chosen, or nothing if the world decides."""
+        style = str((self.settings.get("sound") or SOUND_DEFAULTS).get("music_style"))
+        return style if style in styles() else ""
+
+    def _lacking_music(self) -> str:
+        """Return the mood that needs new pieces, unless the AI is painting."""
+        if self.sound is None or self.illustrator.pending:
+            return ""
+        return self.sound.band.lacking()
 
     def _music_label(self) -> str:
         self.composer.collect(self.state)

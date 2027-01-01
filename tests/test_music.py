@@ -16,8 +16,8 @@ from udom.rules.client import InProcessRules
 from udom.sound import band as band_module
 from udom.sound import shelf
 from udom.sound.ai import SoundAI
-from udom.sound.band import Band
-from udom.sound.composer import Composer
+from udom.sound.band import ENOUGH, Band
+from udom.sound.composer import PAUSE_TURNS, Composer
 from udom.sound.library import Scene, pieces_of, scene_of
 from udom.sound.music import (
     clean_piece,
@@ -165,6 +165,91 @@ def test_a_world_gets_its_music_once_and_shares_it() -> None:
     state.turn += 50
     composer.ensure_started(state, scene)
     assert provider.calls == 1
+
+
+def _numbered(count: int, mood: str = "travel") -> list[dict[str, Any]]:
+    made = (clean_piece({**PIECE, "mood": mood, "name": f"No {i}"}) for i in range(count))
+    return [p for p in made if p is not None]
+
+
+def test_new_pieces_come_next_and_all_are_heard_before_one_comes_again() -> None:
+    band = Band(_Stage(), lambda: "auto")
+    first, late = _numbered(5)[:4], _numbered(5)[4]
+    scene = Scene("field", {}, world="World", style="folk", pieces=tuple(first))
+
+    def _play() -> str:
+        return band._choose(scene, "travel", "folk").name
+
+    heard = [_play()]
+    band.queue([late])
+    heard.append(_play())
+    assert heard[1] == late["name"]
+    scene = Scene("field", {}, world="World", style="folk", pieces=(*first, late))
+    heard += [_play() for _ in range(40)]
+    everything = {"", *(p["name"] for p in (*first, late))}  # "" is the game's own tune.
+    assert set(heard[:6]) == everything
+    assert all(len(set(heard[k : k + 3])) == 3 for k in range(len(heard) - 2))
+
+
+def test_pieces_of_other_worlds_are_played_at_once() -> None:
+    shelf.add("other-run", {"music": {p["name"]: p for p in _numbered(3)}})
+    band = Band(_Stage(), lambda: "auto")
+    scene = Scene("field", {}, world="New World", style="folk")
+    assert {band._choose(scene, "travel", "folk").name for _ in range(4)} == {
+        *("No 0", "No 1", "No 2", "")
+    }
+    assert band._choose(scene, "town", "folk").name == ""
+
+
+def test_the_band_lacks_pieces_only_when_nearly_all_were_heard() -> None:
+    band = Band(_Stage(), lambda: "auto")
+    assert band.lacking() == ""
+    scene = Scene("field", {}, world="World", style="folk", pieces=tuple(_numbered(4)))
+    band.follow(scene, 1)
+    assert band.lacking() == ""
+    for _ in range(5):
+        band._choose(scene, "travel", "folk")
+    assert band.lacking() == "travel"
+    full = Scene("field", {}, world="World", style="folk", pieces=tuple(_numbered(ENOUGH)))
+    band.follow(full, 2)
+    for _ in range(ENOUGH + 1):
+        band._choose(full, "travel", "folk")
+    assert band.lacking() == ""
+
+
+def test_the_ai_composes_ahead_for_the_mood_that_runs_out() -> None:
+    provider = _Provider({"style": "metal", "pieces": [PIECE, {**PIECE, "bpm": 50}]})
+    state = new_game(RULES)
+    state.offline_mode = False
+    old = clean_piece(PIECE)
+    state.world_concept = {"music": {"style": "folk", "pieces": [old]}}
+    ai, queued = SoundAI(provider), []
+    composer, scene = Composer(ai), scene_of(state, RULES.define())
+    composer.on_new = queued.extend
+
+    def _turn(passed: int, lacking: str) -> int:
+        state.turn += passed
+        composer.ensure_started(state, scene, lacking=lambda: lacking)
+        if ai.thread is not None:
+            ai.thread.join(5)
+        return provider.calls
+
+    _turn(0, "travel")
+    assert _turn(50, "") == 0
+    assert _turn(1, "travel") == 1
+    assert "1:1.5 2:0.5 3:2" in provider.prompt and "{{" not in provider.prompt
+    assert "`town`" not in provider.prompt
+    assert composer.collect(state) == 2
+    assert [p["name"] for p in pieces_of(state)] == ["Long Road", "Long Road 2", "Long Road 3"]
+    assert queued == pieces_of(state)[1:] and {p["style"] for p in queued} == {"folk"}
+    assert len(shelf.pieces("folk", "travel")) == 2
+    assert _turn(1, "travel") == 1  # It takes a break.
+    provider.data = None
+    assert _turn(PAUSE_TURNS, "travel") == 2
+    composer.collect(state)
+    assert _turn(PAUSE_TURNS, "travel") == 3
+    composer.collect(state)
+    assert _turn(PAUSE_TURNS, "travel") == 3  # Longer after every failure.
 
 
 def test_the_key_switches_only_the_music(tmp_path: Path) -> None:

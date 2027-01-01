@@ -9,17 +9,19 @@ Styles:
 
 {{style}}
 
-Write one piece for each of these seven moods:
+{{task}}
 {{moods}}
 
 The world already has: {{known}}
 
-All pieces belong together: let a short motif of 3-5 notes come back in each of them, slower, faster, turned around or in another mode. Capture the manner of the style, but every melody must be your own. Never quote or closely follow a tune that exists.
+{{bond}}
+
+Capture the manner of the style, but every melody must be your own. Never quote or closely follow a tune that exists.
 
 A piece has two halves of four bars. The game repeats and varies them, and adds beginning and end.
 
 - `name`: 1-4 words
-- `mood`: one of the seven
+- `mood`: one of those above
 - `mode`: one of {{modes}}. All pieces share the same key note, so change the mode for variety.
 - `meter`: 3 or 4 beats in a bar
 - `bpm`: beats per minute, 40-100 for calm moods, up to 120 for towns, 120-180 for fights

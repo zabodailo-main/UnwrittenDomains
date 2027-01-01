@@ -144,7 +144,11 @@ Each world has a style, in the manner of a kind of game. All melodies are new; n
 
 The game picks the style from the name, premise and era of the world, or the AI does. To choose it yourself, open Settings (`=`), press `f` and change *Music style*. `ENTER` on *Music volume* plays another tune.
 
-**Music by the AI:** a few turns after the start, the AI writes seven pieces for a world that has none, one for each mood, and they stay with the universe. This happens by itself only while the music and *New sounds* are on, and at most once per session. `ENTER` on *Written music* asks for seven more, up to 70. Without AI, the game makes up its own melodies around a motif that belongs to the world. The pieces also go into the shared library, so other worlds of the same style can play them, and they are uploaded like the other sounds.
+**Music by the AI:** a few turns after the start, the AI writes seven pieces for a world that has none, one for each mood, and they stay with the universe. `ENTER` on *Written music* asks for seven more, up to 140. This happens by itself only while the music and *New sounds* are on.
+
+**Always something new:** when you have heard nearly all pieces for a mood, the AI writes three more in the background while you walk around, and they are played right after the current tune. It rests for at least 30 turns between two requests (150 with a local model) and stops at 20 pieces for each style and mood. One request costs about 17,000 tokens, and nothing is asked for as long as saved pieces are still unheard.
+
+**Nothing is lost:** every piece is saved with the universe and in the shared library, so other worlds of the same style play it from the first minute, and it is uploaded like the other sounds. Pieces you haven't heard in this session come first, then those you haven't heard for longest. The game's own melodies, around a motif that belongs to the world, take their turn among them. Without AI you hear those and everything saved.
 
 ### Difficulty
 
