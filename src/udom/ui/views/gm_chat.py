@@ -172,6 +172,7 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/lore",
     "/help",
     "/autopilot",
+    "/killemall",
     "/quests",
     "/difficulty",
     "/library",

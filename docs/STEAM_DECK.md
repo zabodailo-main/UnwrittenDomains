@@ -20,7 +20,7 @@ Create a **Keyboard & Mouse** layout for your non-Steam shortcut:
 | **X** | `m` | Open Radial Quick-Menu |
 | **Y** | `&` (+ Steam virtual keyboard `STEAM + X`) | Free-text GM action |
 | **LB** / **RB** | `<` / `>` | Ascend / Descend stairs or enter location |
-| **L4** / **R4** | `C` / `K` | Chronicle / Codex |
+| **L4** / **R4** | `C` / `c` | Chronicle / Codex |
 | **L5** / **R5** | `l` / `M` | Loot everything in sight / Message Log history |
 | **Menu (Start)** | `=` | Settings & AI Budget dashboard |
 | **View (Select)** | `?` | Help overlay |

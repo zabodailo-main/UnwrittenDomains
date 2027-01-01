@@ -29,6 +29,7 @@ from udom.engine.actions import (
     kick_lock,
     move_or_bump,
     pickup,
+    ranged_in_hand,
     shot_problem,
     swap_weapon,
     terrain_map,
@@ -96,6 +97,7 @@ from udom.gm.autopilot import (
     loot_order,
     order_for_item,
     quest_order,
+    spree_order,
     visit_order,
     walk_order,
 )
@@ -543,8 +545,10 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
         "J                      : open quests, and which one glitters on the map",
         "g / G                  : walk to the quest goal / ignoring enemies",
         "C                      : view Chronicle",
-        "K                      : view Codex (laws, gods, races, classes)",
-        "L                      : view Hall of Legends",
+        "K                      : killemall: strike down every enemy around",
+        "c                      : view Codex (laws, gods, races, classes)",
+        "l / L                  : loot everything around / ignoring enemies",
+        "H                      : view Hall of Legends",
         "M                      : view Message Log history",
         "Tab                    : Quick Action Menu",
         "=                      : Settings & AI Budget dashboard",
@@ -1729,17 +1733,7 @@ class GameEngine:
         return found
 
     def _ranged_in_hand(self) -> Entity | None:
-        """Return the equipped weapon that can be fired or thrown now, if there is one."""
-        state, rdef, hero = self.state, self.rules.define(), self.state.player()
-        migrate_ranged_slots(hero, state.entities, rdef)
-        for slot in ("ranged", "missile"):
-            arm = state.entities.get(hero.equipment.get(slot, -1))
-            if arm is not None and can_shoot_now(arm, hero, rdef):
-                if not is_launcher(arm, rdef) or total_matching_ammo(
-                    hero, arm, state.entities, rdef
-                ):
-                    return arm
-        return None
+        return ranged_in_hand(self.state, self.rules.define())
 
     def _walk_for(self, order: Order) -> bool:
         """Carry out an order given on the map. Log why it ended early, and tell if it did not."""
@@ -1757,6 +1751,11 @@ class GameEngine:
     def _run_loot(self, *, bold: bool) -> int:
         """Pick up everything in view. With ``bold``, enemies don't stop the round."""
         log_words(self.state, self._run_autopilot(loot_order(bold=bold), self._draw_walk))
+        return 0
+
+    def _run_spree(self) -> int:
+        """Strike down every enemy around the hero. Only low life or a key stops it."""
+        log_words(self.state, self._run_autopilot(spree_order(), self._draw_walk))
         return 0
 
     def _draw_walk(self, status: str) -> None:
@@ -2431,6 +2430,8 @@ class GameEngine:
             return self._run_quest_walk(bold=action == "quest_run")
         if action in ("loot", "loot_run"):
             return self._run_loot(bold=action == "loot_run")
+        if action == "killemall":
+            return self._run_spree()
         if action == "chronicle":
             self._run_chronicle()
             return 0

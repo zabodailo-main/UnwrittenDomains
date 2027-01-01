@@ -17,6 +17,7 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("Wait", "."),
             ("Ability", "z"),
             ("GM Action", "&"),
+            ("Kill Em All", "K"),
         ),
     ),
     (
@@ -38,7 +39,7 @@ RADIAL_CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("Quests", "J"),
             ("Quest Walk", "g"),
             ("Chronicle", "C"),
-            ("Codex", "K"),
+            ("Codex", "c"),
             ("Legends", "H"),
             ("Msg Log", "M"),
             ("Save Universe", "U"),

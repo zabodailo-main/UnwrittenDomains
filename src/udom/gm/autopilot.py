@@ -10,6 +10,7 @@ from __future__ import annotations
 import heapq
 import math
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
@@ -23,6 +24,7 @@ from udom.engine.actions import (
     equip,
     move_or_bump,
     pickup,
+    ranged_in_hand,
     shot_problem,
     terrain_map,
     throw_or_shoot,
@@ -616,6 +618,11 @@ _CONTINUE_RE = re.compile(
     r"(?:continue|resume|proceed|carry on|go on|keep (?:going|walking|exploring))"
     r"(?:please|\W)*"
 )
+_SPREE_RE = re.compile(
+    r"/?kill\s*(?:'|th)?em\s*all|/?killall"
+    r"|kill (?:all|everyone|everybody|everything)(?: (?:the )?(?:enemies|monsters|foes|hostiles))?"
+    r"(?: (?:here|around|around (?:me|you|us|here)|in sight))?"
+)
 _FILLER = frozenset(
     "please lets let's let us can could you now ok okay gm hey the that this those a an to "
     "toward towards over there in on at of from up then just some direction side my".split()
@@ -755,6 +762,8 @@ def format_autopilot_help() -> str:
         '  Loot: "loot", "pick up everything here", "loot the whole floor",\n'
         '    "loot, don\'t stop" (also explores the rest of the floor),\n'
         '    "grab <item>", "take <item> to the east"\n'
+        '  Fight: "killemall", "kill all enemies" (also the K key): strikes down every\n'
+        "    enemy around, and stops only when badly hurt\n"
         '  Move: "walk north 5 steps", "go to <npc/item>", "approach the altar",\n'
         '    "walk to the stairs", "go to town", "go to <known town or dungeon>"\n'
         '  Exits: "go down", "enter the dungeon", "ascend the stairs", "leave this level"\n'
@@ -826,6 +835,11 @@ def quest_order(*, bold: bool = False) -> Order:
 def loot_order(*, bold: bool = False) -> Order:
     """Return the order to pick up everything in view, or else what was seen on this floor."""
     return Order("loot", "picking up everything", bold=bold)
+
+
+def spree_order() -> Order:
+    """Return the order to strike down every enemy around the hero, whatever else turns up."""
+    return Order("spree", "killing spree", bold=True)
 
 
 def approach_order(foe: Entity, reach: int = 1) -> Order:
@@ -933,6 +947,8 @@ def _place_order(state: GameState, text: str) -> Order | None:
 
 def parse_order(state: GameState, rules_def: dict[str, Any], text: str) -> Order | None:
     """Understand a plain unambiguous order without AI, or return ``None`` when in doubt."""
+    if _SPREE_RE.fullmatch(text.lower().strip(" .!")):
+        return spree_order()
     verb, rest, direction = _read(text)
     if not direction and _means_loot_and_explore(text):
         return Order("loot", "looting and exploring", whole_floor=True, explore=True)
@@ -2090,6 +2106,9 @@ class Autopilot:
         # The sweep under way. "Continue" goes on with it, so it outlives an interruption.
         self._sweep: tuple[Order, str] | None = None
         self._wanted: set[int] = set()
+        # The enemies of a killing spree, by where they were last seen, and all their names.
+        self._prey: dict[int, Tile] = {}
+        self._prey_names: dict[int, str] = {}
         self._whole_floor = False
         self._gained: list[str] = []
         self._opened: list[str] = []
@@ -2195,6 +2214,7 @@ class Autopilot:
         self._wait_left = max(1, self.order.steps) if self.order.kind == "wait" else 0
         self._sleep_turns = 0
         self._sleep_needs = needs_levels(state.player()) if self.order.kind == "sleep" else {}
+        self._prey, self._prey_names = {}, {}
         if self.order.kind == "loot":
             self._prepare_loot(state)
 
@@ -2320,6 +2340,9 @@ class Autopilot:
 
         if kind == "fight":
             return self._act_fight(state, rules, rdef)
+
+        if kind == "spree":
+            return self._act_spree(state, rules, rdef)
 
         if kind in _WALK_KINDS:
             return self._act_walk(state, rules, rdef)
@@ -2805,6 +2828,77 @@ class Autopilot:
         if not isinstance(outcome, str):
             self._completed, self.order = done, fight
         return outcome
+
+    def _act_spree(
+        self, state: GameState, rules: RulesInterface, rdef: dict[str, Any]
+    ) -> int | str:
+        """Strike, shoot or chase the nearest enemy, until none is left around the hero."""
+        level, here, hero = state.current_level(), _player_tile(state), state.player()
+        seen = {e.id: (e.pos[1], e.pos[2]) for e in self._hostiles(state) if e.pos is not None}
+        # Whoever fled is looked for where he was last seen, and then forgotten.
+        fled = {
+            i: tile
+            for i, tile in self._prey.items()
+            if i not in seen and state.entities.get(i) is not None and tile not in level.visible
+        }
+        self._prey = {**fled, **seen}
+        self._prey_names.update({i: state.entities.require(i).name for i in seen})
+        if self._prey and self._steps >= _MAX_SEARCH_STEPS:
+            return self._abort(state, rules, f"That is a long fight. {ASK}")
+
+        life = str(rdef.get("life_stat", "hp"))
+        near = [i for i, tile in seen.items() if chebyshev(here, tile) <= 1]
+        if near:
+            foe = min(near, key=lambda i: (state.entities.require(i).stats.get(life, 0), i))
+            x, y = seen[foe]
+            self._steps += 1
+            res = move_or_bump(state, hero.id, x - here[0], y - here[1], rules)
+            if not res.ok:
+                return self._abort(state, rules, f"Cannot attack {self._prey_names[foe]}. {ASK}")
+            return res.cost
+        arm = ranged_in_hand(state, rdef)
+        if arm is not None and is_launcher(arm, rdef):
+            reach = int(arm.stats.get("range", 6))
+            aims = [t for t in seen.values() if not shot_problem(state, t, reach, rdef)]
+            if aims:
+                self._steps += 1
+                aim = min(aims, key=lambda t: (chebyshev(here, t), t))
+                res = throw_or_shoot(state, hero.id, arm.id, aim, rules)
+                if not res.ok:
+                    return self._abort(state, rules, f"Cannot shoot {arm.name}. {ASK}")
+                return res.cost
+
+        route = self._route_to_prey(state, rdef, seen) or self._route_to_prey(state, rdef, fled)
+        if route:
+            return self._step_to(state, rules, route[0])
+        slain = Counter(n for i, n in self._prey_names.items() if state.entities.get(i) is None)
+        words = ""
+        if slain:
+            names = ", ".join(f"{n} x{k}" if k > 1 else n for n, k in slain.most_common())
+            words = f"The killing spree is over. Slain: {names}"
+        if seen:
+            far = ", ".join(dict.fromkeys(self._prey_names[i] for i in seen))
+            words += f"{'. ' if words else ''}I can't safely reach {far}"
+        elif not words:
+            words = "The enemies got away" if self._prey_names else "I see no enemies here"
+        if not slain:
+            return self._abort(state, rules, f"{words}. What next?")
+        self._finish_step(words)
+        return 0
+
+    @staticmethod
+    def _route_to_prey(
+        state: GameState, rdef: dict[str, Any], prey: dict[int, Tile]
+    ) -> list[Tile] | None:
+        """Return the shortest safe way next to any of ``prey``."""
+        ends = {(x + dx, y + dy) for x, y in prey.values() for dx, dy in DIRECTIONS.values()}
+        people = _actor_tiles(state)
+        # Those standing in the way may move on, so ways past them come second.
+        for blocked in (people, []) if ends else ():
+            cost, prev = _paths(state, terrain_map(rdef), blocked)
+            if known := [t for t in ends if t in cost]:
+                return _route(prev, min(known, key=lambda t: (cost[t], t)))
+        return None
 
     def _fight_news(self, state: GameState, rules_def: dict[str, Any]) -> str:
         """Return what ends a fight early: low life, another enemy, or a harmful status."""

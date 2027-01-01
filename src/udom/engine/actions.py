@@ -16,6 +16,7 @@ from udom.engine.items import (
     WEAPON_SLOTS,
     _alike,
     ammo_type_label,
+    can_shoot_now,
     equipment_with,
     find_matching_ammo,
     format_equip_stat_changes,
@@ -34,6 +35,7 @@ from udom.engine.items import (
     item_slot,
     migrate_ranged_slots,
     place_for,
+    total_matching_ammo,
     weapon_to_swap_to,
 )
 from udom.engine.level import Level
@@ -958,6 +960,20 @@ def _consume_one_ammo(
         _merge_floor_item(state, ammo, (level_id, tx, ty), rdef)
     else:
         state.entities.remove(ammo.id)
+
+
+def ranged_in_hand(state: GameState, rules_def: dict[str, Any]) -> Entity | None:
+    """Return the equipped weapon that can be fired or thrown now, if there is one."""
+    hero = state.player()
+    migrate_ranged_slots(hero, state.entities, rules_def)
+    for slot in ("ranged", "missile"):
+        arm = state.entities.get(hero.equipment.get(slot, -1))
+        if arm is not None and can_shoot_now(arm, hero, rules_def):
+            if not is_launcher(arm, rules_def) or total_matching_ammo(
+                hero, arm, state.entities, rules_def
+            ):
+                return arm
+    return None
 
 
 def shot_problem(

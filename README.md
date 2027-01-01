@@ -82,7 +82,8 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `J` | Open [quests](#quests) and the way there, without AI |
 | `g` / `G` | [Walk to the quest goal](#walking-to-the-goal) / the same, ignoring enemies |
 | `l` / `L` | Loot everything in sight, or else what you saw earlier on this floor / the same, ignoring enemies. The stops are those of [`g` and `G`](#walking-to-the-goal), and any key stops both |
-| `C` / `K` / `H` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
+| `K` | [Killemall](#killemall): strike down every enemy around you |
+| `C` / `c` / `H` / `M` | Chronicle / Codex / Hall of Legends / Message Log history |
 | `Tab` | Categorized Quick Action Menu |
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `v` / `V` | Open the [Sound](#sound) screen, with the cursor on the sound / on the [music](#music) |
@@ -260,6 +261,15 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If its action can't work as written, such as one with a wrong name, the model gets the reason and one more try. If a local model still can't turn an order into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
 - Type `/autopilot` (or `/help autopilot`) in GM chat to see the list of zero-LLM commands and multiword examples.
 - When a walk breaks off, because of an enemy, a wound, a find or a key, the keys go to the map at once, so you can act right away. The chat stays open only after an order that was completed or couldn't start.
+
+#### Killemall
+
+`K` sends your hero on a killing spree. Typing `killemall` or `kill all enemies` in the GM chat does the same, and neither costs an AI call.
+
+- He strikes whoever stands next to him, the weakest first, and then goes for the nearest enemy. With a loaded bow or gun in hand he shoots first, and draws his melee weapon when someone reaches him.
+- New enemies join the list, and items, people and wounds don't stop him. Whoever runs away is chased to where he was last seen.
+- It ends when no enemy is left around, when you press a key, or when you are hit with a third of your life or less left. Pressing `K` again goes on.
+- Peaceful people are safe. Enemies behind lava or the like are left alone if he can't shoot them.
 
 #### Let the GM play
 

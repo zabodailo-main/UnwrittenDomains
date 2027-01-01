@@ -163,7 +163,7 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     from udom.ui.views.gm_chat import _format_focused_chat_footer, render_gm_chat
     from udom.ui.views.status import format_hint_bar, render_status
 
-    items = ("[1-9] move", "[@] char", "[/] gm", "[i] inv", "[K] codex")
+    items = ("[1-9] move", "[@] char", "[/] gm", "[i] inv", "[c] codex")
     narrow = format_hint_bar(items, 26)
     assert narrow == "[1-9] move  [@] char"
     assert "[/]" not in narrow or narrow.endswith("[/] gm")

@@ -22,6 +22,7 @@ from udom.gm.autopilot import (
     order_from_ai,
     parse_order,
     parse_order_from_ai,
+    spree_order,
 )
 from udom.rules.client import InProcessRules
 from udom.ui.screen import BufferScreen
@@ -1312,3 +1313,73 @@ def test_the_gm_is_told_what_lies_under_the_hero() -> None:
     floor = order_context(engine.state, RULES).splitlines()[0]
     assert floor.startswith("On the floor: ")
     assert floor.endswith("here)")
+
+
+def _foe(engine: GameEngine, x: int, y: int, hp: float = 1.0) -> Entity:
+    foe = _add(engine, "actor", "cave_rat", x, y)
+    foe.stats["hp"] = foe.stats["hp_max"] = hp
+    return foe
+
+
+def _sturdy(engine: GameEngine) -> Entity:
+    hero = engine.state.player()
+    hero.stats["hp"] = hero.stats["hp_max"] = 5000.0
+    return hero
+
+
+def test_killemall_slays_all_enemies_and_stops_for_nothing_else() -> None:
+    engine = _engine(ROOM)
+    state = engine.state
+    hero = _sturdy(engine)
+    foes = [_foe(engine, x, y) for x, y in ((7, 5), (1, 1), (11, 9))]
+    friend = state.entities.create(
+        "actor",
+        "Otis",
+        "t",
+        "white",
+        pos=(state.current_level_id, 3, 8),
+        stats={"hp": 9.0, "hp_max": 9.0},
+        faction="peaceful",
+        ai="peaceful",
+    )
+    _add(engine, "item", "dagger", 9, 2)
+    assert engine.keymap.resolve("K") == "killemall"
+    engine.handle_player_key("K")
+    assert all(state.entities.get(f.id) is None for f in foes)
+    assert state.entities.get(friend.id) is not None and hero.stats["hp"] > 0
+    assert any("The killing spree is over. Slain: " in m.text for m in state.messages)
+
+
+def test_killemall_needs_no_ai_in_the_chat() -> None:
+    for text in ("killemall", "/killemall", "Kill 'em all!", "kill all enemies around"):
+        engine = _engine(
+            ROOM, ai_provider=_Provider({}), budget=BudgetManager(caps={"gm": 5}, offline=False)
+        )
+        _sturdy(engine)
+        foe = _foe(engine, 9, 5)
+        assert "Slain: " in _say(engine, text), text
+        assert engine.state.entities.get(foe.id) is None
+    state = engine.state
+    for text in ("kill the rat", "should i kill all enemies?", "kill all but the rat"):
+        assert parse_order(state, RDEF, text) is None, text
+
+
+def test_killemall_stops_when_badly_hurt_or_out_of_reach() -> None:
+    engine = _engine(["@.~~.....", "..~~.....", "..~~....."])
+    _sturdy(engine)
+    far = _foe(engine, 8, 1)
+    far.ai = "none"
+    update_fov(engine.state, RDEF)
+    said = engine._run_autopilot(spree_order(), lambda _s: None)
+    assert "can't safely reach" in said and engine.state.turn == 0
+
+    engine = _engine(ROOM)
+    hero = engine.state.player()
+    hero.stats["hp_max"] = 5000.0
+    hero.stats["hp"] = 1000.0
+    foe = _foe(engine, 7, 5, hp=100_000.0)
+    said = engine._run_autopilot(spree_order(), lambda _s: None)
+    assert "badly hurt" in said and engine.state.entities.get(foe.id) is not None
+
+    engine = _engine(ROOM)
+    assert "no enemies" in engine._run_autopilot(spree_order(), lambda _s: None)

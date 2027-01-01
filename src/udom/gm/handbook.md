@@ -14,12 +14,12 @@ Consecrate: j, then c, then the letter before the god's name in the list. The pr
 Desecrate: -{{desecrate_loss}} favor with the owner, +{{desecrate_rival}} with rivals, and the oath is lost if it was the patron. A shattered altar only offers c, and then no god gets angry.
 Sacrifice: a quarter of the item's value as favor, {{offer_min}} to {{offer_max}}. An item that suits the god gives half as much again, at most {{offer_best}}. The item is gone.
 Patron: needs {{patron_min}} favor, gives +{{patron_gain}} and counts as one tier higher. Leaving a patron for another costs {{patron_left}} favor with the old one.
-Deeds: each god likes some deeds ({{liked}}) and dislikes others ({{disliked}}), and reacts at most once in {{reaction_turns}} turns. The codex (K) lists the gods and what their favor does.
+Deeds: each god likes some deeds ({{liked}}) and dislikes others ({{disliked}}), and reacts at most once in {{reaction_turns}} turns. The codex (c) lists the gods and what their favor does.
 Tiers: Favored from 20, Devoted from 50, Champion from 80; Disfavored below -19, Anathema below -59.
 
 ## Prayer and World Laws
 words: pray, law, miracle, gift, blessing
-Stand on an altar, press j, then p, and write the wish. The god needs favor of 0 or more and rests {{prayer_rest}} turns after a prayer, half as long after a refusal. A granted prayer costs favor, less from tier Devoted on, and rivals lose {{prayer_rival}} favor. The answer is a World Law: a new rule for the whole world, monsters included. It may also hold a gift for the hero alone, such as a skill, an attribute or an ability; that is how a beast can learn to read. A refusal says why; change the wish and ask again later. The codex (K) lists the laws in force.
+Stand on an altar, press j, then p, and write the wish. The god needs favor of 0 or more and rests {{prayer_rest}} turns after a prayer, half as long after a refusal. A granted prayer costs favor, less from tier Devoted on, and rivals lose {{prayer_rival}} favor. The answer is a World Law: a new rule for the whole world, monsters included. It may also hold a gift for the hero alone, such as a skill, an attribute or an ability; that is how a beast can learn to read. A refusal says why; change the wish and ask again later. The codex (c) lists the laws in force.
 
 ## Quests
 words: quest, task, errand, reward, bounty, job, mission, rumor, rumour, gossip, directions, nearest
