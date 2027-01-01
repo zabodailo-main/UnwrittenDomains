@@ -1280,6 +1280,283 @@
      0.4
     ],
     "width": 0.1
+   },
+   "acorn rattle": {
+    "color": [
+     1400.0,
+     900.0
+    ],
+    "fade": 0.65,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.11,
+    "index": 1.8,
+    "len": 0.08,
+    "level": 0.55,
+    "loose": 0.65,
+    "noise": 0.45,
+    "pitch": [
+     520.0,
+     380.0
+    ],
+    "ratio": 1.6,
+    "repeat": 4,
+    "step": -2.0,
+    "width": 0.35
+   },
+   "bark beetle tap": {
+    "color": [
+     1700.0,
+     1100.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.16,
+    "index": 1.9,
+    "len": 0.06,
+    "level": 0.45,
+    "loose": 0.55,
+    "noise": 0.42,
+    "pitch": [
+     680.0,
+     440.0
+    ],
+    "ratio": 1.4,
+    "repeat": 4,
+    "width": 0.3
+   },
+   "dewdrop leaf plop": {
+    "attack": 0.05,
+    "color": [
+     1200.0,
+     2200.0
+    ],
+    "flavors": [
+     "peaceful"
+    ],
+    "index": 0.8,
+    "len": 0.15,
+    "level": 0.5,
+    "loose": 0.3,
+    "noise": 0.25,
+    "pitch": [
+     380.0,
+     920.0
+    ],
+    "repeat": 1,
+    "width": 0.35
+   },
+   "distant lute strum": {
+    "attack": 0.02,
+    "color": [
+     1600.0,
+     900.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "peaceful",
+     "heroic"
+    ],
+    "gap": 0.24,
+    "index": 1.6,
+    "len": 0.45,
+    "level": 0.45,
+    "loose": 0.3,
+    "noise": 0.08,
+    "pitch": [
+     330.0,
+     326.0
+    ],
+    "ratio": 2.0,
+    "repeat": 3,
+    "step": 4.0,
+    "vib": [
+     3.0,
+     0.15
+    ],
+    "width": 0.25
+   },
+   "distant sheep bleat": {
+    "attack": 0.22,
+    "color": [
+     950.0,
+     1200.0,
+     850.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.45,
+    "index": 2.1,
+    "len": 0.65,
+    "level": 0.48,
+    "loose": 0.5,
+    "noise": 0.12,
+    "pitch": [
+     360.0,
+     340.0,
+     310.0
+    ],
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     7.0,
+     0.45
+    ],
+    "vib": [
+     6.5,
+     0.85
+    ],
+    "width": 0.25
+   },
+   "hedgehog snuffle": {
+    "attack": 0.25,
+    "color": [
+     1100.0,
+     1900.0,
+     1300.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward",
+     "peaceful"
+    ],
+    "gap": 0.22,
+    "index": 0.5,
+    "len": 0.14,
+    "level": 0.5,
+    "loose": 0.55,
+    "noise": 0.92,
+    "pitch": [
+     260.0,
+     310.0
+    ],
+    "repeat": 4,
+    "step": 1.0,
+    "width": 0.45
+   },
+   "hollow reed whistle": {
+    "attack": 0.45,
+    "color": [
+     950.0,
+     1150.0,
+     900.0
+    ],
+    "fade": 0.35,
+    "flavors": [
+     "peaceful",
+     "eerie"
+    ],
+    "index": 0.4,
+    "len": 1.25,
+    "level": 0.6,
+    "loose": 0.5,
+    "noise": 0.65,
+    "pitch": [
+     540.0,
+     610.0,
+     560.0
+    ],
+    "repeat": 1,
+    "trem": [
+     2.5,
+     0.25
+    ],
+    "vib": [
+     4.0,
+     0.35
+    ],
+    "width": 0.12
+   },
+   "pewter cup clink": {
+    "color": [
+     2800.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 2.2,
+    "len": 0.22,
+    "level": 0.4,
+    "loose": 0.4,
+    "noise": 0.2,
+    "pitch": [
+     1180.0,
+     1160.0
+    ],
+    "ratio": 2.76,
+    "repeat": 2,
+    "step": 2.0,
+    "width": 0.2
+   },
+   "pheasant wing whir": {
+    "attack": 0.15,
+    "color": [
+     700.0,
+     1400.0,
+     900.0
+    ],
+    "fade": 0.75,
+    "flavors": [
+     "awkward"
+    ],
+    "index": 1.0,
+    "len": 0.75,
+    "level": 0.55,
+    "loose": 0.4,
+    "noise": 0.95,
+    "pitch": [
+     320.0,
+     280.0
+    ],
+    "repeat": 1,
+    "trem": [
+     14.0,
+     0.65
+    ],
+    "width": 0.55
+   },
+   "wren tiny trill": {
+    "attack": 0.2,
+    "color": [
+     3200.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.09,
+    "index": 0.3,
+    "len": 0.11,
+    "level": 0.42,
+    "loose": 0.45,
+    "noise": 0.04,
+    "pitch": [
+     2200.0,
+     2650.0,
+     2350.0,
+     2800.0
+    ],
+    "repeat": 5,
+    "step": 1.0,
+    "trem": [
+     8.0,
+     0.2
+    ],
+    "vib": [
+     9.0,
+     0.5
+    ],
+    "width": 0.2
    }
   }
  }
