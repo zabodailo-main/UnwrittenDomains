@@ -454,12 +454,17 @@ def save_settings(settings: dict[str, Any], path: Path | None = None) -> Path:
     return target
 
 
-def save_sound(settings: dict[str, Any], path: Path | None = None) -> None:
-    """Save the sound settings and leave everything else in the file as it is."""
+def save_sound(settings: dict[str, Any], path: Path | None = None) -> bool:
+    """Save the sound settings and leave everything else in the file as it is.
+
+    Returns whether that worked. If not, the choice still counts until the game ends.
+    """
     target = settings_path() if path is None else Path(path)
     try:
         raw = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
         if isinstance(raw, dict):
             save_settings({**raw, "sound": settings["sound"]}, target)
+            return True
     except (OSError, ValueError):
-        pass  # The choice still counts until the game ends.
+        pass
+    return False

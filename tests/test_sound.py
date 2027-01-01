@@ -289,6 +289,29 @@ def test_sound_screen_changes_levels_and_asks_for_voices(make_board: Make) -> No
     assert _soon(lambda: len(player.peaks) == 1)
 
 
+def _pages(screen: BufferScreen) -> list[str]:
+    """Return a list that gets every page the screen shows from now on."""
+    seen: list[str] = []
+    screen.refresh = lambda: seen.append(screen.render_text())  # type: ignore[method-assign]
+    return seen
+
+
+def test_s_on_the_sound_screen_saves_and_says_whether_it_worked(
+    make_board: Make, tmp_path: Path
+) -> None:
+    board, _, settings = make_board()
+    settings["sound"]["volume"] = 9
+    (tmp_path / "file").write_text("")
+    for path, answer in ((None, "Saved."), (tmp_path / "file" / "x.json", "could not be written")):
+        screen = BufferScreen(80, 25)
+        screen.push_keys("s", "ESC")
+        seen = _pages(screen)
+        run_sound_view(screen, settings, SoundMenu(board, str, str), path=path)
+        assert "[s] save" in seen[0] and "[ESC] back" in seen[0]
+        assert answer not in seen[0] and answer in seen[-1]
+    assert load_settings()["sound"]["volume"] == 9
+
+
 def test_sound_screen_sets_the_music_for_battle(make_board: Make) -> None:
     board, _, settings = make_board()
     screen = BufferScreen(80, 25)

@@ -22,10 +22,10 @@ if TYPE_CHECKING:
 
 _BAR = 10
 _HINTS = (
-    "[UP/DOWN] row",
-    "[LEFT/RIGHT] change",
+    "[ARROWS] row, change",
     "[ENTER] try",
     "[v/V] on/off",
+    "[s] save",
     "[ESC] back",
 )
 _ROWS: tuple[tuple[str, str, str], ...] = (
@@ -228,6 +228,11 @@ def run_sound_view(
             config["enabled"] = not config["enabled"]
             _changed()
             _try("events")
+        elif key == "s":
+            if save_sound(settings, path):
+                note = "Saved. Changes on this screen are also saved at once, without s."
+            else:
+                note = "The settings file could not be written. This counts until you quit."
         elif key == "N":
             note = menu.delete() if menu is not None else "Only in a running game."
         elif key == "V" or (row == "music_on" and key in ("LEFT", "RIGHT", "ENTER", " ")):
