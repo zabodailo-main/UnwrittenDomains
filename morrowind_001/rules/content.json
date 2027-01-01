@@ -1211,6 +1211,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "yellow",
+      "desc": "Sturdy chitin-lined finery that makes tax collectors salute twice.",
+      "glyph": "[",
+      "id": "relic_lv9_1_1",
+      "name": "Silt-Silk Magistrate Coat",
+      "slot": "body",
+      "stats": {
+        "armor": 5,
+        "cha_bonus": 3,
+        "value": 162
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "magenta",
+      "desc": "A tiny levitating saucer buzzing softly with borrowed tower-magic.",
+      "glyph": "\"",
+      "id": "relic_lv9_2_1",
+      "name": "Telvanni Teacup Pendant",
+      "slot": "neck",
+      "stats": {
+        "armor": 2,
+        "skill_athletics_bonus": 1,
+        "skill_lore_bonus": 4,
+        "value": 162
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3046,6 +3081,64 @@
       },
       "tags": [
         "plant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "cyan",
+      "danger": 9,
+      "desc": "A spectral ancestor forever hunting a dry handkerchief in the ash.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv9_1_1",
+      "name": "Sneezy Tomb Wraith",
+      "stats": {
+        "armor": 5,
+        "atk": 15,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 61,
+        "hp_max": 61,
+        "int": 9,
+        "level": 9,
+        "speed": 113,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "spirit"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 10,
+      "desc": "A stout, ash-dusted lizard-hound with a very serious biting habit.",
+      "faction": "hostile",
+      "glyph": "D",
+      "id": "foe_lv9_2_1",
+      "name": "Bramble-Backed Durzog",
+      "stats": {
+        "armor": 4,
+        "atk": 18,
+        "cha": 4,
+        "con": 15,
+        "danger": 10,
+        "dex": 14,
+        "hp": 64,
+        "hp_max": 64,
+        "int": 9,
+        "level": 10,
+        "speed": 92,
+        "str": 15,
+        "wil": 9,
+        "xp_value": 212
+      },
+      "tags": [
+        "beast"
       ]
     }
   ],
