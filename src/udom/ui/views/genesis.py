@@ -1584,9 +1584,19 @@ def _brainstorm_themes_ai(
     return cleaned, f"AI imagined {len(cleaned)} new themes.", tick
 
 
-def _prompt_line(screen: Screen, title: str, prompt: str) -> str:
+def prompt_line(
+    screen: Screen,
+    title: str,
+    prompt: str,
+    *,
+    hint: str = "",
+    escape_label: str = "cancel",
+    limit: int = 80,
+    allowed: Callable[[str], bool] = str.isprintable,
+    tick: int = 0,
+) -> str:
+    """Ask for a line of text. ESC returns an empty one. ``hint`` stands below the line."""
     buf = ""
-    tick = 0
     while True:
         def _draw(t: int, _buf: str = buf) -> None:
             box = render_fairy_frame(
@@ -1596,11 +1606,13 @@ def _prompt_line(screen: Screen, title: str, prompt: str) -> str:
                 motif="portal",
                 accent="cyan",
                 show_crest=(screen.height >= 25),
-                footer="[ENTER] confirm  [BACKSPACE] delete  [ESC] cancel",
+                footer=f"[ENTER] confirm  [BACKSPACE] delete  [ESC] {escape_label}",
             )
-            box = box.centered(max(len(prompt), len(_buf) + 3, 60), 3)
+            box = box.centered(max(len(prompt), len(_buf) + 3, 60), 5 if hint else 3)
             screen.put(box.left, box.top, prompt[: box.width], "white")
             screen.put(box.left, box.top + 2, f"> {_buf}_"[: box.width], "cyan", bold=True)
+            if hint:
+                screen.put(box.left, box.top + 4, hint[: box.width], "grey")
             screen.refresh()
 
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
@@ -1612,7 +1624,7 @@ def _prompt_line(screen: Screen, title: str, prompt: str) -> str:
             return ""
         elif key in ("SCROLL_UP", "SCROLL_DOWN"):
             continue
-        elif len(key) == 1 and key.isprintable() and len(buf) < 80:
+        elif len(key) == 1 and allowed(key) and len(buf) < limit:
             buf += key
 
 
@@ -1766,7 +1778,7 @@ def run_genesis_wizard(
                 theme = fresh_one[0][0] if fresh_one else themes[0][0]
             break
         if key == "t":
-            custom = _prompt_line(screen, "Custom World Theme", "Describe your world in a line:")
+            custom = prompt_line(screen, "Custom World Theme", "Describe your world in a line:")
             if custom:
                 ok, _ = check_content_ceiling(custom)
                 theme = custom if ok else themes[0][0]

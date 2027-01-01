@@ -197,7 +197,7 @@ This comes on top of the tone. Above level 30, creatures whose danger is below a
 
 **Winning:** reach level 41 and you have won. The run ends with fireworks, the narrator writes the end of your story, and you enter the Hall of Legends as a winner.
 
-The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once. In every menu, `u` `m` `h` `k` also work as the arrows and `j` as ENTER, so those five letters never name a row.
+The menus before the game (world, saved universe, tone, run length, race, class) work like the inventory: Up/Down or the wheel moves the cursor and ENTER selects. The letter or digit of a row selects it at once. Last, you name your hero, with up to 20 letters, Latin, Cyrillic or others of normal width; without a name, the hero is called Wanderer. In every menu, `u` `m` `h` `k` also work as the arrows and `j` as ENTER, so those five letters never name a row.
 
 See [docs/STEAM_DECK.md](docs/STEAM_DECK.md) for Steam Input template mappings and small-screen tips.
 

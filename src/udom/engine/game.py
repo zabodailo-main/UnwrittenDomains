@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -168,6 +169,7 @@ from udom.ui.views.console import (
 from udom.ui.views.death import render_death
 from udom.ui.views.dialogue import Portraits, run_dialogue
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
+from udom.ui.views.genesis import prompt_line
 from udom.ui.views.gm_chat import (
     ChatScroll,
     chat_shows_pictures,
@@ -363,13 +365,17 @@ def _exit_way(level: Any, loc_kind: str) -> str:
     return f"{ex['name']} lies {way}"
 
 
+DEFAULT_HERO_NAME = "Wanderer"
+_NAME_MAX = 20
+
+
 def new_game(
     rules: RulesInterface,
     *,
     seed: int = 1,
     race_id: str = "human",
     class_id: str = "fighter",
-    player_name: str = "Wanderer",
+    player_name: str = DEFAULT_HERO_NAME,
     run_id: str | None = None,
     world_concept: dict[str, Any] | None = None,
     pantheon: list[dict[str, Any]] | None = None,
@@ -584,12 +590,12 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
 
 
 def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[str, str, str]:
-    """Simple keyboard-driven race/class/name selection inside an animated fairy frame."""
+    """Let the player choose a race and a class, and type a name."""
     races = list(rules_def.get("races", ()))
     classes = list(rules_def.get("classes", ()))
     tick = 0
 
-    def _pick(title: str, heading: str, options: list[dict[str, Any]]) -> str:
+    def _pick(title: str, heading: str, options: list[dict[str, Any]]) -> dict[str, Any]:
         nonlocal tick
         options = options[: len(ROW_LETTERS)]
         pad = max(len(opt["name"]) for opt in options)
@@ -601,12 +607,30 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
             heading=heading,
             tick=tick,
         )
-        return str(options[picked]["id"])
+        return options[picked]
 
-    race_id = _pick("Choose your Race", "Races", races)
-    class_id = _pick("Choose your Class", "Classes", classes)
-    name = "Wanderer"
-    return race_id, class_id, name
+    def _in_name(char: str) -> bool:
+        # The name goes into the log and into prompts, so it has no markup or quotes.
+        # Characters two columns wide would shift the rows they stand in.
+        wide = unicodedata.east_asian_width(char) in "WF"
+        return char in " -'." or (unicodedata.category(char)[0] in "LN" and not wide)
+
+    race = _pick("Choose your Race", "Races", races)
+    job = _pick("Choose your Class", "Classes", classes)
+    typed = prompt_line(
+        screen,
+        "Name your Hero",
+        f"What is the name of your hero, the {race['name']} {job['name']}?",
+        hint=f"Leave it empty to be called {DEFAULT_HERO_NAME}.",
+        escape_label=DEFAULT_HERO_NAME,
+        limit=_NAME_MAX,
+        allowed=_in_name,
+        tick=tick,
+    )
+    name = " ".join(typed.split())
+    if not any(char.isalnum() for char in name):
+        name = DEFAULT_HERO_NAME
+    return str(race["id"]), str(job["id"]), name
 
 
 # Item actions by keymap action: the title of the list and the verb in its footer.

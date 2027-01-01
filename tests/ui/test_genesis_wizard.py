@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from udom.ai.budget import BudgetManager
 from udom.ai.provider import AIRequest, AIResponse
 from udom.engine.game import run_character_creation
@@ -254,9 +256,33 @@ def test_race_and_class_are_chosen_with_the_cursor_or_a_letter() -> None:
         for key in ("races", "classes")
     }
     scr = BufferScreen(80, 25, keys=["UP", "DOWN", "x", "ESC", "ENTER", "c"])
-    assert run_character_creation(scr, rdef)[:2] == ("races1", "classes2")
+    with pytest.raises(EOFError):  # It asks for the name next.
+        run_character_creation(scr, rdef)
+    assert "the Name 1 Name 2?" in scr.render_text()
+    scr = BufferScreen(80, 25, keys=["ENTER"])
+    with pytest.raises(EOFError):
+        run_character_creation(scr, rdef)
     text = scr.render_text()
     assert "Classes" in text and ">a) Name 0" in text.replace("*a)", ">a)")
+
+
+@pytest.mark.parametrize(
+    ("typed", "name"),
+    [
+        ([*"Brom j. O'Hara"], "Brom j. O'Hara"),
+        ([*" Торин  II "], "Торин II"),
+        ([*"{<龍Zoex>}", "BACKSPACE", "CLICK", "SCROLL_UP", "LEFT"], "Zoe"),
+        ([*"Abcdefghij" * 3], "Abcdefghij" * 2),
+        ([], "Wanderer"),
+        ([*" -."], "Wanderer"),
+    ],
+)
+def test_hero_gets_the_typed_name(typed: list[str], name: str) -> None:
+    rdef = {key: [{"id": key, "name": key}] for key in ("races", "classes")}
+    scr = BufferScreen(80, 25, keys=["ENTER", "ENTER", *typed, "ENTER"])
+    assert run_character_creation(scr, rdef) == ("races", "classes", name)
+    scr = BufferScreen(80, 25, keys=["ENTER", "ENTER", *typed, "ESC"])
+    assert run_character_creation(scr, rdef)[2] == "Wanderer"
 
 
 def test_new_world_row_of_the_saved_universes_can_be_reached() -> None:
