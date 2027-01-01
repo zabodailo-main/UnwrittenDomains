@@ -433,7 +433,7 @@ def test_cli_live_ai_uses_layered_declarative_laws(
         return "human", "fighter", "Kay"
 
     monkeypatch.setattr(cli_mod, "run_character_creation", _fake_creation)
-    monkeypatch.setattr(cli_mod, "show_story", lambda *_a: _see_deco())
+    monkeypatch.setattr(cli_mod, "show_story", lambda *_a, **_k: _see_deco())
     monkeypatch.setattr(
         cli_mod,
         "run_with_genesis_screen",

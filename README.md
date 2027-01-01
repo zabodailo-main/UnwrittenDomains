@@ -89,7 +89,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `=` | Settings (visual/deco themes, ASCII/Unicode glyphs, mists timeout) & AI Budget dashboard |
 | `v` / `V` | Open the [Sound](#sound) screen, with the cursor on the sound / on the [music](#music) |
 | `N` | Delete the [tune](#music) that is playing, and go on with another one |
-| `?` / `S` / `Q` | Help / Save & Quit / Quit without saving (asks first, only `y` quits) |
+| `?` / `S` / `Q` | Help / Save & Quit / Quit without saving (asks first, only `y` quits). `Q` also quits while you create a world or hero; where you type text, use `ESC` |
 
 Settings (`=`) has five visual themes, chosen with `t`. Each has its own colors, animated border, rulers and status bar animation. The start screens use the chosen theme too.
 

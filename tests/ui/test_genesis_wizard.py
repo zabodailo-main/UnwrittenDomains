@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
+
 import pytest
 
 from udom.ai.budget import BudgetManager
@@ -24,7 +27,12 @@ from udom.ui.views.genesis import (
     roll_seed_themes,
     run_genesis_wizard,
 )
-from udom.ui.views.genesis_loader import GenesisProgress, render_genesis_screen
+from udom.ui.views.genesis_loader import (
+    GenesisProgress,
+    render_genesis_screen,
+    run_with_genesis_screen,
+)
+from udom.ui.views.quit import LeaveGame
 from udom.ui.views.story import show_story
 
 
@@ -281,8 +289,54 @@ def test_hero_gets_the_typed_name(typed: list[str], name: str) -> None:
     rdef = {key: [{"id": key, "name": key}] for key in ("races", "classes")}
     scr = BufferScreen(80, 25, keys=["ENTER", "ENTER", *typed, "ENTER"])
     assert run_character_creation(scr, rdef) == ("races", "classes", name)
-    scr = BufferScreen(80, 25, keys=["ENTER", "ENTER", *typed, "ESC"])
-    assert run_character_creation(scr, rdef)[2] == "Wanderer"
+
+
+def _creation_screens() -> dict[str, tuple[list[str], Callable[[BufferScreen], object]]]:
+    """Return each screen before the first turn, with the keys that lead to it."""
+    rdef = {key: [{"id": key, "name": key}] for key in ("races", "classes")}
+    saved = [{"universe_id": "u1", "name": "World 1"}]
+    config = GenesisConfig(theme="Ashen Steppe", tone="grim", run_length="standard", seed=5)
+
+    def _wizard(scr: BufferScreen) -> object:
+        return run_genesis_wizard(scr, default_seed=1, universes=saved)
+
+    def _hero(scr: BufferScreen) -> object:
+        return run_character_creation(scr, rdef)
+
+    async def _slow(prog: GenesisProgress) -> None:
+        while not prog.is_skip_requested():
+            await asyncio.sleep(0.01)
+
+    return {
+        "theme": ([], _wizard),
+        "saved universes": (["s"], _wizard),
+        "tone": (["a"], _wizard),
+        "length": (["a", "ENTER"], _wizard),
+        "race": ([], _hero),
+        "class": (["ENTER"], _hero),
+        "name": (["ENTER", "ENTER", "Q"], _hero),
+        "loading": ([], lambda scr: run_with_genesis_screen(scr, config, _slow, tick_s=0.01)),
+        "story": ([], lambda scr: show_story(scr, "Mara", "word " * 900)),
+    }
+
+
+@pytest.mark.parametrize("name", list(_creation_screens()))
+def test_every_creation_screen_offers_to_quit_and_asks_first(name: str) -> None:
+    keys, run = _creation_screens()[name]
+    key = "ESC" if name == "name" else "Q"  # A name may have a Q in it.
+    footers: list[str] = []
+
+    class Recorder(BufferScreen):
+        def refresh(self) -> None:
+            super().refresh()
+            footers.append(self.row_text(24))
+
+    # No stays on the same screen, so the second time works, too.
+    with pytest.raises(LeaveGame):
+        run(Recorder(80, 25, keys=[*keys, key, "n", key, "y"]))
+    asked = [i for i, footer in enumerate(footers) if "[y] quit" in footer]
+    assert len(asked) == 2
+    assert all(f"[{key}] quit" in footers[i - 1] for i in asked)
 
 
 def test_new_world_row_of_the_saved_universes_can_be_reached() -> None:

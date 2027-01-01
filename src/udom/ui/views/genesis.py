@@ -19,6 +19,7 @@ from udom.ui.keymap import ROW_LETTERS, menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame, wait_animated_key
 from udom.ui.views.menu import INDENT, move_cursor, pick_option, put_choice
+from udom.ui.views.quit import QUIT_HINT, ask_to_leave
 from udom.ui.views.status import format_hint_bar
 
 if TYPE_CHECKING:
@@ -1270,6 +1271,7 @@ def render_genesis_theme_screen(
     hints = [
         "[ENTER] select",
         "[UP/DOWN] move",
+        QUIT_HINT,
         "[letter] pick",
         "[t] custom",
         "[r] surprise",
@@ -1334,7 +1336,7 @@ def render_universe_picker(
     tick: int = 0,
 ) -> None:
     """Render the saved-universe selector inside an animated fairy frame."""
-    hints = ["[ENTER] select", "[UP/DOWN] move", "[letter] load"]
+    hints = ["[ENTER] select", "[UP/DOWN] move", QUIT_HINT, "[letter] load"]
     if has_sync:
         hints.append("[s] sync git")
     if allow_stock:
@@ -1452,6 +1454,9 @@ def pick_universe(
 
         key, tick = wait_animated_key(screen, _draw, start_tick=tick)
         key = menu_key(key)
+        if key == "Q":
+            ask_to_leave(screen)
+            continue
         if key in ("ESC", "q") or (allow_stock and key == "n"):
             return None, tick
         if key == "s" and on_sync is not None:
@@ -1593,9 +1598,13 @@ def prompt_line(
     escape_label: str = "cancel",
     limit: int = 80,
     allowed: Callable[[str], bool] = str.isprintable,
+    on_escape: Callable[[], None] | None = None,
     tick: int = 0,
 ) -> str:
-    """Ask for a line of text. ESC returns an empty one. ``hint`` stands below the line."""
+    """Ask for a line of text. ``hint`` stands below the line.
+
+    ESC returns an empty one, or calls ``on_escape`` and goes on.
+    """
     buf = ""
     while True:
         def _draw(t: int, _buf: str = buf) -> None:
@@ -1621,7 +1630,9 @@ def prompt_line(
         if key == "BACKSPACE":
             buf = buf[:-1]
         elif key == "ESC":
-            return ""
+            if on_escape is None:
+                return ""
+            on_escape()
         elif key in ("SCROLL_UP", "SCROLL_DOWN"):
             continue
         elif len(key) == 1 and allowed(key) and len(buf) < limit:
@@ -1640,6 +1651,7 @@ def pick_tone(screen: Screen, tone: str = DEFAULT_TONE, *, tick: int = 0) -> tup
         cursor=start,
         escape=start,
         escape_label=TONES[start].title(),
+        can_quit=True,
         tick=tick,
     )
     return TONES[picked], tick
@@ -1693,6 +1705,9 @@ def run_genesis_wizard(
 
         key, tick = wait_animated_key(screen, _draw_theme, start_tick=tick)
         key = menu_key(key)
+        if key == "Q":
+            ask_to_leave(screen)
+            continue
         cur_u = refresh_universes() if refresh_universes is not None else list(universes)
         s_lbl = sync_status() if sync_status is not None else ""
         rows = _theme_rows(themes, has_ai=has_ai, saved_universes=len(cur_u), sync_label=s_lbl)
@@ -1802,6 +1817,7 @@ def run_genesis_wizard(
         heading="How long is the adventure?",
         cursor=RUN_LENGTHS.index("standard"),
         escape=RUN_LENGTHS.index("standard"),
+        can_quit=True,
         tick=tick,
     )
     run_length = RUN_LENGTHS[picked]

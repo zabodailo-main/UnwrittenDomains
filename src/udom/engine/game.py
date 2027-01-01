@@ -195,7 +195,7 @@ from udom.ui.views.look import format_look_header, look_card, look_subject, look
 from udom.ui.views.menu import pick_option
 from udom.ui.views.needs import render_sleep
 from udom.ui.views.quest_log import render_quest_log
-from udom.ui.views.quit import confirm_quit
+from udom.ui.views.quit import ask_to_leave, confirm_quit
 from udom.ui.views.radial import run_radial_menu
 from udom.ui.views.settings import run_settings_view
 from udom.ui.views.sound import SoundMenu, run_sound_view
@@ -590,6 +590,9 @@ def render_help(screen: Screen, *, tick: int = 0, page: int = 0) -> bool:
     return more
 
 
+HERO_LOSS = "Your new hero will be lost."
+
+
 def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[str, str, str]:
     """Let the player choose a race and a class, and type a name."""
     races = list(rules_def.get("races", ()))
@@ -606,6 +609,8 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
             [f"{opt['name']:<{pad}} — {opt.get('desc', '')}" for opt in options],
             shortcuts=ROW_LETTERS,
             heading=heading,
+            can_quit=True,
+            loss=HERO_LOSS,
             tick=tick,
         )
         return options[picked]
@@ -623,9 +628,10 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
         "Name your Hero",
         f"What is the name of your hero, the {race['name']} {job['name']}?",
         hint=f"Leave it empty to be called {DEFAULT_HERO_NAME}.",
-        escape_label=DEFAULT_HERO_NAME,
+        escape_label="quit",
         limit=_NAME_MAX,
         allowed=_in_name,
+        on_escape=lambda: ask_to_leave(screen, HERO_LOSS),
         tick=tick,
     )
     name = " ".join(typed.split())

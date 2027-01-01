@@ -155,6 +155,16 @@ def test_new_run_saves_and_continues(launch: Launch, tmp_path: Path) -> None:
     assert term.wait() == 0
 
 
+def test_quitting_before_the_game_begins_leaves_no_save(launch: Launch, tmp_path: Path) -> None:
+    term = launch(*NEW_GAME)
+    term.expect("Choose your Race")
+    term.send("Q")
+    term.expect("Your new hero will be lost")
+    term.send("y")
+    assert term.wait() == 0
+    assert not list((tmp_path / "data").rglob("run.json"))
+
+
 def test_escape_closes_overlay_without_lag(launch: Launch) -> None:
     term = launch(*NEW_GAME)
     term.start_run()

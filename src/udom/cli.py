@@ -33,7 +33,13 @@ from udom.config import (
     saves_dir,
 )
 from udom.engine.difficulty import concept_with
-from udom.engine.game import GameEngine, GameState, new_game, run_character_creation
+from udom.engine.game import (
+    HERO_LOSS,
+    GameEngine,
+    GameState,
+    new_game,
+    run_character_creation,
+)
 from udom.engine.save import (
     archive_dead_run,
     list_saves,
@@ -70,6 +76,7 @@ from udom.ui.views.genesis import pick_tone, pick_universe, run_genesis_wizard
 from udom.ui.views.genesis_loader import GenesisProgress, run_with_genesis_screen
 from udom.ui.views.loading_scene import scene_size
 from udom.ui.views.local_setup import run_local_setup_wizard
+from udom.ui.views.quit import LeaveGame
 from udom.ui.views.saves import pick_save
 from udom.ui.views.story import show_story
 
@@ -584,6 +591,7 @@ def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
                             ),
                             progress=bs_progress,
                             on_skip=backend.cancel,
+                            loss=HERO_LOSS,
                         )
                     state = new_game(
                         rules,
@@ -701,7 +709,7 @@ def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
             state.add_message(warning, "important")
         _match_world(state)
         if state.backstory:
-            show_story(screen, state.world_name, state.backstory)
+            show_story(screen, state.world_name, state.backstory, loss=HERO_LOSS)
 
         keymap = Keymap(DECK_KEYMAP) if args.deck else Keymap.load()
 
@@ -734,6 +742,8 @@ def _play(screen: CursesScreen, args: argparse.Namespace) -> int:
         if sound_sync is not None:
             engine.scenery.on_new = sound_sync.start
         engine.run()
+        return 0
+    except LeaveGame:
         return 0
     except KeyboardInterrupt:
         if live_backend is not None:

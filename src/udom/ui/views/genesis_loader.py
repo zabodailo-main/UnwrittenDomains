@@ -18,6 +18,7 @@ from udom.ui.screen import Screen
 from udom.ui.views.frame import render_fairy_frame
 from udom.ui.views.genesis import GenesisConfig
 from udom.ui.views.loading_scene import LoadingScene, draw_scene
+from udom.ui.views.quit import QUIT_HINT, LeaveGame, ask_to_leave
 
 _SPINNER = "|/-\\"
 
@@ -696,9 +697,11 @@ def render_genesis_screen(
     heading, body = pages[page_idx % total_pages]
 
     mode_tag = " (manual)" if manual_mode else ""
-    footer = f"[<-/->] turn page  [SPACE] next  [l] log  [s] skip to The Old Law{mode_tag}"
+    footer = (
+        f"[<-/->] page  [SPACE] next  [l] log  [s] skip to The Old Law  {QUIT_HINT}{mode_tag}"
+    )
     if show_log:
-        footer = "[UP/DN] scroll  [l/ESC] back to the story  [s] skip to The Old Law"
+        footer = f"[UP/DN] scroll  [l/ESC] back  [s] skip to The Old Law  {QUIT_HINT}"
 
     box = render_fairy_frame(
         screen,
@@ -760,8 +763,12 @@ def run_with_genesis_screen[T](
     on_skip: Callable[[], None] | None = None,
     tick_s: float = 0.25,
     auto_advance_s: float | None = None,
+    loss: str = "This world isn't finished and will be lost.",
 ) -> T:
-    """Run ``coro_factory(progress)`` in a background thread while animating the screen."""
+    """Run ``coro_factory(progress)`` in a background thread while animating the screen.
+
+    Q leaves the game, and the question before that warns about the ``loss``.
+    """
     prog = progress or GenesisProgress()
     box: dict[str, Any] = {"result": None, "error": None}
 
@@ -821,7 +828,10 @@ def run_with_genesis_screen[T](
             else:
                 time.sleep(tick_s)
 
-            if key == "l" or (show_log and key == "ESC"):
+            if key == "Q":
+                ask_to_leave(screen, loss)
+                last_advance = time.monotonic()
+            elif key == "l" or (show_log and key == "ESC"):
                 show_log = not show_log
                 log_back = 0
                 last_advance = now
@@ -849,7 +859,7 @@ def run_with_genesis_screen[T](
                 if (now - last_advance) >= dwell:
                     page_idx = (page_idx + 1) % total_pages
                     last_advance = now
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, LeaveGame):
         _trigger_skip()
         thread.join(timeout=1.0)
         raise

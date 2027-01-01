@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from udom.ui.keymap import menu_key
 from udom.ui.screen import Screen
 from udom.ui.views.frame import FrameBox, render_fairy_frame, wait_animated_key
+from udom.ui.views.quit import QUIT_HINT, ask_to_leave
 from udom.ui.views.status import format_hint_bar
 
 INDENT = 2
@@ -40,15 +41,20 @@ def pick_option(
     cursor: int = 0,
     escape: int | None = None,
     escape_label: str = "",
+    can_quit: bool = False,
+    loss: str = "",
     tick: int = 0,
 ) -> tuple[int, int]:
     """Let the player choose an option. Returns ``(index, tick)``.
 
     ``shortcuts`` has the key of each option. ESC takes option ``escape``, if there is one;
-    ``escape_label`` tells what it does if that isn't one of the options.
+    ``escape_label`` tells what it does if that isn't one of the options. With ``can_quit``,
+    Q leaves the game, and the question before that warns about the ``loss``.
     """
     keys = shortcuts[: len(options)]
     hints = ["[ENTER] select", "[UP/DOWN] move", f"[{keys[0]}-{keys.strip()[-1]}] pick"]
+    if can_quit:
+        hints.append(QUIT_HINT)
     if escape is not None:
         hints.append(f"[ESC] {escape_label or options[escape]}")
     lines = [f"{key}) {text}" for key, text in zip(keys, options, strict=True)]
@@ -84,6 +90,8 @@ def pick_option(
             cursor = moved
         elif key in ("ENTER", " "):
             return cursor, tick
+        elif key == "Q" and can_quit:
+            ask_to_leave(screen, loss)
         elif key == "ESC" and escape is not None:
             return escape, tick
         elif len(key) == 1 and key in keys:
