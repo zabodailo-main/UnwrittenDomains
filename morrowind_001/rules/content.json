@@ -2049,6 +2049,46 @@
         "ranged",
         "ammo_type:arrow_ammo"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "brown",
+      "desc": "A polished beetle-shell buckler humming with stubborn outlander nerve.",
+      "glyph": ")",
+      "id": "relic_lv32_1_1",
+      "name": "Chitin Bulwark of Grit",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 12,
+        "value": 530,
+        "wil_bonus": 1
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "yellow",
+      "desc": "A theatrical polearm prized for haggling discounts and poking crates.",
+      "glyph": "/",
+      "hands": 2,
+      "id": "relic_lv32_2_1",
+      "name": "Gilded Hlaalu Halberd",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 2,
+        "dmg_max": 30,
+        "dmg_min": 18,
+        "luck_bonus": 2,
+        "skill_persuasion_bonus": 4,
+        "skill_scavenging_bonus": 3,
+        "to_hit": 5,
+        "value": 530
+      },
+      "tags": [
+        "weapon"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5250,6 +5290,65 @@
         "plant",
         "pack",
         "poison"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "green",
+      "danger": 20,
+      "desc": "A gleaming carapace-bug that stitches its own dents with warm dream-ash.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv32_1_1",
+      "name": "Mending Silt-Beetle",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 93,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "regen"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "A pompous giant beetle drifting through mushroom lanes seeking applause.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv32_2_1",
+      "name": "Velvet Chitin-Baron",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 129,
+        "hp_max": 129,
+        "int": 12,
+        "level": 20,
+        "speed": 114,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect"
       ]
     }
   ],
