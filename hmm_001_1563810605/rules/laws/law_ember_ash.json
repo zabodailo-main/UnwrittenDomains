@@ -1,0 +1,26 @@
+{
+  "god": null,
+  "great": false,
+  "id": "ember_ash",
+  "mechanics": "Weapons tagged 'fire' have a 25% chance to ignite targets on melee hit.",
+  "rules": [
+    {
+      "effect": {
+        "status_dmg": 3,
+        "status_id": "burning",
+        "turns": 3,
+        "type": "add_status",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 60,
+      "when": {
+        "chance_pct": 25,
+        "result_has_op": "damage",
+        "weapon_has_tag": "fire"
+      }
+    }
+  ],
+  "text": "Fire weapons have a 25% chance to ignite foes on hit.",
+  "title": "Eofol's Flame"
+}

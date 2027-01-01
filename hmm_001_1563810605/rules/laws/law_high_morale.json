@@ -1,0 +1,39 @@
+{
+  "god": null,
+  "great": false,
+  "id": "high_morale",
+  "mechanics": "Non-undead fighters have a 20% chance to deal +2 physical damage on damaging melee hits. Slaying a foe restores 2 HP to non-undead fighters below max HP.",
+  "rules": [
+    {
+      "effect": {
+        "amount": 2,
+        "kind": "physical",
+        "type": "damage",
+        "who": "target"
+      },
+      "hook": "melee",
+      "priority": 55,
+      "when": {
+        "actor_lacks_tag": "undead",
+        "chance_pct": 20,
+        "result_has_op": "damage"
+      }
+    },
+    {
+      "effect": {
+        "amount": 2,
+        "stat": "hp",
+        "type": "heal",
+        "who": "actor"
+      },
+      "hook": "on_kill",
+      "priority": 55,
+      "when": {
+        "actor_hp_below_max": true,
+        "actor_lacks_tag": "undead"
+      }
+    }
+  ],
+  "text": "Living hearts rally under Erathia's banners, while Deyja's undead feel no morale.",
+  "title": "The Law of High Morale"
+}

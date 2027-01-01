@@ -1,0 +1,29 @@
+{
+  "api_version": 1,
+  "created_by": "prayer",
+  "files": {
+    "content.json": "224448ff6c6e0bbc48cf7dc4f4336c243f2d909b860028d348901b19e0ca0fca",
+    "laws/law_arcane_echo.json": "4416f2ad97dabf30b0a783af1ea4873a2927b076cd0fcef3763a5d3b53df13cf",
+    "laws/law_blessed_vigor.json": "ebe1c553d45688400f693abfd3fdfb9886eee0798e6c551c7d9cf0852719e5fb",
+    "laws/law_blood_tithe.json": "eae343b1318cf56cd2b737ac52b3d44c2517770b22adc8a1a4e002da08867413",
+    "laws/law_ember_ash.json": "943de8f16512f4e81277cf3c5822a606876138cc6f28106a4548bbdd8a74cc92",
+    "laws/law_good_luck.json": "1e198b62eb3213e004e5923ecab4680ee6b13519f50e2a8521883f3f4389ff49",
+    "laws/law_hellfire_might.json": "01bf18942d7059b6ca1a81f6683e054eccef14d7efc3441872cd5bd24b222e21",
+    "laws/law_high_morale.json": "a952c81216b2343e24e0c4bce550e42c6c925445fbe5c2fc1a433b5ccf8f8496",
+    "laws/law_iron_momentum.json": "20c0841058780669f9cac23ea289b6414436199f71d94debe8c7219d77deb349",
+    "laws/law_pack_fury.json": "213361c6dfe7e93c4d7980e7b5da5300a8a23c2fceffe2a3f7463ddb475a2c0d"
+  },
+  "laws": [
+    "arcane_echo",
+    "blessed_vigor",
+    "blood_tithe",
+    "ember_ash",
+    "good_luck",
+    "hellfire_might",
+    "high_morale",
+    "iron_momentum",
+    "pack_fury"
+  ],
+  "parent": 0,
+  "version": 1
+}
