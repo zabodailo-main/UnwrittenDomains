@@ -2089,6 +2089,41 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "magenta",
+      "desc": "A crooked mushroom-cap helm that steadies the mind against ash-dreams.",
+      "glyph": "[",
+      "id": "relic_lv33_1",
+      "name": "Telvanni Cap of Whimsy",
+      "slot": "head",
+      "stats": {
+        "armor": 12,
+        "value": 546,
+        "wil_bonus": 3
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Cushioned silt-strider boots humming with gentle levitation sparks.",
+      "glyph": "[",
+      "id": "relic_lv33_2",
+      "name": "Strider-Hide Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 12,
+        "con_bonus": 3,
+        "skill_lore_bonus": 2,
+        "value": 546
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5349,6 +5384,65 @@
       },
       "tags": [
         "insect"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "green",
+      "danger": 20,
+      "desc": "Cheerful Telvanni tower-sprouts that stampede in giggling clumps.",
+      "faction": "hostile",
+      "glyph": "p",
+      "id": "foe_lv33_1",
+      "name": "Giggle-Cap Cluster",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 85,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "plant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "grey",
+      "danger": 20,
+      "desc": "A sentient cloud of Red Mountain sneeze-dust chasing your pockets.",
+      "faction": "hostile",
+      "glyph": "a",
+      "id": "foe_lv33_2",
+      "name": "Stray Ash-Sneeze",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 129,
+        "hp_max": 129,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "other"
       ]
     }
   ],
