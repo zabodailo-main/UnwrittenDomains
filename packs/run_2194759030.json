@@ -4484,6 +4484,37 @@
     ],
     "width": 0.3
    },
+   "cave bat squeak": {
+    "attack": 0.1,
+    "color": [
+     4200.0,
+     3600.0
+    ],
+    "fade": 0.6,
+    "flavors": [
+     "eerie",
+     "awkward"
+    ],
+    "gap": 0.14,
+    "index": 0.6,
+    "len": 0.09,
+    "level": 0.35,
+    "loose": 0.65,
+    "noise": 0.08,
+    "pitch": [
+     2900.0,
+     3400.0,
+     2400.0
+    ],
+    "ratio": 1.2,
+    "repeat": 3,
+    "step": 2.0,
+    "vib": [
+     12.0,
+     0.5
+    ],
+    "width": 0.25
+   },
    "clinking brass coins": {
     "attack": 0.01,
     "color": [
@@ -4574,6 +4605,33 @@
     ],
     "width": 0.15
    },
+   "damp bark peel": {
+    "attack": 0.1,
+    "color": [
+     950.0,
+     620.0
+    ],
+    "fade": 0.4,
+    "flavors": [],
+    "gap": 0.15,
+    "index": 1.5,
+    "len": 0.34,
+    "level": 0.6,
+    "loose": 0.6,
+    "noise": 0.55,
+    "pitch": [
+     480.0,
+     310.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.0,
+    "trem": [
+     8.0,
+     0.2
+    ],
+    "width": 0.5
+   },
    "distant elk call": {
     "attack": 0.3,
     "color": [
@@ -4608,6 +4666,66 @@
      0.5
     ],
     "width": 0.25
+   },
+   "distant gull laugh": {
+    "attack": 0.15,
+    "color": [
+     1800.0,
+     1400.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.18,
+    "index": 1.4,
+    "len": 0.22,
+    "level": 0.45,
+    "loose": 0.4,
+    "noise": 0.15,
+    "pitch": [
+     1150.0,
+     1520.0,
+     980.0
+    ],
+    "ratio": 1.5,
+    "repeat": 4,
+    "step": -1.0,
+    "vib": [
+     6.0,
+     0.4
+    ],
+    "width": 0.35
+   },
+   "distant harp pluck": {
+    "attack": 0.02,
+    "color": [
+     1500.0,
+     1000.0
+    ],
+    "fade": 0.85,
+    "flavors": [
+     "peaceful",
+     "heroic"
+    ],
+    "gap": 0.32,
+    "index": 1.2,
+    "len": 1.1,
+    "level": 0.5,
+    "loose": 0.2,
+    "noise": 0.02,
+    "pitch": [
+     440.0,
+     438.0
+    ],
+    "ratio": 2.0,
+    "repeat": 3,
+    "step": 4.0,
+    "vib": [
+     3.0,
+     0.12
+    ],
+    "width": 0.2
    },
    "distant mountain goat": {
     "attack": 0.2,
@@ -4807,6 +4925,35 @@
     ],
     "width": 0.55
    },
+   "fox playful yip": {
+    "attack": 0.2,
+    "color": [
+     1300.0,
+     900.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.28,
+    "index": 1.8,
+    "len": 0.19,
+    "level": 0.5,
+    "loose": 0.5,
+    "noise": 0.12,
+    "pitch": [
+     680.0,
+     1180.0,
+     820.0
+    ],
+    "repeat": 2,
+    "step": 3.0,
+    "vib": [
+     7.0,
+     0.35
+    ],
+    "width": 0.3
+   },
    "hedgehog snuffle": {
     "attack": 0.15,
     "color": [
@@ -4973,6 +5120,34 @@
     "step": 1.5,
     "width": 0.22
    },
+   "mossy stone shift": {
+    "attack": 0.2,
+    "color": [
+     420.0,
+     280.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "eerie"
+    ],
+    "index": 1.8,
+    "len": 0.65,
+    "level": 0.7,
+    "loose": 0.5,
+    "noise": 0.75,
+    "pitch": [
+     260.0,
+     190.0,
+     150.0
+    ],
+    "ratio": 2.76,
+    "repeat": 1,
+    "trem": [
+     4.0,
+     0.3
+    ],
+    "width": 0.4
+   },
    "mossy water drip": {
     "color": [
      1400.0,
@@ -5085,6 +5260,32 @@
     ],
     "width": 0.35
    },
+   "sea breeze sigh": {
+    "attack": 0.5,
+    "color": [
+     650.0,
+     980.0,
+     720.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "len": 4.2,
+    "level": 0.9,
+    "loose": 0.4,
+    "noise": 0.99,
+    "pitch": [
+     320.0,
+     380.0
+    ],
+    "repeat": 1,
+    "trem": [
+     0.4,
+     0.3
+    ],
+    "width": 0.55
+   },
    "shifting leather satchel": {
     "attack": 0.35,
     "color": [
@@ -5175,6 +5376,33 @@
     ],
     "width": 0.2
    },
+   "tidal rock lap": {
+    "attack": 0.45,
+    "color": [
+     520.0,
+     780.0,
+     460.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.8,
+    "len": 3.6,
+    "level": 0.85,
+    "loose": 0.6,
+    "noise": 0.98,
+    "pitch": [
+     180.0,
+     140.0
+    ],
+    "repeat": 2,
+    "trem": [
+     0.5,
+     0.25
+    ],
+    "width": 0.45
+   },
    "tiny flute trill": {
     "attack": 0.25,
     "color": [
@@ -5208,6 +5436,53 @@
      0.4
     ],
     "width": 0.2
+   },
+   "tiny mushroom pop": {
+    "color": [
+     1600.0,
+     900.0
+    ],
+    "fade": 0.5,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.22,
+    "index": 0.8,
+    "len": 0.07,
+    "level": 0.5,
+    "loose": 0.7,
+    "noise": 0.35,
+    "pitch": [
+     520.0,
+     1080.0
+    ],
+    "repeat": 2,
+    "step": 5.0,
+    "width": 0.25
+   },
+   "tiny shell clatter": {
+    "color": [
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.7,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.09,
+    "index": 2.2,
+    "len": 0.06,
+    "level": 0.5,
+    "loose": 0.75,
+    "noise": 0.65,
+    "pitch": [
+     1850.0,
+     1200.0
+    ],
+    "ratio": 2.76,
+    "repeat": 5,
+    "step": -2.0,
+    "width": 0.3
    },
    "toad trilling warble": {
     "attack": 0.28,
