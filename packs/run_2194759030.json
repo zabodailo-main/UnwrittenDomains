@@ -1,4 +1,5 @@
 {
+ "gone": {},
  "materials": {},
  "music": {
   "boss: Lord of Nighon": {
@@ -466,6 +467,110 @@
    ],
    "style": "castle"
   },
+  "fight: Gremlin Kettle Brawl": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 162.0,
+   "chords": [
+    1,
+    2,
+    5,
+    1
+   ],
+   "drums": {
+    "high": "xxxxxx",
+    "low": "x..x..",
+    "mid": "..x.x."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    1,
+    0,
+    2
+   ],
+   "melody": [
+    "1:1 2:0.5 1:0.5 5:1",
+    "2:1 4:0.5 3:0.5 2:1",
+    "5:1 3:1 2:1",
+    "1:2 r:1"
+   ],
+   "meter": 3,
+   "mode": "locrian",
+   "mood": "fight",
+   "name": "Gremlin Kettle Brawl",
+   "other_chords": [
+    6,
+    5,
+    2,
+    1
+   ],
+   "other_melody": [
+    "6:1 5:1 4:1",
+    "5:1.5 3:0.5 2:1",
+    "2:1 4:1 2:1",
+    "1:2 r:1"
+   ],
+   "style": "castle"
+  },
+  "fight: Griffin Wing Duel": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "horn"
+   },
+   "bpm": 126.0,
+   "chords": [
+    1,
+    6,
+    3,
+    7
+   ],
+   "drums": {
+    "high": "x.x.x.x.",
+    "low": "x..x..x.",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    2,
+    1,
+    2
+   ],
+   "melody": [
+    "1:1.5 3:0.5 5:1 4:1",
+    "6:1 5:0.5 3:0.5 6:1 r:1",
+    "3:1.5 5:0.5 7:1 6:1",
+    "5:1 7:1 5:2"
+   ],
+   "meter": 4,
+   "mode": "aeolian",
+   "mood": "fight",
+   "name": "Griffin Wing Duel",
+   "other_chords": [
+    4,
+    2,
+    6,
+    5
+   ],
+   "other_melody": [
+    "4:1 6:1 4:1 2:1",
+    "2:1.5 4:0.5 6:1 5:1",
+    "6:1 4:0.5 3:0.5 6:1 r:1",
+    "5:1 4:1 5:2"
+   ],
+   "style": "castle"
+  },
   "fight: Halberdier Jig": {
    "band": {
     "bass": "low_strings",
@@ -620,6 +725,59 @@
     "2:0.5 4:0.5 6:0.5 2:0.5 4:1 2:1",
     "5:0.5 5:0.5 7:0.5 5:0.5 2:1 5:1",
     "3:0.5 2:0.5 1:3"
+   ],
+   "style": "castle"
+  },
+  "fight: Squire's Tea Joust": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "brass"
+   },
+   "bpm": 138.0,
+   "chords": [
+    1,
+    7,
+    6,
+    5
+   ],
+   "drums": {
+    "high": "x.x.x.x.",
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    -1,
+    2,
+    1,
+    0,
+    -1,
+    2,
+    1
+   ],
+   "melody": [
+    "5:1 3:0.5 2:0.5 1:1 3:1",
+    "7:1 5:1 4:1 r:1",
+    "6:1.5 5:0.5 3:1 1:1",
+    "5:2 r:2"
+   ],
+   "meter": 4,
+   "mode": "mixolydian",
+   "mood": "fight",
+   "name": "Squire's Tea Joust",
+   "other_chords": [
+    4,
+    1,
+    7,
+    5
+   ],
+   "other_melody": [
+    "4:1 6:1 8:1 6:1",
+    "1:1 3:0.5 5:0.5 3:1 1:1",
+    "7:1 5:1 2:1 r:1",
+    "5:2 r:2"
    ],
    "style": "castle"
   },
@@ -931,6 +1089,56 @@
    ],
    "style": "castle"
   },
+  "travel: Baron's Umbrella Path": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "fiddle"
+   },
+   "bpm": 78.0,
+   "chords": [
+    1,
+    5,
+    6,
+    5
+   ],
+   "drums": {
+    "low": "x.....",
+    "mid": "..x.x."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    -1,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:1 5:1 3:1",
+    "2:1.5 7:0.5 5:1",
+    "6:1 4:1 r:1",
+    "5:3"
+   ],
+   "meter": 3,
+   "mode": "harmonic",
+   "mood": "travel",
+   "name": "Baron's Umbrella Path",
+   "other_chords": [
+    4,
+    7,
+    3,
+    5
+   ],
+   "other_melody": [
+    "4:1 6:1 8:1",
+    "7:1.5 6:0.5 5:1",
+    "3:1 5:1 r:1",
+    "2:1 5:2"
+   ],
+   "style": "castle"
+  },
   "travel: Brackenwood Carriage": {
    "band": {
     "bass": "low_strings",
@@ -981,6 +1189,158 @@
     "7:1.5 6:0.5 5:1 4:1",
     "4:1 6:1 5:0.5 4:0.5 2:1",
     "2:1 5:3"
+   ],
+   "style": "castle"
+  },
+  "travel: Brambleberry Turnpike": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "fiddle"
+   },
+   "bpm": 52.0,
+   "chords": [
+    1,
+    5,
+    4,
+    1
+   ],
+   "drums": {
+    "high": "..x...",
+    "low": "x....."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "1:1 5:1 r:1",
+    "5:0.5 4:0.5 2:1 5:1",
+    "4:1.5 5:0.5 6:1",
+    "5:1 1:2"
+   ],
+   "meter": 3,
+   "mode": "dorian",
+   "mood": "travel",
+   "name": "Brambleberry Turnpike",
+   "other_chords": [
+    3,
+    6,
+    2,
+    5
+   ],
+   "other_melody": [
+    "3:1.5 5:0.5 7:1",
+    "6:1 3:1 r:1",
+    "4:1 2:1 6:1",
+    "5:3"
+   ],
+   "style": "castle"
+  },
+  "travel: Clockwork Coachroad": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 88.0,
+   "chords": [
+    1,
+    7,
+    6,
+    5
+   ],
+   "drums": {
+    "high": "..x...x.",
+    "low": "x...x..."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    -1,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:0.5 2:0.5 3:1 5:1 r:1",
+    "7:1.5 6:0.5 5:2",
+    "6:0.5 5:0.5 4:1 3:1 r:1",
+    "3:1 2:1 1:2"
+   ],
+   "meter": 4,
+   "mode": "hijaz",
+   "mood": "travel",
+   "name": "Clockwork Coachroad",
+   "other_chords": [
+    4,
+    1,
+    2,
+    5
+   ],
+   "other_melody": [
+    "4:1.5 5:0.5 6:1 r:1",
+    "5:1 3:1 1:2",
+    "2:1.5 4:0.5 2:2",
+    "7:1 5:3"
+   ],
+   "style": "castle"
+  },
+  "travel: Cloverleaf Promenade": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "strings",
+    "tune": "flute"
+   },
+   "bpm": 68.0,
+   "chords": [
+    1,
+    7,
+    4,
+    1
+   ],
+   "drums": {
+    "high": ".x..x.",
+    "low": "x..x.."
+   },
+   "figure": [
+    0,
+    -1,
+    1,
+    2,
+    1,
+    -1
+   ],
+   "melody": [
+    "5:1.5 3:0.5 1:1",
+    "2:1 7:1 r:1",
+    "4:1 6:1 5:0.5 4:0.5",
+    "3:3"
+   ],
+   "meter": 3,
+   "mode": "mixolydian",
+   "mood": "travel",
+   "name": "Cloverleaf Promenade",
+   "other_chords": [
+    6,
+    4,
+    2,
+    5
+   ],
+   "other_melody": [
+    "6:1 4:0.5 3:0.5 2:1",
+    "4:1.5 6:0.5 4:1",
+    "2:1 4:1 6:1",
+    "5:1 2:2"
    ],
    "style": "castle"
   },
@@ -1084,6 +1444,57 @@
    ],
    "style": "castle"
   },
+  "travel: Seafoam Causeway": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "strings",
+    "tune": "horn"
+   },
+   "bpm": 56.0,
+   "chords": [
+    1,
+    2,
+    7,
+    1
+   ],
+   "drums": {
+    "low": "x...x..."
+   },
+   "figure": [
+    0,
+    -1,
+    -1,
+    1,
+    2,
+    -1,
+    1,
+    -1
+   ],
+   "melody": [
+    "5:2 r:1 3:1",
+    "4:1.5 2:0.5 2:1 r:1",
+    "7:1 6:1 5:2",
+    "3:1 1:3"
+   ],
+   "meter": 4,
+   "mode": "phrygian",
+   "mood": "travel",
+   "name": "Seafoam Causeway",
+   "other_chords": [
+    6,
+    3,
+    2,
+    1
+   ],
+   "other_melody": [
+    "6:2 r:1 4:1",
+    "5:1.5 3:0.5 3:1 r:1",
+    "4:1 2:1 6:2",
+    "5:1 1:3"
+   ],
+   "style": "castle"
+  },
   "travel: Squire's Lantern Path": {
    "band": {
     "bass": "low_strings",
@@ -1133,6 +1544,58 @@
     "5:1.5 4:0.5 2:1 r:1",
     "3:1 5:1 8:1 7:0.5 5:0.5",
     "3:1 1:3"
+   ],
+   "style": "castle"
+  },
+  "travel: Thistlewick Footbridge": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 66.0,
+   "chords": [
+    1,
+    3,
+    6,
+    5
+   ],
+   "drums": {
+    "low": "x.......",
+    "mid": "....x..."
+   },
+   "figure": [
+    0,
+    -1,
+    2,
+    -1,
+    1,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "5:1 3:1 2:0.5 1:0.5 r:1",
+    "3:1.5 5:0.5 7:1 r:1",
+    "6:1 5:0.5 4:0.5 3:1 1:1",
+    "2:1 5:3"
+   ],
+   "meter": 4,
+   "mode": "aeolian",
+   "mood": "travel",
+   "name": "Thistlewick Footbridge",
+   "other_chords": [
+    4,
+    1,
+    2,
+    5
+   ],
+   "other_melody": [
+    "4:1 6:1 5:0.5 4:0.5 r:1",
+    "3:1.5 1:0.5 5:1 r:1",
+    "4:1 6:0.5 5:0.5 4:1 2:1",
+    "7:1 5:3"
    ],
    "style": "castle"
   }
