@@ -6,6 +6,8 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from udom.ai.budget import BudgetManager
 from udom.ai.cli_backend import _parse_agy_output, build_agy_cmd
 from udom.ai.provider import AIRequest, AIResponse
@@ -21,7 +23,12 @@ from udom.gm.chat import (
 from udom.rules.client import InProcessRules
 from udom.ui.keymap import DECK_KEYMAP, DEFAULT_KEYMAP, Keymap
 from udom.ui.screen import BufferScreen
-from udom.ui.views.gm_chat import render_gm_chat, run_gm_chat, run_model_picker
+from udom.ui.views.gm_chat import (
+    complete_command,
+    render_gm_chat,
+    run_gm_chat,
+    run_model_picker,
+)
 from udom.ui.views.map import render_map
 from udom.ui.views.status import format_status_lines
 
@@ -969,3 +976,20 @@ def test_autopilot_help_command_and_static_multiword_examples() -> None:
     for phrase in ("keep exploring", "carry on"):
         assert phrase in res["reply"]
         assert pilot.parse(state, rdef, phrase) == pilot.last
+
+
+@pytest.mark.parametrize(
+    ("typed", "message", "question"),
+    [
+        ("/LIB  share on", "/library  share on", ""),
+        ("/god off", "/god off", ""),
+        ("/co", "/co", "Did you mean /compact or /context or /comment?"),
+        ("/cl", "/cl", "Did you mean /clear?"),
+        ("/kill", "/kill", "Did you mean /killemall?"),
+        ("/l", "/l", ""),
+        ("/pin", "/pin", ""),
+        ("lib", "lib", ""),
+    ],
+)
+def test_short_commands_are_written_out(typed: str, message: str, question: str) -> None:
+    assert complete_command(typed) == (message, question)

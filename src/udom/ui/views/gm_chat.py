@@ -182,6 +182,12 @@ _CHAT_SLASH_CMDS: tuple[str, ...] = (
     "/import",
     "/save-universe",
 )
+# Commands that can be shortened too, but have no place in the footer.
+_MORE_SLASH_CMDS: tuple[str, ...] = (
+    "/comment", "/autoart", "/pixelart", "/deco", "/reasoning",
+    "/reveal", "/heal", "/tile", "/spawn", "/give", "/stat",
+)  # fmt: skip
+_NEVER_SHORT = frozenset({"/clear", "/killemall"})  # They can't be undone.
 _CHAT_FOCUSED_EXTRAS: tuple[str, ...] = (
     "[PgUp/Dn] scroll",
     "[\\] fold",
@@ -191,6 +197,22 @@ _CHAT_UNFOCUSED_HINTS: tuple[str, ...] = (
     "[/] chat",
     "[\\] fold",
 )
+
+
+def complete_command(msg: str) -> tuple[str, str]:
+    """Write out a shortened command: ``/lib sync`` is ``/library sync``.
+
+    Returns the message, and a question if it isn't clear enough which command is meant.
+    """
+    word, *_ = msg.split(maxsplit=1)
+    short = word.lower()
+    known = _CHAT_SLASH_CMDS + _MORE_SLASH_CMDS
+    if not short.startswith("/") or len(short) < 3 or short in known:
+        return msg, ""
+    fits = [cmd for cmd in known if cmd.startswith(short)]
+    if len(fits) == 1 and fits[0] not in _NEVER_SHORT:
+        return fits[0] + msg[len(word) :], ""
+    return msg, f"Did you mean {' or '.join(fits)}?" if fits else ""
 
 
 def _format_focused_chat_footer(cw: int, *, drawing_s: int | None = None) -> str:
@@ -2358,6 +2380,12 @@ def run_gm_chat(
             if not msg:
                 continue
             editor.record_history(msg)
+            msg, unclear = complete_command(msg)
+            if unclear:
+                _append_chat(state, "user", msg, kind="chat")
+                _append_chat(state, "gm", unclear, kind="system")
+                view.offset = 0
+                continue
 
             parts = msg.split()
             low_cmd = parts[0].lower()

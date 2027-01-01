@@ -259,6 +259,7 @@ In the GM chat (`/`), tell the GM where to go and it walks your hero there while
 - Tell it to ignore hostiles on the way out, and it keeps going past enemies, finds and wounds. It then stops only when you are hit with a third of your life or less left, or when an enemy blocks the way.
 - After a walk of several turns, the closing line adds what it took: `[12 turns, HP -8]`. The GM is told the result too, so it knows what really happened.
 - Simple orders like those in the first line cost no AI call and work offline. The GM model reads all others. If its action can't work as written, such as one with a wrong name, the model gets the reason and one more try. If a local model still can't turn an order into an action, the online model in `fallback_model` of the `gm` role takes over, and the chat says so. If an order can't be done, the chat says why.
+- Commands can be shortened as long as only one fits: `/lib sync` is `/library sync`. If several fit, the chat names them. `/clear` and `/killemall` can't be undone, so they have to be typed in full.
 - Type `/autopilot` (or `/help autopilot`) in GM chat to see the list of zero-LLM commands and multiword examples.
 - When a walk breaks off, because of an enemy, a wound, a find or a key, the keys go to the map at once, so you can act right away. The chat stays open only after an order that was completed or couldn't start.
 
@@ -277,14 +278,14 @@ You can play most of the game with clicks. The keys work as before.
 | A row of a list | Select it; the second click confirms. A row with its own letter or number, such as `a) Human`, is chosen at once |
 | The GM chat / the map while you type | Start typing / go back to the map and keep the draft |
 
-- A yellow `X` shows the tile under the mouse, which is where a click goes. The last row below the map tells what is there and what a click would do. Both leave when you press a key and come back when the mouse moves.
+- A bright block fills the tile under the mouse, which is where a click goes. The last row below the map tells what is there and what a click would do. Both leave when you press a key and come back when the mouse moves.
 - Rest the mouse on a creature, an item or a feature for half a second, and a card with its picture and details lies over the top of the GM chat until you move on. It isn't kept in the chat and never starts a drawing. With the chat folded away there may be no room for it.
 - Over the map, the mouse pointer becomes a thin cross if the terminal can do that (iTerm2, kitty, Ghostty and others). iTerm2 has no way to hide it.
 - In look mode and when aiming, the cursor itself follows the mouse, the header tells what is there, and a click acts at once. The map doesn't move under the mouse. Pictures are shown only for what you choose with the keys.
 - A click that misses a thing by one column still counts.
 - Any click stops a walk, but moving the mouse doesn't.
 - On a touchpad, a tap is a click if *Tap to click* is on in the system settings, and a tap with two fingers is the right button. Some terminals keep the right button for their own menu; `Ctrl` with a click may work there.
-- `b` in the Settings (`=`) turns clicks and the `X` off, and `s` keeps the choice. The wheel goes on scrolling. To select text, hold `Option` (iTerm2), `Fn` (Terminal) or `Shift` (most others).
+- `b` in the Settings (`=`) turns clicks and the block off, and `s` keeps the choice. The wheel goes on scrolling. To select text, hold `Option` (iTerm2), `Fn` (Terminal) or `Shift` (most others).
 
 #### Killemall
 

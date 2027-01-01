@@ -252,7 +252,7 @@ def test_library_command_counts_by_type_and_color(tmp_path: Path) -> None:
 
     state = _state(offline=True)
     art = Illustrator(None, gallery_dir=tmp_path)
-    run_gm_chat(_Screen(130, 40, keys=[*"/library", "ENTER"]), state, RULES, illustrator=art)
+    run_gm_chat(_Screen(130, 40, keys=[*"/lib", "ENTER"]), state, RULES, illustrator=art)
     text = _last(state)
     for part in ("2 pictures from 1 game", "Creatures by type: beast 1", "Items by color: cyan 1"):
         assert part in text
