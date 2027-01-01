@@ -2345,6 +2345,40 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "Тонкое украшение, дарующее силу разума и крепость духа.",
+      "glyph": "=",
+      "id": "relic_lv16_1_1",
+      "name": "Кольцо Пустоты",
+      "slot": "ring_l",
+      "stats": {
+        "armor": 4,
+        "int_bonus": 4,
+        "value": 274
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Старый шлем с линзой, помогающей видеть скрытые механизмы.",
+      "glyph": "[",
+      "id": "relic_lv16_2_1",
+      "name": "Шлем Искателя",
+      "slot": "head",
+      "stats": {
+        "armor": 6,
+        "skill_lockpicking_bonus": 4,
+        "value": 274
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -5990,6 +6024,65 @@
       "tags": [
         "machine",
         "regen"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "blue",
+      "danger": 16,
+      "desc": "Призрачный лучник из руин Дейи, стреляющий стрелами из чистого тумана.",
+      "faction": "hostile",
+      "glyph": "T",
+      "id": "foe_lv16_1_1",
+      "name": "Теневой Струнник",
+      "stats": {
+        "armor": 7,
+        "atk": 26,
+        "cha": 4,
+        "con": 21,
+        "danger": 16,
+        "dex": 18,
+        "hp": 103,
+        "hp_max": 103,
+        "int": 11,
+        "level": 16,
+        "speed": 109,
+        "str": 21,
+        "wil": 11,
+        "xp_value": 390
+      },
+      "tags": [
+        "undead",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "brown",
+      "danger": 17,
+      "desc": "Дикий зверь из лесов Эрафии, который сбегает, когда чувствует запах смерти.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv16_2_1",
+      "name": "Когтистый Сквозняк",
+      "stats": {
+        "armor": 8,
+        "atk": 27,
+        "cha": 4,
+        "con": 22,
+        "danger": 17,
+        "dex": 19,
+        "hp": 108,
+        "hp_max": 108,
+        "int": 11,
+        "level": 17,
+        "speed": 91,
+        "str": 22,
+        "wil": 11,
+        "xp_value": 423
+      },
+      "tags": [
+        "beast"
       ]
     }
   ],
