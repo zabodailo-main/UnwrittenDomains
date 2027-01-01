@@ -2869,6 +2869,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "Благословлённый щит королевской стражи, отводящий удары самой судьбы.",
+      "glyph": ")",
+      "id": "relic_lv30_1_1",
+      "name": "Эгида золотого грифона",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 12,
+        "luck_bonus": 2,
+        "value": 498
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Лёгкие рунические сапоги для меткой стрельбы и быстрого расчёта в бою.",
+      "glyph": "[",
+      "id": "relic_lv30_2_1",
+      "name": "Ботфорты лесного часового",
+      "slot": "feet",
+      "stats": {
+        "armor": 11,
+        "int_bonus": 4,
+        "skill_small_guns_bonus": 3,
+        "value": 498
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7351,6 +7386,67 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "magenta",
+      "danger": 20,
+      "desc": "Химера подземных властителей, охотящаяся стаями на разломах Эрафии.",
+      "faction": "hostile",
+      "glyph": "m",
+      "id": "foe_lv30_1_1",
+      "name": "Ловчий-мутант Нигона",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 112,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "red",
+      "danger": 20,
+      "desc": "Огромный налётчик с зубчатым тесаком, оставляющий глубокие рваные раны.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv30_2_1",
+      "name": "Кровавый великан-разоритель",
+      "stats": {
+        "armor": 9,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 115,
+        "hp_max": 115,
+        "int": 12,
+        "level": 20,
+        "speed": 115,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant",
+        "pack",
+        "bleed"
       ]
     }
   ],
