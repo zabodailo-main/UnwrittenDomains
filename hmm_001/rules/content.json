@@ -2425,6 +2425,46 @@
         "ranged",
         "ammo_type:light_ammo"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "green",
+      "desc": "Тяжелый доспех из магического дерева Эрафии.",
+      "glyph": "[",
+      "id": "relic_lv18_1_1",
+      "name": "Панцирь из Коры",
+      "slot": "body",
+      "stats": {
+        "armor": 8,
+        "luck_bonus": 2,
+        "value": 306
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "weapon",
+      "color": "blue",
+      "desc": "Сделан из стальной стали и натянут жилами дракона.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv18_2_1",
+      "name": "Струнный Лук",
+      "slot": "ranged",
+      "stats": {
+        "dmg_max": 17,
+        "dmg_min": 10,
+        "range": 7,
+        "skill_endurance_bonus": 3,
+        "to_hit": 5,
+        "value": 306
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:bolt_ammo"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6190,6 +6230,65 @@
         "giant",
         "pack",
         "bleed"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "brown",
+      "danger": 18,
+      "desc": "Мутант-паук, скрещенный с деталями старых часов.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv18_1_1",
+      "name": "Ржавый Скретчик",
+      "stats": {
+        "armor": 8,
+        "atk": 28,
+        "cha": 4,
+        "con": 23,
+        "danger": 18,
+        "dex": 20,
+        "hp": 102,
+        "hp_max": 102,
+        "int": 12,
+        "level": 18,
+        "speed": 100,
+        "str": 23,
+        "wil": 12,
+        "xp_value": 458
+      },
+      "tags": [
+        "mutant",
+        "pack"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "brown",
+      "danger": 19,
+      "desc": "Автоматический сентинел с паровым двигателем.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv18_2_1",
+      "name": "Медный Страж",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 105,
+        "hp_max": 105,
+        "int": 12,
+        "level": 19,
+        "speed": 108,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
