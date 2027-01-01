@@ -34,7 +34,7 @@ from udom.rules.api import Ctx
 from udom.rules.api import Rng as ApiRng
 from udom.rules.client import InProcessRules, snapshot_entity
 from udom.rules.content import _item_role, infer_tech_era
-from udom.ui.screen import BufferScreen
+from udom.ui.screen import TILE_CURSOR, BufferScreen
 
 
 def _tpl(rdef: dict, tid: str) -> dict:
@@ -533,7 +533,7 @@ def test_the_cross_turns_red_out_of_range_and_tab_skips_those_enemies(
     class _Colors(_Shots):
         def get_key(self) -> str:
             cells = (cell for row in self._cells[1:] for cell in row)
-            colors.append({c.color for c in cells if c.ch == "X" and c.bold})
+            colors.append({c.color for c in cells if c.ch == TILE_CURSOR and c.bold})
             return super().get_key()
 
     menu = ["a"] if key == "z" else []

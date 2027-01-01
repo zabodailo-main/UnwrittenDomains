@@ -52,6 +52,10 @@ class Screen(Protocol):
     def get_key(self) -> str: ...
 
 
+# Fills the tile that is looked at, so the system's mouse pointer can't hide it.
+TILE_CURSOR = "█"
+
+
 class BufferScreen:
     """In-memory text screen with scripted key queue for snapshot and flow tests."""
 

@@ -14,6 +14,7 @@ from udom.config import MIN_TERM_HEIGHT, MIN_TERM_WIDTH
 from udom.ui.art import basic_color_for_xterm
 from udom.ui.health_glow import FAINT, GLOW, HEALTH, basic_color
 from udom.ui.mouse import HOVER, HOVER_ROW, Clicks, keys_for_click
+from udom.ui.screen import TILE_CURSOR
 from udom.ui.themes import (
     is_visual_theme,
     map_color_for_theme,
@@ -554,7 +555,7 @@ class CursesScreen:
         self._stdscr.refresh()
 
     def _lift_pointer(self) -> None:
-        """Put back what the X and its line cover, unless something was drawn there since.
+        """Put back what the block and its line cover, unless something was drawn there since.
 
         That waits for the next frame, as ``get_wch`` repaints a changed window by itself.
         """
@@ -574,14 +575,14 @@ class CursesScreen:
         return area.tile_at(*self._pointer)
 
     def _draw_pointer(self) -> None:
-        """Draw an X on the tile that a click would hit, and tell what is there."""
+        """Draw a block on the tile that a click would hit, and tell what is there."""
         if self._pointer is None or not self.clicks_on:
             return
         tile = self.hovered()
         self._shape_pointer(over_map=tile is not None)
         if tile is None or self.clicks.typing or self.clicks.aiming:
             return
-        self._cover(*self._pointer, "X")
+        self._cover(*self._pointer, TILE_CURSOR)
         if self.clicks.look_row is not None and self.look_at is not None:
             x, y, width = self.clicks.look_row
             self._cover(x, y, self.look_at(tile, width)[:width].ljust(width))
@@ -596,7 +597,7 @@ class CursesScreen:
             pass
 
     def _shape_pointer(self, *, over_map: bool) -> None:
-        """Thin out the mouse pointer over the X. No code hides it in iTerm2."""
+        """Thin out the mouse pointer over the block. No code hides it in iTerm2."""
         if over_map != self._thin_pointer:
             self._thin_pointer = over_map
             self._tell_terminal(_POINTER_THIN if over_map else _POINTER_USUAL)

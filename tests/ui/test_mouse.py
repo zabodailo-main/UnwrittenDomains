@@ -11,7 +11,7 @@ from tests.ui.gallery import sample_world
 from udom.config import load_settings
 from udom.engine.game import GameEngine, update_fov
 from udom.ui.mouse import CHAT_CLICK, CLICK, MapArea, click_row, keys_for_click
-from udom.ui.screen import BufferScreen
+from udom.ui.screen import TILE_CURSOR, BufferScreen
 from udom.ui.views.inventory import pack_ids, pick_item
 from udom.ui.views.settings import run_settings_view
 
@@ -159,7 +159,8 @@ def test_look_cursor_follows_the_mouse_and_the_map_stays_under_it() -> None:
     engine.handle_player_key("x")
     after = screen.clicks.map
     assert after is not None and after.cam_x == area.cam_x and screen.clicks.aiming
-    assert screen.row_text(after.top + 3 - after.cam_y)[after.left + 44 - after.cam_x] == "X"
+    row = screen.row_text(after.top + 3 - after.cam_y)
+    assert row[after.left + 44 - after.cam_x] == TILE_CURSOR
     screen.push_keys("HOVER:44:3", "CLICK:44:3", "ESC")
     engine.handle_player_key("x")
     assert _tile(engine) == (44, 3)

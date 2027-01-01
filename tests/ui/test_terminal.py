@@ -22,7 +22,7 @@ from tests.ui.gallery import gallery, snapshot
 from udom.engine.game import GameEngine, update_fov
 from udom.engine.save import load_game
 from udom.rules.client import InProcessRules
-from udom.ui.screen import BufferScreen
+from udom.ui.screen import TILE_CURSOR, BufferScreen
 
 NEW_GAME = ("--offline", "--new", "--seed", "7")
 
@@ -103,6 +103,8 @@ class Terminal:
         self.send("\r")
         self.expect("Fighter")
         self.send("\r")
+        self.expect("Wanderer.")  # Of the title, only changed letters are sent.
+        self.send("\r")
         self.expect("Welcome")
 
     def close(self) -> None:
@@ -112,6 +114,7 @@ class Terminal:
         os.close(self.fd)
 
 
+BLOCK = f"\x1b[38;5;179m{TILE_CURSOR}".encode()  # The title of the chat has green ones.
 Launch = Callable[..., Terminal]
 
 
@@ -356,7 +359,7 @@ def test_click_on_the_floor_walks_there(
     assert load_game(run).player().pos[1:] == (goal_x, goal_y)
 
 
-def test_x_follows_the_mouse_over_the_map(launch: Launch) -> None:
+def test_block_follows_the_mouse_over_the_map(launch: Launch) -> None:
     term = launch(*NEW_GAME)
     term.start_run()
     term.expect("FOCUS")
@@ -372,12 +375,12 @@ def test_x_follows_the_mouse_over_the_map(launch: Launch) -> None:
     drawn("")
     fast = "".join(f"\x1b[<35;{x};6M" for x in range(5, 21))
     shown = drawn(fast)
-    assert b"X" in shown and b"Look (" in shown and b"\x1b]22;crosshair" in shown
-    assert b"X" not in drawn("")  # It stays. Painting it again and again would flicker.
+    assert BLOCK in shown and b"Look (" in shown and b"\x1b]22;crosshair" in shown
+    assert BLOCK not in drawn("")  # It stays. Painting it again and again would flicker.
     away = drawn("\x1b[<35;110;6M")  # Over the chat, and the keys are back.
     assert b"act" in away and b"\x1b]22;\x1b" in away
-    assert b"X" not in drawn("")
-    assert b"X" in drawn("\x1b[<35;12;7M")
+    assert BLOCK not in drawn("")
+    assert BLOCK in drawn("\x1b[<35;12;7M")
     term.mouse(0, at=(42, 30))  # The bag's hint, under the look line.
     term.expect("Inventory")
     term.send("\x1b")

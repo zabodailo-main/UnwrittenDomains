@@ -9,7 +9,7 @@ from udom.gm.quests import pointer
 from udom.ui.deco import get_active_deco
 from udom.ui.mouse import MapArea
 from udom.ui.quest_marker import QuestMarker, marker_tile
-from udom.ui.screen import Cell, Screen
+from udom.ui.screen import TILE_CURSOR, Cell, Screen
 from udom.ui.themes import (
     is_visual_theme,
     map_color_for_theme,
@@ -167,7 +167,8 @@ def render_map(
         if cursor is not None:
             cx, cy = cursor
             if cam_x <= cx < cam_x + width and cam_y <= cy < cam_y + height:
-                screen.put(left + cx - cam_x, top + (cy - cam_y), "X", cursor_color, bold=True)
+                x, y = left + cx - cam_x, top + cy - cam_y
+                screen.put(x, y, TILE_CURSOR, cursor_color, bold=True)
 
     return cam_x, cam_y
 
