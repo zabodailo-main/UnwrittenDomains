@@ -1811,6 +1811,41 @@
       "tags": [
         "weapon"
       ]
+    },
+    {
+      "category": "shield",
+      "color": "yellow",
+      "desc": "Покрытый позолотой щит, дарующий стойкость и вес в переговорах.",
+      "glyph": ")",
+      "id": "relic_lv8_1_2",
+      "name": "Гербовый Щит Стэдвика",
+      "slot": "off_hand",
+      "stats": {
+        "armor": 4,
+        "con_bonus": 3,
+        "skill_persuasion_bonus": 1,
+        "value": 146
+      },
+      "tags": [
+        "shield"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Лёгкие кожаные сапоги для твёрдого шага и меткой стрельбы.",
+      "glyph": "[",
+      "id": "relic_lv8_2_2",
+      "name": "Сапоги Стрелка Эрафии",
+      "slot": "feet",
+      "stats": {
+        "armor": 3,
+        "skill_small_guns_bonus": 3,
+        "value": 146
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4621,6 +4656,65 @@
       "tags": [
         "undead",
         "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 8,
+      "desc": "Многоголовый зверь Таталии; его раны затягиваются прямо в бою.",
+      "faction": "hostile",
+      "glyph": "H",
+      "id": "foe_lv8_1_2",
+      "name": "Болотная Гидра",
+      "stats": {
+        "armor": 4,
+        "atk": 15,
+        "cha": 4,
+        "con": 13,
+        "danger": 8,
+        "dex": 13,
+        "hp": 51,
+        "hp_max": 51,
+        "int": 8,
+        "level": 8,
+        "speed": 91,
+        "str": 13,
+        "wil": 8,
+        "xp_value": 162
+      },
+      "tags": [
+        "beast",
+        "regen"
+      ]
+    },
+    {
+      "ai": "chase",
+      "color": "magenta",
+      "danger": 9,
+      "desc": "Рождённый разломом охотник, неумолимо преследующий врагов Эрафии.",
+      "faction": "hostile",
+      "glyph": "E",
+      "id": "foe_lv8_2_2",
+      "name": "Эфирный Каратель",
+      "stats": {
+        "armor": 5,
+        "atk": 16,
+        "cha": 4,
+        "con": 14,
+        "danger": 9,
+        "dex": 14,
+        "hp": 55,
+        "hp_max": 55,
+        "int": 9,
+        "level": 9,
+        "speed": 92,
+        "str": 14,
+        "wil": 9,
+        "xp_value": 187
+      },
+      "tags": [
+        "other"
       ]
     }
   ],
