@@ -1280,6 +1280,41 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Heavy bonemold helm fitted with reading spectacles and a sturdy chinstrap.",
+      "glyph": "[",
+      "id": "relic_lv11_1_1",
+      "name": "Scholar-Helm of Red Ash",
+      "slot": "head",
+      "stats": {
+        "armor": 4,
+        "skill_reading_bonus": 2,
+        "str_bonus": 3,
+        "value": 194
+      },
+      "tags": [
+        "armor"
+      ]
+    },
+    {
+      "category": "ring",
+      "color": "magenta",
+      "desc": "A humming Telvanni ring that gently nudges misplaced spells back on track.",
+      "glyph": "=",
+      "id": "relic_lv11_2_1",
+      "name": "Band of Lost Towers",
+      "slot": "ring_r",
+      "stats": {
+        "armor": 2,
+        "skill_lore_bonus": 5,
+        "value": 194
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -3231,6 +3266,66 @@
       },
       "tags": [
         "plant"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "cyan",
+      "danger": 11,
+      "desc": "Tosses fizzing blight vials while muttering about misplaced Telvanni hats.",
+      "faction": "hostile",
+      "glyph": "A",
+      "id": "foe_lv11_1_1",
+      "name": "Ash-Hurler Alchemist",
+      "stats": {
+        "armor": 6,
+        "atk": 18,
+        "cha": 4,
+        "con": 16,
+        "danger": 11,
+        "dex": 15,
+        "hp": 66,
+        "hp_max": 66,
+        "int": 9,
+        "level": 11,
+        "speed": 112,
+        "str": 16,
+        "wil": 9,
+        "xp_value": 239
+      },
+      "tags": [
+        "person",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "green",
+      "danger": 12,
+      "desc": "A jumpy silt beetle that spits dream-ash globs whenever it gets startled.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv11_2_1",
+      "name": "Sneezy Chitin-Skimmer",
+      "stats": {
+        "armor": 6,
+        "atk": 19,
+        "cha": 4,
+        "con": 17,
+        "danger": 12,
+        "dex": 16,
+        "hp": 77,
+        "hp_max": 77,
+        "int": 10,
+        "level": 12,
+        "speed": 110,
+        "str": 17,
+        "wil": 10,
+        "xp_value": 266
+      },
+      "tags": [
+        "insect",
+        "ranged"
       ]
     }
   ],
