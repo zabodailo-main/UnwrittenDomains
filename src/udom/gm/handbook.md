@@ -64,7 +64,7 @@ A saved universe asks for it at the start of each new game, so the same world ca
 ## Food, water and sleep
 words: hungry, hunger, food, eat, thirst, water, drink, sleep, tired, rest, starv, waterskin, heal, recover
 From full to empty: {{needs}}. Below {{need_low}} it is low; below {{need_critical}} the hero is weaker. Without any food or water the hero loses life.
-q eats or drinks from the pack. The waterskin is first there ({{sips}} drinks of +{{sip}}). j next to water drinks the fill and refills the skin. New dungeon floors have a spring, towns have a well.
+e lists only the food in the pack, to eat it. q lists the whole pack: it eats, drinks, reads, and puts gear on or takes it off. The waterskin is first there ({{sips}} drinks of +{{sip}}). j next to water drinks the fill and refills the skin. New dungeon floors have a spring, towns have a well.
 The GM jokes once when a need gets low and says what helps. When hunger or thirst becomes deadly, the GM warns in red, again and again, with the turns that are left. Z sleeps, which also heals; not with an enemy in view. Life also comes back slowly by itself, faster with {{skill_survival}}.
 
 ## Locks and chests

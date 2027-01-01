@@ -594,7 +594,8 @@ def run_character_creation(screen: Screen, rules_def: dict[str, Any]) -> tuple[s
 _ITEM_ACTIONS: dict[str, tuple[str, str]] = {
     "drop": ("Drop Item", "drop"),
     "equip": ("Equip / Unequip", "put on or take off"),
-    "use": ("Use Item", "use"),
+    "use": ("Use or Equip", "use, put on or take off"),
+    "eat": ("Eat", "eat"),
     "throw": ("Throw", "throw"),
 }
 _DETAIL_KEYS = {"e": "equip", "q": "use", "t": "throw", "d": "drop"}
@@ -1026,6 +1027,9 @@ class GameEngine:
         state, player = self.state, self.state.player()
         if action == "drop":
             return drop(state, player.id, iid, rules=self.rules).cost
+        item = state.entities.get(iid)
+        if action == "use" and item is not None and "consumable" not in item.tags:
+            action = "equip" if item_slot(item, self.rules.define()) else "use"
         if action == "equip":
             worn = next((s for s, eq_id in player.equipment.items() if eq_id == iid), None)
             if worn is not None:
@@ -1042,10 +1046,9 @@ class GameEngine:
                     art_style=self._art_style(),
                 )
             return res.cost
-        if action == "use":
+        if action in ("use", "eat"):
             res = use_item(state, player.id, iid, self.rules)
             return res.cost if res.ok else 0
-        item = state.entities.get(iid)
         return self._shoot(item) if item is not None else 0
 
     def _shoot(
@@ -2361,6 +2364,13 @@ class GameEngine:
             return kick_lock(self.state).cost
         if action == "swap_weapon":
             return swap_weapon(self.state, player.id, self.rules.define(), rules=self.rules).cost
+        if action == "eat":
+            iid = self._pick_inventory_item(
+                *_ITEM_ACTIONS[action],
+                item_filter=lambda it: food_value(it) > 0,
+                empty_text="(You have nothing to eat.)",
+            )
+            return self._act_on_item(action, iid) if iid is not None else 0
         if action in _ITEM_ACTIONS:
             iid = self._pick_inventory_item(*_ITEM_ACTIONS[action], water=action == "use")
             if iid == WATER_ROW:

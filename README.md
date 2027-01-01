@@ -69,7 +69,7 @@ Set `UDOM_SKIP_LOCAL_AI=1` (or pass `--no-local-ai` to `tools/dev.py setup` / `u
 | `j` / `5` | [Interact](#one-key-for-everything): pick up, talk, trade, pray, stairs, locks, water |
 | `.` | Wait one turn |
 | `d` | Drop item |
-| `b` / `e` / `q` | Bag: your inventory, also `I` (pick an item for its page) / equip / use |
+| `b` / `e` / `q` | Bag: your inventory, also `I` (pick an item for its page) / eat, also `E` (lists only food) / use anything in the pack: drink, read, eat, put gear on or take it off |
 | `t` | Shoot: aims at the closest enemy in range, `ENTER` or `j` fires, `Tab` picks the next enemy |
 | `w` | Swap between melee and ranged weapon |
 | `Z` | Sleep |
@@ -303,7 +303,7 @@ Damage from poison, lava and other effects shows the health left too. Press `[M]
 
 The status area starts with a row of bars: HP, PP, food, water and sleep. Below the map they are solid blocks (`████░░░`), which are easy to find beside the sided chat; in the column left of the map they are thin lines (`━━━━───`), so that bars above each other stay apart. Food is brown, water dark blue and sleep dark purple. A bar turns yellow, then red, as it runs low. A full one lasts about 1200 turns for food, 900 for water and 1800 for sleep.
 
-- **Food:** eat with `q`. Every new dungeon floor and town has some.
+- **Food:** `e` (or `E`) lists the food in your pack, and `ENTER` eats it. `q` still lists everything. Every new dungeon floor and town has some.
 - **Water:** `q` lists your waterskin first, above the items in your pack. It holds three drinks.
 - **Refilling:** stand next to water and press `j` or `q`, or just walk into the water. You drink your fill and the skin is full again. Every new dungeon floor has a spring in a wall, and new towns have a well. With an empty skin, drinking points to the nearest water you have seen.
 - **Drinks:** flasks of water and cider drop from creatures, lie in containers and are sold by merchants. Potions quench only a little thirst.
@@ -474,7 +474,7 @@ Press `/` on an item's page to talk to the GM about it. The GM knows which item 
 
 You hold one weapon at a time, melee or ranged, and `w` changes to the other kind in one turn, with the shield you used then. Walking into an enemy with a ranged weapon in hand does the same change for you, also for one turn, and the next step strikes. Without a melee weapon in the pack, you strike with the ranged one. Every weapon takes one hand (`1H`) or two (`2H`), and only a one-handed one leaves room for a shield. The model decides that for the weapons of a world when it makes the world. For older worlds it is asked once in the background, and the answer is saved.
 
-`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `j`, or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `e` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
+`t` shoots. The aim is already on the closest enemy you can hit, so `ENTER` (or `j`, or `t` again) fires. With a melee weapon in hand, `t` first takes up the ranged weapon. That takes a turn, so enemies move before you aim. Knives, darts and spears you have readied with `q` are thrown the same way, without a swap. Without a ranged weapon, `t` lists what you can throw. `t` on an item's page throws that item, and in look mode it shoots at the chosen tile.
 
 Abilities (`z`) aim the same way: pick one, and the aim is already on the closest enemy it can reach, so `ENTER` uses it. If a weapon or ability reaches no enemy in sight, the aim doesn't open, no ammo or energy is spent, and the log says why: "Out of range: Cave Rat is 9 steps away, Arcane Bolt reaches 7." While you aim, `Tab` only visits enemies you can hit, and the cross turns red on a tile that is out of range or behind a wall.
 

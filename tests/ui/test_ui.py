@@ -184,7 +184,7 @@ def test_adaptive_hint_bars_pack_complete_labels_by_width() -> None:
     scr150 = BufferScreen(150, 25)
     render_status(scr150, state, rdef)
     bar150 = scr150.row_text(24).rstrip()
-    for token in ("[j] act", "[e] equip", "[q] use", "[z] abil"):
+    for token in ("[j] act", "[e] eat", "[q] use", "[z] abil"):
         assert token in bar150
 
     scr_chat = BufferScreen(160, 35)

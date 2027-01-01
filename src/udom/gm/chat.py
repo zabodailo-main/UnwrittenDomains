@@ -137,7 +137,7 @@ UI_CONTROLS_SUMMARY: str = (
     "Move: arrows or 1-9, or the letters around 'j': 'y' 'u' 'i' up, 'h' left, 'k' right, "
     "'n' 'm' ',' down. "
     "Interact: 'j' or '5' (pick up, talk, trade, altar, stairs, enter, leave, locks, water). "
-    "Wait: '.'. Sleep: 'Z'. Bag: 'b'. Equip: 'e'. Use, eat, drink, read: 'q'. Drop: 'd'. "
+    "Wait: '.'. Sleep: 'Z'. Bag: 'b'. Eat: 'e'. Use, drink, read, equip: 'q'. Drop: 'd'. "
     "Shoot or throw: 't'. Swap melee and ranged weapon: 'w'. Ability: 'z' or 'a'. Look: 'x'. "
     "Loot all in sight: 'l', or 'L' past enemies. "
     "Quests: 'J'. Walk to the quest goal: 'g', or 'G' past enemies. "

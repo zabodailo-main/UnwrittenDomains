@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from udom.engine.entities import Entity
 from udom.engine.items import (
     equipment_with,
+    food_value,
     format_equip_stat_changes,
     format_item_stats,
     is_ammo_item,
@@ -691,7 +692,7 @@ def render_item_detail(
         keys = "[e/j]" if _main_key(item, rdef) == "e" else "[e]"
         hints.append(f"{keys} take off" if worn else f"{keys} put on")
     if "consumable" in item.tags:
-        hints.append("[q/j] use")
+        hints.append("[e/q/j] eat" if food_value(item) else "[q/j] use")
     hints.append("[ESC] back")
     if chat:
         hints.append("[/] ask GM")
@@ -861,6 +862,8 @@ def run_item_detail(
             return _main_key(item, rules.define()), item_id, tick
         if key in ("ESC", " ", "i"):
             return "", item_id, tick
+        if key == "e" and food_value(item):
+            return "q", item_id, tick
         if key in ("/", "\t") and draw_chat is not None:
             return "/", item_id, tick
         if key in moves:

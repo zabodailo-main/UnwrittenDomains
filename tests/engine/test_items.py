@@ -466,3 +466,37 @@ def test_throw_shoot_picker_only_shows_ranged_weapons_and_ammo() -> None:
     assert engine.handle_player_key("t") == 0
     assert "nothing to shoot with" in state.messages[-1].text
     assert not shots and state.turn == turn_before
+
+
+@pytest.mark.parametrize("key", ["e", "E"])
+def test_e_eats_and_q_also_equips(key: str) -> None:
+    rules = InProcessRules()
+    state = new_game(rules)
+    hero = state.player()
+    for iid in hero.inventory:
+        state.entities.remove(iid)
+    hero.inventory, hero.equipment = [], {}
+    helm = state.entities.create(
+        "item", "Iron Helm", "[", "white", pos=None, tags=["armor"], stats={"armor": 1}
+    )
+    helm.state["slot"] = "head"
+    hero.inventory.append(helm.id)
+
+    def _press(*keys: str) -> tuple[int, str]:
+        screen = BufferScreen(100, 30, keys=list(keys[1:]))
+        cost = GameEngine(state, rules, screen).handle_player_key(keys[0])
+        return cost, screen.render_text()
+
+    cost, shown = _press(key, "ENTER")
+    assert cost == 0 and "nothing to eat" in shown and "Iron Helm" not in shown
+    ration = state.entities.create(
+        "item", "Ration", "%", "white", pos=None, tags=["food", "consumable"]
+    )
+    hero.inventory.append(ration.id)
+    cost, shown = _press(key, "ENTER")
+    assert cost > 0 and "Iron Helm" not in shown
+    assert hero.inventory == [helm.id]
+    assert _press("q", "DOWN", "ENTER")[0] > 0
+    assert list(hero.equipment.values()) == [helm.id]
+    assert _press("q", "DOWN", "ENTER")[0] > 0
+    assert not hero.equipment
