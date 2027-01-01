@@ -1660,6 +1660,48 @@
       "tags": [
         "shield"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "brown",
+      "desc": "Тугая двуручная праща, швыряющая гальку дальше взгляда.",
+      "glyph": "}",
+      "hands": 2,
+      "id": "relic_lv38_1",
+      "name": "Праща речного мельника",
+      "slot": "ranged",
+      "stats": {
+        "dex_bonus": 3,
+        "dmg_max": 33,
+        "dmg_min": 20,
+        "range": 8,
+        "skill_survival_bonus": 4,
+        "to_hit": 5,
+        "value": 626
+      },
+      "tags": [
+        "weapon",
+        "ranged",
+        "ammo_type:light_ammo"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "cyan",
+      "desc": "Толстый кованый колпак, выдерживающий даже удар оглоблей.",
+      "glyph": "[",
+      "id": "relic_lv38_2",
+      "name": "Шлем-тыква гвардейца",
+      "slot": "head",
+      "stats": {
+        "armor": 13,
+        "skill_endurance_bonus": 3,
+        "str_bonus": 3,
+        "value": 626
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -4234,6 +4276,64 @@
       "tags": [
         "other",
         "bleed"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "yellow",
+      "danger": 20,
+      "desc": "Заводной страж Стедвика, громко щёлкающий клешнями на ходу.",
+      "faction": "hostile",
+      "glyph": "G",
+      "id": "foe_lv38_1",
+      "name": "Медный щелкун",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 111,
+        "hp_max": 111,
+        "int": 12,
+        "level": 20,
+        "speed": 90,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "grey",
+      "danger": 20,
+      "desc": "Бронированный котёл на шарнирах, гремящий по брусчатке.",
+      "faction": "hostile",
+      "glyph": "C",
+      "id": "foe_lv38_2",
+      "name": "Чугунный кастрюльник",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 124,
+        "hp_max": 124,
+        "int": 12,
+        "level": 20,
+        "speed": 111,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "machine"
       ]
     }
   ],
