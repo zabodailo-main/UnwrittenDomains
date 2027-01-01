@@ -2465,6 +2465,39 @@
         "ranged",
         "ammo_type:bolt_ammo"
       ]
+    },
+    {
+      "category": "ring",
+      "color": "yellow",
+      "desc": "Скромное украшение, дарующее удачу в поисках утраченных реликвий.",
+      "glyph": "=",
+      "id": "relic_lv19_1_1",
+      "name": "Кольцо Везения",
+      "slot": "ring_r",
+      "stats": {
+        "luck_bonus": 3,
+        "value": 322
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Стальной обруч с усиленной визирой для меткого броска.",
+      "glyph": "[",
+      "id": "relic_lv19_2_1",
+      "name": "Шлем Охотника",
+      "slot": "head",
+      "stats": {
+        "armor": 7,
+        "skill_small_guns_bonus": 2,
+        "value": 322
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6289,6 +6322,67 @@
       },
       "tags": [
         "machine"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "red",
+      "danger": 19,
+      "desc": "Огромный хитиновый скреб с ядовитыми шипами, сжигающими плоть.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv19_1_1",
+      "name": "Пылающий Скорпиоид",
+      "stats": {
+        "armor": 9,
+        "atk": 30,
+        "cha": 4,
+        "con": 24,
+        "danger": 19,
+        "dex": 20,
+        "hp": 105,
+        "hp_max": 105,
+        "int": 12,
+        "level": 19,
+        "speed": 89,
+        "str": 24,
+        "wil": 12,
+        "xp_value": 495
+      },
+      "tags": [
+        "insect",
+        "ranged"
+      ]
+    },
+    {
+      "ai": "ranged_kite",
+      "color": "white",
+      "danger": 20,
+      "desc": "Останки воина, сжигаемые вечным пламенем изгнанных некромантов.",
+      "faction": "hostile",
+      "glyph": "B",
+      "id": "foe_lv19_2_1",
+      "name": "Огненный Скелет-Скиталец",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 110,
+        "hp_max": 110,
+        "int": 12,
+        "level": 20,
+        "speed": 92,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "undead",
+        "ranged",
+        "fire"
       ]
     }
   ],
