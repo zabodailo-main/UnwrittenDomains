@@ -5593,6 +5593,35 @@
     "step": 3.0,
     "width": 0.35
    },
+   "brook trickle": {
+    "attack": 0.4,
+    "color": [
+     1200.0,
+     1600.0,
+     1300.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.3,
+    "index": 0.4,
+    "len": 2.4,
+    "level": 0.7,
+    "loose": 0.8,
+    "noise": 0.97,
+    "pitch": [
+     520.0,
+     640.0,
+     560.0
+    ],
+    "repeat": 1,
+    "trem": [
+     3.5,
+     0.25
+    ],
+    "width": 0.45
+   },
    "cave echo hoot": {
     "attack": 0.35,
     "color": [
@@ -5626,6 +5655,29 @@
      0.35
     ],
     "width": 0.15
+   },
+   "clam squirt": {
+    "attack": 0.05,
+    "color": [
+     1800.0,
+     2600.0
+    ],
+    "fade": 0.3,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.2,
+    "index": 0.8,
+    "len": 0.12,
+    "level": 0.5,
+    "loose": 0.65,
+    "noise": 0.78,
+    "pitch": [
+     420.0,
+     980.0
+    ],
+    "repeat": 1,
+    "width": 0.35
    },
    "cliff drip": {
     "color": [
@@ -5746,6 +5798,30 @@
     ],
     "width": 0.2
    },
+   "driftwood thump": {
+    "color": [
+     320.0,
+     240.0
+    ],
+    "fade": 0.4,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.35,
+    "index": 1.8,
+    "len": 0.18,
+    "level": 0.65,
+    "loose": 0.55,
+    "noise": 0.55,
+    "pitch": [
+     165.0,
+     110.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": -1.5,
+    "width": 0.35
+   },
    "field cricket": {
     "attack": 0.15,
     "color": [
@@ -5807,6 +5883,38 @@
     ],
     "width": 0.35
    },
+   "goat bleat": {
+    "attack": 0.25,
+    "color": [
+     1100.0,
+     900.0
+    ],
+    "fade": 0.1,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.5,
+    "index": 2.6,
+    "len": 0.65,
+    "level": 0.45,
+    "loose": 0.65,
+    "noise": 0.12,
+    "pitch": [
+     380.0,
+     430.0,
+     360.0
+    ],
+    "repeat": 1,
+    "trem": [
+     7.5,
+     0.65
+    ],
+    "vib": [
+     6.5,
+     0.7
+    ],
+    "width": 0.35
+   },
    "grasshopper click": {
     "color": [
      3200.0,
@@ -5830,6 +5938,29 @@
     "repeat": 4,
     "step": 1.0,
     "width": 0.25
+   },
+   "gravel crunch": {
+    "attack": 0.05,
+    "color": [
+     800.0,
+     1200.0
+    ],
+    "fade": 0.5,
+    "flavors": [],
+    "gap": 0.12,
+    "index": 1.4,
+    "len": 0.14,
+    "level": 0.55,
+    "loose": 0.7,
+    "noise": 0.72,
+    "pitch": [
+     300.0,
+     220.0
+    ],
+    "ratio": 2.76,
+    "repeat": 3,
+    "step": -1.2,
+    "width": 0.5
    },
    "jackal yip": {
     "attack": 0.22,
@@ -6079,6 +6210,30 @@
     "step": -1.5,
     "width": 0.35
    },
+   "pebble skip": {
+    "color": [
+     900.0,
+     1400.0
+    ],
+    "fade": 0.75,
+    "flavors": [
+     "peaceful"
+    ],
+    "gap": 0.18,
+    "index": 1.2,
+    "len": 0.08,
+    "level": 0.55,
+    "loose": 0.5,
+    "noise": 0.6,
+    "pitch": [
+     720.0,
+     480.0
+    ],
+    "ratio": 2.76,
+    "repeat": 4,
+    "step": -1.0,
+    "width": 0.3
+   },
    "reed rustle": {
     "attack": 0.45,
     "color": [
@@ -6174,6 +6329,33 @@
     ],
     "width": 0.3
    },
+   "sail canvas flap": {
+    "attack": 0.2,
+    "color": [
+     450.0,
+     700.0
+    ],
+    "fade": 0.3,
+    "flavors": [],
+    "gap": 0.6,
+    "index": 0.5,
+    "len": 0.45,
+    "level": 0.75,
+    "loose": 0.75,
+    "noise": 0.95,
+    "pitch": [
+     140.0,
+     180.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": 0.5,
+    "trem": [
+     2.0,
+     0.3
+    ],
+    "width": 0.5
+   },
    "sandpiper peep": {
     "attack": 0.25,
     "color": [
@@ -6201,6 +6383,36 @@
      0.4
     ],
     "width": 0.15
+   },
+   "sea otter sneeze": {
+    "attack": 0.15,
+    "color": [
+     2200.0,
+     3400.0
+    ],
+    "fade": 0.2,
+    "flavors": [
+     "awkward"
+    ],
+    "gap": 0.25,
+    "index": 1.5,
+    "len": 0.22,
+    "level": 0.5,
+    "loose": 0.6,
+    "noise": 0.18,
+    "pitch": [
+     680.0,
+     1250.0,
+     920.0
+    ],
+    "ratio": 2.0,
+    "repeat": 2,
+    "step": 1.0,
+    "vib": [
+     6.0,
+     0.4
+    ],
+    "width": 0.45
    },
    "seal bark": {
     "attack": 0.18,
@@ -6315,6 +6527,34 @@
     ],
     "width": 0.15
    },
+   "tern squawk": {
+    "attack": 0.2,
+    "color": [
+     2600.0,
+     1900.0
+    ],
+    "fade": 0.2,
+    "flavors": [],
+    "gap": 0.4,
+    "index": 2.1,
+    "len": 0.38,
+    "level": 0.4,
+    "loose": 0.6,
+    "noise": 0.1,
+    "pitch": [
+     1800.0,
+     1350.0,
+     1100.0
+    ],
+    "ratio": 1.5,
+    "repeat": 2,
+    "step": -0.8,
+    "vib": [
+     8.0,
+     0.5
+    ],
+    "width": 0.25
+   },
    "tidepool bubble": {
     "attack": 0.05,
     "color": [
@@ -6366,6 +6606,41 @@
      0.3
     ],
     "width": 0.22
+   },
+   "windmill creak": {
+    "attack": 0.35,
+    "color": [
+     520.0,
+     400.0
+    ],
+    "fade": 0.25,
+    "flavors": [
+     "peaceful",
+     "awkward"
+    ],
+    "gap": 0.9,
+    "index": 2.4,
+    "len": 0.85,
+    "level": 0.5,
+    "loose": 0.45,
+    "noise": 0.45,
+    "pitch": [
+     260.0,
+     340.0,
+     290.0
+    ],
+    "ratio": 1.4,
+    "repeat": 2,
+    "step": 0.5,
+    "trem": [
+     2.5,
+     0.35
+    ],
+    "vib": [
+     3.0,
+     0.4
+    ],
+    "width": 0.3
    },
    "wooden crate creak": {
     "attack": 0.25,
