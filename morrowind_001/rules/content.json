@@ -2782,6 +2782,41 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "amulet",
+      "color": "white",
+      "desc": "A cold silver pendant that hums with lunar gravity.",
+      "glyph": "\"",
+      "id": "relic_lv24_1_2",
+      "name": "Sigil of the Sullen Moon",
+      "slot": "neck",
+      "stats": {
+        "cha_bonus": 2,
+        "skill_reading_bonus": 1,
+        "value": 402,
+        "wil_bonus": 2
+      },
+      "tags": [
+        "jewelry"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "brown",
+      "desc": "Heavy boots forged to withstand the searing heat of the Red Mountain.",
+      "glyph": "[",
+      "id": "relic_lv24_2_2",
+      "name": "Iron-Toed Cinder-Boots",
+      "slot": "feet",
+      "stats": {
+        "armor": 9,
+        "skill_lockpicking_bonus": 5,
+        "value": 402
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7167,6 +7202,65 @@
       },
       "tags": [
         "giant"
+      ]
+    },
+    {
+      "ai": "pack",
+      "color": "grey",
+      "danger": 20,
+      "desc": "A stinging insect bloated by caustic dream-ash.",
+      "faction": "hostile",
+      "glyph": "W",
+      "id": "foe_lv24_1_2",
+      "name": "Ash-Choked Swarm-Wasp",
+      "stats": {
+        "armor": 9,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 104,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "insect",
+        "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "blue",
+      "danger": 20,
+      "desc": "A flickering spirit of a Tribunalist lost to the mists.",
+      "faction": "hostile",
+      "glyph": "M",
+      "id": "foe_lv24_2_2",
+      "name": "Echo of a Failed Miracle",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 113,
+        "hp_max": 113,
+        "int": 12,
+        "level": 20,
+        "speed": 96,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "spirit"
       ]
     }
   ],
