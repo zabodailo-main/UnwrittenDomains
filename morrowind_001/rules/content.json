@@ -2744,6 +2744,44 @@
       "tags": [
         "jewelry"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "magenta",
+      "desc": "A dark-forged short blade humming with bitter Tribunal oaths.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv23_1_2",
+      "name": "Daedric-Bound Wakizashi",
+      "slot": "main_hand",
+      "stats": {
+        "cha_bonus": 1,
+        "dmg_max": 22,
+        "dmg_min": 13,
+        "to_hit": 5,
+        "value": 386
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "armor",
+      "color": "grey",
+      "desc": "Charred bone plates warded with faint Telvanni ash-sigils.",
+      "glyph": "[",
+      "id": "relic_lv23_2_2",
+      "name": "Cinder-Etched Bonemold",
+      "slot": "body",
+      "stats": {
+        "armor": 9,
+        "con_bonus": 3,
+        "skill_lore_bonus": 3,
+        "value": 386
+      },
+      "tags": [
+        "armor"
+      ]
     }
   ],
   "extra_monsters": [
@@ -7070,6 +7108,65 @@
       "tags": [
         "spirit",
         "pack"
+      ]
+    },
+    {
+      "ai": "flee_low_hp",
+      "color": "red",
+      "danger": 20,
+      "desc": "A blistered sleeper chanting Red Mountain's embers who bolts once scorched.",
+      "faction": "hostile",
+      "glyph": "Z",
+      "id": "foe_lv23_1_2",
+      "name": "Ash-Brand Zealot",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 123,
+        "hp_max": 123,
+        "int": 12,
+        "level": 20,
+        "speed": 100,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "person",
+        "fire"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A colossal ash-veined brute dragging cooled lava crusts across the wastes.",
+      "faction": "hostile",
+      "glyph": "O",
+      "id": "foe_lv23_2_2",
+      "name": "Slag-Crowned Ogrim",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 127,
+        "hp_max": 127,
+        "int": 12,
+        "level": 20,
+        "speed": 116,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "giant"
       ]
     }
   ],
