@@ -1,0 +1,366 @@
+{
+ "gone": {},
+ "materials": {},
+ "music": {
+  "boss: Dagoth Ur's Jest": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "choir",
+    "tune": "horn"
+   },
+   "bpm": 152.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "high": "xxxxxxxx",
+    "low": "x.x.x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    3,
+    2,
+    0,
+    1,
+    2,
+    1
+   ],
+   "melody": [
+    "1:0.5 3:0.5 2:0.5 0:0.5 1:1 5:1",
+    "2:1 4:1 2:1 0:1",
+    "1:1 3:0.5 2:0.5 1:2",
+    "0:3 r:1"
+   ],
+   "meter": 4,
+   "mode": "phrygian",
+   "mood": "boss",
+   "name": "Dagoth Ur's Jest",
+   "other_chords": [
+    6,
+    2,
+    7,
+    1
+   ],
+   "other_melody": [
+    "6:2 3:1 6:1",
+    "4:2 2:1 4:1",
+    "2:2 0:1 2:1",
+    "1:3.5 r:0.5"
+   ],
+   "style": "castle"
+  },
+  "deep: Sixth House Crypt": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "choir",
+    "tune": "horn"
+   },
+   "bpm": 56.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "low": "x......."
+   },
+   "figure": [
+    0,
+    -1,
+    -1,
+    -1,
+    2,
+    -1,
+    -1,
+    -1
+   ],
+   "melody": [
+    "1:2 r:1 3:1",
+    "2:2 0:2",
+    "1:1.5 r:1 1:1.5",
+    "0:3 r:1"
+   ],
+   "meter": 4,
+   "mode": "phrygian",
+   "mood": "deep",
+   "name": "Sixth House Crypt",
+   "other_chords": [
+    6,
+    2,
+    5,
+    1
+   ],
+   "other_melody": [
+    "6:2 5:1 3:1",
+    "4:2 2:1 1:1",
+    "2:2 0:2",
+    "1:3.5 r:0.5"
+   ],
+   "style": "castle"
+  },
+  "fight: Cliff Racer Swarm": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "brass"
+   },
+   "bpm": 144.0,
+   "chords": [
+    1,
+    6,
+    5,
+    1
+   ],
+   "drums": {
+    "high": "xxxxxxxx",
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    2,
+    1,
+    2,
+    0,
+    2,
+    3,
+    2
+   ],
+   "melody": [
+    "1:0.5 3:0.5 2:0.5 0:0.5 1:2",
+    "6:1 3:1 1:2",
+    "5:1 2:1 7:1 5:1",
+    "1:3 r:1"
+   ],
+   "meter": 4,
+   "mode": "harmonic",
+   "mood": "fight",
+   "name": "Cliff Racer Swarm",
+   "other_chords": [
+    4,
+    1,
+    5,
+    1
+   ],
+   "other_melody": [
+    "4:2 6:1 4:1",
+    "5:2 3:1 1:1",
+    "7:2 5:1 2:1",
+    "1:3.5 r:0.5"
+   ],
+   "style": "castle"
+  },
+  "sacred: Tribunal Folly": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harp",
+    "pad": "choir",
+    "tune": "strings"
+   },
+   "bpm": 64.0,
+   "chords": [
+    1,
+    6,
+    4,
+    5
+   ],
+   "drums": {
+    "low": "x....."
+   },
+   "figure": [
+    0,
+    -1,
+    2,
+    -1,
+    1,
+    -1
+   ],
+   "melody": [
+    "1:1 3:1 2:1",
+    "0:2 1:1",
+    "4:1.5 3:0.5 2:1",
+    "5:2.5 r:0.5"
+   ],
+   "meter": 3,
+   "mode": "harmonic",
+   "mood": "sacred",
+   "name": "Tribunal Folly",
+   "other_chords": [
+    1,
+    3,
+    2,
+    1
+   ],
+   "other_melody": [
+    "3:1 5:1 3:1",
+    "5:1.5 4:0.5 3:1",
+    "2:1 4:1 0:1",
+    "1:2.5 r:0.5"
+   ],
+   "style": "castle"
+  },
+  "sands: Red Mountain Ash": {
+   "band": {
+    "bass": "low_harp",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 68.0,
+   "chords": [
+    1,
+    2,
+    1,
+    7
+   ],
+   "drums": {
+    "low": "x...x...",
+    "mid": "..x...x."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    -1,
+    1,
+    2,
+    0,
+    -1
+   ],
+   "melody": [
+    "1:1.5 3:0.5 2:1 0:1",
+    "2:2 4:1 3:1",
+    "3:1 2:1 1:1.5 r:0.5",
+    "0:2.5 1:0.5 0:1"
+   ],
+   "meter": 4,
+   "mode": "hijaz",
+   "mood": "sands",
+   "name": "Red Mountain Ash",
+   "other_chords": [
+    4,
+    2,
+    7,
+    1
+   ],
+   "other_melody": [
+    "4:1.5 6:0.5 5:1 4:1",
+    "2:2 3:1 1:1",
+    "0:1 2:1 3:1 2:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  },
+  "town: Seyda Neen Harbor": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "flute"
+   },
+   "bpm": 104.0,
+   "chords": [
+    1,
+    4,
+    7,
+    5
+   ],
+   "drums": {
+    "low": "x.....",
+    "mid": "..x.x."
+   },
+   "figure": [
+    0,
+    1,
+    2,
+    1,
+    2,
+    1
+   ],
+   "melody": [
+    "1:1 3:0.5 2:0.5 0:1",
+    "1:1.5 4:0.5 3:1",
+    "2:1 4:0.5 3:0.5 2:1",
+    "5:2.5 r:0.5"
+   ],
+   "meter": 3,
+   "mode": "dorian",
+   "mood": "town",
+   "name": "Seyda Neen Harbor",
+   "other_chords": [
+    3,
+    6,
+    4,
+    1
+   ],
+   "other_melody": [
+    "5:1.5 3:0.5 4:1",
+    "6:1 3:1 2:1",
+    "4:1.5 2:0.5 1:1",
+    "1:2.5 r:0.5"
+   ],
+   "style": "castle"
+  },
+  "travel: Ash-Road Procession": {
+   "band": {
+    "bass": "low_strings",
+    "chords": "harpsichord",
+    "pad": "strings",
+    "tune": "reed"
+   },
+   "bpm": 76.0,
+   "chords": [
+    1,
+    6,
+    4,
+    5
+   ],
+   "drums": {
+    "low": "x......."
+   },
+   "figure": [
+    0,
+    -1,
+    2,
+    -1,
+    1,
+    -1,
+    2,
+    -1
+   ],
+   "melody": [
+    "1:1.5 3:0.5 2:1 0:1",
+    "1:2 3:1 2:1",
+    "4:1.5 3:0.5 2:2",
+    "5:1 r:0.5 2:2.5"
+   ],
+   "meter": 4,
+   "mode": "aeolian",
+   "mood": "travel",
+   "name": "Ash-Road Procession",
+   "other_chords": [
+    3,
+    7,
+    4,
+    1
+   ],
+   "other_melody": [
+    "3:2 5:1 4:1",
+    "2:1.5 0:0.5 1:2",
+    "4:1 6:1 5:1 3:1",
+    "1:3 r:1"
+   ],
+   "style": "castle"
+  }
+ },
+ "sounds": {}
+}
