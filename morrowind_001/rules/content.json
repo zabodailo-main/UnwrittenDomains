@@ -2629,6 +2629,45 @@
       "tags": [
         "armor"
       ]
+    },
+    {
+      "category": "weapon",
+      "color": "grey",
+      "desc": "A heavy blade tempered in the searing heat of Red Mountain.",
+      "glyph": "/",
+      "hands": 1,
+      "id": "relic_lv20_1_2",
+      "name": "Ash-Forged Cleaver",
+      "slot": "main_hand",
+      "stats": {
+        "dex_bonus": 4,
+        "dmg_max": 20,
+        "dmg_min": 12,
+        "to_hit": 5,
+        "value": 338
+      },
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "category": "amulet",
+      "color": "brown",
+      "desc": "A talisman of hardened leather and bone for enduring the wastes.",
+      "glyph": "\"",
+      "id": "relic_lv20_2_2",
+      "name": "Silt-Strider Charm",
+      "slot": "neck",
+      "stats": {
+        "con_bonus": 2,
+        "dex_bonus": 3,
+        "skill_athletics_bonus": 4,
+        "skill_survival_bonus": 3,
+        "value": 338
+      },
+      "tags": [
+        "jewelry"
+      ]
     }
   ],
   "extra_monsters": [
@@ -6778,6 +6817,65 @@
       },
       "tags": [
         "mutant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "brown",
+      "danger": 20,
+      "desc": "A twisted shell of a man fused with volcanic silt.",
+      "faction": "hostile",
+      "glyph": "S",
+      "id": "foe_lv20_1_2",
+      "name": "Silt-Choked Husk",
+      "stats": {
+        "armor": 10,
+        "atk": 32,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 122,
+        "hp_max": 122,
+        "int": 12,
+        "level": 20,
+        "speed": 105,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant"
+      ]
+    },
+    {
+      "ai": "wander",
+      "color": "green",
+      "danger": 20,
+      "desc": "A jagged, oozing predator dripping with corrosive bile.",
+      "faction": "hostile",
+      "glyph": "V",
+      "id": "foe_lv20_2_2",
+      "name": "Venom-Spit Shalk",
+      "stats": {
+        "armor": 10,
+        "atk": 31,
+        "cha": 4,
+        "con": 25,
+        "danger": 20,
+        "dex": 21,
+        "hp": 123,
+        "hp_max": 123,
+        "int": 12,
+        "level": 20,
+        "speed": 109,
+        "str": 25,
+        "wil": 12,
+        "xp_value": 532
+      },
+      "tags": [
+        "mutant",
+        "poison"
       ]
     }
   ],
